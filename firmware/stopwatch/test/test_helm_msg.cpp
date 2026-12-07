@@ -21,6 +21,10 @@ int main() {
   CHECK(m.ok && !m.down && m.kind == K_BUILD, "ok, build");
   CHECK(near(m.tws, 15) && near(m.stw, 2.12) && near(m.awa, -38.3) && near(m.aws, 17.8), "numbers, awa signed");
   CHECK(!strcmp(m.instruction, "BUILD SPEED") && m.state[0] == 0, "instruction");
+  CHECK(std::isnan(m.pct) && m.pctOf[0] == 0, "no pct field: NaN, empty");
+
+  CHECK(parseStr("{\"ok\":true,\"instruction\":\"REACH\",\"kind\":\"build\",\"pct\":45,\"pctOf\":\"POLAR\"}", m), "pct parses");
+  CHECK(near(m.pct, 45) && !strcmp(m.pctOf, "POLAR"), "45% POLAR");
 
   CHECK(parseStr("{\"ok\":true,\"instruction\":\"\xE2\x96\xB2 POINT HIGHER\",\"kind\":\"spend\",\"tws\":9}", m), "utf-8 arrow");
   CHECK(!strcmp(m.instruction, "\xE2\x96\xB2 POINT HIGHER") && m.kind == K_SPEND, "arrow kept, spend");
@@ -29,6 +33,7 @@ int main() {
                  "\"tws\":null,\"stw\":null,\"awa\":null,\"aws\":null,\"instruction\":\"\",\"kind\":\"nodata\"}", m), "no heel parses");
   CHECK(!m.ok && !m.down && !strcmp(m.state, "NO HEEL"), "NO HEEL is a calculator state, not down");
   CHECK(std::isnan(m.tws) && std::isnan(m.stw) && std::isnan(m.awa) && std::isnan(m.aws), "null numbers are NaN, never 0");
+  CHECK(parseStr("{\"ok\":false,\"state\":\"NO HEEL\",\"pct\":null,\"pctOf\":\"\"}", m) && std::isnan(m.pct), "null pct is NaN");
 
   // boat_server.py's own message when the calculator is not running (json.dumps spacing)
   CHECK(parseStr("{\"t\": 1796610334, \"ok\": false, \"state\": \"NO HELM\", \"detail\": \"calculator stopped\"}", m), "NO HELM parses");

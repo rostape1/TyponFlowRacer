@@ -18,6 +18,8 @@ struct Msg {
   char detail[48] = "";
   char instruction[28] = "";
   Kind kind = K_NODATA;
+  float pct = NAN;       // the Helm tab's "92% VMG" / "101% polar"; NaN without an instruction
+  char pctOf[8] = "";    // "VMG" or "POLAR"
 };
 
 inline float num(JsonVariantConst v) {
@@ -38,6 +40,8 @@ inline bool parse(const char* json, size_t len, Msg& out) {
   m.stw = num(doc["stw"]);
   m.awa = num(doc["awa"]);
   m.aws = num(doc["aws"]);
+  m.pct = num(doc["pct"]);
+  strlcpy(m.pctOf, doc["pctOf"] | "", sizeof m.pctOf);
   const char* k = doc["kind"] | "";
   m.kind = !strcmp(k, "spend") ? K_SPEND : !strcmp(k, "build") ? K_BUILD
          : !strcmp(k, "groove") ? K_GROOVE : K_NODATA;

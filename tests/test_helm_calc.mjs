@@ -55,6 +55,21 @@ console.log('corrected numbers are the Helm tab\'s');
     const awsH = a.L.HelmLogic.heelCorrect(330, 16, 18)[1];
     assert(m.aws === Math.round(awsH * 10) / 10 && m.aws !== 16, `aws heel-corrected (${m.aws})`);
     assert(m.state === '' && m.age.wind === 0 && m.age.heel === 0, 'no state, ages from stream time');
+    assert(m.pct === Math.round(vm.vmgPct) && m.pctOf === 'VMG' && m.pct > 0, `% VMG = Helm tab (${m.pct} / ${vm.vmgPct})`);
+}
+
+console.log('reaching: % of polar, as on the Helm tab');
+{
+    const a = fresh(), b = fresh();
+    sail(a.store, T0, T0 + 20000, { awa: 260 });
+    sail(b.store, T0, T0 + 20000, { awa: 260 });
+    let m, vm;
+    for (let t = T0 + 1000; t <= T0 + 20000; t += 1000) {
+        m = snapshot(a.L.HelmLogic, a.calc, a.store.state, t);
+        vm = b.calc.update(b.store.state, t);
+    }
+    assert(vm.reach === true && m.instruction === 'REACH', `a reach (${m.instruction})`);
+    assert(m.pctOf === 'POLAR' && m.pct === Math.round(vm.polarPct), `% polar = Helm tab (${m.pct} / ${vm.polarPct})`);
 }
 
 console.log('starboard tack');
@@ -74,6 +89,7 @@ console.log('a number that cannot be corrected is null, never raw');
     assert(m.ok === false && m.state === 'NO HEEL', `no heel: NO HEEL (${m.state})`);
     assert([m.tws, m.stw, m.awa, m.aws].every(v => v === null), 'no heel: every number null');
     assert(m.instruction === '', 'no heel: no instruction');
+    assert(m.pct === null && m.pctOf === '', 'no heel: no percentage');
 
     const s = snapshot(a.L.HelmLogic, a.calc, a.store.state, T0 + 60000);
     assert(s.state === 'NO NMEA' && [s.tws, s.stw, s.awa, s.aws].every(v => v === null), `silence: NO NMEA, numbers null (${s.state})`);

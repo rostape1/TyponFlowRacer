@@ -243,11 +243,21 @@ static void drawLogo(int ox, int oy) {
 // Where the numbers come from this frame. Never mixed: a page is all corrected or all raw.
 enum Source { SRC_HELM, SRC_RAW, SRC_NONE };
 
+static bool helmLive(const Live& L, uint32_t now) {
+  return L.helmAt && now - L.helmAt <= HELM_SILENT_MS && !L.helm.down;
+}
+
+// Corrected when the calculator has numbers. When it is up but cannot correct (NO HEEL: the
+// autopilot's compass is off, which is normal at the dock), raw numbers marked RAW, and back to
+// corrected at the first message with numbers again (Peter, 2026-12-06).
 static Source sourceOf(const Live& L, uint32_t now) {
   if (L.link == LINK_NO_WIFI) return SRC_NONE;
-  if (L.helmAt && now - L.helmAt <= HELM_SILENT_MS && !L.helm.down) return SRC_HELM;
-  if (L.lineAt && now - L.lineAt <= NO_NMEA_MS) return SRC_RAW;
-  return SRC_NONE;
+  const bool rawFresh = L.lineAt && now - L.lineAt <= NO_NMEA_MS;
+  if (helmLive(L, now)) {
+    const bool numbers = !isnan(L.helm.tws) || !isnan(L.helm.stw) || !isnan(L.helm.awa);
+    return (numbers || !rawFresh) ? SRC_HELM : SRC_RAW;
+  }
+  return rawFresh ? SRC_RAW : SRC_NONE;
 }
 
 static uint16_t kindColour(helm::Kind k) {
@@ -270,7 +280,10 @@ static const char* problemFor(const Live& L, Source src, uint32_t now, const Sho
     return H.state[0] ? H.state : "NO DATA";
   }
   if (src == SRC_RAW) {
-    if (page == P_HELM) { strlcpy(detail, "raw numbers only", n); return "NO HELM"; }   // no instruction from raw
+    if (page == P_HELM) {   // no instruction from raw numbers; say why the calculator has none
+      strlcpy(detail, "raw numbers only", n);
+      return helmLive(L, now) && H.state[0] ? H.state : "NO HELM";
+    }
     if (s.at && !isnan(s.value) && now - s.at <= s.limit) return nullptr;
     if (s.at) snprintf(detail, n, "none for %lu s", (now - s.at) / 1000);
     return s.staleText;
@@ -319,24 +332,34 @@ static void drawHelmBody(const helm::Msg& H, int cx, int cy) {
   drawCentered(awa, cx, cy - 80, side ? sideColour : GREY, 360);
   canvas.unloadFont();
 
-  // Long instructions go on two lines, split at the space nearest the middle.
+  // Long instructions go on two lines, split at the space nearest the middle. Under it, the
+  // outcome as on the Helm tab's banner: "92% VMG", or "101% POLAR" on a reach.
   canvas.loadFont(font_big);
   const uint16_t col = kindColour(H.kind);
   const char* text = H.instruction;
-  if (canvas.textWidth(text) <= 400) {
-    drawCentered(text, cx, cy + 35, col, 400);
-  } else {
-    size_t len = strlen(text), best = 0;
+  int pctY = cy + 100;
+  size_t len = strlen(text), best = 0;
+  if (canvas.textWidth(text) > 400)
     for (size_t i = 1; i < len; i++)
       if (text[i] == ' ' && (!best || labs((long)i - (long)len / 2) < labs((long)best - (long)len / 2))) best = i;
+  if (!best) {
+    drawCentered(text, cx, cy + 25, col, 400);
+  } else {
     char a[28], b[28];
-    if (!best) { drawCentered(text, cx, cy + 35, col, 400); canvas.unloadFont(); return; }
     strlcpy(a, text, min(sizeof a, best + 1));
     strlcpy(b, text + best + 1, sizeof b);
-    drawCentered(a, cx, cy, col, 400);
-    drawCentered(b, cx, cy + 80, col, 400);
+    drawCentered(a, cx, cy - 10, col, 400);
+    drawCentered(b, cx, cy + 65, col, 400);
+    pctY = cy + 135;
   }
   canvas.unloadFont();
+  if (!isnan(H.pct) && H.pctOf[0]) {
+    char pct[20];
+    snprintf(pct, sizeof pct, "%.0f%% %s", H.pct, H.pctOf);
+    canvas.loadFont(font_label);
+    drawCentered(pct, cx, pctY, col, 340);
+    canvas.unloadFont();
+  }
 }
 
 static void drawPage(const Live& L, Source src, uint32_t now, int ox, int oy) {

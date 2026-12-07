@@ -16,7 +16,7 @@ screen. On board, "engine" means the diesel. It is the **helm calculator**.
 | # | Page | Value | Source |
 |---|---|---|---|
 | 1 | TWS + instruction | `tws10` (corrected true wind, 10 m height, as on the Helm tab) and the banner text below it | `chain()` + `update().main` |
-| 2 | Helm | the instruction, large and coloured; corrected AWA small above it (Peter: AWA, not true wind) | `update().main` + `chain()` |
+| 2 | Helm | the instruction, large and coloured; corrected AWA small above it (Peter: AWA, not true wind); below it `92% VMG`, or `101% POLAR` on a reach, as on the Helm tab's banner | `update().main` + `chain()` + `vmgPct`/`polarPct` |
 | 3 | Boat speed | `stw` (paddlewheel corrected for heel and calibration) | `chain()` |
 | 4 | AWA + instruction | `awaCorr` (corrected apparent angle), 0–180, the instruction below it and PORT/STBD below that | `chain()` |
 | 5 | AWS | apparent wind speed, heel-corrected | `heelCorrect()` |
@@ -26,6 +26,11 @@ The helm and AWA pages also draw a triangle at the screen's edge where the appar
 from: top = 0°, 3 o'clock = 90° (starboard, green), 9 o'clock = port (red), pointing in.
 
 The helm page has no raw form: with `/helm` gone it says NO HELM, "raw numbers only".
+
+When the calculator is up but cannot correct (NO HEEL, and the like), the watch shows the raw
+numbers marked RAW, and goes back to corrected at the first message with numbers (Peter,
+2026-12-06: "no heel can be normal"; the autopilot's compass sends heel, and it may be off). The
+helm page then shows the calculator's state, "raw numbers only".
 
 AWS was added on 2026-12-06 (raw, in phase C). It is already on the watch.
 

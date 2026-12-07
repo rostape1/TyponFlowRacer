@@ -45,6 +45,7 @@ function snapshot(L, calc, st, now) {
     const out = {
         t: Math.round(now / 1000), ok: false, state: '', detail: '',
         tws: null, stw: null, awa: null, aws: null, instruction: '', kind: 'nodata',
+        pct: null, pctOf: '',   // the Helm tab's "92% VMG" / "101% polar"; null without an instruction
         age: { wind: age(st.awaAt), speed: age(st.bspAt), heel: age(st.rollAt) },
     };
     // A reading stamped later than `now` means the clock went backwards. Its age would be
@@ -58,6 +59,8 @@ function snapshot(L, calc, st, now) {
         Object.assign(out, {
             ok: true, tws: r1(vm.tws10), stw: r2(vm.stw), awa: r1((vm.side || 1) * vm.awa),
             aws: r1(awsCorr()), instruction: vm.main, kind: vm.kind,
+            // as the Helm tab's banner: speed vs the polar on a reach, VMG vs the target otherwise
+            pct: Math.round(vm.reach ? vm.polarPct : vm.vmgPct), pctOf: vm.reach ? 'POLAR' : 'VMG',
         });
     } else if (vm.main === 'TOO LIGHT') {
         // no ORC targets under 4 kn, so no instruction, but every input is fresh: show the numbers
