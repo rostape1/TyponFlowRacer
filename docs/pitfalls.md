@@ -911,3 +911,24 @@ the line is rejected.
 **Not fixed:** the Python analysis tools (`tools/build_polar.py` and the others) read log lines
 themselves. A recording made with TAG blocks on needs the same strip there before it is analysed.
 The logs keep the raw lines, so nothing is lost.
+
+## The boot pull runs before the hotspot is up, so the Pi kept old code for months [P47]
+
+`pi/startup.sh` pulled `boat-mode` once, at boot. The Pi's Wi-Fi joins Peter's phone hotspot
+only after boot, so that pull nearly always failed with `Could not resolve host: github.com`.
+The script logged it and carried on, by design, so the boat still started. On 2026-12-06 the
+Pi had been booted that day and was running code from 23 September. Every "deploy" in between
+had reached GitHub but never the boat, and nothing on the boat said so.
+
+**Fix:** if the boot pull fails, a background job in `startup.sh` (`pull_when_online`) checks
+for the network every 10 s for 15 minutes. When `git fetch` works, it pulls; if that brings new
+code, it SIGKILLs the service's main process so `Restart=on-failure` starts it again on the new
+code. SIGTERM would not do: `start_boat.sh` traps it and exits 0, which systemd treats as a
+clean stop.
+
+**Do not** make the boot wait for the network instead. At sea the hotspot may have no internet
+at all, and the instruments would start late on every boot.
+
+How to tell which code the Pi runs: `git -C ~/AIS-Tracker log -1` over SSH, or look in
+`logs/startup.log` for "pulled … restarting the service" or "git update failed". Changes to
+`startup.sh` itself land one boot late (`P38`).

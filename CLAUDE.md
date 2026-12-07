@@ -158,7 +158,7 @@ known-good code. Prefer that when you're not at the boat (`P25`). Python changes
 | Where you push | What happens | Where it shows up |
 |---|---|---|
 | `main` | `.github/workflows/deploy.yml` → tests → deploys `static/` + assembled `data/` | `https://rostape1.github.io/TyponFlowRacer` |
-| `boat-mode` | Nothing automatic. On next boot or `sudo systemctl restart ais-tracker`, `pi/startup.sh` does `git fetch && git reset --hard origin/boat-mode` | `http://typonrpi4.local:8080/` on boat WiFi |
+| `boat-mode` | Nothing automatic. On next boot or `sudo systemctl restart ais-tracker`, `pi/startup.sh` does `git fetch && git reset --hard origin/boat-mode`; if the network is not up yet, it pulls when it comes up (within 15 min) and restarts itself (`P47`) | `http://typonrpi4.local:8080/` on boat WiFi |
 
 SSH to Pi: `ssh rostape1@TyponRpi4.local`
 
@@ -285,6 +285,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 - The Pi's port/scheme drifted across five files; check the ports table first `P24`
 - `boat-mode` is a live deploy branch — pushing stages code onto the boat `P25`
 - Static changes reload from disk; Python changes need `systemctl restart` `P26`
+- The boot pull ran before the hotspot connected; the Pi ran 10-week-old code unnoticed `P47`
 
 ### Touching the route optimizer
 - TWA is against wind-over-**water** (`wind − current`), not wind-over-ground `P27`

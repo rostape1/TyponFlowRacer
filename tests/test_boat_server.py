@@ -1255,10 +1255,12 @@ _ECHO = ("import sys, json\n"
          "    print(json.dumps({'ok': True, 'got': l.strip()}), flush=True)\n")
 
 
-async def _helm_scenario(cmd, run_s, feed=None, which=None):
-    old_which = bs.shutil.which
+async def _helm_scenario(cmd, run_s, feed=None, which=None, fallbacks=None):
+    old_which, old_fb = bs.shutil.which, bs.HELM_NODE_FALLBACKS
     if which is not None:
         bs.shutil.which = which
+    if fallbacks is not None:
+        bs.HELM_NODE_FALLBACKS = fallbacks
     h = bs.HelmCalc(cmd)
     ws = _FakeWs()
     h.clients.add(ws)
@@ -1273,7 +1275,7 @@ async def _helm_scenario(cmd, run_s, feed=None, which=None):
         return h, [json.loads(s) for s in ws.sent], feed_s
     finally:
         await h.stop()
-        bs.shutil.which = old_which
+        bs.shutil.which, bs.HELM_NODE_FALLBACKS = old_which, old_fb
 
 
 _py = sys.executable
@@ -1287,10 +1289,20 @@ ok("a calculator that exits is restarted", _h.restarts >= 1, f"restarts={_h.rest
 ok("after it exits, /helm says NO HELM: calculator stopped",
    any(m.get("state") == "NO HELM" and m.get("detail") == "calculator stopped" for m in _sent), f"got {_sent!r}")
 
-_h, _sent, _ = asyncio.run(_helm_scenario(None, 1.2, which=lambda name: None))
+_h, _sent, _ = asyncio.run(_helm_scenario(None, 1.2, which=lambda name: None, fallbacks=[]))
 ok("no node: /helm says NO HELM: node not installed",
    any(m.get("state") == "NO HELM" and m.get("detail") == "node not installed" for m in _sent), f"got {_sent!r}")
 ok("and nothing else is sent", all(m.get("state") == "NO HELM" for m in _sent))
+
+# Node installed into ~/.local without sudo: not on systemd's PATH, found by the fallback list
+with tempfile.TemporaryDirectory() as _d:
+    _fake = Path(_d) / "node"
+    _fake.write_text("#!/bin/sh\necho '{\"ok\": true, \"via\": \"fallback\"}'\nsleep 5\n")
+    _fake.chmod(0o755)
+    _missing = Path(_d) / "nope" / "node"
+    _h, _sent, _ = asyncio.run(_helm_scenario(None, 1.0, which=lambda name: None, fallbacks=[_missing, _fake]))
+    ok("node not on the PATH: the server runs the one in ~/.local/bin",
+       any(m.get("via") == "fallback" for m in _sent), f"got {_sent!r}")
 
 _h, _sent, _ = asyncio.run(_helm_scenario(
     [_py, "-c", "import time\nprint('{\"ok\": true}', flush=True)\ntime.sleep(30)"], 4.0))

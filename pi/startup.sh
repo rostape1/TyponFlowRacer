@@ -22,7 +22,47 @@ exec > >(tee "$BOOT_LOG") 2>&1
 echo "[startup] $(date -u +%Y-%m-%dT%H:%M:%SZ) booting"
 
 echo "[startup] Pulling latest code..."
-git fetch origin 2>&1 && git reset --hard origin/boat-mode 2>&1 || echo "[startup] git update failed (offline?), continuing with current code"
+if timeout 60 git fetch origin 2>&1 && git reset --hard origin/boat-mode 2>&1; then
+    PULLED=1
+else
+    echo "[startup] git update failed (offline?), starting on current code; will pull when online"
+    PULLED=0
+fi
+
+# --- Late pull ---------------------------------------------------------------
+# The Pi boots before its Wi-Fi has joined Peter's phone hotspot, so the pull
+# above nearly always fails ("Could not resolve host"), and the Pi ran 23 Sept
+# code on 6 Dec. Waiting for the network here would delay the instruments on
+# every boot, and at sea the hotspot may have no internet at all. So the server
+# starts on the code it has, and this job watches for the network. If the pull
+# brings new code, it restarts the service so that code runs. (P47)
+#
+# $$ is this script's PID, which `exec` below hands to start_boat.sh: the
+# service's main process. SIGKILL counts as a failure, so Restart=on-failure
+# starts the service again (SIGTERM would not: start_boat.sh traps it and exits
+# 0). systemd then stops the rest of the group, this job included. The restarted
+# boot pulls nothing new, so it cannot loop.
+pull_when_online() {
+    local deadline=$((SECONDS + 900)) before
+    while [ "$SECONDS" -lt "$deadline" ]; do
+        sleep 10
+        getent hosts github.com >/dev/null 2>&1 || continue
+        timeout 60 git fetch origin 2>&1 || continue
+        before=$(git rev-parse HEAD)
+        if [ "$(git rev-parse origin/boat-mode)" = "$before" ]; then
+            echo "[startup] online after ${SECONDS}s; code already current (${before:0:7})"
+            return 0
+        fi
+        git reset --hard origin/boat-mode 2>&1 || return 1
+        echo "[startup] online after ${SECONDS}s; pulled ${before:0:7} -> $(git rev-parse --short HEAD), restarting the service"
+        kill -9 $$
+        return 0
+    done
+    echo "[startup] no network after 15 min; staying on $(git rev-parse --short HEAD)"
+}
+if [ "$PULLED" = 0 ]; then
+    pull_when_online &
+fi
 
 # --- SSH key install -------------------------------------------------------
 # This script runs as the same user that owns ~/.ssh, so it can restore key

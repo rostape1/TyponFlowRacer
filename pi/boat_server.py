@@ -793,6 +793,9 @@ HELM_SILENT_S = 3.0          # no output for this long = the calculator is down
 HELM_KILL_S = 10.0           # ... and for this long = it is hung: kill it so _run restarts it
 HELM_BACKOFF_MAX_S = 30.0
 HELM_STDIN_MAX = 64 * 1024   # bytes queued to the child before lines are dropped
+# Where Node is when it was installed into the home folder, without sudo (2026-12-06:
+# the Pi's sudo password was not to hand). Only used when `node` is not on the PATH.
+HELM_NODE_FALLBACKS = [Path.home() / ".local" / "bin" / "node"]
 
 
 class HelmCalc:
@@ -839,6 +842,8 @@ class HelmCalc:
         if self.cmd:
             return self.cmd
         node = shutil.which("node")
+        if not node:   # installed without sudo, which systemd's PATH does not search
+            node = next((str(f) for f in HELM_NODE_FALLBACKS if f.is_file() and os.access(f, os.X_OK)), None)
         return [node, str(HELM_SCRIPT)] if node else None
 
     async def _run(self):
