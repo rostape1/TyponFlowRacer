@@ -23,7 +23,7 @@ OUT = Path(__file__).resolve().parent.parent / "include"
 FONTS = [
     # name, pixel size, characters
     ("font_digits", 230, " 0123456789.-°"),        # digits ~165 px tall
-    ("font_label", 34, " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-:°%/·▲▼◀▶→"),
+    ("font_label", 34, " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.-:°%/·▲▼◀▶→"),
 ]
 
 

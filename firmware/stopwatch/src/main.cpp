@@ -14,6 +14,7 @@
 #include "secrets.h"
 #include "font_digits.h"
 #include "font_label.h"
+#include "logo.h"
 
 // M5GFX's smooth-font drawChar copies each glyph bitmap onto the stack (alloca(w*h)). One big
 // digit is ~120x165 px = ~20 KB, and the default 8 KB loop stack overflowed on the first number
@@ -159,7 +160,9 @@ static void netTask(void*) {
 static M5Canvas canvas(&M5.Display);
 static Preferences prefs;
 static int page = 0;
-static const int PAGES = 3;
+static const int PAGES = 4;          // TWS, BSP, AWA, logo (the logo marks one full lap)
+static const int LOGO_PAGE = 3;
+static M5Canvas logoSprite(&canvas);  // the logo, rendered once
 
 static const uint16_t C_WHITE = TFT_WHITE;
 static uint16_t GREY, DIM, AMBER, PORT_RED, STBD_GREEN;
@@ -186,7 +189,12 @@ static void drawCentered(const char* s, int x, int y, uint16_t colour, float max
   canvas.setTextSize(1.0f);
 }
 
+static void drawLogo(int ox, int oy) {
+  logoSprite.pushSprite((canvas.width() - LOGO_W) / 2 + ox, (canvas.height() - LOGO_H) / 2 + oy);
+}
+
 static void drawPage(const Live& L, uint32_t now, int ox, int oy) {
+  if (page == LOGO_PAGE) { drawLogo(ox, oy); return; }
   const int cx = canvas.width() / 2 + ox, cy = canvas.height() / 2 + oy;
   Shown s;
   switch (page) {
@@ -250,18 +258,44 @@ static void drawPage(const Live& L, uint32_t now, int ox, int oy) {
 
 static void drawFooter(int ox, int oy) {
   const int cx = canvas.width() / 2 + ox, y = canvas.height() - 62 + oy;
-  canvas.loadFont(font_label);
-  canvas.setTextDatum(middle_center);
-  canvas.setTextSize(0.7f);
-  canvas.setTextColor(AMBER);
-  canvas.drawString("RAW", cx, y - 34);
-  canvas.setTextSize(1.0f);
-  canvas.unloadFont();
+  if (page != LOGO_PAGE) {
+    canvas.loadFont(font_label);
+    canvas.setTextDatum(middle_center);
+    canvas.setTextSize(0.7f);
+    canvas.setTextColor(AMBER);
+    canvas.drawString("RAW", cx, y - 34);
+    canvas.setTextSize(1.0f);
+    canvas.unloadFont();
+  }
   for (int i = 0; i < PAGES; i++) {
-    int x = cx + (i - 1) * 22;
+    int x = cx + (2 * i - (PAGES - 1)) * 11;
     if (i == page) canvas.fillCircle(x, y, 6, C_WHITE);
     else canvas.drawCircle(x, y, 6, DIM);
   }
+}
+
+// Render the logo's alpha map once, white on black (navy would vanish on the AMOLED).
+static void buildLogo() {
+  logoSprite.setColorDepth(16);
+  logoSprite.setPsram(true);
+  logoSprite.createSprite(LOGO_W, LOGO_H);
+  logoSprite.fillScreen(TFT_BLACK);
+  for (int y = 0; y < LOGO_H; y++)
+    for (int x = 0; x < LOGO_W; x++) {
+      uint8_t a = logo_alpha[y * LOGO_W + x];
+      if (a) logoSprite.drawPixel(x, y, logoSprite.color565(a, a, a));
+    }
+}
+
+// Startup screen: the logo faded in by the backlight, held ~2 s.
+static void showLogo() {
+  canvas.fillScreen(TFT_BLACK);
+  drawLogo(0, 0);
+  M5.Display.setBrightness(0);
+  canvas.pushSprite(0, 0);
+  for (int b = 0; b <= BRIGHTNESS; b += 10) { M5.Display.setBrightness(b); delay(20); }
+  M5.Display.setBrightness(BRIGHTNESS);
+  delay(2000);
 }
 
 void setup() {
@@ -282,14 +316,18 @@ void setup() {
   prefs.begin("watch", false);
   page = prefs.getInt("page", 0) % PAGES;
 
+  // Start the network first, so Wi-Fi joins while the logo is showing.
   xTaskCreatePinnedToCore(netTask, "net", 8192, nullptr, 1, nullptr, 0);
+  buildLogo();
+  showLogo();
 }
 
 void loop() {
   M5.update();
   int was = page;
-  if (M5.BtnA.wasPressed()) page = (page + 1) % PAGES;
-  if (M5.BtnB.wasPressed()) page = (page + PAGES - 1) % PAGES;
+  // Peter: the keys should move the page dot the way they sit: left key = dot left.
+  if (M5.BtnB.wasPressed()) page = (page + 1) % PAGES;
+  if (M5.BtnA.wasPressed()) page = (page + PAGES - 1) % PAGES;
   if (page != was) prefs.putInt("page", page);
 
   Live L;
