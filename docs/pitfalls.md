@@ -877,3 +877,37 @@ passes ~15 lines, merge overlapping entries rather than letting the index grow w
 
 State the cost. "X is wrong, do Y" is a rule; "X shipped a three-week silent outage, because Z" is
 a reason someone won't undo it.
+
+## A TAG block in front of each sentence blanked the app, and the log kept running [P46]
+
+**`ENFORCED`** — `tests/test_helm.mjs` ("TAG blocks") parses tagged HDG, AIS and log-file lines,
+and `tests/test_log_clock.py` sets the clock from a tagged RMC. Verified by mutation: removing the
+strip fails four JS assertions and one Python assertion.
+
+On 2026-12-05, at the harbor, MPXConfig3 was connected to the MiniPlex-3E for a wind test. The
+MiniPlex then put an NMEA 4.10 **TAG block** in front of every sentence:
+
+```
+\r:14489037,s:MX42#CC*19\$TIROT,0.03,A*08
+```
+
+The MiniPlex manual says MPXConfig3 "enables TAG blocks temporarily for the duration of the
+connection". The **TAG Blocks** box on the Options tab turns them on for good.
+
+`parseLine()` in `static/js/nmea-parser.js` accepted only lines that start with `$` or `!`. Every
+tagged line was dropped without a message. The Pi still received and logged about 80 lines a
+second, and `/api/health` showed a live feed. But the map, Charts, Radar and Helm showed no
+instruments and no AIS. This is the failure that this repo fears most: it looks like a quiet
+instrument bus, not a fault.
+
+The logger's GPS clock (`P42`) had the same problem. `parse_rmc_utc()` in `nmea_capture.py` looks
+for `RMC` in the first characters, so a tagged RMC never set the clock.
+
+**The fix:** both parsers remove leading TAG blocks before any other check. `stripTagBlock()` in
+JS and `strip_tag_block()` in Python are a mirror pair. The sentence keeps its own checksum, so the
+checksum check after the strip still rejects corrupt data. An unterminated block is not removed, so
+the line is rejected.
+
+**Not fixed:** the Python analysis tools (`tools/build_polar.py` and the others) read log lines
+themselves. A recording made with TAG blocks on needs the same strip there before it is analysed.
+The logs keep the raw lines, so nothing is lost.

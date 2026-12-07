@@ -96,6 +96,18 @@ check(not nc.nmea_checksum_ok("$GPRMC,165205,A,3749.1194,N"),
 check(not nc.nmea_checksum_ok(""), "an empty line must fail rather than raise")
 check(not nc.nmea_checksum_ok("$GPRMC,165205,A*ZZ"), "a non-hex checksum must fail")
 
+# --- TAG blocks (P46) ----------------------------------------------------
+section("TAG blocks")
+
+check(nc.strip_tag_block("\\s:MX42#CC*19\\" + RMC_1) == RMC_1,
+      "strip_tag_block must remove the block MPXConfig3 adds")
+check(nc.strip_tag_block(RMC_1) == RMC_1, "a plain sentence must be unchanged")
+check(nc.parse_rmc_utc("\\s:MX42#CC*19\\" + RMC_1) == GPS_1,
+      "a tagged RMC must still set the clock, or the log falls back to the Pi clock (P42)")
+check(nc.parse_rmc_utc("\\s:MX42#CC*19" + RMC_1) is None,
+      "an unterminated TAG block must be rejected")
+check(nc.strip_tag_block("") == "", "an empty line must not raise")
+
 # --- parsing GPS time ----------------------------------------------------
 section("parse_rmc_utc")
 

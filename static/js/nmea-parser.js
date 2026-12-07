@@ -4,6 +4,16 @@
 
 const NmeaParser = (() => {
 
+    // Remove leading TAG blocks: `\<fields>*hh\`. A line can carry more than one.
+    function stripTagBlock(sentence) {
+        while (sentence.startsWith('\\')) {
+            const end = sentence.indexOf('\\', 1);
+            if (end < 0) return sentence;          // unterminated: leave it to be rejected
+            sentence = sentence.slice(end + 1);
+        }
+        return sentence;
+    }
+
     function validateChecksum(sentence) {
         const starIdx = sentence.indexOf('*');
         if (starIdx < 0) return false;
@@ -133,6 +143,13 @@ const NmeaParser = (() => {
             sentence = m[2].trim();
         }
 
+        // P46. An NMEA 4.10 TAG block (`\s:MX42#CC*19\$TIROT,...`) can come before
+        // the sentence. MPXConfig3 turns them on in the MiniPlex for as long as it
+        // is connected, and every line then failed the '$'/'!' check below: the Pi
+        // kept logging, but the app showed no instruments and no AIS, and said
+        // nothing. The sentence keeps its own checksum, so remove the block.
+        sentence = stripTagBlock(sentence);
+
         if (sentence.startsWith('!')) {
             // P40. This used to return unvalidated, which was safe only because
             // TCP framing made a spliced sentence impossible. Over UDP a single
@@ -165,5 +182,5 @@ const NmeaParser = (() => {
         return result;
     }
 
-    return { parseLine, validateChecksum, parseLatLon };
+    return { parseLine, validateChecksum, parseLatLon, stripTagBlock };
 })();

@@ -419,6 +419,29 @@ console.log('iOS 12');
     assert(bare.length === 0, `helm CSS: every clamp() has a plain fallback before it (${bare.length} without)`);
 }
 
+// ---------------------------------------------------------------- TAG blocks (P46)
+// MPXConfig3 turns NMEA 4.10 TAG blocks on in the MiniPlex while it is connected. A line that
+// starts with '\' used to be dropped without a word: no instruments, no AIS.
+console.log('TAG blocks');
+{
+    const parserSrc = readFileSync(join(root, 'static/js/nmea-parser.js'), 'utf8');
+    const P = new Function(parserSrc + '\nreturn NmeaParser;')();
+    // verbatim from the Pi's feed, 2026-12-05, with MPXConfig3 connected
+    const tagged = '\\r:14489037,s:MX42#CC*19\\$TIROT,0.03,A*08';
+    assert(P.stripTagBlock(tagged) === '$TIROT,0.03,A*08', 'stripTagBlock removes the block');
+    assert(P.stripTagBlock('\\s:a*00\\\\c:1*00\\$TIROT,0.03,A*08') === '$TIROT,0.03,A*08', 'and two blocks in a row');
+    assert(P.stripTagBlock('$TIROT,0.03,A*08') === '$TIROT,0.03,A*08', 'a plain sentence is unchanged');
+    const hdg = P.parseLine('\\s:MX42#CC*00\\$HCHDG,254.24,,,,*77');
+    assert(hdg && hdg.type === 'HDG' && hdg.heading === 254.24, 'a tagged HDG parses');
+    assert(hdg && hdg.sentence === '$HCHDG,254.24,,,,*77', 'and its sentence has no TAG block');
+    const ais = P.parseLine('\\s:MX42#2B*00\\!AIVDO,1,1,,,B52cumP00=l:Bl5GL3;Q3wVQl000,0*36');
+    assert(ais && ais.isAIS && ais.sentence.startsWith('!AIVDO'), 'a tagged AIS sentence reaches the decoder clean');
+    const logged = P.parseLine('2026-12-06T03:46:14.000Z \\s:MX42#CC*00\\$HCHDG,254.24,,,,*77');
+    assert(logged && logged.heading === 254.24 && logged.timestamp, 'a tagged line in a log file parses on replay');
+    assert(P.parseLine('\\s:MX42#CC*00\\$HCHDG,254.24,,,,*00') === null, 'the sentence checksum still decides');
+    assert(P.parseLine('\\s:MX42#CC*00$HCHDG,254.24,,,,*77') === null, 'an unterminated block is rejected');
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
 console.log('all passed');

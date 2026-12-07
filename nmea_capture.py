@@ -102,6 +102,22 @@ def reset_gps_clock():
     _gps_pending = None
 
 
+def strip_tag_block(sentence):
+    """Remove leading NMEA 4.10 TAG blocks (`\\s:MX42#CC*19\\$GPRMC,...`).
+
+    P46. MPXConfig3 turns TAG blocks on in the MiniPlex while it is connected.
+    With one in front, an RMC never reached the clock, and the recording fell
+    back to the Pi's own clock — the P42 failure. Mirrors stripTagBlock() in
+    static/js/nmea-parser.js.
+    """
+    while sentence and sentence.startswith("\\"):
+        end = sentence.find("\\", 1)
+        if end < 0:
+            return sentence       # unterminated: leave it to be rejected
+        sentence = sentence[end + 1:]
+    return sentence
+
+
 def nmea_checksum_ok(sentence):
     """True if the sentence's trailing *HH checksum matches its body.
 
@@ -135,6 +151,7 @@ def parse_rmc_utc(sentence):
     as well as a time — GGA and GLL have time only — so it is the only usable
     clock source. There is no ZDA on this bus.
     """
+    sentence = strip_tag_block(sentence)
     if not sentence or "RMC" not in sentence[:7]:
         return None
     if not nmea_checksum_ok(sentence):
