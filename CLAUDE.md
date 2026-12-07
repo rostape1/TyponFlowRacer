@@ -373,6 +373,17 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 | `tools/sea_state.py` | Sea state from our own 20 Hz pitch (spread + encounter period), and whether it explains upwind % of ORC at the same wind, with Wowla as control — [docs/polar.md](docs/polar.md) §8 |
 | `tools/fix_log_times.py` | Repairs recordings mis-dated by the Pi's clock: shifts prefixes, splits mid-file clock steps, renames to GPS truth. Never modifies its input (`P42`) |
 
+### StopWatch display (`firmware/stopwatch/`)
+
+| File | Purpose |
+|------|---------|
+| `src/main.cpp` | M5Stack StopWatch firmware: joins Typon Wi-Fi, reads the Pi's `/nmea`, one large number per page (TWS, BSP, AWA). Phase C = raw B&G values, labelled RAW — [spec](docs/superpowers/specs/2026-12-06-stopwatch-display-design.md) |
+| `include/nmea.hpp` + `test/test_nmea.cpp` | Three-sentence parser (MWD, MWV R, VHW) and its host-side test. Throwaway once phase A sends corrected values from the Pi |
+| `include/secrets.h` | Wi-Fi passwords and `/nmea` hosts. **Gitignored**; copy `secrets.example.h` |
+| `tools/nmea_ws_replay.py` | Plays a recording over `ws://<mac>:8080/nmea` for testing at home (`play_logs.sh` replays in the browser, so its `/nmea` is silent) |
+
+Build and flash: `pio run -t upload` in `firmware/stopwatch/` (PlatformIO via `uv tool`). Factory firmware backup is in `firmware/stopwatch/backup/` (gitignored).
+
 ### Legacy backend (root, reference / local dev only)
 
 `main.py`, `server.py`, `sfbofs.py`, `wind.py`, `currents.py`, `tides.py` — the original FastAPI
@@ -586,6 +597,7 @@ new topic doc gets a row in the map below.
 | **Polar** — ORC cert as router polar, log calibration, how we sail vs the cert, heel/helm, crib sheet, race tracks, sea state | [docs/polar.md](docs/polar.md) |
 | Land mask — TIGER/Line polygons, water/land detection | [docs/land-mask.md](docs/land-mask.md) |
 | **Helm tab** — the rules, corrected numbers, recalibrating after a race, limitations | [docs/helm.md](docs/helm.md) |
+| **StopWatch display** — mounted ESP32 instrument, raw now, corrected via the Pi next | [docs/superpowers/specs/2026-12-06-stopwatch-display-design.md](docs/superpowers/specs/2026-12-06-stopwatch-display-design.md) |
 | Router open work / next session notes | [docs/router-next-session.md](docs/router-next-session.md) |
 | **Pre-ship review gate** — the `smoke.sh` prepass, 2 passes, measurement-as-admission-ticket, mechanical-vs-judgment triage | [.claude/skills/pre-ship-review/SKILL.md](.claude/skills/pre-ship-review/SKILL.md) |
 | End-user documentation | [USER_GUIDE.md](USER_GUIDE.md) |
