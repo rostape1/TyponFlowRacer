@@ -8,7 +8,7 @@ DejaVu Sans Bold comes with matplotlib (free licence), so no font download is ne
 
     uv run firmware/stopwatch/tools/make_vlw_font.py
 
-Writes firmware/stopwatch/include/font_digits.h and font_label.h.
+Writes firmware/stopwatch/include/font_digits.h, font_big.h and font_label.h.
 VLW limits: glyph width and x-advance are stored in 8 bits, so a glyph must be < 256 px wide.
 """
 import struct
@@ -23,7 +23,8 @@ OUT = Path(__file__).resolve().parent.parent / "include"
 FONTS = [
     # name, pixel size, characters
     ("font_digits", 230, " 0123456789.-°"),        # digits ~165 px tall
-    ("font_label", 34, " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.-:°%/·▲▼◀▶→"),
+    ("font_big", 72, " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-°▲▼◀▶"),   # the helm page's instruction
+    ("font_label", 34, " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.-:°%/·▲▼◀▶→,()'&"),
 ]
 
 

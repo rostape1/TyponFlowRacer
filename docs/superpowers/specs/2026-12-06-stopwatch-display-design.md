@@ -1,6 +1,6 @@
 # StopWatch instrument display — design
 
-Date: 2026-12-06. Status: phase C proposed for approval; phase A outlined, designed separately later.
+Date: 2026-12-06. Status: phase C built. Phase A: [its own design](2026-12-06-stopwatch-phase-a-design.md), which replaces the replay tool below with `tools/nmea_udp_replay.py`.
 
 ## Intent
 

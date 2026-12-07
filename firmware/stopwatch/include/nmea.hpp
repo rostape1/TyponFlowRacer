@@ -14,6 +14,7 @@ enum Kind { NONE, TWS, AWA, BSP };
 struct Reading {
   Kind kind = NONE;
   float value = NAN;   // knots, or AWA in degrees 0..360 (relative to the bow)
+  float aws = NAN;     // with AWA only: apparent wind speed in knots (NaN if absent)
 };
 
 inline int hexVal(char c) {
@@ -91,6 +92,13 @@ inline Reading parse(const char* line) {
         field(s, star, 5, status, sizeof status) && !strcmp(status, "A")) {
       r.value = number(s, star, 1);
       if (!isnan(r.value)) r.kind = AWA;
+      char unit[4];
+      float spd = number(s, star, 3);
+      if (!isnan(spd) && field(s, star, 4, unit, sizeof unit)) {
+        if (!strcmp(unit, "N")) r.aws = spd;
+        else if (!strcmp(unit, "M")) r.aws = spd * 1.943844f;   // m/s
+        else if (!strcmp(unit, "K")) r.aws = spd * 0.539957f;   // km/h
+      }
     }
   } else if (!strncmp(type, "VHW,", 4)) {     // $IIVHW,hdgT,T,hdgM,M,knots,N,km/h,K
     r.value = number(s, star, 5);

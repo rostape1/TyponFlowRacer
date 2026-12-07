@@ -1233,6 +1233,108 @@ eq("health reports the UDP source filter", _hn["udp"].get("allow_from"),
 
 shutil.rmtree(_health_tmp, ignore_errors=True)
 
+# ---- Helm calculator (StopWatch /helm) -------------------------------------
+# The child process is replaced by small Python scripts; the real pi/helm_calc.js
+# is tested in tests/test_helm_calc.mjs. What matters here is that /helm fails
+# visibly and that the calculator can never stall the NMEA bridge.
+
+print("\nhelm calculator")
+
+
+class _FakeWs:
+    def __init__(self):
+        self.closed = False
+        self.sent = []
+
+    async def send_str(self, s):
+        self.sent.append(s)
+
+
+_ECHO = ("import sys, json\n"
+         "for l in sys.stdin:\n"
+         "    print(json.dumps({'ok': True, 'got': l.strip()}), flush=True)\n")
+
+
+async def _helm_scenario(cmd, run_s, feed=None, which=None):
+    old_which = bs.shutil.which
+    if which is not None:
+        bs.shutil.which = which
+    h = bs.HelmCalc(cmd)
+    ws = _FakeWs()
+    h.clients.add(ws)
+    h.start()
+    try:
+        await asyncio.sleep(0.5)
+        t0 = time.monotonic()
+        if feed:
+            feed(h)
+        feed_s = time.monotonic() - t0
+        await asyncio.sleep(run_s)
+        return h, [json.loads(s) for s in ws.sent], feed_s
+    finally:
+        await h.stop()
+        bs.shutil.which = old_which
+
+
+_py = sys.executable
+_h, _sent, _ = asyncio.run(_helm_scenario(
+    [_py, "-c", _ECHO], 0.5, feed=lambda h: (h.feed("$IIVHW,a*00\r\n"), h.feed("$IIMWV,b*00"))))
+ok("lines from the bridge reach the calculator, its output reaches /helm",
+   [m.get("got") for m in _sent if m.get("ok")] == ["$IIVHW,a*00", "$IIMWV,b*00"], f"got {_sent!r}")
+
+_h, _sent, _ = asyncio.run(_helm_scenario([_py, "-c", "print('{\"ok\": true}', flush=True)"], 2.0))
+ok("a calculator that exits is restarted", _h.restarts >= 1, f"restarts={_h.restarts}")
+ok("after it exits, /helm says NO HELM: calculator stopped",
+   any(m.get("state") == "NO HELM" and m.get("detail") == "calculator stopped" for m in _sent), f"got {_sent!r}")
+
+_h, _sent, _ = asyncio.run(_helm_scenario(None, 1.2, which=lambda name: None))
+ok("no node: /helm says NO HELM: node not installed",
+   any(m.get("state") == "NO HELM" and m.get("detail") == "node not installed" for m in _sent), f"got {_sent!r}")
+ok("and nothing else is sent", all(m.get("state") == "NO HELM" for m in _sent))
+
+_h, _sent, _ = asyncio.run(_helm_scenario(
+    [_py, "-c", "import time\nprint('{\"ok\": true}', flush=True)\ntime.sleep(30)"], 4.0))
+ok("a calculator that goes quiet: NO HELM within a few seconds",
+   any(m.get("state") == "NO HELM" and m.get("detail") == "calculator silent" for m in _sent), f"got {_sent!r}")
+
+_h, _sent, _feed_s = asyncio.run(_helm_scenario(
+    [_py, "-c", "import time; time.sleep(30)"], 0.2,
+    feed=lambda h: [h.feed("$IIMWV," + "x" * 100) for _ in range(5000)]))
+ok("a calculator that stops reading never blocks the bridge", _feed_s < 1.0, f"{_feed_s:.2f} s")
+ok("its lines are dropped and counted instead", _h.dropped > 0, f"dropped={_h.dropped}")
+
+
+async def _helm_exit_only():
+    """Only _run, no watchdog: NO HELM can then come only from the immediate send on exit."""
+    h = bs.HelmCalc([_py, "-c", "import time\nprint('{\"ok\": true}', flush=True)\ntime.sleep(0.3)"])
+    ws = _FakeWs()
+    h.clients.add(ws)
+    h._tasks = [asyncio.create_task(h._run())]
+    try:
+        while not any("NO HELM" in m for m in ws.sent):
+            await asyncio.sleep(0.02)
+            if len(ws.sent) > 50:
+                break
+        return h.is_live(), json.loads(h.first_message()), [json.loads(m) for m in ws.sent]
+    finally:
+        await h.stop()
+
+
+_live_after, _first, _sent = asyncio.run(asyncio.wait_for(_helm_exit_only(), 5))
+ok("a calculator exit sends NO HELM at once, not at the next watchdog tick",
+   any(m.get("detail") == "calculator stopped" for m in _sent), f"got {_sent!r}")
+eq("after an exit its last output is no longer live", _live_after, False)
+eq("a watch connecting after a crash gets NO HELM, not the old numbers", _first.get("state"), "NO HELM")
+
+_old_kill = bs.HELM_KILL_S
+bs.HELM_KILL_S = 1.5
+try:
+    _h, _sent, _ = asyncio.run(_helm_scenario(
+        [_py, "-c", "import time\nprint('{\"ok\": true}', flush=True)\ntime.sleep(30)"], 3.0))
+finally:
+    bs.HELM_KILL_S = _old_kill
+ok("a hung calculator (alive, silent) is killed and restarted", _h.restarts >= 1, f"restarts={_h.restarts}")
+
 # ---- Result --------------------------------------------------------------
 
 print()

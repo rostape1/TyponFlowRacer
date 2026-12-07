@@ -49,6 +49,9 @@ jobs:
       - name: Run Helm tab tests (rules + Python parity)
         run: node tests/test_helm.mjs
 
+      - name: Run helm calculator tests (StopWatch data source)
+        run: node tests/test_helm_calc.mjs
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

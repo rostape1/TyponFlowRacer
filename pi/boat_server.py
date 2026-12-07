@@ -781,6 +781,164 @@ async def handle_nmea_ws(request: web.Request) -> web.WebSocketResponse:
     return ws
 
 
+# ---- Helm calculator (StopWatch) ------------------------------------------
+# pi/helm_calc.js runs the Helm tab's own JS on the NMEA feed and prints one JSON
+# line a second: corrected numbers + the steering instruction. This keeps it
+# running and serves its output on WS /helm. Wording: "helm calculator", never
+# "engine" (on board that means the diesel).
+# docs/superpowers/specs/2026-12-06-stopwatch-phase-a-design.md
+
+HELM_SCRIPT = Path(__file__).resolve().parent / "helm_calc.js"
+HELM_SILENT_S = 3.0          # no output for this long = the calculator is down
+HELM_KILL_S = 10.0           # ... and for this long = it is hung: kill it so _run restarts it
+HELM_BACKOFF_MAX_S = 30.0
+HELM_STDIN_MAX = 64 * 1024   # bytes queued to the child before lines are dropped
+
+
+class HelmCalc:
+    """Child process + /helm broadcast. Fails visibly: when the calculator is
+    missing, crashed or silent, every /helm client gets NO HELM once a second, so
+    the watch never keeps showing the last good number."""
+
+    def __init__(self, cmd=None):
+        # cmd is for tests; normally `node pi/helm_calc.js`
+        self.cmd = cmd
+        self.clients = set()
+        self.proc = None
+        self.last_line = None
+        self.last_at = 0.0
+        self.reason = "calculator starting"
+        self.restarts = 0
+        self.dropped = 0
+        self.started_at = 0.0
+        self._tasks = []
+
+    def start(self):
+        self._tasks = [asyncio.create_task(self._run()), asyncio.create_task(self._watchdog())]
+
+    async def stop(self):
+        for t in self._tasks:
+            t.cancel()
+        await asyncio.gather(*self._tasks, return_exceptions=True)
+        if self.proc and self.proc.returncode is None:
+            self.proc.kill()
+            await self.proc.wait()
+
+    def feed(self, line: str):
+        """One NMEA line from the bridge. Never blocks the bridge: if the child
+        is not reading, lines are dropped and counted."""
+        p = self.proc
+        if p is None or p.returncode is not None or p.stdin is None or p.stdin.is_closing():
+            return
+        if p.stdin.transport.get_write_buffer_size() > HELM_STDIN_MAX:
+            self.dropped += 1
+            return
+        p.stdin.write(line.rstrip("\r\n").encode("utf-8", "replace") + b"\n")
+
+    def _command(self):
+        if self.cmd:
+            return self.cmd
+        node = shutil.which("node")
+        return [node, str(HELM_SCRIPT)] if node else None
+
+    async def _run(self):
+        backoff = 1.0
+        warned = False
+        while True:
+            cmd = self._command()
+            if cmd is None:
+                self.reason = "node not installed"
+                if not warned:
+                    log.warning("helm calculator: node not found; /helm reports NO HELM "
+                                "(install with: sudo apt install nodejs)")
+                    warned = True
+                await asyncio.sleep(HELM_BACKOFF_MAX_S)
+                continue
+            started = self.started_at = time.monotonic()
+            try:
+                self.proc = await asyncio.create_subprocess_exec(
+                    *cmd, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
+                log.info("helm calculator started (pid %d)", self.proc.pid)
+                while True:
+                    raw = await self.proc.stdout.readline()
+                    if not raw:
+                        break
+                    text = raw.decode("utf-8", "replace").strip()
+                    if text:
+                        self.last_line, self.last_at = text, time.monotonic()
+                        await self._send(text)
+                rc = await self.proc.wait()
+                self.reason = "calculator stopped"
+                self.last_at = 0.0               # its last output is no longer live
+                await self._send(self.down_message())
+                log.warning("helm calculator exited (code %s); restarting in %.0f s", rc, backoff)
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # noqa: BLE001 - must keep retrying, and say why
+                self.reason = "calculator failed to start"
+                log.warning("helm calculator: %s; retrying in %.0f s", e, backoff)
+            self.restarts += 1
+            if time.monotonic() - started > 60:
+                backoff = 1.0
+            await asyncio.sleep(backoff)
+            backoff = min(backoff * 2, HELM_BACKOFF_MAX_S)
+
+    def down_message(self) -> str:
+        reason = self.reason
+        if self.proc is not None and self.proc.returncode is None and self.last_at:
+            reason = "calculator silent"
+        return json.dumps({"t": int(time.time()), "ok": False, "state": "NO HELM", "detail": reason})
+
+    def is_live(self) -> bool:
+        return self.last_at > 0 and time.monotonic() - self.last_at <= HELM_SILENT_S
+
+    def first_message(self) -> str:
+        """What a client gets on connect: the last output only while it is live."""
+        return self.last_line if self.is_live() and self.last_line else self.down_message()
+
+    async def _watchdog(self):
+        while True:
+            await asyncio.sleep(1.0)
+            if not self.is_live():
+                await self._send(self.down_message())
+            # A child that is alive but silent never reaches EOF, so _run would wait on it
+            # forever and the watch would stay on RAW for the rest of the race.
+            p = self.proc
+            if p is not None and p.returncode is None:
+                quiet = time.monotonic() - (self.last_at or self.started_at)
+                if quiet > HELM_KILL_S:
+                    log.warning("helm calculator silent for %.0f s; killing it (%d NMEA lines dropped)",
+                                quiet, self.dropped)
+                    p.kill()
+
+    async def _send(self, text: str):
+        for ws in list(self.clients):
+            if ws.closed:
+                self.clients.discard(ws)
+                continue
+            try:
+                await ws.send_str(text)
+            except Exception:  # noqa: BLE001 - a dying client must not stop the others
+                self.clients.discard(ws)
+
+
+async def handle_helm_ws(request: web.Request) -> web.WebSocketResponse:
+    helm: HelmCalc = request.app["helm"]
+    ws = web.WebSocketResponse(heartbeat=30)
+    await ws.prepare(request)
+    helm.clients.add(ws)
+    log.info("helm client connected (%d total)", len(helm.clients))
+    # answer at once, so a watch that just connected does not wait a second
+    await ws.send_str(helm.first_message())
+    try:
+        async for _msg in ws:
+            pass  # broadcast feed; client messages ignored
+    finally:
+        helm.clients.discard(ws)
+        log.info("helm client disconnected (%d total)", len(helm.clients))
+    return ws
+
+
 # ---- Environmental pre-warm (wind, tides, currents) ---------------------
 # Mirrors the URL conventions in static/js/data-loader.js so the cache keys
 # match what the browser will request through the reverse-proxy. If you change
@@ -1097,6 +1255,8 @@ async def on_startup(app: web.Application):
     }
     app["nmea_tcp_status"] = {}
     app["nmea_udp_status"] = {}
+    app["helm"] = HelmCalc()
+    app["helm"].start()
 
     # Pseudo-clients that only record statistics. The broadcast coroutines call
     # send_fn once per connected client, so counting inside send_to_ws would see
@@ -1116,6 +1276,9 @@ async def on_startup(app: web.Application):
             st["last_line_ts"] = time.time()
             st["last_line"] = text[:120]
             st["transport"] = client.name
+            # The sink sees every line exactly once, whoever is connected, so it is
+            # also where the helm calculator is fed.
+            app["helm"].feed(text)
             return
         if not client.closed:
             await client.send_str(text)
@@ -1156,6 +1319,8 @@ async def on_cleanup(app: web.Application):
     # "Session is closed" traceback on shutdown.
     if tasks:
         await asyncio.gather(*tasks, return_exceptions=True)
+    if "helm" in app:
+        await app["helm"].stop()
     if "http" in app:
         await app["http"].close()
 
@@ -1256,6 +1421,7 @@ def build_app(args) -> web.Application:
     # cache + GH Pages + local-static fallback so the router never breaks.
     app.router.add_get("/data/{tail:.*}", handle_data_catchall)
     app.router.add_get("/nmea", handle_nmea_ws)
+    app.router.add_get("/helm", handle_helm_ws)
 
     # aiohttp's add_static doesn't serve index.html for "/", so do it manually.
     async def handle_root(_request):

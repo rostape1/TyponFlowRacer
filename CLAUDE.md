@@ -191,6 +191,8 @@ GitHub Actions (scheduled)        │  GitHub Pages                   │
                           │  WS  /nmea         → TCP 192.168.47.10 │
                           │                      :10110 bridge     │
                           │                      + UDP :10110      │
+                          │  WS  /helm         → helm calculator   │
+                          │                      (StopWatch)       │
                           │                                        │
                           │  Background: SFBOFS pre-warm loop      │
                           │  + env pre-warm (wind/tides/currents)  │
@@ -301,6 +303,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 - A dead logger and a silent NMEA source look identical; `/api/health` separates them `P39`
 - The receiver is a single-client-TCP Lantronix XPort; any power cut can lock the Pi out `P40`
 - The Pi's clock invented the dates on 52 of 76 recordings; GPS time in `$..RMC` is truth `P42`
+- MPXConfig3 adds TAG blocks (`\s:…\$…`); unstripped, the app went blank while logging `P46`
 
 ### Touching static serving, the browser cache or the boot script chain
 - Unversioned JS with no `Cache-Control` let Chrome run last week's app against today's Pi `P41`
@@ -353,7 +356,9 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 
 | File | Purpose |
 |------|---------|
-| `pi/boat_server.py` | **The boat server.** aiohttp: serves `static/`, reverse-proxies + disk-caches NOAA/Open-Meteo/GH-Pages, bridges NMEA (TCP client **and** UDP listener) → WS at `/nmea`, synthesizes `/config.json`, runs both pre-warm loops. HTTP :8080. |
+| `pi/boat_server.py` | **The boat server.** aiohttp: serves `static/`, reverse-proxies + disk-caches NOAA/Open-Meteo/GH-Pages, bridges NMEA (TCP client **and** UDP listener) → WS at `/nmea`, runs the helm calculator → WS at `/helm`, synthesizes `/config.json`, runs both pre-warm loops. HTTP :8080. |
+| `pi/helm_calc.js` | **Helm calculator** for the StopWatch: runs the Helm tab's JS unchanged on the NMEA feed (stdin), one JSON line per new wind or speed reading and at least every 250 ms (stdout). Started and restarted by `boat_server.py`; `--log` replays a file. Needs `node` on the Pi. Never call it an "engine": on board that means the diesel |
+| `tools/nmea_udp_replay.py` | Plays a recording as UDP on 10110, like the multiplexer. Feeds `boat_server.py --udp-allow-any` on the Mac (`/nmea` + `/helm`) and the watch's raw fallback |
 | `pi/startup.sh` | systemd entrypoint: `git reset --hard origin/boat-mode`, start `nmea_capture.py`, exec `start_boat.sh` |
 | `pi/ais-tracker.service` | systemd unit, runs as `rostape1`, `Restart=on-failure` |
 | `pi/requirements.txt` | `aiohttp`, `websockets` |
@@ -377,10 +382,10 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 
 | File | Purpose |
 |------|---------|
-| `src/main.cpp` | M5Stack StopWatch firmware: joins Typon Wi-Fi, reads the Pi's `/nmea`, one large number per page (TWS, BSP, AWA). Phase C = raw B&G values, labelled RAW — [spec](docs/superpowers/specs/2026-12-06-stopwatch-display-design.md) |
-| `include/nmea.hpp` + `test/test_nmea.cpp` | Three-sentence parser (MWD, MWV R, VHW) and its host-side test. Throwaway once phase A sends corrected values from the Pi |
-| `include/secrets.h` | Wi-Fi passwords and `/nmea` hosts. **Gitignored**; copy `secrets.example.h` |
-| `tools/nmea_ws_replay.py` | Plays a recording over `ws://<mac>:8080/nmea` for testing at home (`play_logs.sh` replays in the browser, so its `/nmea` is silent) |
+| `src/main.cpp` | M5Stack StopWatch firmware: one large number per page (TWS + instruction, helm instruction, BSP, AWA + instruction, AWS, logo; a wind triangle on helm and AWA). Corrected numbers from the Pi's `/helm`; when that is gone for 3 s, raw B&G numbers from the multiplexer's UDP broadcast, marked RAW — [phase A spec](docs/superpowers/specs/2026-12-06-stopwatch-phase-a-design.md) |
+| `include/helm_msg.hpp` + `test/test_helm_msg.cpp` | Decodes a `/helm` message (ArduinoJson); null numbers become NaN, never 0. Host-side test |
+| `include/nmea.hpp` + `test/test_nmea.cpp` | Raw fallback parser (MWD, MWV R, VHW) and its host-side test |
+| `include/secrets.h` | Wi-Fi passwords, `/helm` hosts, allowed UDP sources. **Gitignored**; copy `secrets.example.h` |
 
 Build and flash: `pio run -t upload` in `firmware/stopwatch/` (PlatformIO via `uv tool`). Factory firmware backup is in `firmware/stopwatch/backup/` (gitignored).
 
@@ -403,6 +408,7 @@ SQLite schema they use (`vessels`, `positions`, WAL mode) is superseded in the b
 | `tests/test_vessel_names.mjs` | The MMSI→name database: layer precedence, cleaning, persistence and its failure paths, replay learning, pasted-reference parsing, `P19`. In CI. |
 | `tests/test_log_clock.py` | The GPS-derived log clock (`P42`): checksum + fix-status rejection, two-reading adoption, rotation on a clock step, the `_noclock` marker, and the optional system-clock push. Mutation-tested with seven bugs. In CI. |
 | `tests/test_helm.mjs` | Helm tab: Python↔JS parity of the calibration chain, target angle and polar (fixture from `build_polar.py --write-js`, `P20`), every rule and boundary, the engine (fail-visible states, banner hold, tack/reach detection, replay seek), heel sign on a real log line. Mutation-tested. In CI. |
+| `tests/test_helm_calc.mjs` | The StopWatch's helm calculator (`pi/helm_calc.js`): numbers and instruction equal the Helm tab's, a number that cannot be corrected is null (never raw), replay runs on log time. Mutation-tested. In CI. |
 | `tests/test_route.mjs` | End-to-end route runs against live SFBOFS + Open-Meteo. Prints ETA/distance/avg/ratio per variant, ~13s for four. **Use this instead of screenshots for router work.** Not in CI (network). |
 | `pi/test_boat_server.sh` | Curl smoke test against a running Pi: proxy byte-parity, local fallback, SSRF rejection, `X-Cache` MISS→HIT, `/nmea` upgrade. Not in CI (live server). |
 
@@ -415,13 +421,14 @@ python3 tests/test_boat_server.py  # Pi proxy/cache + JS↔Python parity
 node tests/test_vessel_names.mjs   # MMSI→name database
 python3 tests/test_log_clock.py    # GPS-derived log clock
 node tests/test_helm.mjs           # Helm tab rules + Python parity
+node tests/test_helm_calc.mjs      # StopWatch helm calculator
 ```
 
-CI runs all eight in `deploy.yml`'s `test` job, plus `py_compile` on the Pi/root Python and `bash -n`
+CI runs all nine in `deploy.yml`'s `test` job, plus `py_compile` on the Pi/root Python and `bash -n`
 on the boat shell scripts.
 
-**24 of the 45 pitfalls are mechanically enforced** — a test fails if you undo the fix. Those are
-`P01` `P03` `P06` `P07` `P08` `P10` `P11` `P15` `P16` `P18` `P20` `P21` `P22` `P24` `P33` `P34` `P36` `P37` `P40` `P41` `P42` `P43` `P44` `P45`. The rest are
+**25 of the 46 pitfalls are mechanically enforced** — a test fails if you undo the fix. Those are
+`P01` `P03` `P06` `P07` `P08` `P10` `P11` `P15` `P16` `P18` `P20` `P21` `P22` `P24` `P33` `P34` `P36` `P37` `P40` `P41` `P42` `P43` `P44` `P45` `P46`. The rest are
 documentation-only: the index is the only thing standing between you and re-introducing them. If you
 fix a doc-only pitfall's code area, consider whether an assertion could move it into the enforced set.
 

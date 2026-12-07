@@ -14,6 +14,21 @@ int main() {
   // Real lines from the 2026-09-14 recording (checksums as logged).
   Reading r = parse("$IIMWV,123,R,0.00,N,A*13");
   CHECK(r.kind == AWA && near(r.value, 123), "MWV R gives AWA");
+  CHECK(near(r.aws, 0), "MWV R gives AWS 0.00");
+  {
+    const char* body = "IIMWV,35,R,10.0,M,A";   // m/s converted to knots
+    unsigned x = 0; for (const char* p = body; *p; p++) x ^= (unsigned char)*p;
+    char line[64]; snprintf(line, sizeof line, "$%s*%02X", body, x);
+    r = parse(line);
+    CHECK(r.kind == AWA && fabsf(r.aws - 19.44f) < 0.01f, "MWV AWS in m/s converted");
+  }
+  {
+    const char* body = "IIMWV,35,R,,N,A";        // empty speed is no value, angle still good
+    unsigned x = 0; for (const char* p = body; *p; p++) x ^= (unsigned char)*p;
+    char line[64]; snprintf(line, sizeof line, "$%s*%02X", body, x);
+    r = parse(line);
+    CHECK(r.kind == AWA && std::isnan(r.aws), "empty AWS is no value");
+  }
 
   r = parse("$IIVHW,,T,,M,0.00,N,0.00,K*55");
   CHECK(r.kind == BSP && near(r.value, 0), "VHW gives BSP 0.00");
