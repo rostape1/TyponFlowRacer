@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D race replay · Typon</title>
+<link rel="icon" href="favicon.ico">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.24.0/maplibre-gl.min.css">
+<style>
+:root{--bg:#0a1628;--ink:#c8d6e5;--dim:#7f93ab;--line:#1e3354;--own:#f39c12;--mono:ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr auto;height:100dvh}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0;white-space:nowrap}
+header a{color:#8ab4e8;font-size:13px}
+.pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
+select,button{font:600 13px var(--mono);border:1px solid var(--line);background:#11223d;color:var(--ink);border-radius:4px;padding:6px 10px;cursor:pointer}
+#map{background:#0d1d33}
+.panel{border-top:1px solid var(--line);padding:8px 14px 10px;display:grid;gap:6px}
+.ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#play{min-width:84px;background:var(--own);color:#111;border-color:var(--own)}
+#seek{flex:1;min-width:160px;accent-color:var(--own)}
+.ctl label{font:13px var(--mono);color:var(--dim);display:flex;gap:6px;align-items:center}
+.read{display:flex;flex-wrap:wrap;gap:4px 20px;font:14px var(--mono)}
+.read span{white-space:nowrap}.read .k{color:var(--dim);margin-right:5px;font-size:12px}
+#clock{font-weight:700}
+#note{font:12px var(--mono);color:var(--dim)}
+canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
+@media(max-width:600px){header{padding:8px 10px}.pick{margin-left:0}canvas{height:64px}.read{font-size:13px;gap:2px 14px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>3D race replay</h1>
+  <a href="race.html">← 2D race replay</a>
+  <div class="pick">
+    <select id="race" aria-label="Race"><option value="">Choose a race…</option></select>
+  </div>
+</header>
+<div id="map"></div>
+<section class="panel">
+  <div class="ctl">
+    <button id="play" disabled>▶ Play</button>
+    <input type="range" id="seek" min="0" max="1" step="1" value="0" disabled aria-label="Time">
+    <label>Speed <select id="speed"><option>1</option><option>5</option><option>10</option><option selected>30</option><option>60</option><option>120</option></select>×</label>
+    <label>View <select id="view"><option value="chase" selected>Chase</option><option value="side">Side</option><option value="top">Above</option><option value="free">Free</option></select></label>
+  </div>
+  <div class="read" id="read"><span id="msg">Loading the race list…</span></div>
+  <div id="note"></div>
+  <canvas id="prof" aria-label="Typon's speed through the water, coloured by % of ORC: tap to jump"></canvas>
+</section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.24.0/maplibre-gl.min.js"></script>
+<script src="js/race-tracks.js"></script>
+<script type="module">
+// Data: static/races/<regatta>.json from tools/race_tracks.py, the same files race.html plays, so this
+// page is static and works on GitHub Pages. Layout and cameras follow the BOE flight tracker's replay3d.html.
+import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js';
+import { makeSailboat, trimFor, LOA } from './js/sailboat3d.js';
+const $ = id => document.getElementById(id);
+const DEG = Math.PI / 180, TZ = 'America/Los_Angeles', OWN = 'Typon';
+const HULLS = [0x3498db, 0x9b59b6, 0x1abc9c, 0xe74c3c];   // rivals, in race-file order
+
+// AWS terrain tiles carry bathymetry, so the bay would be drawn tens of metres below sea level and the
+// boats would float over a hole. Clamp everything below 0 m to 0 m: hills stay, the water is flat.
+maplibregl.addProtocol('dem0', async (params, abort) => {
+    const r = await fetch(params.url.replace('dem0://', 'https://'), { signal: abort.signal });
+    if (!r.ok) throw new Error('terrain tile ' + r.status);
+    const img = await createImageBitmap(await r.blob());
+    const c = new OffscreenCanvas(img.width, img.height), cx = c.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(img, 0, 0);
+    const d = cx.getImageData(0, 0, img.width, img.height), a = d.data;
+    for (let i = 0; i < a.length; i += 4) if (a[i] < 128) { a[i] = 128; a[i + 1] = 0; a[i + 2] = 0; }  // terrarium: R<128 is below 0 m
+    cx.putImageData(d, 0, 0);
+    return { data: await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer() };
+});
+const DEM = 'dem0://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+const map = new maplibregl.Map({ container: 'map', center: [-122.45, 37.82], zoom: 12, pitch: 55, maxPitch: 85,
+    attributionControl: { compact: true },
+    style: { version: 8,
+        sources: {
+            osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19,
+                attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' },
+            dem: { type: 'raster-dem', tiles: [DEM], tileSize: 256, encoding: 'terrarium', maxzoom: 13,
+                attribution: 'terrain <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a>' },
+            shade: { type: 'raster-dem', tiles: [DEM], tileSize: 256, encoding: 'terrarium', maxzoom: 13 } },
+        layers: [{ id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-saturation': -0.3 } },
+            { id: 'shade', type: 'hillshade', source: 'shade', paint: { 'hillshade-exaggeration': 0.35 } }],
+        terrain: { source: 'dem', exaggeration: 1 },
+        sky: { 'sky-color': '#6fa8ee', 'horizon-color': '#e6eefa', 'fog-color': '#eef3fa', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.7, 'fog-ground-blend': 0.7 } } });
+map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-left');
+const ready = new Promise(r => map.on('load', r));
+map.on('zoom', () => { if (own && $('view').value === 'free') setT(t); });   // keep far-out boats big enough to see
+
+// ---- three.js layer: one scene per boat, each drawn at its own position ----
+const camera = new THREE.Camera();
+let renderer = null, boats = [], own = null, t = 0, playing = false, lastFrame = 0;
+map.on('load', () => map.addLayer({ id: 'three', type: 'custom', renderingMode: '3d',
+    onAdd(m, gl) { renderer = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true }); renderer.autoClear = false; },
+    render(gl, args) {
+        if (!renderer) return;
+        const main = new THREE.Matrix4().fromArray(args.defaultProjectionData.mainMatrix);
+        renderer.resetState();
+        for (const b of boats) if (b.at) {
+            camera.projectionMatrix = main.clone().multiply(new THREE.Matrix4().fromArray(map.transform.getMatrixForModel(b.at, 0)));
+            renderer.render(b.scene, camera);
+        }
+    } }));
+
+// ---- loading ----
+const wrap = a => ((a % 360) + 540) % 360 - 180;
+function bearing(a, b) {
+    const la1 = a.lat * DEG, la2 = b.lat * DEG, dl = (b.lon - a.lon) * DEG;
+    return (Math.atan2(Math.sin(dl) * Math.cos(la2), Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(dl)) / DEG + 360) % 360;
+}
+function prepare(race, fields) {
+    const list = race.boats.map(b => {
+        const pts = b.pts.map((r, i) => {
+            const p = Object.fromEntries(fields.map((f, k) => [f, r[k]]));
+            if (b.inst) [p.heel, p.hdg] = b.inst[i];
+            return p;
+        });
+        // AIS rivals have no heading: use the track's bearing (between neighbours, so it is centred)
+        pts.forEach((p, i) => { if (p.hdg == null && pts.length > 1) p.hdg = bearing(pts[Math.max(0, i - 1)], pts[Math.min(pts.length - 1, i + 1)]); });
+        return { name: b.name, own: b.name === OWN, raw: b.pts, pts };
+    });
+    // Which side the sails go. TWA in the race file is unsigned, so the tack is read from Typon's heel
+    // (+ = heeled to starboard, wind from port). Where she heels clearly, that also gives the true wind
+    // direction, TWD = HDG - side x TWA, which every boat (and Typon when flat, e.g. on a run) uses
+    // as the nearest such reading. An estimate: the page says so in the note under the readout.
+    const o = list.find(b => b.own), twd = [];
+    if (o) for (const p of o.pts) if (p.heel != null && Math.abs(p.heel) >= 5 && p.twa != null && p.hdg != null)
+        twd.push([p.t, (p.hdg - Math.sign(p.heel) * p.twa + 360) % 360]);
+    const twdAt = tt => {
+        if (!twd.length) return null;
+        let lo = 0, hi = twd.length - 1;
+        while (lo < hi) { const m = (lo + hi) >> 1; if (twd[m][0] < tt) lo = m + 1; else hi = m; }
+        const c = [twd[lo], twd[lo - 1]].filter(Boolean).sort((a, b) => Math.abs(a[0] - tt) - Math.abs(b[0] - tt))[0];
+        return Math.abs(c[0] - tt) < 1800 ? c[1] : null;
+    };
+    for (const b of list) {
+        let side = 1, last = { boom: 4, jib: 7 };
+        for (const p of b.pts) {
+            if (b.own && p.heel != null && Math.abs(p.heel) >= 5) side = Math.sign(p.heel);
+            else { const w = twdAt(p.t); if (w != null && p.hdg != null && Math.abs(wrap(p.hdg - w)) > 3) side = Math.sign(wrap(p.hdg - w)); }
+            if (p.twa != null) last = trimFor(p.twa);
+            p.boom = side * last.boom; p.jib = side * last.jib;
+        }
+    }
+    return list;
+}
+
+async function useRace(regatta, race) {
+    pause(); await ready;
+    if (map.getLayer('tracks')) map.removeLayer('tracks');
+    if (map.getSource('tracks')) map.removeSource('tracks');
+    boats = prepare(race, regatta.fields).filter(b => b.pts.length);
+    own = boats.find(b => b.own);
+    if (!own) { msg('This race has no track for Typon.'); return; }
+    let r = 0;
+    for (const b of boats) {
+        b.scene = new THREE.Scene();
+        b.scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+        const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(-0.4, 1, -0.3); b.scene.add(d);
+        b.model = makeSailboat(THREE, b.own ? {} : { hull: HULLS[r++ % HULLS.length], stripe: 0xffffff });
+        b.scene.add(b.model);
+    }
+    // tracks, coloured as on the 2D pages (RaceTracks.colorFor); Typon's drawn wider
+    const features = boats.flatMap(b => RaceTracks.segments(b.raw).map(s => ({ type: 'Feature',
+        properties: { color: s.color, w: b.own ? 4 : 2.5 },
+        geometry: { type: 'LineString', coordinates: s.latlngs.map(([la, lo]) => [lo, la]) } })));
+    map.addSource('tracks', { type: 'geojson', data: { type: 'FeatureCollection', features } });
+    map.addLayer({ id: 'tracks', type: 'line', source: 'tracks', layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'w'], 'line-opacity': 0.85 } }, 'three');
+    const bb = new maplibregl.LngLatBounds(); own.pts.forEach(p => bb.extend([p.lon, p.lat]));
+    if (['free', 'top'].includes($('view').value)) map.fitBounds(bb, { padding: 40, pitch: 50, duration: 0 });
+    const s = $('seek'); s.min = own.pts[0].t; s.max = own.pts.at(-1).t; s.disabled = false; $('play').disabled = false;
+    $('note').textContent = 'Sails are drawn from TWA and heel (trim and tack side are estimates); heel and heading are Typon\'s instruments, rivals\' headings come from their AIS track.'
+        + (boats.length > 1 ? ' Rivals: ' + boats.filter(b => !b.own).map((b, i) => b.name + ' (' + ['blue', 'purple', 'teal', 'red'][i % 4] + ')').join(', ') + '.' : '');
+    setT(race.start / 1000);
+    drawProfile();
+}
+
+// ---- cameras (from the flight tracker, distances scaled to a 14 m boat) ----
+function offset(ll, brg, dist) {
+    const R = 6371008.8, d = dist / R, b = brg * DEG, la = ll[1] * DEG, lo = ll[0] * DEG;
+    const la2 = Math.asin(Math.sin(la) * Math.cos(d) + Math.cos(la) * Math.sin(d) * Math.cos(b));
+    return [(lo + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(la2))) / DEG, la2 / DEG];
+}
+const cam = { ang: 155, elev: 14, dist: 70 };   // chase sits a little off the quarter: dead astern the sails are edge-on
+const follow = () => ['chase', 'side'].includes($('view').value);
+function aim(hdg, ll) {
+    const v = $('view').value;
+    if (v === 'free') return;
+    if (v === 'top') { map.jumpTo({ center: ll, zoom: 15.5, pitch: 0, bearing: 0 }); return; }
+    const from = offset(ll, hdg + cam.ang, cam.dist * Math.cos(cam.elev * DEG));
+    const fa = Math.max(cam.dist * Math.sin(cam.elev * DEG), (map.queryTerrainElevation?.(from) || 0) + 4);
+    try { map.jumpTo(map.calculateCameraOptionsFromTo(from, fa, ll, 3)); } catch (e) {}
+}
+function handlers() { const on = !follow(); ['dragPan', 'dragRotate', 'scrollZoom', 'touchZoomRotate', 'doubleClickZoom', 'keyboard'].forEach(h => map[h][on ? 'enable' : 'disable']()); }
+$('view').onchange = () => {
+    const v = $('view').value;
+    if (v === 'chase') Object.assign(cam, { ang: 155, elev: 14, dist: 70 });
+    if (v === 'side') Object.assign(cam, { ang: -90, elev: 5, dist: 90 });
+    handlers(); if (own) setT(t);
+};
+handlers();
+// in the follow views: drag to swing around the boat, up/down to look from higher or lower, pinch or scroll to zoom
+{
+    const el = map.getCanvasContainer(), ptrs = new Map(); let pinch = 0;
+    const redraw = () => { if (own) setT(t); };
+    el.addEventListener('pointerdown', e => { if (!follow()) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]); el.setPointerCapture(e.pointerId); pinch = 0; });
+    el.addEventListener('pointermove', e => {
+        if (!follow() || !ptrs.has(e.pointerId)) return;
+        const [x, y] = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+        if (ptrs.size === 1) { cam.ang = (cam.ang - (e.clientX - x) * 0.4) % 360; cam.elev = Math.max(1, Math.min(80, cam.elev + (e.clientY - y) * 0.25)); }
+        else if (ptrs.size === 2) {
+            const [a, b] = [...ptrs.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]);
+            if (pinch) cam.dist = Math.max(25, Math.min(4000, cam.dist * pinch / dd)); pinch = dd;
+        }
+        redraw();
+    });
+    const up = e => { ptrs.delete(e.pointerId); pinch = 0; };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    el.addEventListener('wheel', e => { if (!follow()) return; e.preventDefault(); cam.dist = Math.max(25, Math.min(4000, cam.dist * Math.pow(1.0015, e.deltaY))); redraw(); }, { passive: false });
+    el.style.touchAction = 'none';
+}
+
+// ---- playback ----
+function idxAt(pts, tt) { let lo = 0, hi = pts.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (pts[m].t <= tt) lo = m; else hi = m - 1; } return lo; }
+const lerp = (a, b, f) => a == null ? b : b == null ? a : a + (b - a) * f;
+const angLerp = (a, b, f) => a == null ? b : b == null ? a : (a + wrap(b - a) * f + 360) % 360;
+// A boat's state at time tt, or null outside its track or across a hole in it (no made-up positions).
+function stateAt(pts, tt, tol) {
+    if (tt < pts[0].t - tol || tt > pts.at(-1).t + tol) return null;
+    const i = idxAt(pts, tt), a = pts[i], b = pts[Math.min(i + 1, pts.length - 1)];
+    const gap = b.t - a.t;
+    if (gap > RaceTracks.GAP_BREAK_S && tt - a.t > tol && b.t - tt > tol) return null;
+    const f = gap > 0 && gap <= RaceTracks.GAP_BREAK_S ? Math.min(1, Math.max(0, (tt - a.t) / gap)) : 0;
+    const near = f < 0.5 ? a : b;
+    return { i, lat: lerp(a.lat, b.lat, f), lon: lerp(a.lon, b.lon, f), hdg: angLerp(a.hdg, b.hdg, f), heel: lerp(a.heel, b.heel, f),
+        boom: lerp(a.boom, b.boom, f), jib: lerp(a.jib, b.jib, f), p: near };
+}
+function setT(tt) {
+    t = Math.max(own.pts[0].t, Math.min(own.pts.at(-1).t, tt));
+    const mpp = 40075016.686 * Math.cos(own.pts[0].lat * DEG) / (512 * 2 ** map.getZoom());
+    let me = null;
+    for (const b of boats) {
+        const s = stateAt(b.pts, t, b.own ? 10 : 45);   // RaceTracks.NOW_TOL_S: own every 5 s, AIS every ~30 s
+        b.at = s && [s.lon, s.lat];
+        if (!s) continue;
+        b.model.rotation.set(0, -(s.hdg || 0) * DEG, -(s.heel || 0) * DEG);
+        b.model.userData.setSails(s.boom, s.jib);
+        b.model.scale.setScalar(Math.max(1, mpp * 50 / LOA));   // far out, bigger than life so it stays visible
+        if (b.own) me = s;
+    }
+    if (me) aim(me.hdg || 0, own.at);
+    map.triggerRepaint();
+    $('seek').value = t; readout(me); drawCursor();
+}
+function frame(now) {
+    if (!playing) return;
+    const dt = Math.min(0.25, (now - lastFrame) / 1000); lastFrame = now;
+    setT(t + dt * Number($('speed').value));
+    if (t >= own.pts.at(-1).t) { pause(); return; }
+    requestAnimationFrame(frame);
+}
+function play() { if (!own) return; if (t >= own.pts.at(-1).t) setT(own.pts[0].t); playing = true; lastFrame = performance.now(); $('play').textContent = '❚❚ Pause'; requestAnimationFrame(frame); }
+function pause() { playing = false; $('play').textContent = '▶ Play'; }
+$('play').onclick = () => playing ? pause() : play();
+$('seek').oninput = e => setT(Number(e.target.value));
+document.addEventListener('keydown', e => { if (e.code === 'Space' && own && !['SELECT', 'INPUT'].includes(e.target.tagName)) { e.preventDefault(); playing ? pause() : play(); } });
+
+// ---- readout and profile ----
+const clock = ts => new Date(ts * 1000).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit', second: '2-digit' });
+const n = (v, d = 0, u = '') => v == null ? '—' : v.toFixed(d) + u;
+function msg(m) { $('read').replaceChildren(Object.assign(document.createElement('span'), { id: 'msg', textContent: m })); }
+function readout(s) {
+    if (!s) { msg(clock(t) + ' · no Typon data at this moment'); return; }
+    const p = s.p, items = [['', clock(t), 'clock'], ['STW', n(p.spd, 1, ' kn')], ['TWA', n(p.twa, 0, '°') + (p.tgt_twa != null ? ' (target ' + n(p.tgt_twa, 0, '°') + ')' : '')],
+        ['TWS', n(p.tws, 1, ' kn')], ['heel', n(s.heel == null ? null : Math.abs(s.heel), 0, '°') + (s.heel ? (s.heel > 0 ? ' stbd' : ' port') : '')],
+        ['HDG', n(s.hdg, 0, '°')], ['ORC', n(p.pct, 0, '%') + ({ u: ' upwind', d: ' downwind', r: ' reach' }[p.mode] || '')]];
+    $('read').replaceChildren(...items.map(([k, v, id]) => {
+        const sp = document.createElement('span'); if (id) sp.id = id;
+        if (k) sp.append(Object.assign(document.createElement('span'), { className: 'k', textContent: k }));
+        sp.append(v); return sp;
+    }));
+}
+const cv = $('prof'), cx = cv.getContext('2d'); let base = null;
+function drawProfile() {
+    const r = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; cv.width = w * r; cv.height = h * r; cx.setTransform(r, 0, 0, r, 0, 0);
+    cx.clearRect(0, 0, w, h);
+    const pts = own.pts, t0 = pts[0].t, t1 = pts.at(-1).t, top = Math.max(4, ...pts.map(p => Math.max(p.spd || 0, p.tgt_spd || 0)));
+    const X = tt => (tt - t0) / (t1 - t0 || 1) * w, Y = v => h - 12 - (v || 0) / top * (h - 18);
+    // Typon's speed through the water as bars coloured by % of ORC, and the ORC target speed as a line
+    for (let i = 0; i < pts.length - 1; i++) {
+        const p = pts[i]; if (p.spd == null) continue;
+        cx.fillStyle = RaceTracks.colorFor(p.pct); cx.fillRect(X(p.t), Y(p.spd), Math.max(1, X(pts[i + 1].t) - X(p.t)), h - 12 - Y(p.spd));
+    }
+    cx.beginPath(); let on = false;
+    for (const p of pts) { if (p.tgt_spd == null) { on = false; continue; } on ? cx.lineTo(X(p.t), Y(p.tgt_spd)) : cx.moveTo(X(p.t), Y(p.tgt_spd)); on = true; }
+    cx.strokeStyle = '#c8d6e5'; cx.lineWidth = 1; cx.stroke();
+    cx.font = '11px ui-monospace,monospace'; cx.fillStyle = '#7f93ab';
+    cx.fillText(clock(t0), 2, h - 1); const e = clock(t1); cx.fillText(e, w - cx.measureText(e).width - 2, h - 1);
+    cx.fillText('speed vs ORC target (line), colour = % of ORC', 4, 10);
+    base = cx.getImageData(0, 0, cv.width, cv.height); drawCursor();
+}
+function drawCursor() {
+    if (!base || !own) return; cx.putImageData(base, 0, 0);
+    const w = cv.clientWidth, h = cv.clientHeight, x = (t - own.pts[0].t) / (own.pts.at(-1).t - own.pts[0].t || 1) * w;
+    cx.strokeStyle = '#f39c12'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, h - 12); cx.stroke();
+}
+const seekFromProfile = e => { if (!own) return; const r = cv.getBoundingClientRect(); setT(own.pts[0].t + (e.clientX - r.left) / r.width * (own.pts.at(-1).t - own.pts[0].t)); };
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); seekFromProfile(e); });
+cv.addEventListener('pointermove', e => { if (e.buttons) seekFromProfile(e); });
+addEventListener('resize', () => own && drawProfile());
+
+// ---- race list ----
+(async () => {
+    const RACES = {};
+    try {
+        const idx = await (await fetch(RaceTracks.INDEX_URL, { cache: 'no-cache' })).json();
+        for (const g of idx.regattas) {
+            const reg = await (await fetch('races/' + g.file, { cache: 'no-cache' })).json();
+            const og = $('race').appendChild(Object.assign(document.createElement('optgroup'), { label: reg.name }));
+            for (const race of reg.races) { RACES[race.id] = [reg, race]; og.appendChild(new Option(race.label, race.id)); }
+        }
+    } catch (e) { msg('Could not load the race list (' + e.message + ').'); return; }
+    $('race').onchange = e => { const v = e.target.value; if (!RACES[v]) return; history.replaceState(null, '', '?race=' + encodeURIComponent(v)); useRace(...RACES[v]); };
+    const want = new URLSearchParams(location.search).get('race');
+    const pick = RACES[want] ? want : Object.keys(RACES)[0];
+    if (pick) { $('race').value = pick; $('race').onchange({ target: $('race') }); } else msg('No races yet.');
+})();
+</script>
+</body>
+</html>

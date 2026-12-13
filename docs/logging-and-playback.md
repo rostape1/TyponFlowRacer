@@ -349,6 +349,28 @@ the threshold either side, unparseable names, an unknown current file, and scrub
 advancing. Mutation-tested with six deliberate bugs, including "trust the list order" and "parse the
 filename as UTC".
 
+### 3D race replay (`replay3d.html`)
+
+The races of the race picker in 3D: Typon and the AIS rivals as Swan 47-ish models over the Bay,
+with chase, side, overhead and free cameras (drag to orbit, pinch or scroll to zoom). It plays the
+same `static/races/*.json` files as `race.html`, so it is static and works on GitHub Pages, and it
+loads `js/race-tracks.js` for the % of ORC colours rather than copying them. Built on the BOE flight
+tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one scene per boat.
+
+- **Model:** `js/sailboat3d.js`, kept separate so an AR export can build the same boat (the flight
+  tracker's `export_plane.mjs` does this with its 777).
+- **Attitude:** heading and heel are Typon's instruments (heel + = to starboard). Rivals have only
+  AIS, so their heading is the track bearing and they sail upright.
+- **Sails are an estimate, and the page says so.** The race file's TWA is unsigned. The tack comes
+  from Typon's heel where it is 5° or more. That also gives a true wind direction
+  (TWD = HDG − side × TWA), which decides the side for the rivals, and for Typon when she sails flat
+  (runs). Trim is a rough curve on TWA (`trimFor`), not a measurement.
+- **Terrain:** the AWS terrarium tiles include bathymetry, which would put the bay tens of metres below
+  sea level. A `dem0://` protocol handler clamps heights below 0 m to 0 before MapLibre sees them.
+- **No made-up positions:** a boat is hidden across a hole in its track (`RaceTracks.GAP_BREAK_S`)
+  and outside its track.
+- Online only: MapLibre and three.js come from cdnjs and are not in `sw.js`'s `ASSETS`.
+
 ### Replaying on a Mac, away from the boat
 
 `./play_logs.sh` — serves `~/Documents/typon-nmea-logs` (override with `LOG_DIR=`) at
