@@ -292,6 +292,7 @@ function makeMark(at, color, label) {       // a buoy 1.8 m tall, banded if two 
     const el = document.createElement('div'); el.className = 'marklabel'; el.textContent = label;   // textContent: P19
     return { at, scene, model, label: new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -14] }).setLngLat(at).addTo(map) };
 }
+const WATERLINE = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.02)];   // keeps y >= -0.02 m: the sea is at 0
 let renderer = null, boats = [], own = null, t = 0, playing = false, lastFrame = 0, grow = 1, wx = null;
 const wind = makeWind(THREE);
 // the sea around Typon, drawn first, then each boat with its wake (js/sea3d.js)
@@ -330,10 +331,15 @@ map.on('load', () => map.addLayer({ id: 'three', type: 'custom', renderingMode: 
             camera.projectionMatrix = main.clone().multiply(new THREE.Matrix4().fromArray(map.transform.getMatrixForModel(m.at, 0)));
             renderer.render(m.scene, camera);
         }
+        // Each boat is cut at the waterline here, not left to the map's depth buffer to hide: on an iPhone that
+        // buffer is too coarse at a distance, and the whole keel and rudder showed above the sea, the boat
+        // seeming to float. (The camera's world matrix is the identity, so the plane is in the scene's own metres.)
+        renderer.clippingPlanes = WATERLINE;
         for (const b of boats) if (b.at) {
             camera.projectionMatrix = main.clone().multiply(new THREE.Matrix4().fromArray(map.transform.getMatrixForModel(b.at, 0)));
             renderer.render(b.scene, camera);
         }
+        renderer.clippingPlanes = [];
     } }));
 
 // ---- loading ----
