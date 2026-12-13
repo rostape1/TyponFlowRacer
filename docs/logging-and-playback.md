@@ -410,6 +410,8 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   plane, onto the water; the shadow box grows with the zoom scale. MapLibre's canvas is created with
   `antialias: true`, since three.js's own flag does nothing on a shared GL context. Bloom and screen-space
   ambient occlusion are not done: they need their own render passes, which a MapLibre custom layer can't have.
+- **Haze:** low cloud brings it in close, but it lifts between noon and 1 pm local time, so the city shows
+  in the afternoon (the owner's choice; the Bay's morning fog has usually burnt off by then).
 - **Spray** (`js/sea3d.js`): particles thrown up at the bow, more of them the faster the boat goes and the
   stronger the wind; only when zoomed in close.
   Each rival's is solid, picked to stand out from its hull (`RIVAL_STYLES`, the one

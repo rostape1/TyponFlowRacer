@@ -166,12 +166,17 @@ function seriesAt(arr, sec) {
 }
 const cloudAt = sec => seriesAt(clouds?.all, sec), lowAt = sec => seriesAt(clouds?.low, sec);
 let skyWas = null;
+// The haze lifts after noon, local time, over the hour to 1 pm, so the city shows (the owner's choice: the
+// Bay's morning fog usually burns off by then, and the view is the point). Low cloud stops bringing it in close too.
+const localHour = sec => { const p = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
+    .formatToParts(new Date(sec * 1000)); const v = k => +p.find(x => x.type === k).value; return v('hour') + v('minute') / 60; };
 function placeSky(sec) {
-    const c = cloudAt(sec), lo = lowAt(sec), key = Math.round(c * 20) + ',' + Math.round(lo * 20);
+    const lift = Math.max(0, Math.min(1, localHour(sec) - 12));
+    const c = cloudAt(sec), lo = lowAt(sec) * (1 - lift), key = Math.round(c * 20) + ',' + Math.round(lo * 20) + ',' + Math.round(lift * 10);
     if (key === skyWas) return; skyWas = key;
     const mix = (a, b) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), c).getHexString();
     map.setSky({ 'sky-color': mix(SKY_CLEAR[0], SKY_GREY[0]), 'horizon-color': mix(SKY_CLEAR[1], SKY_GREY[1]), 'fog-color': mix(SKY_CLEAR[2], SKY_GREY[2]),
-        'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.7 + 0.25 * lo, 'fog-ground-blend': 0.7 - 0.45 * lo });
+        'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.7 + 0.25 * lo - 0.4 * lift, 'fog-ground-blend': 0.7 - 0.45 * lo + 0.29 * lift });
 }
 async function loadWeather(race, lat, lon) {
     clouds = null; skyWas = null;
