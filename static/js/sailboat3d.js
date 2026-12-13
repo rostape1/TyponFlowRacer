@@ -8,12 +8,14 @@
  * rotation.z is the heel (use -heel: + heel is to starboard, as logged).
  * userData.setSails(boomDeg, jibDeg, spinLead): + swings the sail out to starboard, - to port;
  * spinLead null takes the spinnaker down (and puts the jib back).
- * Typon: 47 ft (14.3 m) long, mast 65 ft (19.8 m, taken as above the deck). Beam 4.19 m and a
- * waterline near 11 m are the published Swan 47 figures; the rig (masthead, two spreaders, an
- * overlapping genoa), stripes and sail marks follow a photo of Typon. Other proportions are
- * approximate; the trim is illustrative, not measured.
+ * Typon is the 1975 Sparkman & Stephens Swan 47: 14.58 m (47'10") long, beam 4.19 m, draft 2.33 m;
+ * mast 65 ft (19.8 m, taken as above the deck). The hull outline, the keel, the rudder and the mast's
+ * place are measured off the published sail plan, inboard profile and deck plan (reference only, not in
+ * the repo); the cross-sections are estimated, as no lines plan is published. The rig (masthead, two
+ * spreaders, an overlapping genoa), stripes and sail marks follow photos of Typon. The trim is
+ * illustrative, not measured.
  */
-export const LOA = 14.3;
+export const LOA = 14.58;
 
 // Colours, one place for the 3D page and the AR export. Typon keeps her red and white kite; each rival
 // gets a solid kite that stands out from its hull. Rivals take these in race-file order.
@@ -53,61 +55,100 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         bottomM = M(0x161c2a, 'matte'), steel = M(0xb8c0c8, 'metal'), spar = M(0xc9ced3, 'metal'), sailM = M(0xf7f4ea, 'cloth', 0.93);
     const markM = marks == null ? null : M(marks, 'cloth');
 
-    // hull: stations from bow (u = 0) to transom (u = 1), each a 7-point half-round section. The bow and
-    // the counter overhang: below the sheer, points move aft at the bow and forward at the stern, so the
-    // stem and the transom rake and the waterline (about 11.2 m) is shorter than the deck.
-    const L = LOA, B = 4.19, N = 24;
-    const half = u => B / 2 * (u < 0.6 ? Math.pow(Math.sin(u / 0.6 * Math.PI / 2), 0.7) : 1 - 0.22 * ((u - 0.6) / 0.4) ** 2);
-    const sheer = u => 1.05 + 0.45 * (1 - u) ** 2;
-    const depth = u => 0.65 * Math.pow(Math.sin(Math.PI * Math.min(u, 0.97)), 0.6);
-    const rake = (u, y, s) => {
-        const f = 1 - Math.max(0, Math.min(1, y / s));
-        return (u < 0.14 ? 1.6 * ((0.14 - u) / 0.14) ** 2 * f : 0) - (u > 0.82 ? 1.5 * ((u - 0.82) / 0.18) ** 2 * f : 0);
+    // hull, measured off the Swan 47 drawings. zb = metres aft of the stem head; the model's z is zb - L/2.
+    // A long raked stem, a canoe body about 0.9 m deep, and the IOR-era reverse transom: its top edge curves
+    // aft from the deck's corners to the centre line, and the face slopes aft and down to a point just
+    // above the water. The sections are superellipses (exponent NX: V forward, round bilge amidships),
+    // between the deck edge (HB wide, S high) and the centre line bottom (KB).
+    const L = LOA, ZC = 13.56, Z = zb => zb - L / 2;           // ZC: the deck's aft corners
+    const table = t => zb => {
+        if (zb <= t[0][0]) return t[0][1];
+        for (let i = 1; i < t.length; i++) if (zb <= t[i][0]) return t[i - 1][1] + (t[i][1] - t[i - 1][1]) * (zb - t[i - 1][0]) / (t[i][0] - t[i - 1][0]);
+        return t.at(-1)[1];
     };
-    const zAt = u => -L / 2 + u * L;
-    const sec = u => {
-        const b = half(u), s = sheer(u), d = depth(u), z = zAt(u);
-        return [[-b, s], [-0.95 * b, 0], [-0.6 * b, -0.7 * d], [0, -d], [0.6 * b, -0.7 * d], [0.95 * b, 0], [b, s]]
-            .map(([x, y]) => [x, y, z + rake(u, y, s)]);
+    const HB = table([[0, 0], [1.65, 0.66], [2.78, 1.05], [3.92, 1.39], [5.05, 1.65], [6.19, 1.88], [7.32, 2.09], [7.89, 2.095], [9.02, 2.08], [10.16, 1.94], [11.29, 1.64], [12.43, 1.41], [ZC, 1.05]]);
+    const S = table([[0, 1.74], [0.44, 1.7], [2.33, 1.55], [5.98, 1.38], [9.77, 1.28], [ZC, 1.2]]);
+    const KB = table([[0, 1.74], [2.02, 0], [2.78, -0.27], [3.92, -0.5], [5.05, -0.78], [6.2, -0.88], [7.3, -0.92], [8.5, -0.92],
+        [9.6, -0.85], [10.7, -0.72], [11.3, -0.6], [12.4, -0.42], [13.0, -0.25], [ZC, -0.07]]);
+    const NX = table([[0, 1.3], [3, 1.5], [6, 2.3], [9.5, 2.3], [ZC, 1.8]]);
+    const width = (zb, y) => {                                   // half-width at height y
+        const s = S(zb), kb = KB(zb), n = NX(zb);
+        if (y <= kb || s - kb < 1e-3) return 0;
+        return HB(zb) * Math.pow(1 - Math.pow(Math.max(0, Math.min(1, (s - y) / (s - kb))), n), 1 / n);
     };
-    const rings = Array.from({ length: N + 1 }, (_, i) => sec(i / N));
-    const pos = [], idx = [], deck = [], didx = [];
-    rings.forEach(r => r.forEach(p => pos.push(...p)));
-    const bidx = [];                                         // below the waterline: antifouling
-    for (let i = 0; i < N; i++) for (let j = 0; j < 6; j++) {
-        const a = i * 7 + j, b = a + 7;
-        (j === 0 || j === 5 ? idx : bidx).push(a, b, a + 1, a + 1, b, b + 1);
-    }
-    const transom = N * 7;                                   // close the stern
-    idx.push(transom, transom + 1, transom + 6, transom + 6, transom + 1, transom + 5);   // the transom face (flat)
-    for (let j = 2; j < 5; j++) bidx.push(transom + 1, transom + j, transom + j + 1);       // and under the water
-    rings.forEach(r => deck.push(...r[0], ...r[6]));         // deck: port and starboard sheer points
-    for (let i = 0; i < N; i++) { const a = 2 * i; didx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    // the transom: from the deck corners (ZC, height sT) to the tip (TIP), its top centre at TOPC
+    const TIP = [L, 0.39], TOPC = 14.02, sT = S(ZC), hT = HB(ZC);
+    const tr = y => Math.max(0, Math.min(1, (sT - y) / (sT - TIP[1])));    // 0 at the deck, 1 at the tip
+    const trW = y => hT * Math.pow(1 - Math.pow(tr(y), 1.7), 1 / 1.7);
+    const trEdge = y => ZC + tr(y) * (TIP[0] - ZC);                          // where the side meets the transom
+    const trZ = (x, y) => { const e = trEdge(y), c = TOPC + tr(y) * (TIP[0] - TOPC), w = trW(y); return c - (c - e) * (w > 0 ? Math.min(1, (x / w) ** 2) : 0); };
+    // the rings: per side, KT + 1 points down the topsides to the antifouling line, then KBN round the bilge
+    const KT = 5, KBN = 5, P = KT + 1 + KBN, NS = 40, AF = 0.08;
+    const ring = zb => {
+        const s = S(zb), kb = KB(zb), n = NX(zb), hb = HB(zb), ya = Math.max(kb, AF), out = [];
+        if (s - kb < 1e-3) return Array.from({ length: P }, () => [0, s, Z(zb)]);
+        for (let k = 0; k <= KT; k++) { const y = s - (s - ya) * k / KT; out.push([width(zb, y), y, Z(zb)]); }
+        const th0 = kb < AF ? Math.asin(Math.pow((s - ya) / (s - kb), n / 2)) : Math.PI / 2;
+        for (let k = 1; k <= KBN; k++) {
+            const th = th0 + (Math.PI / 2 - th0) * k / KBN;
+            out.push([hb * Math.pow(Math.max(0, Math.cos(th)), 2 / n), s - (s - kb) * Math.pow(Math.sin(th), 2 / n), Z(zb)]);
+        }
+        return out;
+    };
+    const transomRing = Array.from({ length: P }, (_, k) => { const y = sT - (sT - TIP[1]) * Math.min(k, KT) / KT; return [trW(y), y, Z(trEdge(y))]; });
+    const rings = [...Array.from({ length: NS + 1 }, (_, i) => ring(ZC * i / NS)), transomRing];
     const mesh = (p, ix, m, parent = g) => {
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
         geo.setIndex(ix); geo.computeVertexNormals();
         const o = new THREE.Mesh(geo, m); parent.add(o); return o;
     };
-    mesh(pos, idx, hullM);
-    mesh(pos, bidx, bottomM);
-    mesh(deck, didx, deckM);
-    // bands along the topsides, both sides, between heights y0(s) and y1(s) (s = sheer height there):
-    // the boot stripe, the cove stripe and sheer band (in the stripe colour), and the teak toerail
-    const band = (y0, y1, m, out = 1.012) => {
-        const p = [], ix = [];
-        for (let i = 0; i <= N; i++) {
-            const u = i / N, b = half(u), s = sheer(u);
-            for (const side of [1, -1]) for (const y of [y0(s), y1(s)]) p.push(side * (0.95 + 0.05 * y / s) * b * out, y, zAt(u) + rake(u, y, s));
+    for (const sx of [1, -1]) {                                  // each side: topsides white, below AF antifouling
+        const pos = [], top = [], bot = [];
+        rings.forEach(r => r.forEach(([x, y, z]) => pos.push(sx * x, y, z)));
+        for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < P - 1; k++) {
+            const a = i * P + k, b = a + P;
+            (k < KT ? top : bot).push(...(sx > 0 ? [a, b, a + 1, a + 1, b, b + 1] : [a, a + 1, b, a + 1, b + 1, b]));
         }
-        for (let i = 0; i < N; i++) { const a = 4 * i, b = a + 4; ix.push(a, b, a + 1, a + 1, b, b + 1, a + 2, b + 2, a + 3, a + 3, b + 2, b + 3); }
+        mesh(pos, top, hullM); mesh(pos, bot, bottomM);
+    }
+    {   // the transom face, curved across, and the deck, closed aft by the transom's top edge
+        const J = 6, I = 10, p = [], ix = [];
+        for (let j = 0; j <= J; j++) { const y = sT - (sT - TIP[1]) * j / J, w = trW(y); for (let i = 0; i <= I; i++) { const x = -w + 2 * w * i / I; p.push(x, y, Z(trZ(x, y))); } }
+        for (let j = 0; j < J; j++) for (let i = 0; i < I; i++) { const a = j * (I + 1) + i, b = a + I + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
+        mesh(p, ix, hullM);
+        const d = [], di = [];
+        rings.slice(0, NS + 1).forEach(r => d.push(-r[0][0], r[0][1], r[0][2], r[0][0], r[0][1], r[0][2]));
+        for (let i = 0; i < NS; i++) { const a = 2 * i; di.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+        const base = d.length / 3;
+        for (let i = 0; i <= I; i++) { const x = -hT + 2 * hT * i / I; d.push(x, sT, Z(ZC), x, sT, Z(trZ(x, sT))); }
+        for (let i = 0; i < I; i++) { const a = base + 2 * i; di.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+        mesh(d, di, deckM);
+    }
+    // bands along the topsides, both sides, between heights y0(s) and y1(s) (s = sheer height there): the
+    // antifouling's top, the boot stripe, the cove stripe and the aluminium toerail. They end at the stem
+    // and run out to the transom's edge (below its tip, to the tip).
+    const band = (y0, y1, m, out = 1.012) => {
+        const p = [], ix = [], n = rings.length;
+        const at = (i, y) => {
+            if (i > NS) return y < TIP[1] ? [0, TIP[1], Z(TIP[0])] : [trW(y) * out, y, Z(trEdge(y))];
+            const zb = ZC * i / NS, kb = KB(zb);
+            return y <= kb ? [0, kb, Z(zb)] : [width(zb, y) * out, y, Z(zb)];
+        };
+        for (let i = 0; i < n; i++) {
+            const s = i > NS ? sT : S(ZC * i / NS);
+            for (const sx of [1, -1]) for (const y of [y0(s), y1(s)]) { const [x, yy, z] = at(i, y); p.push(sx * x, yy, z); }
+        }
+        for (let i = 0; i < n - 1; i++) { const a = 4 * i, b = a + 4; ix.push(a, b, a + 1, a + 1, b, b + 1, a + 2, a + 3, b + 2, a + 3, b + 3, b + 2); }
         mesh(p, ix, m);
     };
-    band(() => -0.02, () => 0.08, bottomM);                 // antifouling up to just above the waterline
+    band(() => -0.02, () => AF, bottomM);                    // antifouling up to just above the waterline
     band(() => 0.13, () => 0.18, stripeM);                  // boot stripe: two thin lines
     band(() => 0.23, () => 0.28, stripeM);
     band(s => s - 0.27, s => s - 0.21, stripeM);            // cove stripe
     band(s => s - 0.04, s => s + 0.06, steel, 1.0);         // aluminium toerail
+    // the older helpers, by fraction u of the deck's length (stem head to the transom corners)
+    const sheer = u => S(u * ZC), half = u => HB(u * ZC), zAt = u => Z(u * ZC);
 
     const add = (geo, m, [x, y, z], parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o; };
     const rod = (a, b, r, m, parent = g) => {                // a cylinder from point a to point b
@@ -128,30 +169,29 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     for (const x of [-1.15, 1.15]) add(new THREE.BoxGeometry(0.08, 0.3, 3.2), hullM, [x, CK + 0.15, 3.3]);   // coamings
     add(new THREE.BoxGeometry(2.2, 0.04, 3.2), teakM, [0, CK + 0.02, 3.3]);             // cockpit sole
     add(new THREE.TorusGeometry(0.6, 0.03, 4, 16), dark, [0, CK + 0.7, 4.7]);           // wheel
-    // fin keel (swept, no bulb; draft about 2.35 m) and the rudder: tapered slabs, root chord at y0,
-    // tip chord at y1, thickness t0 to t1
-    const fin = ([r0, r1], [t0z, t1z], y0, y1, th0, th1) => {
-        const p = [], c = [[-th0 / 2, y0, r0], [-th0 / 2, y0, r1], [th0 / 2, y0, r0], [th0 / 2, y0, r1],
-            [-th1 / 2, y1, t0z], [-th1 / 2, y1, t1z], [th1 / 2, y1, t0z], [th1 / 2, y1, t1z]];
-        for (const f of [[0, 1, 4, 5], [2, 3, 6, 7], [0, 2, 4, 6], [1, 3, 5, 7], [4, 5, 6, 7]])
-            for (const k of [0, 1, 2, 2, 1, 3]) p.push(...c[f[k]]);
-        const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-        geo.computeVertexNormals();
-        g.add(new THREE.Mesh(geo, bottomM));
+    // keel and rudder, as measured: the S&S fin, its leading edge raked well aft and running on from the
+    // forefoot, tip aft of the root (draft 2.32 m); a spade rudder under the counter. Foils with a NACA
+    // 00xx thickness form, root chord [lead, trail] at height y0 (inside the hull), tip chord at y1.
+    const foil = ([r0, r1], [t0, t1], y0, y1, th0, th1) => {
+        const C = [1, 0.8, 0.6, 0.45, 0.3, 0.2, 0.1, 0.03, 0], f = c => (0.2969 * Math.sqrt(c) - 0.126 * c - 0.3516 * c * c + 0.2843 * c ** 3 - 0.1036 * c ** 4) / 0.1001;
+        const sec = (a, b, y, th) => [...C.map(c => [th / 2 * f(c), y, Z(a + (b - a) * c)]), ...C.slice(1).reverse().map(c => [-th / 2 * f(c), y, Z(a + (b - a) * c)])];
+        const A = sec(r0, r1, y0, th0), B = sec(t0, t1, y1, th1), n = A.length, p = [...A, ...B].flat(), ix = [];
+        for (let k = 0; k < n - 1; k++) ix.push(k, k + 1, n + k, n + k, k + 1, n + k + 1);
+        for (let k = 1; k < n - 2; k++) ix.push(n, n + k + 1, n + k);   // the tip, closed
+        mesh(p, ix, bottomM);
     };
-    fin([-1.1, 1.6], [0.0, 1.5], -0.5, -2.35, 0.36, 0.2);   // keel
-    fin([4.7, 5.5], [5.0, 5.5], -0.3, -1.75, 0.14, 0.08);   // rudder
+    foil([5.0, 8.72], [7.89, 9.57], -0.72, -2.32, 0.44, 0.22);   // keel
+    foil([12.3, 13.54], [12.8, 13.54], -0.05, -1.64, 0.16, 0.09);   // rudder
 
     // pulpits, bow and stern
-    const sT = sheer(1), bT = half(1) * 0.85, zT = zAt(1), H = 0.65;
+    const bT = half(1) * 0.85, zT = zAt(1), H = 0.65;
     rail([V(-bT, sT, zT - 1.3), V(-bT, sT + H, zT - 1.3), V(-bT, sT + H, zT - 0.15), V(bT, sT + H, zT - 0.15), V(bT, sT + H, zT - 1.3), V(bT, sT, zT - 1.3)]);
     rail([V(-bT, sT, zT - 0.15), V(-bT, sT + H, zT - 0.15)]); rail([V(bT, sT, zT - 0.15), V(bT, sT + H, zT - 0.15)]);
     const sB = sheer(0.1), bB = half(0.1) * 0.85, zB = zAt(0.1);
     rail([V(-bB, sB, zB), V(-bB, sB + H, zB), V(0, sheer(0.02) + H, zAt(0.02)), V(bB, sB + H, zB), V(bB, sB, zB)]);
 
     // rig: a masthead sloop with two spreader sets, shrouds, forestay and backstay
-    const MAST_Z = -1.45, DECK = sheer(0.4), TOP = DECK + 19.8, GOOSE = DECK + 1.0;   // mast 65 ft
+    const MAST_Z = Z(6.3), DECK = sheer(0.4), TOP = DECK + 19.8, GOOSE = DECK + 1.0;   // mast 65 ft
     add(new THREE.CylinderGeometry(0.09, 0.13, TOP - DECK, 8), spar, [0, (TOP + DECK) / 2, MAST_Z]);
     const spr = [[DECK + 0.36 * (TOP - DECK), 1.25], [DECK + 0.68 * (TOP - DECK), 0.8]];
     for (const [y, w] of spr) add(new THREE.BoxGeometry(2 * w, 0.06, 0.14), spar, [0, y, MAST_Z]);
@@ -159,7 +199,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     for (const x of [1, -1]) wire([V(x * 1.85, DECK, MAST_Z + 0.2), ...spr.map(([y, w]) => V(x * w, y, MAST_Z)), V(0, TOP - 0.3, MAST_Z)]);
     const tack = V(0, sheer(0.02) + 0.2, -L / 2 + 0.3), head = V(0, TOP - 0.15, MAST_Z);
     wire([tack, head]);
-    wire([V(0, TOP, MAST_Z), V(0, sT + 0.1, zT - 0.3)]);
+    wire([V(0, TOP, MAST_Z), V(0, sT + 0.1, Z(TOPC) - 0.15)]);                 // backstay, to the transom
 
     const poly = (pts, m, parent) => {                        // a flat fan of triangles
         const p = [];
@@ -202,7 +242,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
 
     // boom + main as one group pivoting on the mast; the main has a little roach
     const boom = new THREE.Group(); boom.position.set(0, GOOSE, MAST_Z); g.add(boom);
-    const BOOM = 5.6, MH = TOP - GOOSE - 0.4;
+    const BOOM = 5.4, MH = TOP - GOOSE - 0.4;
     const bm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, BOOM), spar); bm.position.z = BOOM / 2; boom.add(bm);
     const leech = f => (BOOM - 0.1) * (1 - f) + 0.6 * Math.sin(Math.PI * f) + 0.05;   // leech z at height fraction f
     poly([[0, 0.1, 0.05], ...[0, 0.25, 0.5, 0.75].map(f => [0, 0.1 + f * (MH - 0.1), leech(f)]), [0, MH, 0.05]], sailM, boom);
@@ -218,10 +258,13 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     }
 
     if (markM) {                                              // her name on the transom, read from astern
-        const sT1 = sheer(1), top = V(0, sT1 - 0.25, zAt(1) + rake(1, sT1 - 0.25, sT1)), bot = V(0, 0.3, zAt(1) + rake(1, 0.3, sT1));
-        const up = top.clone().sub(bot).normalize(), right = V(1, 0, 0), out = right.clone().cross(up);
-        const o = bot.clone().lerp(top, 0.25).addScaledVector(out, 0.02);
-        quadsOn(g, o, right, up, text('TYPON', 0.06, 0, 0, 1));
+        const p = [];                                         // laid on the curved face, a little proud of it
+        for (const q of text('TYPON', 0.045, 0, 0, 1))
+            for (const [y, x] of [q[0], q[1], q[2], q[2], q[1], q[3]]) { const yy = 0.74 + y; p.push(x, yy, Z(trZ(x, yy)) + 0.015); }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+        geo.computeVertexNormals();
+        g.add(new THREE.Mesh(geo, markM));
     }
 
     // genoa: overlapping, its clew well aft of the mast; pivots about the forestay itself, so its luff

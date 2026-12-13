@@ -351,7 +351,7 @@ filename as UTC".
 
 ### 3D race replay (`replay3d.html`)
 
-The races of the race picker in 3D: Typon and the AIS rivals as Swan 47-ish models over the Bay,
+The races of the race picker in 3D: Typon and the AIS rivals as Swan 47 models over the Bay,
 with chase, side, overhead and free cameras (drag to orbit, pinch or scroll to zoom). It plays the
 same `static/races/*.json` files as `race.html`, so it is static and works on GitHub Pages, and it
 loads `js/race-tracks.js` for the % of ORC colours rather than copying them. Built on the BOE flight
@@ -398,11 +398,20 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
 - Online only: MapLibre and three.js come from cdnjs and are not in `sw.js`'s `ASSETS`.
 - **Typon's looks** follow two photos of her (sailing, and from astern in the travel lift): white
   hull with dark antifouling, a thin double navy boot stripe, a thin navy cove stripe, an aluminium
-  toerail and silver spars, a weathered teak deck, raked stem and transom with TYPON on it, a swept fin keel with no bulb and a separate rudder, bow and stern pulpits, a masthead rig with two spreader sets, an
+  toerail and silver spars, a weathered teak deck, a reverse transom with TYPON on it, bow and stern pulpits, a masthead rig with two spreader sets, an
   overlapping genoa with its clew well aft of the mast, navy draft stripes, and her swan logo, TYPON and 59855
-  high on the main, TYPON on the transom (5×7 pixel letters and a pixel swan, built as geometry, so the AR export needs no textures). Beam (4.19 m) and
-  waterline (about 11 m) are the published Swan 47 figures; length and mast are Typon's own. The sail
+  high on the main, TYPON on the transom (5×7 pixel letters and a pixel swan, built as geometry, so the AR export needs no textures). The mast's
+  height is Typon's own. The sail
   marks are `OWN_STYLE.marks`; rivals have none, and the AR export leaves those meshes off their boats.
+- **Hull, keel and rudder from the Swan 47 drawings.** Typon is the 1975 Sparkman & Stephens Swan 47
+  (14.58 m, beam 4.19 m, draft 2.33 m). The owner supplied the published sail plan, inboard profile and
+  deck plan (reference only, not in the repo); they were measured at 88 px/m (the beam and the draft
+  check out). They fix the deck outline seen from above, the sheer, the long raked stem, the canoe body
+  (about 0.9 m deep), the IOR reverse transom (its top curving aft to the centre line, the face sloping
+  aft to a point just above the water, as in the travel-lift photo), the swept S&S fin keel running on
+  from the forefoot, the spade rudder under the counter, and the mast 6.3 m aft of the stem head. No
+  lines plan is published, so the cross-sections are estimated (V forward, round bilge amidships). The
+  tables are `HB`, `S` and `KB` in `sailboat3d.js`; with a lines plan or offsets, put them there.
 
 #### AR dioramas (`races/ar/<race>.usdz`)
 
@@ -459,7 +468,9 @@ Agreed with the owner (2026-12), roughly in order; none started unless marked.
   key with billing, locked to the site's address; attribution must show, and the tiles can't go
   into the AR files.
 - **A detailed Swan 47 model** (glTF from Blender, bought or made by a 3D artist), loaded instead of
-  the code-built one, with its sails rigged to move.
+  the code-built one, with its sails rigged to move. The hull outline from the drawings is done
+  (above); what is left is deck detail (winches, hatches, the traveller) and the true sections, from
+  the S&S Association's lines plan or a scan of Typon at her next haul-out.
 - **Current at Typon:** `race_tracks.py` already measures it; write it to the race files (needs a rerun
   on the logs) and draw an arrow on the water.
 - **Bigger steps, not planned:** a native iPhone app (RealityKit) for AR at the browser's quality;
