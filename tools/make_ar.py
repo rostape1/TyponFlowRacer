@@ -16,8 +16,14 @@ from PIL import Image, ImageDraw, ImageFont
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, UsdUtils, Vt
 
 BASE_M = 0.8          # longer side of the chart base, metres
-BOAT_M = 0.025        # length of a model boat (true scale would be ~1.5 mm)
-BRIDGE_VEX = 2.5      # the Golden Gate Bridge's height is exaggerated this much, or its towers are 2 cm
+BOAT_M = 0.018        # length of a model boat (true scale would be ~1.5 mm); its mast is about 2.7 cm
+TOWER_M = 0.07        # the Golden Gate Bridge's towers stand about this tall on every board, well above the
+                      # masts: its height is exaggerated as much as that takes (true size, 227 m, would be 2-4 cm)
+
+
+def bridge_vex(real):
+    """How much the bridge's height is exaggerated on a board `real` metres across."""
+    return min(6.0, max(2.5, TOWER_M / (227 * BASE_M / real)))
 MAX_ZOOM = 15         # OpenStreetMap zoom cap: a race area is then ~7x7 tiles
 WATER = (170, 211, 223)
 DEG = math.pi / 180
@@ -131,7 +137,7 @@ def draw_base(race, x0, y0, x1, y1, offline):
     right = [("%d  %s, %s (slow motion)" % (n, h["label"], h["at"]), font) for n, h in enumerate(race["highlights"], 1)]
     lat = math.degrees(math.atan(math.sinh(math.pi * (1 - (y0 + y1)))))          # mid-board latitude
     real = max(x1 - x0, y1 - y0) * 40075016.686 * math.cos(lat * DEG)             # metres across the board
-    right += [("Boats %dx true size, Golden Gate Bridge height x%.1f." % (round(BOAT_M / 14.3 * real / BASE_M, -1), BRIDGE_VEX), font),
+    right += [("Boats %dx true size, Golden Gate Bridge height x%.1f." % (round(BOAT_M / 14.3 * real / BASE_M, -1), bridge_vex(real)), font),
               ("Sails estimated from TWA and heel. Map (c) OpenStreetMap contributors.", font)]
     lh = int(fs * 1.4)
     band = lh * max(len(left), len(right)) + fs * 2
@@ -233,7 +239,7 @@ def build(data, race, out, offline=False):
     x = UsdGeom.Xform.Define(stage, "/Root/GoldenGate")
     bx, bz = P(*br["mid"])
     s = scale / (40075016.686 * math.cos(br["mid"][0] * DEG))   # board metres per real metre
-    x.AddTranslateOp().Set(Gf.Vec3d(bx, 0, bz)); x.AddRotateYOp().Set(-br["bearing"]); x.AddScaleOp().Set(Gf.Vec3f(s, s * BRIDGE_VEX, s))
+    x.AddTranslateOp().Set(Gf.Vec3d(bx, 0, bz)); x.AddRotateYOp().Set(-br["bearing"]); x.AddScaleOp().Set(Gf.Vec3f(s, s * bridge_vex(BASE_M / s), s))
     for i, (key, g) in enumerate(br["meshes"].items()):
         pts = [tuple(g["pos"][j:j + 3]) for j in range(0, len(g["pos"]), 3)]
         nrm = [tuple(g["nrm"][j:j + 3]) for j in range(0, len(g["nrm"]), 3)]

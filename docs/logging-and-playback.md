@@ -392,9 +392,10 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
 It's a chart base about 80 cm across with every boat's track coloured by % of ORC, a title strip along
 the south edge, and the boats sailing the whole race in two minutes. Slow motion covers the start,
 each bear-away and round-up (where the race file's scoring mode turns from upwind to downwind and
-back) and the finish, numbered on the chart. The boats are 2.5 cm long, about 20× true size, or you
+back) and the finish, numbered on the chart. The boats are 1.8 cm long, 10–20× true size, or you
 couldn't see them. The Golden Gate Bridge is on every board (the board grows to take it in), true
-size across but 2.5× taller, or its towers would be 2 cm. The title strip states both scales. The button only appears when the race has a diorama.
+size across but taller, so its towers stand about 7 cm, well above the masts (true size they would be
+2–4 cm, shorter than the model masts): 2.5× to 6×, depending on the board (`bridge_vex`). The title strip states both scales. The button only appears when the race has a diorama.
 
 - **Two steps, and the boat logic lives in one place.** `tools/export_ar.mjs` builds the model from
   `sailboat3d.js` and samples every boat's position, heading, heel, boom, jib and kite with
