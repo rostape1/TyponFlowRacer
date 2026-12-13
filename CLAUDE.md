@@ -124,15 +124,15 @@ Required for material changes to `pi/boat_server.py`, `static/js/data-loader.js`
 ### Know which branch you're pushing to
 
 `boat-mode` is the boat's **live deploy branch** — `pi/startup.sh` runs
-`git reset --hard origin/boat-mode` on every restart. `main` is what GitHub Pages deploys. They are
-separate decisions; `git push origin HEAD:main` updates the web app while leaving the boat on
-known-good code. Prefer that when you're not at the boat (`P25`). Python changes need
+`git reset --hard origin/boat-mode` on every restart. GitHub Pages serves the **`live`** branch, not
+`main`. They are separate decisions; `git push origin HEAD:main` puts code on `main` for the web app
+while leaving the boat on known-good code. Prefer that when you're not at the boat (`P25`). Python changes need
 `systemctl restart`; static changes don't (`P26`).
 
-**Every push to main is a deploy, and two at once collide** (`P47`). Commit as you go but push the
-finished set once, and run `tools/wait_for_deploys.sh` right before each `git push origin HEAD:main`: it
-waits until no deploy or AR build is running. A push touching the boat model or race files is two deploys,
-because the AR build dispatches its own.
+**Publishing is the owner's call, and one at a time** (`P47`). A push to `main` runs the tests and
+publishes nothing. The site goes live only when the owner says go: then `tools/publish.sh`, which waits
+for any running deploy or AR build, moves `live` up to `main` and starts one deploy. Never push `live` or
+start a deploy by hand. Push to `main` in batches, after `tools/wait_for_deploys.sh`.
 
 ---
 
@@ -162,7 +162,8 @@ because the AR build dispatches its own.
 
 | Where you push | What happens | Where it shows up |
 |---|---|---|
-| `main` | `.github/workflows/deploy.yml` → tests → deploys `static/` + assembled `data/` | `https://rostape1.github.io/TyponFlowRacer` |
+| `main` | `.github/workflows/deploy.yml` runs the tests. **Publishes nothing** | — |
+| `live` (moved by `tools/publish.sh`, only on the owner's go) | `deploy.yml` → tests → deploys `live`'s `static/` + assembled `data/`. The data jobs redeploy `live` with fresh data | `https://rostape1.github.io/TyponFlowRacer` |
 | `boat-mode` | Nothing automatic. On next boot or `sudo systemctl restart ais-tracker`, `pi/startup.sh` does `git fetch && git reset --hard origin/boat-mode` | `http://typonrpi4.local:8080/` on boat WiFi |
 
 SSH to Pi: `ssh rostape1@TyponRpi4.local`
@@ -287,7 +288,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 - `.gitignore` patterns are unanchored: a bare `*.txt` swallowed every `requirements.txt` `P23`
 - The Pi's port/scheme drifted across five files; check the ports table first `P24`
 - `boat-mode` is a live deploy branch — pushing stages code onto the boat `P25`
-- Push to main only after `tools/wait_for_deploys.sh`, in batches: overlapping deploys are refused and the site stays old `P47`
+- Pages serves `live`; publish only on the owner's go, with `tools/publish.sh`: overlapping deploys are refused `P47`
 - Static changes reload from disk; Python changes need `systemctl restart` `P26`
 
 ### Touching the route optimizer
@@ -326,8 +327,8 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 | `scripts/fetch_ndbc.py` | NDBC buoy real-time observations (9 stations) |
 | `workflows/sfbofs.yml` | :31 and :47 past 04/10/16/22z (NOAA posts ~cycle+1h23m), plus hourly at :20 as fallback; retries until all 48h fetched |
 | `workflows/ndbc.yml` | Every 10 min; also commits the weekly keepalive heartbeat (`P02`) |
-| `workflows/ar.yml` | AR race dioramas: `tools/export_ar.mjs` → `tools/make_ar.py` → commits `static/races/ar/*.usdz`, dispatches the deploy. On race-file or boat-model changes — [docs/logging-and-playback.md](docs/logging-and-playback.md) |
-| `workflows/deploy.yml` | Tests (JS + Python + `py_compile` + `bash -n`) → assemble data → deploy Pages |
+| `workflows/ar.yml` | AR race dioramas: `tools/export_ar.mjs` → `tools/make_ar.py` → commits `static/races/ar/*.usdz` to `main` (published with the next `tools/publish.sh`). On race-file or boat-model changes — [docs/logging-and-playback.md](docs/logging-and-playback.md) |
+| `workflows/deploy.yml` | Tests (JS + Python + `py_compile` + `bash -n`) on every `main` push; on a dispatch, tests → assemble data → deploy the **`live`** branch to Pages (`P47`) |
 
 ### Frontend (`static/`)
 
@@ -381,7 +382,8 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 | `tools/upwind_insights.py` | Reruns the upwind follow-up analyses (leeway per heel, helm, gusts, tacks vs waves, inside/outside the Gate, best vs worst moments, port vs stbd, masthead wind asymmetry) on every regatta — [docs/polar.md](docs/polar.md) §9 |
 | `tools/sea_state.py` | Sea state from our own 20 Hz pitch (spread + encounter period), and whether it explains upwind % of ORC at the same wind, with Wowla as control — [docs/polar.md](docs/polar.md) §8 |
 | `tools/export_ar.mjs` + `tools/make_ar.py` | AR race dioramas (USDZ for AR Quick Look): the Node half samples the boats with the 3D replay's own code, the Python half draws the chart and writes USD. Built by `ar.yml` — [docs/logging-and-playback.md](docs/logging-and-playback.md) |
-| `tools/wait_for_deploys.sh` | Run before every push to main: waits until no Pages deploy or AR build is running (`P47`) |
+| `tools/publish.sh` | **Publishes the site, only on the owner's go**: waits for running deploys, moves `live` up to `main`, starts one deploy (`P47`) |
+| `tools/wait_for_deploys.sh` | Waits until no Pages deploy or AR build is running; run before pushing to main, and by `publish.sh` (`P47`) |
 | `tools/fix_log_times.py` | Repairs recordings mis-dated by the Pi's clock: shifts prefixes, splits mid-file clock steps, renames to GPS truth. Never modifies its input (`P42`) |
 
 ### Legacy backend (root, reference / local dev only)

@@ -496,8 +496,8 @@ matte: a roughness map (`rough.png`) marks the chart's water colour as smooth.
   `tools/make_ar.py` only stitches the OpenStreetMap chart and writes the USD. Don't add sail or tack
   logic to the Python: it would be a second copy to keep in step (`P20`).
 - **Built by `.github/workflows/ar.yml`**, whenever a race file, the boat model or either tool changes
-  on `main` (or by hand from the Actions tab). It commits the `.usdz` files and dispatches
-  `data-updated` for the deploy, because a `GITHUB_TOKEN` push starts no workflow. It runs in Actions
+  on `main` (or by hand from the Actions tab). It commits the `.usdz` files to `main`; they go live with
+  the next `tools/publish.sh` (the site is built from `live`, `P47`). It runs in Actions
   because the chart needs `tile.openstreetmap.org` (and the relief `s3.amazonaws.com`). A failed tile
   fetch fails the build, and no diorama ships without its chart or relief.
 - `make_ar.py --no-map` draws flat water instead of the chart, `--no-relief` a flat board. They're for

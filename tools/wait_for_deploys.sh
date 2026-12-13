@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run before every `git push origin HEAD:main` (P47). Waits until no Pages deploy (deploy.yml) and no AR build
-# (ar.yml, which commits and then dispatches a deploy of its own) is queued or running, then settles a minute
+# Run before every publish (tools/publish.sh runs it) and before pushing to main (P47). Waits until no Pages deploy (deploy.yml) and no AR build
+# (ar.yml, which commits new dioramas to main) is queued or running, then settles a minute
 # more, because Pages keeps the last deployment "in progress" for a while after its run has ended.
 # Exit 0: clear to push. Exit 1: still busy after 20 min; look at the runs instead of pushing anyway.
 set -euo pipefail

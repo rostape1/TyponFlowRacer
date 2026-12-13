@@ -386,8 +386,9 @@ still said `:8888`. All now 8080/HTTP. See the ports table in
 server, to be picked up the next time it restarts — possibly while under way, and with no
 opportunity to verify at sea first.
 
-`main` is what GitHub Pages deploys. The two are separate decisions: you can push to `main` alone
-(`git push origin HEAD:main`) to update the web version while leaving the boat on known-good code.
+GitHub Pages serves the `live` branch, which `tools/publish.sh` moves up to `main` on the owner's go
+(`P47`). The two are separate decisions: you can push to `main` alone (`git push origin HEAD:main`)
+for the web version while leaving the boat on known-good code.
 Prefer that when you are not physically at the boat.
 
 ## Static changes reload themselves; Python changes do not [P26]
@@ -887,8 +888,8 @@ Rules:
 
 ## Two Pages deploys in a row: the second was refused, and the site kept the old race files [P47]
 
-Documentation-only. The guards are the retried "Deploy to GitHub Pages" steps in `deploy.yml`, and
-`tools/wait_for_deploys.sh` before every push to main.
+Documentation-only. The guards are the `live` branch with `tools/publish.sh` (below), and the retried
+"Deploy to GitHub Pages" steps in `deploy.yml`.
 
 On 2026-12-13 a push of new race files (69afdb8) and the AR workflow's own commit right after it
 (ef3a183) both failed to deploy, and so did two reruns: "Deployment request failed ... due to in
@@ -908,16 +909,18 @@ It happened again the same day (46f5182, the teak deck and the sun): that push s
 AR build committed new dioramas a minute later and dispatched a second deploy, which replaced the first
 in the queue, and Pages refused the second one's first attempt because the deploy before them was
 still finishing. The site sat on the older version for over 10 minutes, while more pushes were waiting.
-The retry only recovers from the clash; not causing it is a rule for whoever pushes:
+The retry only recovers from a clash. Since 2026-12-13, as in the BOE flight tracker, pushes don't publish:
 
-- **Push to main only when nothing is deploying.** Run `tools/wait_for_deploys.sh` right before
-  `git push origin HEAD:main`. It waits until neither `deploy.yml` nor `ar.yml` has a run queued or in
-  progress, then one minute more for Pages to let go of the last deployment. Never push past it.
-- **One push per batch, not one per change.** Commit as you go, push the finished set once. Each push
-  is a deploy; a push that touches the boat model or the race files is two (the AR build dispatches its
-  own about a minute later).
-- **After a push, wait for its deploy, and for the AR build's deploy if it triggered one, before the
-  next push.** The same script does that wait.
+- **GitHub Pages serves the `live` branch.** A push to `main` runs the tests and nothing else. Every
+  deploy runs on `main`'s ref (so the `github-pages` environment only sees `main`) and checks `live` out.
+- **Publish only when the owner says go, with `tools/publish.sh`.** It runs `tools/wait_for_deploys.sh`
+  (no deploy or AR build queued or running, then a minute for Pages to let go of the last deployment),
+  fast-forwards `live` to `origin/main`, and starts one deploy. A batch of commits goes live together.
+- **Never push `live` or start a deploy by hand**, and don't publish past a running deploy.
+- **The data jobs still deploy** (`ndbc.yml` every ~10 min, `sfbofs.yml`, `hycom.yml`): fresh data on
+  `live`'s code. `ar.yml` no longer dispatches a deploy: its dioramas land on `main` and go live with the
+  next publish, which waits for a running AR build first.
+- **Push to `main` in batches, after `tools/wait_for_deploys.sh`**, so the AR builds don't pile up.
 
 ## Adding a pitfall
 

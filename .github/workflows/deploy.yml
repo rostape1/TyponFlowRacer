@@ -1,5 +1,10 @@
 name: Deploy to GitHub Pages
 
+# The site is built from the `live` branch, never straight from main (P47). A push to main runs the tests
+# and publishes nothing; the owner publishes a batch with tools/publish.sh, which moves `live` up to main
+# and starts this workflow. The data jobs (ndbc, sfbofs, hycom) redeploy `live` with fresh data.
+# Every deploy runs on main's ref and checks `live` out, so the github-pages environment only ever sees
+# main as the deploying branch.
 on:
   repository_dispatch:
     types: [data-updated]
@@ -12,7 +17,7 @@ on:
       - 'download_offline.py'
       - 'nmea_*.py'
       - '.github/workflows/deploy.yml'
-  workflow_dispatch:
+  workflow_dispatch:            # tools/publish.sh
 
 permissions:
   pages: write
@@ -28,6 +33,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || 'live' }}   # a deploy tests what it deploys
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -70,6 +77,7 @@ jobs:
 
   deploy:
     needs: test
+    if: github.event_name != 'push'                                    # main pushes are tests only
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -77,6 +85,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: live
 
       - name: Restore data cache
         uses: actions/cache/restore@v5

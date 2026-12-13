@@ -50,10 +50,3 @@ jobs:
           git commit -m "chore: rebuild AR race dioramas [skip ci]"
           git pull --rebase && git push
           echo "pushed=1" >> "$GITHUB_OUTPUT"
-      # a push made with GITHUB_TOKEN does not start other workflows, so ask for the deploy (as ndbc.yml does)
-      - name: Trigger deploy
-        if: steps.commit.outputs.pushed == '1'
-        uses: peter-evans/repository-dispatch@v4
-        with:
-          event-type: data-updated
-          client-payload: '{"source": "ar"}'
