@@ -413,10 +413,11 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   section shape amidships and aft (`MID`) is measured off the body plan of S&S's lines plan (design
   2201, from a photo of a book page): firm topsides, then a V into the keel; forward it blends into a
   plain V. That photo was at an angle, folded and partly shadowed, so only the largest section was
-  measured, each axis against its own scale. The lines plan gives DWL 34.5 ft (10.5 m); the model's
-  waterline is about 11.7 m, because the waterline was taken from the inboard profile. A flat,
-  straight-on photo of the lines plan (or its table of offsets) would give every station and settle the
-  waterline. The tables are `HB`, `S`, `KB` and `MID` in `sailboat3d.js`.
+  measured, each axis against its own scale. The lines plan gives a design waterline of 34.5 ft (10.5 m); the
+  spec's waterline length is about 37 ft (11.3 m), and the model is cut to that: the canoe body aft
+  rises to cross the water about 1.3 m forward of the transom's tip, from 11.7 m before. Typon floats
+  a few inches below the top of the bottom paint (the owner). A flat, straight-on photo of the lines
+  plan (or its table of offsets) would give every station. The tables are `HB`, `S`, `KB` and `MID` in `sailboat3d.js`.
 - **Deck from Nautor's general arrangement** (drawing Swan 47/013, from classicswan.org, reference only):
   a flush foredeck with its hatches, and aft one long low trunk (outline `TW`): a doghouse, then the
   cockpit with winches on its coamings, the binnacle and wheel near the stern; stanchions and two

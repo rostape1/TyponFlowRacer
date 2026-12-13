@@ -69,7 +69,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const HB = table([[0, 0], [1.65, 0.66], [2.78, 1.05], [3.92, 1.39], [5.05, 1.65], [6.19, 1.88], [7.32, 2.09], [7.89, 2.095], [9.02, 2.08], [10.16, 1.94], [11.29, 1.64], [12.43, 1.41], [ZC, 1.05]]);
     const S = table([[0, 1.74], [0.44, 1.7], [2.33, 1.55], [5.98, 1.38], [9.77, 1.28], [ZC, 1.2]]);
     const KB = table([[0, 1.74], [2.02, 0], [2.78, -0.27], [3.92, -0.5], [5.05, -0.78], [6.2, -0.88], [7.3, -0.92], [8.5, -0.92],
-        [9.6, -0.85], [10.7, -0.72], [11.3, -0.6], [12.4, -0.42], [13.0, -0.25], [ZC, -0.07]]);
+        [9.6, -0.85], [10.7, -0.72], [11.3, -0.55], [12.4, -0.3], [13.0, -0.1], [ZC, 0.08]]);
     // section shape: half-width as a fraction of HB, by t = 0 at the deck edge to 1 at the centre line
     // bottom. Amidships and aft, MID is measured off the body plan of the S&S lines plan (design 2201;
     // its largest section, scaled to its own beam and depth): firm topsides, then a V into the keel.
@@ -227,7 +227,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         mesh(p, ix, bottomM);
     };
     foil([5.0, 8.72], [7.89, 9.57], -0.72, -2.32, 0.44, 0.22);   // keel
-    foil([12.3, 13.54], [12.8, 13.54], -0.05, -1.64, 0.16, 0.09);   // rudder
+    foil([12.3, 13.54], [12.8, 13.54], 0.1, -1.64, 0.16, 0.09);   // rudder
 
     // pulpits, bow and stern
     const bT = half(1) * 0.85, zT = zAt(1), H = 0.65;
