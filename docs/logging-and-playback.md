@@ -420,10 +420,12 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
 - **Deck from Nautor's general arrangement** (drawing Swan 47/013, from classicswan.org, reference only):
   a flush foredeck with its hatches, and aft one long low trunk (outline `TW`): a doghouse, then the
   cockpit with winches on its coamings, the binnacle and wheel near the stern; stanchions and two
-  lifelines between the pulpits. From two photos of Typon's deck: the trunk's sides are white with two
-  navy bands, the ports in the upper one; the doghouse front is blunt with angled corners; the open
+  lifelines between the pulpits. From three photos of Typon: the trunk's sides are white with two
+  navy bands, the ports in the upper one; the roof tapers forward to a blunt front with angled corners
+  just aft of the mast; the open
   companionway in its roof between two white cowl vents, and no sprayhood when racing; a hatch on deck
-  between the mast and the doghouse; grey, weathered teak on deck and in the cockpit.
+  between the mast and the doghouse; grey, weathered teak on deck and in the cockpit; TYPON, small, on
+  both bows between the toerail and the cove stripe.
 
 #### AR dioramas (`races/ar/<race>.usdz`)
 

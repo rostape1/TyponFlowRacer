@@ -167,7 +167,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     // companionway in its roof between two cowl vents (no sprayhood when racing),
     // then the cockpit, the winches on its coamings, the wheel and binnacle aft. The trunk's sides are white with
     // two navy bands, the ports in the upper one, and two cowl vents stand on the doghouse (from a photo of Typon)
-    const TW = table([[7.3, 0.55], [7.5, 0.82], [8.2, 0.95], [9.1, 1.03], [11.1, 1.1], [12.5, 0.98], [13.2, 0.8], [13.6, 0.35], [13.7, 0.05]]);
+    const TW = table([[7.3, 0.42], [7.45, 0.6], [8.2, 0.72], [9.1, 0.88], [10.0, 1.02], [11.1, 1.1], [12.5, 0.98], [13.2, 0.8], [13.6, 0.35], [13.7, 0.05]]);
     const TH = 0.36, T0 = 7.3, T1 = 13.7, DH = 9.3;                  // DH: the doghouse's aft end, where the cockpit starts
     {
         const n = 32, w = [], wi = [];
@@ -202,12 +202,12 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         }
         for (const sx of [1, -1]) {                                 // cowl vents on the doghouse
             const y = S(8.9) + TH;
-            add(new THREE.CylinderGeometry(0.08, 0.1, 0.3, 10), hullM, [sx * 0.62, y + 0.15, Z(8.9)]);
-            const cowl = add(new THREE.SphereGeometry(0.13, 10, 8), hullM, [sx * 0.62, y + 0.33, Z(8.9)]);
+            add(new THREE.CylinderGeometry(0.08, 0.1, 0.3, 10), hullM, [sx * 0.6, y + 0.15, Z(8.9)]);
+            const cowl = add(new THREE.SphereGeometry(0.13, 10, 8), hullM, [sx * 0.6, y + 0.33, Z(8.9)]);
             cowl.scale.set(1, 0.9, 1.15);
         }
         const hatch = (zb, len, wid, y = S(zb)) => add(new THREE.BoxGeometry(wid, 0.05, len), dark, [0, y + 0.03, Z(zb)]);
-        hatch(8.95, 0.7, 0.65, S(8.95) + TH);                      // the companionway, open
+        hatch(8.95, 0.7, 0.6, S(8.95) + TH);                      // the companionway, open
         hatch(6.95, 0.55, 0.55);                                    // between the mast and the doghouse
         hatch(11.2, 0.6, 0.6, S(11.2) + 0.03);                     // the bridge deck
         hatch(5.8, 0.45, 0.45); hatch(4.15, 0.85, 0.85); hatch(1.75, 0.5, 0.45);   // foredeck and anchor locker
@@ -314,6 +314,19 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         const p = [];                                         // laid on the curved face, a little proud of it
         for (const q of text('TYPON', 0.045, 0, 0, 1))
             for (const [y, x] of [q[0], q[1], q[2], q[2], q[1], q[3]]) { const yy = 0.74 + y; p.push(x, yy, Z(trZ(x, yy)) + 0.015); }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+        geo.computeVertexNormals();
+        g.add(new THREE.Mesh(geo, markM));
+    }
+
+    if (markM) {                                              // and on both bows, small, under the toerail
+        const p = [];
+        for (const sx of [1, -1]) for (const q of text('TYPON', 0.02, Z(3.4), 0, sx < 0 ? 1 : -1))
+            for (const [y, z] of sx > 0 ? [q[0], q[1], q[2], q[2], q[1], q[3]] : [q[0], q[2], q[1], q[1], q[2], q[3]]) {
+                const yy = S(z + L / 2) - 0.19 + y;          // between the cove stripe and the toerail
+                p.push(sx * (width(z + L / 2, yy) + 0.012), yy, z);
+            }
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
         geo.computeVertexNormals();
