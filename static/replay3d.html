@@ -298,6 +298,7 @@ const wind = makeWind(THREE);
 // the sea around Typon, drawn first, then each boat with its wake (js/sea3d.js)
 const seaScene = new THREE.Scene(), sea = makeSea(THREE); seaScene.add(sea);
 let ribbons = null;      // the tracks again, over the sea (the map's own lines are under it)
+let startRibbon = null;  // the start line, likewise: white dashes
 let pitchRows = null;    // Typon's pitching, [t, spread °, period s] every 30 s (race.pitch)
 {   // the colour key beside the Wind box: the arrow colours from 0 to 21+ kn
     const hex = c => '#' + c.toString(16).padStart(6, '0'), top = WIND_COLOURS.at(-1)[0];
@@ -397,6 +398,27 @@ async function useRace(regatta, race) {
     const near = known.filter(k => turnedAt(k) || turns.some(({ p }) => dist(p, k) < 400));
     marks = [...near.map(k => makeMark([k.lon, k.lat], k.color, k.code + ' ' + k.name)),
         ...turns.filter(({ p }) => !known.some(k => dist(p, k) < 400)).map(({ p }) => makeMark([p.lon, p.lat], 'Y', 'mark (est.)'))];
+    // the start line, estimated: nobody records it, and it moves from race to race (the St. Francis race deck,
+    // a committee boat offshore, off Treasure Island). Square to the wind at the gun, through Typon 5 s after
+    // it, as long as the boats there: the rivals and the AIS fleet within 500 m of her and within 80 m of it. It spans them, plus 40 m each end; the committee boat at the starboard end (right, looking upwind),
+    // the pin to port. The race files begin at the gun, so the boats are seen crossing it, not lining up.
+    const gun = race.start / 1000;
+    for (const id of ['startline']) { if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id); }
+    const ours = own;
+    if (startRibbon) { seaScene.remove(startRibbon); startRibbon = null; }
+    startLine(race, gun).then(line => {
+        if (!line || own !== ours) return;                 // or another race was picked meanwhile
+        map.addSource('startline', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } } });
+        map.addLayer({ id: 'startline', type: 'line', source: 'startline', layout: { 'line-cap': 'butt' },
+            paint: { 'line-color': '#ffffff', 'line-width': 3, 'line-dasharray': [3, 2], 'line-opacity': 0.9 } }, 'three');
+        // the sea is drawn over the map near the boats, so the line goes on it as dashes too, 12 m on and 8 m off
+        const [a, b] = line.map(([lo, la]) => eastSouth(own.pts[0].lat, own.pts[0].lon, la, lo)), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const P = f => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], runs = [];
+        for (let m = 0; m < len; m += 20) runs.push({ color: '#ffffff', px: 4, pts: [P(m / len), P(Math.min(len, m + 12) / len)] });
+        startRibbon = makeTrackRibbons(THREE, runs, { radius: 900 }); seaScene.add(startRibbon);
+        marks.push(makeMark(line[0], 'O', 'start pin (est.)'), makeMark(line[1], 'O', 'committee boat (est.)'));
+        setT(t);
+    });
     // tracks, coloured as on the 2D pages (RaceTracks.colorFor); Typon's drawn wider
     const features = boats.flatMap(b => RaceTracks.segments(b.raw).map(s => ({ type: 'Feature',
         properties: { color: s.color, w: b.own ? 4 : 2.5 },
@@ -434,6 +456,33 @@ async function useRace(regatta, race) {
     // iPhone, iPad and Vision Pro)
     const ar = $('ar'), u = 'races/ar/' + race.id + '.usdz'; ar.hidden = true;
     fetch(u, { method: 'HEAD' }).then(r => { if (r.ok) { ar.href = u; ar.hidden = false; } }).catch(() => {});
+}
+
+// [pin, committee boat] as [lon, lat], or null: see the start line in useRace
+async function startLine(race, gun) {
+    const me = stateAt(own.pts, gun + 5, 30, RaceTracks.GAP_BREAK_S);
+    if (!me || me.twd == null) return null;
+    const at = (pts, tol) => { const q = stateAt(pts, gun + 5, tol, RaceTracks.GAP_BREAK_S); return q && { lat: q.lat, lon: q.lon }; };
+    const pos = boats.map(b => at(b.pts, b.own ? 10 : 45));
+    try {                                                // the rest of the fleet, if its file loads
+        const f = await (await fetch('races/' + race.fleet)).json(), [ti, la, lo] = ['t', 'lat', 'lon'].map(k => f.fields.indexOf(k));
+        for (const v of f.vessels) {
+            const q = v.pts.find(p => p[ti] >= gun && p[ti] <= gun + 45);
+            if (q) pos.push({ lat: q[la], lon: q[lo] });
+        }
+    } catch { /* the line from our boats alone */ }
+    // metres east/north of Typon, then along the wind (u, upwind +) and across it (x, to starboard looking upwind +)
+    const w = me.twd * DEG, c = Math.cos(me.lat * DEG);
+    const ux = Math.sin(w), uy = Math.cos(w);
+    const local = pos.filter(Boolean).map(p => { const e = (p.lon - me.lon) * c * 111320, n = (p.lat - me.lat) * 111320;
+        return { u: e * ux + n * uy, x: e * uy - n * ux, d: Math.hypot(e, n) }; }).filter(p => p.d < 500);
+    // where along the wind: through Typon, 5 s after the gun (other classes and spectators crowd the start
+    // area, and the rivals' AIS can be a minute late); the fleet within 80 m of that only widens it
+    const mid = 0;
+    const on = local.filter(p => Math.abs(p.u - mid) < 80);
+    const x0 = Math.min(-60, ...on.map(p => p.x)) - 40, x1 = Math.max(60, ...on.map(p => p.x)) + 40;
+    const end = x => { const e = mid * ux + x * uy, n = mid * uy - x * ux; return [me.lon + e / (c * 111320), me.lat + n / 111320]; };
+    return [end(x0), end(x1)];
 }
 
 // ---- cameras (from the flight tracker, distances scaled to a 14 m boat) ----
@@ -548,7 +597,7 @@ function setT(tt) {
     }
     wx = me && { twd: me.twd, tws: me.tws };
     if (me) { placeSun(t, me.lat, me.lon); placeSky(t); }
-    if (me) { const [x, z] = eastSouth(own.pts[0].lat, own.pts[0].lon, me.lat, me.lon); ribbons.position.set(-x, 0, -z); ribbons.userData.setHalf(mpp); }
+    if (me) { const [x, z] = eastSouth(own.pts[0].lat, own.pts[0].lon, me.lat, me.lon); for (const r of [ribbons, startRibbon]) if (r) { r.position.set(-x, 0, -z); r.userData.setHalf(mpp); } }
     map.triggerRepaint();
     $('seek').value = t; readout(me); drawCursor(); miniBoats();
 }

@@ -414,6 +414,12 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   quiet colours: water, parks, woods and grass, built-up areas, main roads, city and island names, and the
   buildings extruded to their mapped heights from zoom 12, so the city has a skyline. If those tiles fail, the
   page falls back to the flat OpenStreetMap raster (a visibly different map, and a console warning).
+- **The start line** (estimated; nobody records it, and it moves from race to race): white dashes on the water
+  square to the wind at the gun, through Typon 5 s after it, as long as the rivals and the AIS fleet near her
+  then (within 500 m of her and 80 m of the line), plus 40 m each end; orange buoys at the pin and the
+  committee-boat end (starboard, looking upwind), labelled as estimates. The replay opens at the gun. The race
+  files begin there too, so the boats are seen crossing, not lining up: showing the pre-start would need
+  `tools/race_tracks.py` to keep a few minutes before the gun, rebuilt on the Mac where the logs are.
 - **Haze:** low cloud brings it in close, but it lifts between noon and 1 pm local time, so the city shows
   in the afternoon (the owner's choice; the Bay's morning fog has usually burnt off by then).
 - **Spray** (`js/sea3d.js`): particles thrown up at the bow, more of them the faster the boat goes and the
