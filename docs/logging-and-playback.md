@@ -399,7 +399,7 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   leeward well outside the main, its head close under the masthead, luff, leech and foot all curved, a size smaller
   than the kite (scaled 0.85 about the tack), red and white bands, while the kite is pulled to windward on its pole. Not in AR.
 - **Typon's bow and deck details** (from photos of her): the cove stripe ends forward in the Swan arrow (a
-  gap, a short dash, a gap, then a long arrowhead pointing forward; `COVE_ARROW` holds the distances from the
+  gap, a short dash, a gap, then an arrowhead about 0.9 m long pointing forward; `COVE_ARROW` holds the distances from the
   stem); the headsail furler (a drum at the stem and a foil up the forestay); hooded red and green navigation
   lights on the bow pulpit; two aluminium spinnaker poles stowed on the side decks, and the windward one leaves
   the deck while the kite is up. Telltales flutter on the genoa luff (red) and the main leech (green).

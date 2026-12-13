@@ -320,7 +320,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         mesh(p, ix, stripeM);
     };
     const [A0, A1, D0, D1] = COVE_ARROW;
-    strip(A0, A1, t => 0.03 * (t < 0.88 ? t / 0.88 : (1 - t) / 0.12));   // the arrowhead: a long point forward, a short one aft
+    strip(A0, A1, t => 0.05 * (t < 0.75 ? t / 0.75 : (1 - t) / 0.25));   // the arrowhead: a point forward, a short one aft
     strip(D0, D1, () => 0.015, 2);                                     // the dash
     band(s => s - 0.04, s => s + 0.06, steel, 1.0);         // aluminium toerail
     // the older helpers, by fraction u of the deck's length (stem head to the transom corners)
@@ -790,7 +790,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
 // the colours of the number and the eagle on Typon's kite (the AR export leaves them off the rivals)
 export const KITE_MARKS = { number: 0x9b1b30, eagle: 0xe8e01a };
 // the cove stripe's forward end, metres aft of the stem: arrowhead, dash, and where the line starts
-export const COVE_ARROW = [1.3, 2.9, 3.02, 3.25, 3.37];
+export const COVE_ARROW = [2.0, 2.9, 3.02, 3.25, 3.37];
 export const SPIN_TWA = 110;
 export const BLOOPER_TWA = 170;   // Typon's blooper up at this TWA and above (the owner's choice: 180 +- 10)   // spinnaker up at this TWA and above (the logs don't record sail changes)
 export function trimFor(twa) {
