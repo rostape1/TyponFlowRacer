@@ -8,7 +8,8 @@
  * rotation.z is the heel (use -heel: + heel is to starboard, as logged).
  * userData.setSails(boomDeg, jibDeg, spinLead): + swings the sail out to starboard, - to port;
  * spinLead null takes the spinnaker down (and puts the jib back).
- * Proportions are approximate (LOA 14.3 m, beam 4.3 m, mast about 19 m above deck); the trim is
+ * Typon: 47 ft (14.3 m) long, mast 65 ft (19.8 m, taken as above the deck); beam 4.3 m. Other
+ * proportions are approximate; the trim is
  * illustrative, not measured.
  */
 export const LOA = 14.3;
@@ -16,12 +17,13 @@ export const LOA = 14.3;
 // Colours, one place for the 3D page and the AR export. Typon keeps her red and white kite; each rival
 // gets a solid kite that stands out from its hull. Rivals take these in race-file order.
 export const OWN_STYLE = { hull: 0xf4f6f9, stripe: 0xf39c12, kite: [0xd62828, 0xf7f4ea], name: 'white hull, orange stripe, red and white kite' };
+// Hulls are real boat colours; the kites are what tell the boats apart (the white rival from Typon too).
 export const RIVAL_STYLES = [
-    { hull: 0x3498db, kite: [0xf1c40f, 0xf1c40f], name: 'blue hull, yellow kite' },
-    { hull: 0x9b59b6, kite: [0x27ae60, 0x27ae60], name: 'purple hull, green kite' },
-    { hull: 0x1abc9c, kite: [0xe67e22, 0xe67e22], name: 'teal hull, orange kite' },
-    { hull: 0xe74c3c, kite: [0x1f3a93, 0x1f3a93], name: 'red hull, navy kite' },
-].map(s => ({ stripe: 0xffffff, ...s }));
+    { hull: 0x1b2a4a, stripe: 0xffffff, kite: [0xf1c40f, 0xf1c40f], name: 'dark blue hull, yellow kite' },
+    { hull: 0xf4f6f9, stripe: 0xb22222, kite: [0x27ae60, 0x27ae60], name: 'white hull, green kite' },
+    { hull: 0x1c1c1e, stripe: 0xffffff, kite: [0xe67e22, 0xe67e22], name: 'black hull, orange kite' },
+    { hull: 0xa82424, stripe: 0xffffff, kite: [0x5dade2, 0x5dade2], name: 'red hull, light blue kite' },
+];
 export const styleFor = (own, rivalIndex) => own ? OWN_STYLE : RIVAL_STYLES[rivalIndex % RIVAL_STYLES.length];
 
 export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.stripe, kite = OWN_STYLE.kite } = {}) {
@@ -73,7 +75,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     add(new THREE.BoxGeometry(0.12, 1.6, 0.8), dark, [0, -0.9, 5.4]);                   // rudder
 
     // rig: mast, forestay, and the boom + main as one group pivoting on the mast
-    const MAST_Z = -1.45, DECK = sheer(0.4), TOP = DECK + 19, GOOSE = DECK + 1.0;
+    const MAST_Z = -1.45, DECK = sheer(0.4), TOP = DECK + 19.8, GOOSE = DECK + 1.0;   // mast 65 ft
     add(new THREE.CylinderGeometry(0.09, 0.13, TOP - DECK, 8), dark, [0, (TOP + DECK) / 2, MAST_Z]);
     const tack = new THREE.Vector3(0, sheer(0.02) + 0.2, -L / 2 + 0.3), head = new THREE.Vector3(0, TOP - 0.4, MAST_Z);
     const stay = new THREE.BufferGeometry().setFromPoints([tack, head]);
