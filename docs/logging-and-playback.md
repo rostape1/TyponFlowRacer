@@ -369,11 +369,13 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   is red and white bands; each rival's is solid, picked to stand out from its hull (`RIVAL_STYLES`, the one
   colour table for the page and the AR export). It sits on a pole to windward and turns to leeward as the wind comes forward. The logs don't
   record sail changes, so when it goes up and comes down is an estimate too.
-- **Wind** (`js/wind3d.js`, the Wind box): thin navy arrows drifting downwind through the air around
-  Typon, at twice the true wind's speed, in real time whether playing or not. Direction is the TWD the
-  page already works out for the sails (Typon's heading and heel, `prepareRace`), speed the race file's
-  TWS; the readout shows TWD. They are 1-pixel lines and fade out near the boat, so they never hide
-  it. Wind at Typon only: there is no wind field for the rest of the Bay. Not in the AR dioramas yet.
+- **Wind** (`js/wind3d.js`, the Wind box): thin arrows drifting downwind through the air around Typon,
+  at twice the true wind's speed, in real time whether playing or not. Their colour is the wind
+  strength (`WIND_COLOURS`: pale blue in light air, navy around 13 kn, purple, red from 21 kn; a key sits
+  beside the box), and they are longer in more wind. Direction is the TWD the page already works out
+  for the sails (Typon's heading and heel, `prepareRace`), speed the race file's TWS; the readout shows
+  TWD. They are 1-pixel lines and fade out near the boat, so they never hide it. Wind at Typon only:
+  there is no wind field for the rest of the Bay. Not in the AR dioramas yet.
 - **Current is not shown yet:** `race_tracks.py` measures it (GPS minus through-water) to score the
   rivals but does not write it to the race files; adding it needs a rerun on the logs.
 - **Terrain:** the AWS terrarium tiles include bathymetry, which would put the bay tens of metres below
