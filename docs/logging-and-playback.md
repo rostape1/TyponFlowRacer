@@ -418,11 +418,12 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   straight-on photo of the lines plan (or its table of offsets) would give every station and settle the
   waterline. The tables are `HB`, `S`, `KB` and `MID` in `sailboat3d.js`.
 - **Deck from Nautor's general arrangement** (drawing Swan 47/013, from classicswan.org, reference only):
-  a flush foredeck with its hatches, and aft one long low trunk (outline `TW`): a short doghouse with
-  the companionway under a sprayhood, then the cockpit with winches on its coamings, the binnacle and
-  wheel near the stern; stanchions and two lifelines between the pulpits. From a photo of Typon's deck:
-  the trunk's sides are white with two navy bands, the ports in the upper one; two white cowl vents on
-  the doghouse; a grey, weathered teak deck.
+  a flush foredeck with its hatches, and aft one long low trunk (outline `TW`): a doghouse, then the
+  cockpit with winches on its coamings, the binnacle and wheel near the stern; stanchions and two
+  lifelines between the pulpits. From two photos of Typon's deck: the trunk's sides are white with two
+  navy bands, the ports in the upper one; the doghouse front is blunt with angled corners; the open
+  companionway in its roof between two white cowl vents, and no sprayhood when racing; a hatch on deck
+  between the mast and the doghouse; grey, weathered teak on deck and in the cockpit.
 
 #### AR dioramas (`races/ar/<race>.usdz`)
 
