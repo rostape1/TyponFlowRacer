@@ -373,7 +373,9 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   sea level. A `dem0://` protocol handler clamps heights below 0 m to 0 before MapLibre sees them.
 - **No made-up positions:** a boat is hidden across a hole in its track (`RaceTracks.GAP_BREAK_S`)
   and outside its track.
-- **The Golden Gate Bridge** (`js/landmarks3d.js`) at true scale and position: towers 227 m, main span
+- **The Golden Gate Bridge** (`js/landmarks3d.js`) at true scale and position (zoomed out, when the
+  boats are drawn bigger than life, it grows taller and wider with them, up to 8×, so it still dwarfs
+  them; its length never changes): towers 227 m, main span
   1280 m, deck about 67 m up. Tower positions are from Structurae, checked against the terrain tiles:
   each tower is at the water's edge, with the 95–100 m deep channel between them. Suspenders are lines,
   so the AR export leaves them out.
@@ -392,10 +394,10 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
 It's a chart base about 80 cm across with every boat's track coloured by % of ORC, a title strip along
 the south edge, and the boats sailing the whole race in two minutes. Slow motion covers the start,
 each bear-away and round-up (where the race file's scoring mode turns from upwind to downwind and
-back) and the finish, numbered on the chart. The boats are 1.8 cm long, 10–20× true size, or you
-couldn't see them. The Golden Gate Bridge is on every board (the board grows to take it in), true
-size across but taller, so its towers stand about 7 cm, well above the masts (true size they would be
-2–4 cm, shorter than the model masts): 2.5× to 6×, depending on the board (`bridge_vex`). The title strip states both scales. The button only appears when the race has a diorama.
+back) and the finish, numbered on the chart. The boats are 1.2 cm long, 5–20× true size, or you
+couldn't see them. The Golden Gate Bridge is on every board (the board grows to take it in) at its true
+length, so it spans the Gate on the chart, but enlarged in height and width as much as the boats (up
+to 10×, `bridge_vex`), so its towers stand about 11 masts tall, as they do over a real boat. The title strip states both scales. The button only appears when the race has a diorama.
 
 - **Two steps, and the boat logic lives in one place.** `tools/export_ar.mjs` builds the model from
   `sailboat3d.js` and samples every boat's position, heading, heel, boom, jib and kite with

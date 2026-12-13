@@ -97,11 +97,13 @@ map.on('zoom', () => { if (own && $('view').value === 'free') setT(t); });   // 
 // ---- three.js layer: one scene per boat, each drawn at its own position ----
 const camera = new THREE.Camera();
 let renderer = null, boats = [], own = null, t = 0, playing = false, lastFrame = 0;
-// the Golden Gate Bridge, at true scale and position
+// the Golden Gate Bridge, at true position and length. Zoomed out, it grows taller and wider with the boats
+// (up to 8x), so its towers stay about 11 masts tall instead of shrinking next to bigger-than-life boats.
 const bridge = new THREE.Scene(), bridgeAt = [GOLDEN_GATE.mid[1], GOLDEN_GATE.mid[0]];
+let bridgeModel;
 bridge.add(new THREE.AmbientLight(0xffffff, 1.4));
 { const d = new THREE.DirectionalLight(0xffffff, 2.0); d.position.set(-0.4, 1, -0.3); bridge.add(d);
-  const m = makeGoldenGate(THREE); m.rotation.y = -GOLDEN_GATE.bearing * Math.PI / 180; bridge.add(m); }
+  const m = bridgeModel = makeGoldenGate(THREE); m.rotation.y = -GOLDEN_GATE.bearing * Math.PI / 180; bridge.add(m); }
 map.on('load', () => map.addLayer({ id: 'three', type: 'custom', renderingMode: '3d',
     onAdd(m, gl) { renderer = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true }); renderer.autoClear = false; },
     render(gl, args) {
@@ -203,13 +205,15 @@ function setT(tt) {
     t = Math.max(own.pts[0].t, Math.min(own.pts.at(-1).t, tt));
     const mpp = 40075016.686 * Math.cos(own.pts[0].lat * DEG) / (512 * 2 ** map.getZoom());
     let me = null;
+    const grow = Math.max(1, mpp * 50 / LOA);                   // far out, bigger than life so they stay visible
+    { const k = Math.min(8, grow); bridgeModel.scale.set(k, k, 1); }   // across and up only: its length is the Gate's
     for (const b of boats) {
         const s = stateAt(b.pts, t, b.own ? 10 : 45, RaceTracks.GAP_BREAK_S);   // RaceTracks.NOW_TOL_S: own every 5 s, AIS every ~30 s
         b.at = s && [s.lon, s.lat];
         if (!s) continue;
         b.model.rotation.set(0, -(s.hdg || 0) * DEG, -(s.heel || 0) * DEG);
         b.model.userData.setSails(s.boom, s.jib, s.spin);
-        b.model.scale.setScalar(Math.max(1, mpp * 50 / LOA));   // far out, bigger than life so it stays visible
+        b.model.scale.setScalar(grow);
         if (b.own) me = s;
     }
     if (me) aim(me.hdg || 0, own.at);
