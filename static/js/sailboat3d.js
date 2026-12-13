@@ -51,7 +51,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     // finish: what the surface is, for the AR export's materials (tools/make_ar.py FINISH); the page uses
     // plain Lambert shading
     const M = (c, finish, o = 1) => Object.assign(new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide, transparent: o < 1, opacity: o }), { userData: { finish } });
-    const hullM = M(hull, 'gloss'), stripeM = M(stripe, 'gloss'), deckM = M(0xa8977a, 'wood'), teakM = M(0x9c6b3c, 'wood'), dark = M(0x26303d, 'satin'),
+    const hullM = M(hull, 'gloss'), stripeM = M(stripe, 'gloss'), deckM = M(0xa39a8a, 'wood'), teakM = M(0x9c6b3c, 'wood'), dark = M(0x26303d, 'satin'),
         bottomM = M(0x161c2a, 'matte'), steel = M(0xb8c0c8, 'metal'), spar = M(0xc9ced3, 'metal'), sailM = M(0xf7f4ea, 'cloth', 0.93);
     const markM = marks == null ? null : M(marks, 'cloth');
 
@@ -164,14 +164,20 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
 
     // the deck, from the Nautor general arrangement (drawing Swan 47/013): a flush foredeck with hatches, and
     // aft one long low trunk (TH high, outline TW): a short doghouse with the companionway under a sprayhood,
-    // then the cockpit, its teak coamings pierced by ports, the winches on them, the wheel and binnacle aft
+    // then the cockpit, the winches on its coamings, the wheel and binnacle aft. The trunk's sides are white with
+    // two navy bands, the ports in the upper one, and two cowl vents stand on the doghouse (from a photo of Typon)
     const TW = table([[7.3, 0.05], [7.6, 0.38], [8.2, 0.75], [9.1, 1.03], [11.1, 1.1], [12.5, 0.98], [13.2, 0.8], [13.6, 0.35], [13.7, 0.05]]);
-    const TH = 0.3, T0 = 7.3, T1 = 13.7, DH = 9.3;                  // DH: the doghouse's aft end, where the cockpit starts
+    const TH = 0.36, T0 = 7.3, T1 = 13.7, DH = 9.3;                  // DH: the doghouse's aft end, where the cockpit starts
     {
         const n = 32, w = [], wi = [];
         for (let i = 0; i <= n; i++) { const zb = T0 + (T1 - T0) * i / n, x = TW(zb), y = S(zb); w.push(-x, y, Z(zb), -x, y + TH, Z(zb), x, y, Z(zb), x, y + TH, Z(zb)); }
         for (let i = 0; i < n; i++) { const a = 4 * i, b = a + 4; wi.push(a, b, a + 1, a + 1, b, b + 1, a + 2, a + 3, b + 2, a + 3, b + 3, b + 2); }
-        mesh(w, wi, teakM);                                        // the trunk's sides: teak
+        mesh(w, wi, hullM);                                        // the trunk's sides
+        for (const [b0, b1] of [[0.05, 0.11], [0.17, 0.28]]) {     // their navy bands, a little proud
+            const p = [];
+            for (let i = 0; i <= n; i++) { const zb = T0 + (T1 - T0) * i / n, x = TW(zb) + 0.006, y = S(zb); p.push(-x, y + b0, Z(zb), -x, y + b1, Z(zb), x, y + b0, Z(zb), x, y + b1, Z(zb)); }
+            mesh(p, wi, stripeM);
+        }
         const strip = (z0, z1, inset, lift, m, k = 8) => {          // a flat strip inside the outline, lift above the deck
             const p = [], ix = [];
             for (let i = 0; i <= k; i++) { const zb = z0 + (z1 - z0) * i / k, x = Math.max(0, TW(zb) - inset), y = S(zb) + lift; p.push(-x, y, Z(zb), x, y, Z(zb)); }
@@ -183,9 +189,19 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         const xd = TW(DH), yd = S(DH);                              // the doghouse's after end, the companionway in it
         mesh([-xd, yd, Z(DH), xd, yd, Z(DH), -xd, yd + TH, Z(DH), xd, yd + TH, Z(DH)], [0, 1, 2, 2, 1, 3], hullM);
         add(new THREE.BoxGeometry(0.62, TH - 0.04, 0.02), dark, [0, yd + TH / 2, Z(DH) + 0.01]);
-        for (const [a, b] of [[8.6, 9.15], [9.5, 9.8], [10.6, 11.1]]) for (const sx of [1, -1]) {   // ports, both sides
-            const pa = [sx * (TW(a) + 0.01), S(a) + 0.09, Z(a)], pb = [sx * (TW(b) + 0.01), S(b) + 0.09, Z(b)];
-            mesh([...pa, ...pb, pa[0], pa[1] + 0.11, pa[2], pb[0], pb[1] + 0.11, pb[2]], [0, 1, 2, 2, 1, 3], steel);
+        const quad = (a, b, y0, y1, off, m, sx) => {             // a flat panel on the trunk's side, zb a..b
+            const pa = [sx * (TW(a) + off), S(a) + y0, Z(a)], pb = [sx * (TW(b) + off), S(b) + y0, Z(b)];
+            mesh([...pa, ...pb, pa[0], S(a) + y1, pa[2], pb[0], S(b) + y1, pb[2]], [0, 1, 2, 2, 1, 3], m);
+        };
+        for (const [a, b] of [[8.55, 9.05], [9.45, 9.85], [10.55, 11.05]]) for (const sx of [1, -1]) {   // ports: frame, glass
+            quad(a, b, 0.16, 0.29, 0.01, steel, sx);
+            quad(a + 0.04, b - 0.04, 0.18, 0.27, 0.014, dark, sx);
+        }
+        for (const sx of [1, -1]) {                                 // cowl vents on the doghouse
+            const y = S(7.85) + TH;
+            add(new THREE.CylinderGeometry(0.08, 0.1, 0.3, 10), hullM, [sx * 0.42, y + 0.15, Z(7.85)]);
+            const cowl = add(new THREE.SphereGeometry(0.13, 10, 8), hullM, [sx * 0.42, y + 0.33, Z(7.85)]);
+            cowl.scale.set(1, 0.9, 1.15);
         }
         const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.75, 12, 1, true, -Math.PI / 2, Math.PI), dark);
         hood.rotation.x = -Math.PI / 2; hood.scale.z = 0.7; hood.position.set(0, S(8.9) + TH, Z(8.9)); g.add(hood);   // sprayhood
