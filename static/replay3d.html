@@ -308,6 +308,10 @@ handlers();
 // ---- playback ----
 function setT(tt) {
     t = Math.max(own.pts[0].t, Math.min(own.pts.at(-1).t, tt));
+    // move the camera first: the boats' size comes from the zoom, and on a race's first frame the map is
+    // still at its opening zoom, so they were drawn ~100x and the chase camera sat inside a hull
+    const o = stateAt(own.pts, t, 10, RaceTracks.GAP_BREAK_S);
+    if (o) aim(o.hdg || 0, [o.lon, o.lat]);
     const mpp = 40075016.686 * Math.cos(own.pts[0].lat * DEG) / (512 * 2 ** map.getZoom());
     let me = null;
     grow = Math.max(1, mpp * 50 / LOA);                   // far out, bigger than life so they stay visible
@@ -324,7 +328,6 @@ function setT(tt) {
     }
     wx = me && { twd: me.twd, tws: me.tws };
     if (me) { const [x, z] = eastSouth(own.pts[0].lat, own.pts[0].lon, me.lat, me.lon); ribbons.position.set(-x, 0, -z); ribbons.userData.setHalf(mpp); }
-    if (me) aim(me.hdg || 0, own.at);
     map.triggerRepaint();
     $('seek').value = t; readout(me); drawCursor(); miniBoats();
 }
