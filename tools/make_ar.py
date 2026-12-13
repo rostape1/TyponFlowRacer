@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""AR race dioramas: one static/races/ar/<race>.usdz per race, for AR Quick Look on iPhone, iPad and
+Vision Pro. A chart base about 80 cm across with every boat's track coloured by % of ORC, and the boats
+sailing the race in two minutes: slow motion through the start, the roundings and the finish.
+
+Everything about the boats comes from tools/export_ar.mjs, which runs the 3D replay's own code
+(static/js/sailboat3d.js, race-tracks.js). This file only draws the base and writes USD. Ported from
+the BOE flight tracker's scripts/make_ar.py.
+
+  node tools/export_ar.mjs > ar.json && python3 tools/make_ar.py ar.json static/races/ar
+  --no-map: flat water instead of the OpenStreetMap chart. For testing only; never ship one.
+Needs: pip install usd-core pillow. Built by .github/workflows/ar.yml.
+"""
+import io, json, math, os, shutil, sys, tempfile, urllib.request
+from PIL import Image, ImageDraw, ImageFont
+from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, UsdUtils, Vt
+
+BASE_M = 0.8          # longer side of the chart base, metres
+BOAT_M = 0.035        # length of a model boat (true scale would be ~1.5 mm)
+MAX_ZOOM = 15         # OpenStreetMap zoom cap: a race area is then ~7x7 tiles
+WATER = (170, 211, 223)
+DEG = math.pi / 180
+_tiles = {}
+
+
+def merc(lat, lon):
+    return (lon + 180) / 360, (1 - math.log(math.tan(lat * DEG) + 1 / math.cos(lat * DEG)) / math.pi) / 2
+
+
+def chart(x0, y0, x1, y1, offline):
+    """OpenStreetMap tiles covering the mercator box, stitched and cropped. Fails loudly: a diorama
+    without its chart is not shipped."""
+    z = max(1, min(MAX_ZOOM, int(math.log2(3072 / (max(x1 - x0, y1 - y0) * 256)))))
+    n = 2 ** z
+    tx0, ty0, tx1, ty1 = int(x0 * n), int(y0 * n), int(x1 * n), int(y1 * n)
+    img = Image.new("RGB", ((tx1 - tx0 + 1) * 256, (ty1 - ty0 + 1) * 256), WATER)
+    if not offline:
+        for tx in range(tx0, tx1 + 1):
+            for ty in range(ty0, ty1 + 1):
+                k = (z, tx, ty)
+                if k not in _tiles:
+                    req = urllib.request.Request("https://tile.openstreetmap.org/%d/%d/%d.png" % k,
+                                                 headers={"User-Agent": "race-diorama-maker/1.0"})
+                    with urllib.request.urlopen(req, timeout=30) as r:
+                        _tiles[k] = Image.open(io.BytesIO(r.read())).convert("RGB")
+                img.paste(_tiles[k], ((tx - tx0) * 256, (ty - ty0) * 256))
+    a = ((x0 * n - tx0) * 256, (y0 * n - ty0) * 256)
+    b = ((x1 * n - tx0) * 256, (y1 * n - ty0) * 256)
+    img = img.crop((int(a[0]), int(a[1]), int(b[0]), int(b[1])))
+    return Image.blend(img, Image.new("RGB", img.size, (238, 242, 247)), 0.2), z
+
+
+def mesh(stage, path, points, normals, indices, mat, uvs=None):
+    m = UsdGeom.Mesh.Define(stage, path)
+    m.CreatePointsAttr(Vt.Vec3fArray([Gf.Vec3f(*p) for p in points]))
+    m.CreateFaceVertexCountsAttr(Vt.IntArray([3] * (len(indices) // 3)))
+    m.CreateFaceVertexIndicesAttr(Vt.IntArray(indices))
+    if normals:
+        m.CreateNormalsAttr(Vt.Vec3fArray([Gf.Vec3f(*v) for v in normals]))
+        m.SetNormalsInterpolation(UsdGeom.Tokens.vertex)
+    m.CreateDoubleSidedAttr(True)
+    if uvs:
+        pv = UsdGeom.PrimvarsAPI(m).CreatePrimvar("st", Sdf.ValueTypeNames.TexCoord2fArray, UsdGeom.Tokens.vertex)
+        pv.Set(Vt.Vec2fArray([Gf.Vec2f(*u) for u in uvs]))
+    UsdShade.MaterialBindingAPI.Apply(m.GetPrim()).Bind(mat)
+
+
+def material(stage, cache, color=None, texture=None, rough=0.6):
+    key = texture or color
+    if key in cache:
+        return cache[key]
+    path = "/Root/Looks/M%d" % len(cache)
+    mat = UsdShade.Material.Define(stage, path)
+    sh = UsdShade.Shader.Define(stage, path + "/PBR")
+    sh.CreateIdAttr("UsdPreviewSurface")
+    sh.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(rough)
+    sh.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(0.0)
+    if texture:
+        st = UsdShade.Shader.Define(stage, path + "/st")
+        st.CreateIdAttr("UsdPrimvarReader_float2")
+        st.CreateInput("varname", Sdf.ValueTypeNames.String).Set("st")
+        st.CreateOutput("result", Sdf.ValueTypeNames.Float2)
+        tx = UsdShade.Shader.Define(stage, path + "/tex")
+        tx.CreateIdAttr("UsdUVTexture")
+        tx.CreateInput("file", Sdf.ValueTypeNames.Asset).Set(texture)
+        tx.CreateInput("st", Sdf.ValueTypeNames.Float2).ConnectToSource(st.ConnectableAPI(), "result")
+        tx.CreateOutput("rgb", Sdf.ValueTypeNames.Float3)
+        sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).ConnectToSource(tx.ConnectableAPI(), "rgb")
+    else:
+        rgb = tuple(int(color[j:j + 2], 16) / 255 for j in (1, 3, 5))
+        sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*rgb))
+    sh.CreateOutput("surface", Sdf.ValueTypeNames.Token)
+    mat.CreateSurfaceOutput().ConnectToSource(sh.ConnectableAPI(), "surface")
+    cache[key] = mat
+    return mat
+
+
+def draw_base(race, x0, y0, x1, y1, offline):
+    img, z = chart(x0, y0, x1, y1, offline)
+    W, H = img.size
+    sx, sy = W / (x1 - x0), H / (y1 - y0)
+    px = lambda lat, lon: ((merc(lat, lon)[0] - x0) * sx, (merc(lat, lon)[1] - y0) * sy)
+    # tracks, drawn at 2x and scaled down so they are smooth; Typon's on top and wider
+    S, lw = 2, max(2, W // 500)
+    big = img.resize((W * S, H * S))
+    d = ImageDraw.Draw(big)
+    for own in (False, True):
+        for seg in race["segments"]:
+            if seg["own"] == own:
+                d.line([(u * S, v * S) for u, v in (px(*p) for p in seg["pts"])], fill=tuple(seg["rgb"]),
+                       width=lw * S * (2 if own else 1), joint="curve")
+    img = big.resize((W, H), Image.LANCZOS)
+    # the title block: a white strip along the board's south edge, so it never covers the water
+    ascii_ = lambda t: t.replace("\u2013", "-").replace("\u2014", "-").encode("latin-1", "replace").decode("latin-1")
+    fs = max(12, W // 110)
+    font, bold = ImageFont.load_default(size=fs), ImageFont.load_default(size=int(fs * 1.25))
+    sc = race["scale"]
+    left = [(race["label"], bold), ("%s, %s" % (race["day"], race["span"]), font)]
+    left += [("%s: %s" % (b["name"], b["colour"]), font) for b in race["boats"]]
+    left += [("Track colour: %% of own ORC certificate, red <=%d%%, green >=%d%%" % (sc["red"], sc["green"]), font)]
+    right = [("%d  %s, %s (slow motion)" % (n, h["label"], h["at"]), font) for n, h in enumerate(race["highlights"], 1)]
+    right += [("Sails estimated from TWA and heel. Map (c) OpenStreetMap contributors.", font)]
+    lh = int(fs * 1.4)
+    band = lh * max(len(left), len(right)) + fs * 2
+    out = Image.new("RGB", (W, H + band), (255, 255, 255))
+    out.paste(img, (0, 0))
+    d = ImageDraw.Draw(out)
+    r = int(fs * 0.9)
+    for n, h in enumerate(race["highlights"], 1):            # numbered highlights on the track
+        if h["pos"]:
+            u, v = px(*h["pos"])
+            d.ellipse((u - r, v - r, u + r, v + r), fill=(196, 80, 27), outline=(255, 255, 255), width=2)
+            d.text((u, v), str(n), fill=(255, 255, 255), font=font, anchor="mm")
+    col2 = max(W // 2, int(max(d.textlength(ascii_(t), font=f) for t, f in left)) + fs * 3)
+    for x, lines in ((fs, left), (col2, right)):
+        for n, (t, f) in enumerate(lines):
+            d.text((x, H + fs + lh * n), ascii_(t), fill=(14, 31, 61), font=f)
+    return out, z, band
+
+
+def add_boat(stage, looks, path, boat, model, frames, P, scale):
+    """One boat: an Xform keyframed for position, heading, heel and visibility, holding the model's
+    parts, of which the boom, jib and spinnaker are keyframed too."""
+    root = UsdGeom.Xform.Define(stage, path)
+    op_t, op_yaw, op_roll, op_s = root.AddTranslateOp(), root.AddRotateYOp(opSuffix="yaw"), root.AddRotateZOp(opSuffix="heel"), root.AddScaleOp()
+    color = {model["hullKey"]: boat["hull"], model["stripeKey"]: boat["stripe"]}
+    ops = {}
+    for name, part in model["parts"].items():
+        x = UsdGeom.Xform.Define(stage, "%s/%s" % (path, name))
+        x.AddTranslateOp().Set(Gf.Vec3d(*part["pivot"]))
+        if name == "boom": ops["boom"] = x.AddRotateYOp()
+        if name == "jib": ops["jib"], ops["jib_s"] = x.AddOrientOp(), x.AddScaleOp()
+        if name == "spin": ops["spin"], ops["spin_s"] = x.AddRotateYOp(), x.AddScaleOp()
+        for i, (key, g) in enumerate(part["meshes"].items()):
+            pts = [tuple(g["pos"][j:j + 3]) for j in range(0, len(g["pos"]), 3)]
+            nrm = [tuple(g["nrm"][j:j + 3]) for j in range(0, len(g["nrm"]), 3)]
+            mesh(stage, "%s/%s/m%d" % (path, name, i), pts, nrm, g["idx"], material(stage, looks, color=color.get(key, key), rough=0.5))
+    ax = Gf.Vec3f(*model["parts"]["jib"]["axis"])
+    tiny = Gf.Vec3f(1e-4, 1e-4, 1e-4)
+    prev_yaw, last = None, None
+    for k, f in frames:
+        if f is None:                                 # not on the water now (outside its track or a gap)
+            op_s.Set(Gf.Vec3f(1e-6), k)
+            if last is None:
+                continue
+            f = last
+        else:
+            op_s.Set(Gf.Vec3f(scale), k)
+        last = f
+        lat, lon, hdg, heel, boom, jib, spin = f
+        x, z = P(lat, lon)
+        yaw = -hdg
+        if prev_yaw is not None:                      # never spin the long way round
+            while yaw - prev_yaw > 180: yaw -= 360
+            while yaw - prev_yaw < -180: yaw += 360
+        prev_yaw = yaw
+        op_t.Set(Gf.Vec3d(x, 0, z), k)
+        op_yaw.Set(yaw, k)
+        op_roll.Set(-heel, k)
+        ops["boom"].Set(boom, k)
+        a = jib * DEG / 2
+        ops["jib"].Set(Gf.Quatf(math.cos(a), ax * math.sin(a)), k)
+        ops["jib_s"].Set(Gf.Vec3f(1) if spin is None else tiny, k)
+        ops["spin"].Set(spin or 0.0, k)
+        ops["spin_s"].Set(tiny if spin is None else Gf.Vec3f(1 if spin > 0 else -1, 1, 1), k)
+
+
+def build(data, race, out, offline=False):
+    frames_all = [f for b in race["boats"] for f in b["frames"] if f]
+    xs, ys = zip(*[merc(f[0], f[1]) for f in frames_all])
+    pad = 0.1 * max(max(xs) - min(xs), max(ys) - min(ys))
+    x0, x1, y0, y1 = min(xs) - pad, max(xs) + pad, min(ys) - pad, max(ys) + pad
+    img, zoom, band = draw_base(race, x0, y0, x1, y1, offline)
+    work = tempfile.mkdtemp(prefix="diorama-")
+    img.save(os.path.join(work, "chart.jpg"), quality=88)
+    scale = BASE_M / max(x1 - x0, y1 - y0)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    P = lambda lat, lon: ((merc(lat, lon)[0] - cx) * scale, (merc(lat, lon)[1] - cy) * scale)   # x east, z south
+
+    usdc = os.path.join(work, "diorama.usdc")
+    stage = Usd.Stage.CreateNew(usdc)
+    UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.y)
+    UsdGeom.SetStageMetersPerUnit(stage, 1.0)
+    root = UsdGeom.Xform.Define(stage, "/Root")
+    stage.SetDefaultPrim(root.GetPrim())
+    end = data["seconds"] * data["fps"]
+    stage.SetStartTimeCode(0); stage.SetEndTimeCode(end); stage.SetTimeCodesPerSecond(data["fps"])
+    looks = {}
+    hw, hh = (x1 - x0) * scale / 2, (y1 - y0) * scale / 2
+    hs = hh + 2 * hh * band / (img.size[1] - band)      # south edge, past the title strip
+    mesh(stage, "/Root/Chart", [(-hw, 0, -hh), (hw, 0, -hh), (hw, 0, hs), (-hw, 0, hs)], None, [0, 2, 1, 0, 3, 2],
+         material(stage, looks, texture="chart.jpg", rough=0.9), uvs=[(0, 1), (1, 1), (1, 0), (0, 0)])
+    t = 0.012                                          # edge, so it reads as a board
+    eb = [(-hw, -t, -hh), (hw, -t, -hh), (hw, -t, hs), (-hw, -t, hs), (-hw, 0, -hh), (hw, 0, -hh), (hw, 0, hs), (-hw, 0, hs)]
+    mesh(stage, "/Root/Edge", eb, None, [0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7, 0, 2, 1, 0, 3, 2],
+         material(stage, looks, color="#0a1628"))
+    keys = range(0, end + 1, data["step"])
+    for i, b in enumerate(race["boats"]):
+        add_boat(stage, looks, "/Root/Boat%d" % i, b, data["model"], list(zip(keys, b["frames"])), P, BOAT_M / data["model"]["loa"])
+    stage.GetRootLayer().Save()
+    ok = UsdUtils.CreateNewARKitUsdzPackage(usdc, os.path.abspath(out))
+    shutil.rmtree(work, ignore_errors=True)
+    if not ok:
+        raise RuntimeError("could not package " + out)
+    print("%s: chart zoom %d, %d boats, %.0f KB" % (out, zoom, len(race["boats"]), os.path.getsize(out) / 1e3))
+    try:
+        from pxr.UsdUtils.complianceChecker import ComplianceChecker
+    except ImportError:
+        return
+    checker = ComplianceChecker(arkit=True, skipARKitRootLayerCheck=False)
+    checker.CheckCompliance(out)
+    for msg in checker.GetErrors() + checker.GetFailedChecks():
+        print("  check:", msg)
+
+
+def main(src, out_dir, offline=False):
+    data = json.load(open(src))
+    os.makedirs(out_dir, exist_ok=True)
+    want = {r["id"] for r in data["races"]}
+    for name in os.listdir(out_dir):                   # a race that is gone takes its diorama with it
+        if name.endswith(".usdz") and name[:-5] not in want:
+            os.remove(os.path.join(out_dir, name)); print("removed", name)
+    for race in data["races"]:
+        build(data, race, os.path.join(out_dir, race["id"] + ".usdz"), offline)
+
+
+if __name__ == "__main__":
+    args = [a for a in sys.argv[1:] if a != "--no-map"]
+    main(args[0], args[1], offline="--no-map" in sys.argv)

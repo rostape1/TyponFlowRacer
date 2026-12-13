@@ -1,0 +1,119 @@
+// Everything an AR race diorama needs, worked out with the same code as the 3D replay, so the diorama
+// cannot disagree with it: the boat model's meshes (static/js/sailboat3d.js), and per race a sampled
+// timeline of every boat (position, heading, heel, boom, jib, spinnaker) plus the % of ORC coloured
+// tracks (static/js/race-tracks.js). tools/make_ar.py turns this into one .usdz per race.
+//
+//   node tools/export_ar.mjs > ar.json            (needs three: npm i --no-save three@0.187.0)
+import * as THREE from 'three';
+import fs from 'fs';
+import vm from 'vm';
+
+const root = new URL('..', import.meta.url);
+const read = p => fs.readFileSync(new URL(p, root), 'utf8');
+// static/ has no package.json, so import the browser module from its source rather than its path
+const SB = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/sailboat3d.js')).toString('base64'));
+const RaceTracks = vm.runInNewContext(read('static/js/race-tracks.js') + ';RaceTracks');
+
+export const SECONDS = 120, FPS = 30, STEP = 2;     // animation length, and a keyframe every STEP frames
+const TZ = 'America/Los_Angeles';
+const HULL = 0x010203, STRIPE = 0x040506;           // placeholders: make_ar.py paints each boat's own colours
+const RIVAL_HULLS = [0x3498db, 0x9b59b6, 0x1abc9c, 0xe74c3c], RIVAL_NAMES = ['blue', 'purple', 'teal', 'red'];   // as replay3d.html
+const hex = c => '#' + c.toString(16).padStart(6, '0');
+const clock = s => new Date(s * 1000).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+
+// ---- the model, split into the parts that move ----
+function exportModel() {
+    const g = SB.makeSailboat(THREE, { hull: HULL, stripe: STRIPE });
+    g.userData.setSails(0, 0, 0);
+    g.rotation.set(0, 0, 0); g.updateMatrixWorld(true);
+    const { boom, jib, jibAxis, spin } = g.userData.parts;
+    const parts = { hull: { node: g }, boom: { node: boom }, jib: { node: jib }, spin: { node: spin } };
+    for (const p of Object.values(parts)) { p.pivot = p.node.position.toArray(); p.meshes = {}; }
+    parts.hull.pivot = [0, 0, 0];
+    parts.jib.axis = jibAxis.toArray();
+    const partOf = m => { for (let o = m.parent; o; o = o.parent) for (const [k, p] of Object.entries(parts)) if (p.node === o) return k; };
+    g.traverse(m => {
+        if (!m.isMesh) return;
+        const part = parts[partOf(m)];
+        const local = new THREE.Matrix4().copy(part.node.matrixWorld).invert().multiply(m.matrixWorld);
+        let geo = m.geometry.clone().applyMatrix4(local);
+        if (geo.index) geo = geo.toNonIndexed();
+        geo.computeVertexNormals();
+        const pos = geo.attributes.position.array, nrm = geo.attributes.normal.array, col = geo.attributes.color?.array;
+        for (let v = 0; v < pos.length / 3; v += 3) {             // one triangle at a time, grouped by colour
+            const c = col ? new THREE.Color(col[v * 3], col[v * 3 + 1], col[v * 3 + 2]) : m.material.color;
+            const key = '#' + c.getHexString(), o = part.meshes[key] || (part.meshes[key] = { pos: [], nrm: [], idx: [], opacity: m.material.opacity });
+            for (let k = 0; k < 3; k++) { o.idx.push(o.pos.length / 3); o.pos.push(...pos.slice((v + k) * 3, (v + k) * 3 + 3)); o.nrm.push(...nrm.slice((v + k) * 3, (v + k) * 3 + 3)); }
+        }
+    });
+    for (const p of Object.values(parts)) delete p.node;
+    return { loa: SB.LOA, hullKey: hex(HULL), stripeKey: hex(STRIPE), parts };
+}
+
+// ---- the clock: slow motion through the start, each bear-away and round-up (upwind becoming
+// downwind and back, from the race file's scoring mode) and the finish ----
+function highlightClock(own, start, end) {
+    const wins = [[start - 60, start + 240, 'Start']];
+    let mode = null, last = -Infinity;
+    for (const p of own.pts) {                       // a rounding: upwind becomes downwind, or back
+        if (p.t < start || !['u', 'd'].includes(p.mode)) continue;
+        if (mode && p.mode !== mode && p.t - last > 300 && wins.length < 6) { wins.push([p.t - 90, p.t + 120, p.mode === 'd' ? 'Bear away' : 'Round up']); last = p.t; }
+        mode = p.mode;
+    }
+    wins.push([end - 180, end + 30, 'Finish']);
+    const t0 = start - 60, t1 = end + 30, merged = [];
+    for (const [a, b, k] of wins.map(([a, b, k]) => [Math.max(t0, a), Math.min(t1, b), k]).sort((x, y) => x[0] - y[0]))
+        if (merged.length && a <= merged.at(-1)[1]) { const m = merged.at(-1); m[1] = Math.max(m[1], b); m[2] += ' and ' + k.toLowerCase(); } else merged.push([a, b, k]);
+    const inside = merged.reduce((s, [a, b]) => s + b - a, 0), outside = t1 - t0 - inside;
+    const slow = inside / (SECONDS * 0.6), fast = outside / (SECONDS * 0.4) || 1;   // 60% of the animation in the highlights
+    const knots = [[0, t0]]; let at = 0, ft = t0;
+    for (const [a, b] of [...merged, [t1, t1]]) {
+        if (a > ft) { at += (a - ft) / fast; knots.push([at, a]); }
+        if (b > a) { at += (b - a) / slow; knots.push([at, b]); }
+        ft = Math.max(ft, b);
+    }
+    const fn = sec => {
+        sec = sec * at / SECONDS;
+        for (let i = 1; i < knots.length; i++) if (sec <= knots[i][0]) {
+            const [a0, f0] = knots[i - 1], [a1, f1] = knots[i];
+            return f0 + (f1 - f0) * (a1 > a0 ? (sec - a0) / (a1 - a0) : 0);
+        }
+        return knots.at(-1)[1];
+    };
+    fn.highlights = merged.map(([a, b, k]) => ({ label: k, at: clock((a + b) / 2), mid: (a + b) / 2 }));
+    return fn;
+}
+
+function exportRace(reg, race) {
+    const boats = SB.prepareRace(race, reg.fields).filter(b => b.pts.length);
+    const own = boats.find(b => b.own);
+    if (!own) return null;
+    const start = race.start / 1000, end = race.finish / 1000, time = highlightClock(own, start, end);
+    let r = 0;
+    const out = boats.map(b => ({ name: b.name, own: b.own,
+        colour: b.own ? 'white hull, orange stripe' : RIVAL_NAMES[r % RIVAL_NAMES.length] + ' hull',
+        hull: b.own ? '#f4f6f9' : hex(RIVAL_HULLS[r++ % RIVAL_HULLS.length]), stripe: b.own ? '#f39c12' : '#ffffff',
+        frames: [] }));
+    for (let k = 0; k <= SECONDS * FPS; k += STEP) {
+        const tt = time(k / FPS);
+        boats.forEach((b, i) => {
+            const s = SB.stateAt(b.pts, tt, b.own ? 10 : 45, RaceTracks.GAP_BREAK_S);
+            out[i].frames.push(s && [s.lat, s.lon, s.hdg || 0, s.heel || 0, s.boom, s.jib, s.spin]);
+        });
+    }
+    const pos = time.highlights.map(h => { const s = SB.stateAt(own.pts, h.mid, 600, 1e9); return s && [s.lat, s.lon]; });
+    // the CSS colour as 8-bit sRGB (three.js works in linear space, which would darken it)
+    const rgb = css => { const o = new THREE.Color(css).getRGB({}, THREE.SRGBColorSpace); return [o.r, o.g, o.b].map(v => Math.round(v * 255)); };
+    const segments = boats.flatMap(b => RaceTracks.segments(b.raw).map(s => ({ rgb: rgb(s.color), own: b.own, pts: s.latlngs })));
+    return { id: race.id, label: race.label, day: new Date(start * 1000).toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' }),
+        span: clock(start) + ' to ' + clock(end), highlights: time.highlights.map((h, i) => ({ ...h, pos: pos[i] })),
+        boats: out, segments, scale: { red: RaceTracks.RED_PCT, green: RaceTracks.GREEN_PCT } };
+}
+
+const index = JSON.parse(read('static/races/index.json'));
+const races = [];
+for (const g of index.regattas) {
+    const reg = JSON.parse(read('static/races/' + g.file));
+    for (const race of reg.races) { const r = exportRace(reg, race); if (r) races.push(r); }
+}
+process.stdout.write(JSON.stringify({ seconds: SECONDS, fps: FPS, step: STEP, model: exportModel(), races }));

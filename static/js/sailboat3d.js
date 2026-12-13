@@ -127,6 +127,7 @@ export function makeSailboat(THREE, { hull = 0xf4f6f9, stripe = 0xf39c12 } = {})
             spin.rotation.y = spinLead * DEG;
         }
     };
+    g.userData.parts = { boom, jib, jibAxis: axis, spin };   // for the AR export (tools/export_ar.mjs)
     g.rotation.order = 'YXZ';
     return g;
 }
@@ -140,4 +141,66 @@ export function trimFor(twa) {
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     return { boom: clamp(4 + (twa - 35) * 0.6, 3, 80), jib: clamp(7 + (twa - 35) * 0.35, 6, 40),
         spin: twa >= SPIN_TWA ? clamp((180 - twa) * 0.6, 0, 45) : null };   // dead downwind: straight ahead
+}
+
+// ---- race data: shared by replay3d.html and the AR export (tools/export_ar.mjs), so both show the
+// same tack side, trim and spinnaker. Rows are race-file rows (tools/race_tracks.py). ----
+const DEG = Math.PI / 180, OWN = 'Typon';
+
+export const wrap = a => ((a % 360) + 540) % 360 - 180;
+export function bearing(a, b) {
+    const la1 = a.lat * DEG, la2 = b.lat * DEG, dl = (b.lon - a.lon) * DEG;
+    return (Math.atan2(Math.sin(dl) * Math.cos(la2), Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(dl)) / DEG + 360) % 360;
+}
+export function prepareRace(race, fields) {
+    const list = race.boats.map(b => {
+        const pts = b.pts.map((r, i) => {
+            const p = Object.fromEntries(fields.map((f, k) => [f, r[k]]));
+            if (b.inst) [p.heel, p.hdg] = b.inst[i];
+            return p;
+        });
+        // AIS rivals have no heading: use the track's bearing (between neighbours, so it is centred)
+        pts.forEach((p, i) => { if (p.hdg == null && pts.length > 1) p.hdg = bearing(pts[Math.max(0, i - 1)], pts[Math.min(pts.length - 1, i + 1)]); });
+        return { name: b.name, own: b.name === OWN, raw: b.pts, pts };
+    });
+    // Which side the sails go. TWA in the race file is unsigned, so the tack is read from Typon's heel
+    // (+ = heeled to starboard, wind from port). Where she heels clearly, that also gives the true wind
+    // direction, TWD = HDG - side x TWA, which every boat (and Typon when flat, e.g. on a run) uses
+    // as the nearest such reading. An estimate: the page says so in the note under the readout.
+    const o = list.find(b => b.own), twd = [];
+    if (o) for (const p of o.pts) if (p.heel != null && Math.abs(p.heel) >= 5 && p.twa != null && p.hdg != null)
+        twd.push([p.t, (p.hdg - Math.sign(p.heel) * p.twa + 360) % 360]);
+    const twdAt = tt => {
+        if (!twd.length) return null;
+        let lo = 0, hi = twd.length - 1;
+        while (lo < hi) { const m = (lo + hi) >> 1; if (twd[m][0] < tt) lo = m + 1; else hi = m; }
+        const c = [twd[lo], twd[lo - 1]].filter(Boolean).sort((a, b) => Math.abs(a[0] - tt) - Math.abs(b[0] - tt))[0];
+        return Math.abs(c[0] - tt) < 1800 ? c[1] : null;
+    };
+    for (const b of list) {
+        let side = 1, last = { boom: 4, jib: 7 };
+        for (const p of b.pts) {
+            if (b.own && p.heel != null && Math.abs(p.heel) >= 5) side = Math.sign(p.heel);
+            else { const w = twdAt(p.t); if (w != null && p.hdg != null && Math.abs(wrap(p.hdg - w)) > 3) side = Math.sign(wrap(p.hdg - w)); }
+            if (p.twa != null) last = trimFor(p.twa);
+            p.boom = side * last.boom; p.jib = side * last.jib; p.spin = last.spin == null ? null : side * Math.max(last.spin, 0.01);
+        }
+    }
+    return list;
+}
+
+export function idxAt(pts, tt) { let lo = 0, hi = pts.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (pts[m].t <= tt) lo = m; else hi = m - 1; } return lo; }
+export const lerp = (a, b, f) => a == null ? b : b == null ? a : a + (b - a) * f;
+export const angLerp = (a, b, f) => a == null ? b : b == null ? a : (a + wrap(b - a) * f + 360) % 360;
+// A boat's state at time tt, or null outside its track or across a hole in it (no made-up positions).
+export function stateAt(pts, tt, tol, gapS = 120) {
+    if (tt < pts[0].t - tol || tt > pts.at(-1).t + tol) return null;
+    const i = idxAt(pts, tt), a = pts[i], b = pts[Math.min(i + 1, pts.length - 1)];
+    const gap = b.t - a.t;
+    if (gap > gapS && tt - a.t > tol && b.t - tt > tol) return null;
+    const f = gap > 0 && gap <= gapS ? Math.min(1, Math.max(0, (tt - a.t) / gap)) : 0;
+    const near = f < 0.5 ? a : b;
+    return { i, lat: lerp(a.lat, b.lat, f), lon: lerp(a.lon, b.lon, f), hdg: angLerp(a.hdg, b.hdg, f), heel: lerp(a.heel, b.heel, f),
+        boom: lerp(a.boom, b.boom, f), jib: lerp(a.jib, b.jib, f),
+        spin: a.spin != null && b.spin != null && Math.sign(a.spin) === Math.sign(b.spin) ? lerp(a.spin, b.spin, f) : near.spin, p: near };
 }

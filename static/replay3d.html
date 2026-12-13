@@ -14,6 +14,7 @@ body{background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif;di
 header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
 h1{font-size:18px;margin:0;white-space:nowrap}
 header a{color:#8ab4e8;font-size:13px}
+#ar{font:600 13px var(--mono);color:#111;background:var(--own);border-radius:4px;padding:6px 10px;text-decoration:none}
 .pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
 select,button{font:600 13px var(--mono);border:1px solid var(--line);background:#11223d;color:var(--ink);border-radius:4px;padding:6px 10px;cursor:pointer}
 #map{background:#0d1d33}
@@ -36,6 +37,7 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
   <a href="race.html">← 2D race replay</a>
   <div class="pick">
     <select id="race" aria-label="Race"><option value="">Choose a race…</option></select>
+    <a id="ar" rel="ar" hidden><img alt="" width="1" height="1" style="display:none">View in AR</a>
   </div>
 </header>
 <div id="map"></div>
@@ -56,7 +58,7 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
 // Data: static/races/<regatta>.json from tools/race_tracks.py, the same files race.html plays, so this
 // page is static and works on GitHub Pages. Layout and cameras follow the BOE flight tracker's replay3d.html.
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js';
-import { makeSailboat, trimFor, LOA, SPIN_TWA } from './js/sailboat3d.js';
+import { makeSailboat, LOA, SPIN_TWA, prepareRace, stateAt } from './js/sailboat3d.js';
 const $ = id => document.getElementById(id);
 const DEG = Math.PI / 180, TZ = 'America/Los_Angeles', OWN = 'Typon';
 const HULLS = [0x3498db, 0x9b59b6, 0x1abc9c, 0xe74c3c];   // rivals, in race-file order
@@ -108,53 +110,11 @@ map.on('load', () => map.addLayer({ id: 'three', type: 'custom', renderingMode: 
     } }));
 
 // ---- loading ----
-const wrap = a => ((a % 360) + 540) % 360 - 180;
-function bearing(a, b) {
-    const la1 = a.lat * DEG, la2 = b.lat * DEG, dl = (b.lon - a.lon) * DEG;
-    return (Math.atan2(Math.sin(dl) * Math.cos(la2), Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(dl)) / DEG + 360) % 360;
-}
-function prepare(race, fields) {
-    const list = race.boats.map(b => {
-        const pts = b.pts.map((r, i) => {
-            const p = Object.fromEntries(fields.map((f, k) => [f, r[k]]));
-            if (b.inst) [p.heel, p.hdg] = b.inst[i];
-            return p;
-        });
-        // AIS rivals have no heading: use the track's bearing (between neighbours, so it is centred)
-        pts.forEach((p, i) => { if (p.hdg == null && pts.length > 1) p.hdg = bearing(pts[Math.max(0, i - 1)], pts[Math.min(pts.length - 1, i + 1)]); });
-        return { name: b.name, own: b.name === OWN, raw: b.pts, pts };
-    });
-    // Which side the sails go. TWA in the race file is unsigned, so the tack is read from Typon's heel
-    // (+ = heeled to starboard, wind from port). Where she heels clearly, that also gives the true wind
-    // direction, TWD = HDG - side x TWA, which every boat (and Typon when flat, e.g. on a run) uses
-    // as the nearest such reading. An estimate: the page says so in the note under the readout.
-    const o = list.find(b => b.own), twd = [];
-    if (o) for (const p of o.pts) if (p.heel != null && Math.abs(p.heel) >= 5 && p.twa != null && p.hdg != null)
-        twd.push([p.t, (p.hdg - Math.sign(p.heel) * p.twa + 360) % 360]);
-    const twdAt = tt => {
-        if (!twd.length) return null;
-        let lo = 0, hi = twd.length - 1;
-        while (lo < hi) { const m = (lo + hi) >> 1; if (twd[m][0] < tt) lo = m + 1; else hi = m; }
-        const c = [twd[lo], twd[lo - 1]].filter(Boolean).sort((a, b) => Math.abs(a[0] - tt) - Math.abs(b[0] - tt))[0];
-        return Math.abs(c[0] - tt) < 1800 ? c[1] : null;
-    };
-    for (const b of list) {
-        let side = 1, last = { boom: 4, jib: 7 };
-        for (const p of b.pts) {
-            if (b.own && p.heel != null && Math.abs(p.heel) >= 5) side = Math.sign(p.heel);
-            else { const w = twdAt(p.t); if (w != null && p.hdg != null && Math.abs(wrap(p.hdg - w)) > 3) side = Math.sign(wrap(p.hdg - w)); }
-            if (p.twa != null) last = trimFor(p.twa);
-            p.boom = side * last.boom; p.jib = side * last.jib; p.spin = last.spin == null ? null : side * Math.max(last.spin, 0.01);
-        }
-    }
-    return list;
-}
-
 async function useRace(regatta, race) {
     pause(); await ready;
     if (map.getLayer('tracks')) map.removeLayer('tracks');
     if (map.getSource('tracks')) map.removeSource('tracks');
-    boats = prepare(race, regatta.fields).filter(b => b.pts.length);
+    boats = prepareRace(race, regatta.fields).filter(b => b.pts.length);
     own = boats.find(b => b.own);
     if (!own) { msg('This race has no track for Typon.'); return; }
     let r = 0;
@@ -179,6 +139,10 @@ async function useRace(regatta, race) {
         + (boats.length > 1 ? ' Rivals: ' + boats.filter(b => !b.own).map((b, i) => b.name + ' (' + ['blue', 'purple', 'teal', 'red'][i % 4] + ')').join(', ') + '.' : '');
     setT(race.start / 1000);
     drawProfile();
+    // the AR diorama of this race, if one has been built (tools/make_ar.py; opens in AR Quick Look on
+    // iPhone, iPad and Vision Pro)
+    const ar = $('ar'), u = 'races/ar/' + race.id + '.usdz'; ar.hidden = true;
+    fetch(u, { method: 'HEAD' }).then(r => { if (r.ok) { ar.href = u; ar.hidden = false; } }).catch(() => {});
 }
 
 // ---- cameras (from the flight tracker, distances scaled to a 14 m boat) ----
@@ -227,27 +191,12 @@ handlers();
 }
 
 // ---- playback ----
-function idxAt(pts, tt) { let lo = 0, hi = pts.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (pts[m].t <= tt) lo = m; else hi = m - 1; } return lo; }
-const lerp = (a, b, f) => a == null ? b : b == null ? a : a + (b - a) * f;
-const angLerp = (a, b, f) => a == null ? b : b == null ? a : (a + wrap(b - a) * f + 360) % 360;
-// A boat's state at time tt, or null outside its track or across a hole in it (no made-up positions).
-function stateAt(pts, tt, tol) {
-    if (tt < pts[0].t - tol || tt > pts.at(-1).t + tol) return null;
-    const i = idxAt(pts, tt), a = pts[i], b = pts[Math.min(i + 1, pts.length - 1)];
-    const gap = b.t - a.t;
-    if (gap > RaceTracks.GAP_BREAK_S && tt - a.t > tol && b.t - tt > tol) return null;
-    const f = gap > 0 && gap <= RaceTracks.GAP_BREAK_S ? Math.min(1, Math.max(0, (tt - a.t) / gap)) : 0;
-    const near = f < 0.5 ? a : b;
-    return { i, lat: lerp(a.lat, b.lat, f), lon: lerp(a.lon, b.lon, f), hdg: angLerp(a.hdg, b.hdg, f), heel: lerp(a.heel, b.heel, f),
-        boom: lerp(a.boom, b.boom, f), jib: lerp(a.jib, b.jib, f),
-        spin: a.spin != null && b.spin != null && Math.sign(a.spin) === Math.sign(b.spin) ? lerp(a.spin, b.spin, f) : near.spin, p: near };
-}
 function setT(tt) {
     t = Math.max(own.pts[0].t, Math.min(own.pts.at(-1).t, tt));
     const mpp = 40075016.686 * Math.cos(own.pts[0].lat * DEG) / (512 * 2 ** map.getZoom());
     let me = null;
     for (const b of boats) {
-        const s = stateAt(b.pts, t, b.own ? 10 : 45);   // RaceTracks.NOW_TOL_S: own every 5 s, AIS every ~30 s
+        const s = stateAt(b.pts, t, b.own ? 10 : 45, RaceTracks.GAP_BREAK_S);   // RaceTracks.NOW_TOL_S: own every 5 s, AIS every ~30 s
         b.at = s && [s.lon, s.lat];
         if (!s) continue;
         b.model.rotation.set(0, -(s.hdg || 0) * DEG, -(s.heel || 0) * DEG);

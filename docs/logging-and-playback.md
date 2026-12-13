@@ -374,6 +374,29 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   and outside its track.
 - Online only: MapLibre and three.js come from cdnjs and are not in `sw.js`'s `ASSETS`.
 
+#### AR dioramas (`races/ar/<race>.usdz`)
+
+**View in AR** on the 3D page opens the race as a diorama in AR Quick Look (iPhone, iPad, Vision Pro).
+It's a chart base about 80 cm across with every boat's track coloured by % of ORC, a title strip along
+the south edge, and the boats sailing the whole race in two minutes. Slow motion covers the start,
+each bear-away and round-up (where the race file's scoring mode turns from upwind to downwind and
+back) and the finish, numbered on the chart. The boats are about 3.5 cm long, roughly 2.5× true
+scale, or you couldn't see them. The button only appears when the race has a diorama.
+
+- **Two steps, and the boat logic lives in one place.** `tools/export_ar.mjs` builds the model from
+  `sailboat3d.js` and samples every boat's position, heading, heel, boom, jib and kite with
+  `prepareRace`/`stateAt`, the page's own code, with the track colours from `RaceTracks`.
+  `tools/make_ar.py` only stitches the OpenStreetMap chart and writes the USD. Don't add sail or tack
+  logic to the Python: it would be a second copy to keep in step (`P20`).
+- **Built by `.github/workflows/ar.yml`**, whenever a race file, the boat model or either tool changes
+  on `main` (or by hand from the Actions tab). It commits the `.usdz` files and dispatches
+  `data-updated` for the deploy, because a `GITHUB_TOKEN` push starts no workflow. It runs in Actions
+  because the chart needs `tile.openstreetmap.org`. A failed tile fetch fails the build, and no
+  diorama ships without its chart.
+- `make_ar.py --no-map` draws flat water instead of the chart. It's for testing where OSM can't be
+  reached, and never for a file that ships.
+- About 0.5–0.9 MB a race. A race removed from the race files loses its diorama on the next build.
+
 ### Replaying on a Mac, away from the boat
 
 `./play_logs.sh` — serves `~/Documents/typon-nmea-logs` (override with `LOG_DIR=`) at
