@@ -409,9 +409,13 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   check out). They fix the deck outline seen from above, the sheer, the long raked stem, the canoe body
   (about 0.9 m deep), the IOR reverse transom (its top curving aft to the centre line, the face sloping
   aft to a point just above the water, as in the travel-lift photo), the swept S&S fin keel running on
-  from the forefoot, the spade rudder under the counter, and the mast 6.3 m aft of the stem head. No
+  from the forefoot, the spade rudder under the counter, and the mast 6.45 m aft of the stem head. No
   lines plan is published, so the cross-sections are estimated (V forward, round bilge amidships). The
   tables are `HB`, `S` and `KB` in `sailboat3d.js`; with a lines plan or offsets, put them there.
+- **Deck from Nautor's general arrangement** (drawing Swan 47/013, from classicswan.org, reference only):
+  a flush foredeck with its hatches, and aft one long low trunk (outline `TW`): a short doghouse with
+  the companionway under a sprayhood, then the cockpit with teak coamings, ports and winches on them,
+  the binnacle and wheel near the stern; stanchions and two lifelines between the pulpits.
 
 #### AR dioramas (`races/ar/<race>.usdz`)
 

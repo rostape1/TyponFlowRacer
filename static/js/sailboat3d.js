@@ -160,15 +160,42 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const V = (x, y, z) => new THREE.Vector3(x, y, z);
     const rail = (pts, r = 0.025) => { for (let i = 1; i < pts.length; i++) rod(pts[i - 1], pts[i], r, steel); };
 
-    // a low coachroof with a window band, the cockpit, keel and rudder
-    const CR = sheer(0.42);
-    add(new THREE.BoxGeometry(2.5, 0.32, 4.8), hullM, [0, CR + 0.1, -0.4]);
-    add(new THREE.BoxGeometry(2.52, 0.1, 3.0), dark, [0, CR + 0.14, -0.4]);
-    add(new THREE.BoxGeometry(2.2, 0.06, 2.8), dark, [0, CR + 0.27, -0.4]);              // hatches
-    const CK = sheer(0.74);
-    for (const x of [-1.15, 1.15]) add(new THREE.BoxGeometry(0.08, 0.3, 3.2), hullM, [x, CK + 0.15, 3.3]);   // coamings
-    add(new THREE.BoxGeometry(2.2, 0.04, 3.2), teakM, [0, CK + 0.02, 3.3]);             // cockpit sole
-    add(new THREE.TorusGeometry(0.6, 0.03, 4, 16), dark, [0, CK + 0.7, 4.7]);           // wheel
+    // the deck, from the Nautor general arrangement (drawing Swan 47/013): a flush foredeck with hatches, and
+    // aft one long low trunk (TH high, outline TW): a short doghouse with the companionway under a sprayhood,
+    // then the cockpit, its teak coamings pierced by ports, the winches on them, the wheel and binnacle aft
+    const TW = table([[7.3, 0.05], [7.6, 0.38], [8.2, 0.75], [9.1, 1.03], [11.1, 1.1], [12.5, 0.98], [13.2, 0.8], [13.6, 0.35], [13.7, 0.05]]);
+    const TH = 0.3, T0 = 7.3, T1 = 13.7, DH = 9.3;                  // DH: the doghouse's aft end, where the cockpit starts
+    {
+        const n = 32, w = [], wi = [];
+        for (let i = 0; i <= n; i++) { const zb = T0 + (T1 - T0) * i / n, x = TW(zb), y = S(zb); w.push(-x, y, Z(zb), -x, y + TH, Z(zb), x, y, Z(zb), x, y + TH, Z(zb)); }
+        for (let i = 0; i < n; i++) { const a = 4 * i, b = a + 4; wi.push(a, b, a + 1, a + 1, b, b + 1, a + 2, a + 3, b + 2, a + 3, b + 3, b + 2); }
+        mesh(w, wi, teakM);                                        // the trunk's sides: teak
+        const strip = (z0, z1, inset, lift, m, k = 8) => {          // a flat strip inside the outline, lift above the deck
+            const p = [], ix = [];
+            for (let i = 0; i <= k; i++) { const zb = z0 + (z1 - z0) * i / k, x = Math.max(0, TW(zb) - inset), y = S(zb) + lift; p.push(-x, y, Z(zb), x, y, Z(zb)); }
+            for (let i = 0; i < k; i++) { const a = 2 * i; ix.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+            mesh(p, ix, m);
+        };
+        strip(T0, DH, 0, TH, hullM);                                // the doghouse roof
+        strip(DH, T1 - 0.1, 0.12, 0.03, teakM, 16);                 // the cockpit sole
+        const xd = TW(DH), yd = S(DH);                              // the doghouse's after end, the companionway in it
+        mesh([-xd, yd, Z(DH), xd, yd, Z(DH), -xd, yd + TH, Z(DH), xd, yd + TH, Z(DH)], [0, 1, 2, 2, 1, 3], hullM);
+        add(new THREE.BoxGeometry(0.62, TH - 0.04, 0.02), dark, [0, yd + TH / 2, Z(DH) + 0.01]);
+        for (const [a, b] of [[8.6, 9.15], [9.5, 9.8], [10.6, 11.1]]) for (const sx of [1, -1]) {   // ports, both sides
+            const pa = [sx * (TW(a) + 0.01), S(a) + 0.09, Z(a)], pb = [sx * (TW(b) + 0.01), S(b) + 0.09, Z(b)];
+            mesh([...pa, ...pb, pa[0], pa[1] + 0.11, pa[2], pb[0], pb[1] + 0.11, pb[2]], [0, 1, 2, 2, 1, 3], steel);
+        }
+        const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.75, 12, 1, true, -Math.PI / 2, Math.PI), dark);
+        hood.rotation.x = -Math.PI / 2; hood.scale.z = 0.7; hood.position.set(0, S(8.9) + TH, Z(8.9)); g.add(hood);   // sprayhood
+        const hatch = (zb, len, wid, y = S(zb)) => add(new THREE.BoxGeometry(wid, 0.05, len), dark, [0, y + 0.03, Z(zb)]);
+        hatch(7.95, 0.45, 0.45, S(7.95) + TH);                     // on the doghouse
+        hatch(11.2, 0.6, 0.6, S(11.2) + 0.03);                     // the bridge deck
+        hatch(5.8, 0.45, 0.45); hatch(4.15, 0.85, 0.85); hatch(1.75, 0.5, 0.45);   // foredeck and anchor locker
+        for (const [zb, x, y] of [[7.4, 0.75, 0], [9.25, 1.0, TH], [10.3, 1.02, TH], [12.05, 0.94, TH]])     // winches
+            for (const sx of [1, -1]) add(new THREE.CylinderGeometry(0.09, 0.12, 0.2, 10), steel, [sx * x, S(zb) + y + 0.1, Z(zb)]);
+        add(new THREE.CylinderGeometry(0.09, 0.12, 0.65, 8), dark, [0, S(12.7) + 0.33, Z(12.7)]);   // binnacle
+        add(new THREE.TorusGeometry(0.5, 0.025, 4, 18), dark, [0, S(12.85) + 0.62, Z(12.85)]);      // wheel
+    }
     // keel and rudder, as measured: the S&S fin, its leading edge raked well aft and running on from the
     // forefoot, tip aft of the root (draft 2.32 m); a spade rudder under the counter. Foils with a NACA
     // 00xx thickness form, root chord [lead, trail] at height y0 (inside the hull), tip chord at y1.
@@ -189,9 +216,15 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     rail([V(-bT, sT, zT - 0.15), V(-bT, sT + H, zT - 0.15)]); rail([V(bT, sT, zT - 0.15), V(bT, sT + H, zT - 0.15)]);
     const sB = sheer(0.1), bB = half(0.1) * 0.85, zB = zAt(0.1);
     rail([V(-bB, sB, zB), V(-bB, sB + H, zB), V(0, sheer(0.02) + H, zAt(0.02)), V(bB, sB + H, zB), V(bB, sB, zB)]);
+    // stanchions and the two lifelines between the pulpits
+    const ST = [2.6, 4.6, 6.6, 8.6, 10.6];
+    for (const sx of [1, -1]) {
+        for (const zb of ST) rod(V(sx * (HB(zb) - 0.08), S(zb), Z(zb)), V(sx * (HB(zb) - 0.08), S(zb) + H, Z(zb)), 0.015, steel);
+        for (const f of [1, 0.5]) rail([V(sx * bB, sB + H * f, zB), ...ST.map(zb => V(sx * (HB(zb) - 0.08), S(zb) + H * f, Z(zb))), V(sx * bT, sT + H * f, zT - 1.3)], 0.008);
+    }
 
     // rig: a masthead sloop with two spreader sets, shrouds, forestay and backstay
-    const MAST_Z = Z(6.3), DECK = sheer(0.4), TOP = DECK + 19.8, GOOSE = DECK + 1.0;   // mast 65 ft
+    const MAST_Z = Z(6.45), DECK = sheer(0.4), TOP = DECK + 19.8, GOOSE = DECK + 1.0;   // mast 65 ft
     add(new THREE.CylinderGeometry(0.09, 0.13, TOP - DECK, 8), spar, [0, (TOP + DECK) / 2, MAST_Z]);
     const spr = [[DECK + 0.36 * (TOP - DECK), 1.25], [DECK + 0.68 * (TOP - DECK), 0.8]];
     for (const [y, w] of spr) add(new THREE.BoxGeometry(2 * w, 0.06, 0.14), spar, [0, y, MAST_Z]);
