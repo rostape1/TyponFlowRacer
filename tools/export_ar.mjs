@@ -17,13 +17,13 @@ const LM = await import('data:text/javascript;base64,' + Buffer.from(read('stati
 
 export const SECONDS = 120, FPS = 30, STEP = 2;     // animation length, and a keyframe every STEP frames
 const TZ = 'America/Los_Angeles';
-const HULL = 0x010203, STRIPE = 0x040506, KITE = [0x070809, 0x0a0b0c];   // placeholders: make_ar.py paints each boat's own colours
+const HULL = 0x010203, STRIPE = 0x040506, KITE = [0x070809, 0x0a0b0c], MARKS = 0x0d0e0f;   // placeholders: make_ar.py paints each boat's own colours
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 const clock = s => new Date(s * 1000).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
 
 // ---- the model, split into the parts that move ----
 function exportModel() {
-    const g = SB.makeSailboat(THREE, { hull: HULL, stripe: STRIPE, kite: KITE });
+    const g = SB.makeSailboat(THREE, { hull: HULL, stripe: STRIPE, kite: KITE, marks: MARKS });
     g.userData.setSails(0, 0, 0);
     g.rotation.set(0, 0, 0); g.updateMatrixWorld(true);
     const { boom, jib, jibAxis, spin } = g.userData.parts;
@@ -47,7 +47,7 @@ function exportModel() {
         }
     });
     for (const p of Object.values(parts)) delete p.node;
-    return { loa: SB.LOA, hullKey: hex(HULL), stripeKey: hex(STRIPE), kiteKeys: KITE.map(hex), parts };
+    return { loa: SB.LOA, hullKey: hex(HULL), stripeKey: hex(STRIPE), kiteKeys: KITE.map(hex), markKey: hex(MARKS), parts };
 }
 
 // ---- the clock: slow motion through the start, each bear-away and round-up (upwind becoming
@@ -91,7 +91,7 @@ function exportRace(reg, race) {
     const start = race.start / 1000, end = race.finish / 1000, time = highlightClock(own, start, end);
     let r = 0;
     const out = boats.map(b => ({ name: b.name, own: b.own,
-        ...(st => ({ colour: st.name, hull: hex(st.hull), stripe: hex(st.stripe), kite: st.kite.map(hex) }))(SB.styleFor(b.own, b.own ? 0 : r++)),
+        ...(st => ({ colour: st.name, hull: hex(st.hull), stripe: hex(st.stripe), kite: st.kite.map(hex), marks: st.marks == null ? null : hex(st.marks) }))(SB.styleFor(b.own, b.own ? 0 : r++)),
         frames: [] }));
     for (let k = 0; k <= SECONDS * FPS; k += STEP) {
         const tt = time(k / FPS);

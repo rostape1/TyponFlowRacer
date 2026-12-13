@@ -8,15 +8,18 @@
  * rotation.z is the heel (use -heel: + heel is to starboard, as logged).
  * userData.setSails(boomDeg, jibDeg, spinLead): + swings the sail out to starboard, - to port;
  * spinLead null takes the spinnaker down (and puts the jib back).
- * Typon: 47 ft (14.3 m) long, mast 65 ft (19.8 m, taken as above the deck); beam 4.3 m. Other
- * proportions are approximate; the trim is
- * illustrative, not measured.
+ * Typon: 47 ft (14.3 m) long, mast 65 ft (19.8 m, taken as above the deck). Beam 4.19 m and a
+ * waterline near 11 m are the published Swan 47 figures; the rig (masthead, two spreaders, an
+ * overlapping genoa), stripes and sail marks follow a photo of Typon. Other proportions are
+ * approximate; the trim is illustrative, not measured.
  */
 export const LOA = 14.3;
 
 // Colours, one place for the 3D page and the AR export. Typon keeps her red and white kite; each rival
 // gets a solid kite that stands out from its hull. Rivals take these in race-file order.
-export const OWN_STYLE = { hull: 0xf4f6f9, stripe: 0xf39c12, kite: [0xd62828, 0xf7f4ea], name: 'white hull, orange stripe, red and white kite' };
+// Typon (from a photo): white hull, navy boot, cove and sheer stripes; navy draft stripes, TYPON and her sail
+// number on the sails (marks). Rivals get no marks.
+export const OWN_STYLE = { hull: 0xf4f6f9, stripe: 0x1b2a4a, kite: [0xd62828, 0xf7f4ea], marks: 0x1b2a4a, name: 'white hull, navy stripes, red and white kite' };
 // Hulls are real boat colours; the kites are what tell the boats apart (the white rival from Typon too).
 export const RIVAL_STYLES = [
     { hull: 0x1b2a4a, stripe: 0xffffff, kite: [0xf1c40f, 0xf1c40f], name: 'dark blue hull, yellow kite' },
@@ -24,23 +27,42 @@ export const RIVAL_STYLES = [
     { hull: 0x1c1c1e, stripe: 0xffffff, kite: [0xe67e22, 0xe67e22], name: 'black hull, orange kite' },
     { hull: 0xa82424, stripe: 0xffffff, kite: [0x5dade2, 0x5dade2], name: 'red hull, light blue kite' },
 ];
+// 5x7 pixel letters for the sail marks: only the characters used
+const FONT = {
+    T: ['11111', '00100', '00100', '00100', '00100', '00100', '00100'],
+    Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100'],
+    P: ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
+    O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
+    N: ['10001', '11001', '10101', '10011', '10001', '10001', '10001'],
+    5: ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+    9: ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
+    8: ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+};
 export const styleFor = (own, rivalIndex) => own ? OWN_STYLE : RIVAL_STYLES[rivalIndex % RIVAL_STYLES.length];
 
-export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.stripe, kite = OWN_STYLE.kite } = {}) {
+export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.stripe, kite = OWN_STYLE.kite, marks = null } = {}) {
     const DEG = Math.PI / 180;
     const g = new THREE.Group();
     const M = (c, o = 1) => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide, transparent: o < 1, opacity: o });
-    const hullM = M(hull), stripeM = M(stripe), deckM = M(0xd9c7a3), dark = M(0x26303d), sailM = M(0xf7f4ea, 0.93);
+    const hullM = M(hull), stripeM = M(stripe), deckM = M(0xd9c7a3), teakM = M(0x9c6b3c), dark = M(0x26303d), steel = M(0xb8c0c8), sailM = M(0xf7f4ea, 0.93);
+    const markM = marks == null ? null : M(marks);
 
-    // hull: stations from bow (u = 0) to transom (u = 1), each a 7-point half-round section
-    const L = LOA, B = 4.3, N = 24;
+    // hull: stations from bow (u = 0) to transom (u = 1), each a 7-point half-round section. The bow and
+    // the counter overhang: below the sheer, points move aft at the bow and forward at the stern, so the
+    // stem and the transom rake and the waterline (about 11.2 m) is shorter than the deck.
+    const L = LOA, B = 4.19, N = 24;
     const half = u => B / 2 * (u < 0.6 ? Math.pow(Math.sin(u / 0.6 * Math.PI / 2), 0.7) : 1 - 0.22 * ((u - 0.6) / 0.4) ** 2);
     const sheer = u => 1.05 + 0.45 * (1 - u) ** 2;
     const depth = u => 0.65 * Math.pow(Math.sin(Math.PI * Math.min(u, 0.97)), 0.6);
+    const rake = (u, y, s) => {
+        const f = 1 - Math.max(0, Math.min(1, y / s));
+        return (u < 0.14 ? 1.6 * ((0.14 - u) / 0.14) ** 2 * f : 0) - (u > 0.82 ? 1.5 * ((u - 0.82) / 0.18) ** 2 * f : 0);
+    };
+    const zAt = u => -L / 2 + u * L;
     const sec = u => {
-        const b = half(u), s = sheer(u), d = depth(u), z = -L / 2 + u * L;
+        const b = half(u), s = sheer(u), d = depth(u), z = zAt(u);
         return [[-b, s], [-0.95 * b, 0], [-0.6 * b, -0.7 * d], [0, -d], [0.6 * b, -0.7 * d], [0.95 * b, 0], [b, s]]
-            .map(([x, y]) => [x, y, z]);
+            .map(([x, y]) => [x, y, z + rake(u, y, s)]);
     };
     const rings = Array.from({ length: N + 1 }, (_, i) => sec(i / N));
     const pos = [], idx = [], deck = [], didx = [];
@@ -53,50 +75,131 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     for (let j = 1; j < 6; j++) idx.push(transom, transom + j, transom + j + 1);
     rings.forEach(r => deck.push(...r[0], ...r[6]));         // deck: port and starboard sheer points
     for (let i = 0; i < N; i++) { const a = 2 * i; didx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-    const mesh = (p, ix, m) => {
+    const mesh = (p, ix, m, parent = g) => {
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
         geo.setIndex(ix); geo.computeVertexNormals();
-        const o = new THREE.Mesh(geo, m); g.add(o); return o;
+        const o = new THREE.Mesh(geo, m); parent.add(o); return o;
     };
     mesh(pos, idx, hullM);
     mesh(deck, didx, deckM);
-    // a boot stripe just above the waterline, in the boat's colour
-    const sp = [], si = [];
-    rings.forEach(r => { const [x0] = r[1]; sp.push(x0 * 1.02, 0.12, r[1][2], x0 * 1.02, 0.32, r[1][2], -x0 * 1.02, 0.12, r[1][2], -x0 * 1.02, 0.32, r[1][2]); });
-    for (let i = 0; i < N; i++) { const a = 4 * i, b = a + 4; si.push(a, b, a + 1, a + 1, b, b + 1, a + 2, b + 2, a + 3, a + 3, b + 2, b + 3); }
-    mesh(sp, si, stripeM);
+    // bands along the topsides, both sides, between heights y0(s) and y1(s) (s = sheer height there):
+    // the boot stripe, the cove stripe and sheer band (in the stripe colour), and the teak toerail
+    const band = (y0, y1, m, out = 1.012) => {
+        const p = [], ix = [];
+        for (let i = 0; i <= N; i++) {
+            const u = i / N, b = half(u), s = sheer(u);
+            for (const side of [1, -1]) for (const y of [y0(s), y1(s)]) p.push(side * (0.95 + 0.05 * y / s) * b * out, y, zAt(u) + rake(u, y, s));
+        }
+        for (let i = 0; i < N; i++) { const a = 4 * i, b = a + 4; ix.push(a, b, a + 1, a + 1, b, b + 1, a + 2, b + 2, a + 3, a + 3, b + 2, b + 3); }
+        mesh(p, ix, m);
+    };
+    band(() => 0.12, () => 0.32, stripeM);                  // boot stripe
+    band(s => s - 0.48, s => s - 0.42, stripeM);            // cove stripe
+    band(s => s - 0.30, s => s - 0.06, stripeM);            // sheer band
+    band(s => s - 0.02, s => s + 0.08, teakM, 1.0);         // toerail
 
-    const add = (geo, m, [x, y, z]) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
-    add(new THREE.BoxGeometry(2.4, 0.5, 4.2), hullM, [0, sheer(0.42) + 0.15, -0.6]);    // coachroof
-    add(new THREE.BoxGeometry(2.2, 0.08, 3.2), dark, [0, sheer(0.42) + 0.42, -0.6]);    // its windows/top
+    const add = (geo, m, [x, y, z], parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o; };
+    const rod = (a, b, r, m, parent = g) => {                // a cylinder from point a to point b
+        const d = new THREE.Vector3().subVectors(b, a), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 6), m);
+        o.position.copy(a).addScaledVector(d, 0.5);
+        o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+        parent.add(o); return o;
+    };
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const rail = (pts, r = 0.025) => { for (let i = 1; i < pts.length; i++) rod(pts[i - 1], pts[i], r, steel); };
+
+    // a low coachroof with a window band, the cockpit, keel and rudder
+    const CR = sheer(0.42);
+    add(new THREE.BoxGeometry(2.5, 0.32, 4.8), hullM, [0, CR + 0.1, -0.4]);
+    add(new THREE.BoxGeometry(2.52, 0.1, 3.0), dark, [0, CR + 0.14, -0.4]);
+    add(new THREE.BoxGeometry(2.2, 0.06, 2.8), dark, [0, CR + 0.27, -0.4]);              // hatches
+    const CK = sheer(0.74);
+    for (const x of [-1.15, 1.15]) add(new THREE.BoxGeometry(0.08, 0.3, 3.2), hullM, [x, CK + 0.15, 3.3]);   // coamings
+    add(new THREE.BoxGeometry(2.2, 0.04, 3.2), teakM, [0, CK + 0.02, 3.3]);             // cockpit sole
+    add(new THREE.TorusGeometry(0.6, 0.03, 4, 16), dark, [0, CK + 0.7, 4.7]);           // wheel
     add(new THREE.BoxGeometry(0.35, 2.0, 1.6), dark, [0, -1.6, 0.4]);                   // keel fin
     add(new THREE.BoxGeometry(0.6, 0.45, 2.2), dark, [0, -2.45, 0.6]);                  // keel bulb
-    add(new THREE.BoxGeometry(0.12, 1.6, 0.8), dark, [0, -0.9, 5.4]);                   // rudder
+    add(new THREE.BoxGeometry(0.12, 1.6, 0.8), dark, [0, -0.9, 5.0]);                   // rudder
 
-    // rig: mast, forestay, and the boom + main as one group pivoting on the mast
+    // pulpits, bow and stern
+    const sT = sheer(1), bT = half(1) * 0.85, zT = zAt(1), H = 0.65;
+    rail([V(-bT, sT, zT - 1.3), V(-bT, sT + H, zT - 1.3), V(-bT, sT + H, zT - 0.15), V(bT, sT + H, zT - 0.15), V(bT, sT + H, zT - 1.3), V(bT, sT, zT - 1.3)]);
+    rail([V(-bT, sT, zT - 0.15), V(-bT, sT + H, zT - 0.15)]); rail([V(bT, sT, zT - 0.15), V(bT, sT + H, zT - 0.15)]);
+    const sB = sheer(0.1), bB = half(0.1) * 0.85, zB = zAt(0.1);
+    rail([V(-bB, sB, zB), V(-bB, sB + H, zB), V(0, sheer(0.02) + H, zAt(0.02)), V(bB, sB + H, zB), V(bB, sB, zB)]);
+
+    // rig: a masthead sloop with two spreader sets, shrouds, forestay and backstay
     const MAST_Z = -1.45, DECK = sheer(0.4), TOP = DECK + 19.8, GOOSE = DECK + 1.0;   // mast 65 ft
     add(new THREE.CylinderGeometry(0.09, 0.13, TOP - DECK, 8), dark, [0, (TOP + DECK) / 2, MAST_Z]);
-    const tack = new THREE.Vector3(0, sheer(0.02) + 0.2, -L / 2 + 0.3), head = new THREE.Vector3(0, TOP - 0.4, MAST_Z);
-    const stay = new THREE.BufferGeometry().setFromPoints([tack, head]);
-    g.add(new THREE.Line(stay, new THREE.LineBasicMaterial({ color: 0x26303d })));
+    const spr = [[DECK + 0.36 * (TOP - DECK), 1.25], [DECK + 0.68 * (TOP - DECK), 0.8]];
+    for (const [y, w] of spr) add(new THREE.BoxGeometry(2 * w, 0.06, 0.14), dark, [0, y, MAST_Z]);
+    const wire = pts => g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x26303d })));
+    for (const x of [1, -1]) wire([V(x * 1.85, DECK, MAST_Z + 0.2), ...spr.map(([y, w]) => V(x * w, y, MAST_Z)), V(0, TOP - 0.3, MAST_Z)]);
+    const tack = V(0, sheer(0.02) + 0.2, -L / 2 + 0.3), head = V(0, TOP - 0.15, MAST_Z);
+    wire([tack, head]);
+    wire([V(0, TOP, MAST_Z), V(0, sT + 0.1, zT - 0.3)]);
 
-    const tri = (a, b, c, m, parent) => {
+    const poly = (pts, m, parent) => {                        // a flat fan of triangles
+        const p = [];
+        for (let i = 1; i < pts.length - 1; i++) p.push(...pts[0], ...pts[i], ...pts[i + 1]);
         const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c], 3));
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
         geo.computeVertexNormals();
         const o = new THREE.Mesh(geo, m); parent.add(o); return o;
     };
-    const boom = new THREE.Group(); boom.position.set(0, GOOSE, MAST_Z); g.add(boom);
-    const BOOM = 5.6;
-    const bm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, BOOM), dark); bm.position.z = BOOM / 2; boom.add(bm);
-    tri([0, 0.1, 0.05], [0, TOP - GOOSE - 0.6, 0.05], [0, 0.1, BOOM - 0.1], sailM, boom);
+    // sail marks (Typon only): quads, each four [y, z] corners in the plane x = 0 of a sail, laid a little
+    // off it on both sides; text reads bow-ward from either side, as sail numbers do
+    const quads = (x, qs, parent) => {
+        const p = [];
+        for (const [a, b, c, d] of qs) for (const [y, z] of [a, b, c, c, b, d]) p.push(x, y, z);
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+        geo.computeVertexNormals();
+        parent.add(new THREE.Mesh(geo, markM));
+    };
+    const stripes = (pairs, w) => pairs.map(([a, b]) =>      // chordwise draft stripes, luff point a to leech point b
+        [[a[1] - w / 2, a[2]], [b[1] - w / 2, b[2]], [a[1] + w / 2, a[2]], [b[1] + w / 2, b[2]]]);
+    const text = (str, px, zc, yBase, dir) => {              // FONT pixels, runs merged; dir -1 = reads toward the bow
+        const out = [], w = (str.length * 6 - 1) * px;
+        [...str].forEach((ch, k) => FONT[ch].forEach((row, r) => {
+            for (let c = 0; c < 5; c++) {
+                if (row[c] !== '1' || row[c - 1] === '1') continue;
+                let e = c; while (row[e + 1] === '1') e++;
+                const za = zc + dir * (-w / 2 + (k * 6 + c) * px), zb = zc + dir * (-w / 2 + (k * 6 + e + 1) * px);
+                const y0 = yBase + (6 - r) * px, y1 = y0 + px;
+                out.push([[y0, za], [y0, zb], [y1, za], [y1, zb]]);
+            }
+        }));
+        return out;
+    };
 
-    // jib: pivots about the forestay itself, so its luff stays on the stay as it swings
+    // boom + main as one group pivoting on the mast; the main has a little roach
+    const boom = new THREE.Group(); boom.position.set(0, GOOSE, MAST_Z); g.add(boom);
+    const BOOM = 5.6, MH = TOP - GOOSE - 0.4;
+    const bm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, BOOM), dark); bm.position.z = BOOM / 2; boom.add(bm);
+    const leech = f => (BOOM - 0.1) * (1 - f) + 0.6 * Math.sin(Math.PI * f) + 0.05;   // leech z at height fraction f
+    poly([[0, 0.1, 0.05], ...[0, 0.25, 0.5, 0.75].map(f => [0, 0.1 + f * (MH - 0.1), leech(f)]), [0, MH, 0.05]], sailM, boom);
+    if (markM) {
+        const at = f => [[0, 0.1 + f * (MH - 0.1), 0.05], [0, 0.1 + f * (MH - 0.1), leech(f) - 0.05]];
+        const mid = f => (0.05 + leech(f)) / 2, yf = f => 0.1 + f * (MH - 0.1);
+        for (const s of [1, -1]) quads(s * 0.03, [
+            ...stripes([at(0.25), at(0.5), at(0.75)], 0.12),
+            ...text('59855', 0.09, mid(0.36), yf(0.36), -s),
+            ...text('TYPON', 0.075, mid(0.58), yf(0.58), -s),
+        ], boom);
+    }
+
+    // genoa: overlapping, its clew well aft of the mast; pivots about the forestay itself, so its luff
+    // stays on the stay as it swings
     const jib = new THREE.Group(); jib.position.copy(tack); g.add(jib);
     const axis = head.clone().sub(tack).normalize();
-    const h = head.clone().sub(tack), clew = new THREE.Vector3(0, 0.35, MAST_Z + 1.2 - tack.z);   // just abaft the mast
-    tri([0, 0, 0], [h.x, h.y - 0.3, h.z], [clew.x, clew.y, clew.z], sailM, jib);
+    const h = head.clone().sub(tack), clew = V(0, 0.5, MAST_Z + 2.4 - tack.z);
+    poly([[0, 0, 0], [h.x, h.y - 0.3, h.z], [clew.x, clew.y, clew.z]], sailM, jib);
+    if (markM) {
+        const at = f => [[0, h.y * f, h.z * f + 0.05], [0, clew.y + (h.y - clew.y) * f, clew.z + (h.z - clew.z) * f - 0.1]];
+        for (const s of [1, -1]) quads(s * 0.03, stripes([at(0.25), at(0.5), at(0.75)], 0.12), jib);
+    }
 
     // symmetrical spinnaker, banded or solid (kite), on a pole to windward. Built for wind from port (pole to
     // port, sail flying to starboard) and mirrored for the other gybe; the whole group pivots on the

@@ -156,7 +156,7 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
     parts, of which the boom, jib and spinnaker are keyframed too."""
     root = UsdGeom.Xform.Define(stage, path)
     op_t, op_yaw, op_roll, op_s = root.AddTranslateOp(), root.AddRotateYOp(opSuffix="yaw"), root.AddRotateZOp(opSuffix="heel"), root.AddScaleOp()
-    color = {model["hullKey"]: boat["hull"], model["stripeKey"]: boat["stripe"], **dict(zip(model["kiteKeys"], boat["kite"]))}
+    color = {model["hullKey"]: boat["hull"], model["stripeKey"]: boat["stripe"], **dict(zip(model["kiteKeys"], boat["kite"])), model["markKey"]: boat["marks"]}
     ops = {}
     for name, part in model["parts"].items():
         x = UsdGeom.Xform.Define(stage, "%s/%s" % (path, name))
@@ -165,6 +165,8 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
         if name == "jib": ops["jib"], ops["jib_s"] = x.AddOrientOp(), x.AddScaleOp()
         if name == "spin": ops["spin"], ops["spin_s"] = x.AddRotateYOp(), x.AddScaleOp()
         for i, (key, g) in enumerate(part["meshes"].items()):
+            if key == model["markKey"] and not boat["marks"]:
+                continue                              # sail marks are Typon's alone
             pts = [tuple(g["pos"][j:j + 3]) for j in range(0, len(g["pos"]), 3)]
             nrm = [tuple(g["nrm"][j:j + 3]) for j in range(0, len(g["nrm"]), 3)]
             mesh(stage, "%s/%s/m%d" % (path, name, i), *two_sided(pts, nrm, g["idx"]), material(stage, looks, color=color.get(key, key), rough=0.5))
