@@ -373,6 +373,12 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   foam wake along its own track for the last 80 s, from the stern, widening and fading with distance
   and stronger with speed, and a bow wave from about 3 kn. All estimates for the picture: no wave data
   is logged. Not in the AR dioramas, which can't animate water.
+- **Typon's pitching:** `tools/race_tracks.py` writes each race's `pitch`, Typon's logged pitch
+  ($YXXDR, ~20 Hz) boiled down to its spread and encounter period every 30 s (`sea_state.motion_rows`,
+  the same measures as docs/polar.md §8). The page rocks her in real time with two swells of that
+  size and period, so it looks right at any playback speed; it is not the exact motion. A race file
+  without `pitch` (built before this, or no pitch logged) leaves her level, and the note under the
+  readout says which. The logs live on the Mac, so `race_tracks.py` has to run there. Not in AR.
   Cuts are timed in real seconds, not race seconds, so they pace the same at any playback speed.
 - **Model:** `js/sailboat3d.js`, kept separate so an AR export can build the same boat (the flight
   tracker's `export_plane.mjs` does this with its 777).
@@ -494,9 +500,9 @@ Agreed with the owner (2026-12), roughly in order; none started unless marked.
   by themselves.
 - **Web, a "director" camera (done):** cuts like TV sailing coverage: a drone shot at the start, low close-ups
   at the roundings, slow motion at crosses, a long lens with the bridge behind.
-- **Web, water (done):** a sea with waves and sun glints near Typon, wakes and bow waves. Still open:
-  the sea across the whole bay (cut at the coast with `land_mask.json`), Typon pitching with her logged
-  pitch (20 Hz in the logs, not yet in the race files), static foam wakes in the AR dioramas.
+- **Web, water (done):** a sea with waves and sun glints near Typon, wakes and bow waves. Typon pitching
+  (done, once the race files are rebuilt on the Mac). Still open: the sea across the whole bay (cut at
+  the coast with `land_mask.json`), static foam wakes in the AR dioramas.
 - **Web, light and weather:** the real sun for the race date and time, fog through the Gate.
 - **Web, photorealistic city and bridge:** Google's Photorealistic 3D Tiles. Needs a Google Cloud API
   key with billing, locked to the site's address; attribution must show, and the tiles can't go

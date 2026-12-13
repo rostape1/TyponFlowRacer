@@ -322,6 +322,11 @@ def build(g, rid):
         # Its own file: only the crew page draws the fleet, and replay's picker loads every race at once.
         race['fleet'] = write_fleet(R['id'], fl)
         attach_review(race)
+        import sea_state                                      # here, not at the top: it imports this module
+        pitch = sea_state.motion_rows(day, t0, t1)           # the 3D replay's pitching
+        if pitch:
+            race['pitch'] = pitch
+        print(f'{R["id"]} pitch: {len(pitch)} rows' if pitch else f'{R["id"]}: no pitch in the logs')
         races.append(race)
     return races
 
@@ -346,7 +351,8 @@ def main():
                         'reach (r); null = tack/gybe or no data. twa through the water, tws at 10 m; tgt_twa/tgt_spd = ORC '
                         'target angle (beat/gybe; null on a reach, where the course sets it) and speed. Rivals: AIS, '
                         'scored with Typon\'s current and wind. Typon inst = [heel, hdg] per point. fleet = the '
-                        'race\'s <id>-fleet.json (other AIS vessels, unscored); review = its narrative, if any. '
+                        'race\'s <id>-fleet.json (other AIS vessels, unscored); review = its narrative, if any; pitch = '
+                        'Typon\'s pitching, [t s, spread deg, encounter period s] every 30 s, if logged. '
                         'tools/race_tracks.py, docs/polar.md §7.',
                    races=build(g, reg['id']))
         out = os.path.join(RACES_DIR, f"{reg['id']}.json")

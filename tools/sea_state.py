@@ -35,34 +35,61 @@ CACHE = os.path.join(bp.REPO, 'tools', 'polar_out', 'pitch.pkl')
 LOGS = os.path.expanduser('~/Documents/typon-nmea-logs')
 
 
+def read_pitch(day, t0, t1):
+    """10 Hz pitch (epoch-s times, degrees) from the logs of one day over [t0, t1]; None if none logged."""
+    rows = []
+    for f in sorted(glob.glob(os.path.join(LOGS, f'nmea_{day}_*.txt'))):
+        for line in open(f, errors='replace'):
+            if '$YXXDR' not in line or 'Pitch' not in line:
+                continue
+            try:
+                t = pd.Timestamp(line[:23]).value / 1e9
+                if t < t0 - 60 or t > t1 + 60:
+                    continue
+                p = line[26:].split('*')[0].split(',')
+                rows.append((t, float(p[6])))
+            except (ValueError, IndexError):
+                pass
+    if not rows:
+        return None
+    d = pd.DataFrame(rows, columns=['t', 'pitch']).sort_values('t').drop_duplicates('t')
+    d = d[d.pitch.diff() != 0]            # the unit repeats readings; keep the changes
+    tt = np.arange(t0, t1, 1 / FS)
+    return tt, np.interp(tt, d.t.values, d.pitch.values), len(d)
+
+
 def parse_pitch():
     """10 Hz pitch for every race in tools/regattas.json (epoch-s index; race = e.g. BBS2026-R1)."""
     out = []
     for R in rt.race_list():
         rid, day = R['id'], R['day']
-        t0, t1 = rt._utc_s(day, R['start']), rt._utc_s(day, R['finish'])
-        rows = []
-        for f in sorted(glob.glob(os.path.join(LOGS, f'nmea_{day}_*.txt'))):
-            for line in open(f, errors='replace'):
-                if '$YXXDR' not in line or 'Pitch' not in line:
-                    continue
-                try:
-                    t = pd.Timestamp(line[:23]).value / 1e9
-                    if t < t0 - 60 or t > t1 + 60:
-                        continue
-                    p = line[26:].split('*')[0].split(',')
-                    rows.append((t, float(p[6])))
-                except (ValueError, IndexError):
-                    pass
-        if not rows:
+        got = read_pitch(day, rt._utc_s(day, R['start']), rt._utc_s(day, R['finish']))
+        if got is None:
             print(f'{rid}: no pitch ($YXXDR) in the logs', file=sys.stderr)
             continue
-        d = pd.DataFrame(rows, columns=['t', 'pitch']).sort_values('t').drop_duplicates('t')
-        d = d[d.pitch.diff() != 0]            # the unit repeats readings; keep the changes
-        tt = np.arange(t0, t1, 1 / FS)
-        out.append(pd.DataFrame({'t': tt, 'pitch': np.interp(tt, d.t.values, d.pitch.values), 'race': rid}))
-        print(f'{rid}: {len(d)} pitch readings -> {len(tt)} samples at {FS} Hz', file=sys.stderr)
+        tt, p, n = got
+        out.append(pd.DataFrame({'t': tt, 'pitch': p, 'race': rid}))
+        print(f'{rid}: {n} pitch readings -> {len(tt)} samples at {FS} Hz', file=sys.stderr)
     return pd.concat(out, ignore_index=True)
+
+
+MOTION_STEP_S, MOTION_WINDOW_S = 30, 120
+
+
+def motion_rows(day, t0, t1):
+    """Typon's pitching for the 3D replay: [t, spread deg, encounter period s] every 30 s, each over the
+    2 minutes around t (sea_state below). [] when the logs have no pitch for the race."""
+    got = read_pitch(day, t0, t1)
+    if got is None:
+        return []
+    tt, p, _ = got
+    rows = []
+    for c in np.arange(t0, t1, MOTION_STEP_S):
+        m = (tt >= c - MOTION_WINDOW_S / 2) & (tt < c + MOTION_WINDOW_S / 2)
+        sd, per = sea_state(p[m])
+        if np.isfinite(sd) and np.isfinite(per):
+            rows.append([int(c), round(sd, 2), round(per, 1)])
+    return rows
 
 
 def sea_state(p):

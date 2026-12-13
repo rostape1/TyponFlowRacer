@@ -108,7 +108,8 @@ let renderer = null, boats = [], own = null, t = 0, playing = false, lastFrame =
 const wind = makeWind(THREE);
 // the sea around Typon, drawn first, then each boat with its wake (js/sea3d.js)
 const seaScene = new THREE.Scene(), sea = makeSea(THREE); seaScene.add(sea);
-let ribbons = null;   // the tracks again, over the sea (the map's own lines are under it)
+let ribbons = null;      // the tracks again, over the sea (the map's own lines are under it)
+let pitchRows = null;    // Typon's pitching, [t, spread °, period s] every 30 s (race.pitch)
 {   // the colour key beside the Wind box: the arrow colours from 0 to 21+ kn
     const hex = c => '#' + c.toString(16).padStart(6, '0'), top = WIND_COLOURS.at(-1)[0];
     document.querySelector('#windkey b').style.background = 'linear-gradient(90deg,' + WIND_COLOURS.map(([k, c]) => hex(c) + ' ' + (k / top * 100) + '%').join(',') + ')';
@@ -171,7 +172,9 @@ async function useRace(regatta, race) {
     const bb = new maplibregl.LngLatBounds(); own.pts.forEach(p => bb.extend([p.lon, p.lat]));
     if (['free', 'top'].includes($('view').value)) map.fitBounds(bb, { padding: 40, pitch: 50, duration: 0 });
     const s = $('seek'); s.min = own.pts[0].t; s.max = own.pts.at(-1).t; s.disabled = false; $('play').disabled = false;
+    pitchRows = race.pitch || null;
     $('note').textContent = 'Sails are drawn from TWA and heel (trim, tack side and the spinnaker, shown from ' + SPIN_TWA + '° TWA, are estimates); heel and heading are Typon\'s instruments, rivals\' headings come from their AIS track.'
+        + (pitchRows ? ' Typon pitches as much and as often as she did then (from her logged pitch, not the exact motion).' : ' No pitch is logged for this race, so Typon does not pitch.')
         + (boats.length > 1 ? ' Rivals: ' + boats.filter(b => !b.own).map(b => b.name + ' (' + b.style.name + ')').join(', ') + '.' : '');
     moments = raceMoments(own.pts, race.start / 1000, race.finish / 1000); shot = null;
     setT(race.start / 1000);
@@ -281,7 +284,7 @@ function setT(tt) {
         const s = stateAt(b.pts, t, b.own ? 10 : 45, RaceTracks.GAP_BREAK_S);   // RaceTracks.NOW_TOL_S: own every 5 s, AIS every ~30 s
         b.at = s && [s.lon, s.lat];
         if (!s) continue;
-        b.model.rotation.set(0, -(s.hdg || 0) * DEG, -(s.heel || 0) * DEG);
+        b.model.rotation.set(b.own ? b.model.rotation.x : 0, -(s.hdg || 0) * DEG, -(s.heel || 0) * DEG);   // pitch: windTick
         b.model.userData.setSails(s.boom, s.jib, s.spin);
         b.model.scale.setScalar(grow);
         wakeFor(b, s);
@@ -308,6 +311,14 @@ function wakeFor(b, s) {
         if (Math.hypot(m[0], m[1]) > half) pts.push([m[0], m[1], kn]);
     }
     b.wake.userData.update(pts, grow, s.hdg || 0);
+}
+// Typon's pitch now: two swells in real time (like the sea), sized and timed from the logged pitch at
+// race time t, so it reads the same at any playback speed. std of a sin + 0.6 sin = 0.825 a.
+function pitchAt(sec) {
+    if (!pitchRows) return 0;
+    const r = pitchRows[Math.max(0, Math.min(pitchRows.length - 1, Math.round((t - pitchRows[0][0]) / 30)))];
+    const [, sd, per] = r, w = 2 * Math.PI / per;
+    return sd / 0.825 * (Math.sin(w * sec) + 0.6 * Math.sin(w / 1.37 * sec + 2.1)) * DEG;
 }
 function frame(now) {
     if (!playing) return;
@@ -343,6 +354,7 @@ function windTick(now) {
     const dt = Math.min(0.1, (now - windLast) / 1000); windLast = now;
     const on = !!($('wind').checked && wx);
     wind.userData.update(dt, on ? wx.twd : null, on ? wx.tws : null, grow);
+    if (own?.model) own.model.rotation.x = pitchAt(now / 1000);
     if (own?.at) {                                           // the waves move in real time too
         const p = map.getPitch() * DEG, br = map.getBearing() * DEG;
         sea.userData.update(now / 1000, eastSouth(own.pts[0].lat, own.pts[0].lon, own.at[1], own.at[0]), wx?.twd, wx?.tws,
