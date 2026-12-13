@@ -45,6 +45,39 @@ const FONT = {
 };
 export const styleFor = (own, rivalIndex) => own ? OWN_STYLE : RIVAL_STYLES[rivalIndex % RIVAL_STYLES.length];
 
+// The laid teak deck: planks fore and aft with black caulking between them and a little grain, drawn once
+// on a canvas as 1 m of deck (u = metres across, v = metres along). Far out, mipmapping blends it back into
+// the plain weathered-teak colour. Browser only: the AR export runs in Node, has no canvas, and keeps the
+// flat colour (on a diorama's boats the seams would be far too small to see).
+let teakTex;
+function teakTexture(THREE) {
+    if (teakTex !== undefined) return teakTex;
+    if (typeof document === 'undefined') return (teakTex = null);
+    const N = 512, PLANK = 0.055, SEAM = 0.006, c = document.createElement('canvas'); c.width = c.height = N;
+    const x = c.getContext('2d');
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const n = Math.round(1 / PLANK), w = N / n;                          // a whole number of planks, so it tiles
+    for (let i = 0; i < n; i++) {
+        const k = 0.9 + 0.16 * rnd();                                    // each plank weathered a little differently
+        x.fillStyle = `rgb(${Math.round(170 * k)},${Math.round(160 * k)},${Math.round(142 * k)})`;
+        x.fillRect(i * w, 0, w, N);
+        for (let j = 0; j < 9; j++) {                                    // grain: faint streaks along the plank
+            const gx = i * w + w * rnd(), a = 0.05 + 0.08 * rnd();
+            x.fillStyle = rnd() < 0.5 ? `rgba(90,78,62,${a})` : `rgba(235,228,214,${a})`;
+            x.fillRect(gx, 0, 1 + rnd() * 1.5, N);
+        }
+        if (rnd() < 0.5) {                                               // a butt joint here and there
+            const y = N * rnd(); x.fillStyle = '#2a251f'; x.fillRect(i * w, y, w, SEAM * N * 0.8);
+        }
+    }
+    x.fillStyle = '#2a251f';                                             // the caulking
+    for (let i = 0; i < n; i++) x.fillRect(i * w - SEAM * N / 2, 0, SEAM * N, N);
+    x.fillRect(N - SEAM * N / 2, 0, SEAM * N, N);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace;
+    return (teakTex = t);
+}
+
 export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.stripe, kite = OWN_STYLE.kite, marks = null } = {}) {
     const DEG = Math.PI / 180;
     const g = new THREE.Group();
@@ -54,6 +87,8 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const hullM = M(hull, 'gloss'), stripeM = M(stripe, 'gloss'), deckM = M(0xa39a8a, 'wood'), teakM = M(0x8f8371, 'wood'), dark = M(0x26303d, 'satin'),
         bottomM = M(0x161c2a, 'matte'), steel = M(0xb8c0c8, 'metal'), spar = M(0xc9ced3, 'metal'), sailM = M(0xf7f4ea, 'cloth', 0.93);
     const markM = marks == null ? null : M(marks, 'cloth');
+    const teak = teakTexture(THREE);
+    if (teak) for (const [m, k] of [[deckM, 0xf2eee8], [teakM, 0xd8d0c4]]) { m.map = teak; m.color.setHex(k); }   // k: the cockpit sole a shade darker
 
     // hull, measured off the Swan 47 drawings. zb = metres aft of the stem head; the model's z is zb - L/2.
     // A long raked stem, a canoe body about 0.9 m deep, and the IOR-era reverse transom: its top edge curves
@@ -103,6 +138,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
         geo.setIndex(ix); geo.computeVertexNormals();
+        if (m.map) geo.setAttribute('uv', new THREE.Float32BufferAttribute(p.flatMap((_, i) => i % 3 === 1 ? [] : [p[i]]), 2));   // the teak: (x, z) in metres, seen from above
         const o = new THREE.Mesh(geo, m); parent.add(o); return o;
     };
     for (const sx of [1, -1]) {                                  // each side: topsides white, below AF antifouling
