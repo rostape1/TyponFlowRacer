@@ -393,7 +393,7 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   (runs). Trim is a rough curve on TWA (`trimFor`), not a measurement.
 - **Spinnaker:** a symmetrical kite, shown from TWA 110° (`SPIN_TWA`) and up, with the jib down. Typon's kite
   follows a race photo of her (reference only, not in the repo): a red panel down from the head, a white band
-  with S 5590 (front and back) and a yellow eagle, and red below with a white chevron. The panels are an anti-aliased
+  with her sail number 59855 (front and back; the photo shows her old S 5590) and a yellow eagle, and red below with a white chevron. The panels are an anti-aliased
   canvas texture in the browser (`panelTexture`); AR has per-triangle colours, and its number reads backwards on
   one gybe. Dead downwind (TWA ≥ `BLOOPER_TWA`, 170°) she also flies her **blooper**: tacked at the stem, flown to
   leeward well outside the main, red and white bands, while the kite is pulled to windward on its pole. Not in AR.

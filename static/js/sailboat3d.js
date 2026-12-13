@@ -133,6 +133,7 @@ const STROKES = {
     0: [arc(0.35, 0.5, 0.3, 0.48, 0, 360, 24)],
     5: [[[0.62, 1], [0.08, 1], [0.04, 0.56], ...arc(0.33, 0.31, 0.32, 0.31, 130, -140, 12)]],
     9: [arc(0.35, 0.7, 0.3, 0.29, 0, 360, 20), [[0.65, 0.7], [0.58, 0.2], [0.4, 0]]],
+    8: [arc(0.35, 0.76, 0.26, 0.24, 0, 360, 18), arc(0.35, 0.27, 0.32, 0.27, 0, 360, 20)],
 };
 export const lettering = (str, h, wd, zc, yBase, dir) => {
     const out = [], n = str.length, w = (n * 0.7 + (n - 1) * 0.3) * h;
@@ -582,8 +583,8 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
                 kiteMarks.add(new THREE.Mesh(geo, m));
             };
             const numM = M(KITE_MARKS.number, 'cloth'), eagleM = M(KITE_MARKS.eagle, 'cloth');
-            onKite(lettering('S 5590', 0.85, 0.14, 0, 0.67 * K, -1), numM, 0.12);    // front: read from ahead (-x is right)
-            onKite(lettering('S 5590', 0.85, 0.14, 0, 0.61 * K, 1), numM, -0.12);    // back: read from astern
+            onKite(lettering('59855', 0.85, 0.14, 0, 0.67 * K, -1), numM, 0.12);    // front: read from ahead (-x is right)
+            onKite(lettering('59855', 0.85, 0.14, 0, 0.61 * K, 1), numM, -0.12);    // back: read from astern
             const ES = 3.2, eagle = EAGLE.map(([x, y]) => new THREE.Vector2(x, y));   // 3.4 m across, under the number
             onKite([], eagleM, 0.12, THREE.ShapeUtils.triangulateShape(eagle, []).flat().map(k => [0.455 * K + EAGLE[k][1] * ES, -EAGLE[k][0] * ES]));
         }
