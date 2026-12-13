@@ -887,7 +887,8 @@ Rules:
 
 ## Two Pages deploys in a row: the second was refused, and the site kept the old race files [P47]
 
-Documentation-only. The guard is the retried "Deploy to GitHub Pages" steps in `deploy.yml`.
+Documentation-only. The guards are the retried "Deploy to GitHub Pages" steps in `deploy.yml`, and
+`tools/wait_for_deploys.sh` before every push to main.
 
 On 2026-12-13 a push of new race files (69afdb8) and the AR workflow's own commit right after it
 (ef3a183) both failed to deploy, and so did two reruns: "Deployment request failed ... due to in
@@ -902,6 +903,21 @@ Rules:
 - **Retry `deploy-pages` after a refusal** (`deploy.yml` tries three times: at once, after 2 min,
   after 5 more). Waiting on the deployments API is no use: it reads success while Pages still refuses.
 - **By hand: `gh run rerun <id>` a few minutes later.** Nothing is wrong with the build itself.
+
+It happened again the same day (46f5182, the teak deck and the sun): that push started a deploy, its
+AR build committed new dioramas a minute later and dispatched a second deploy, which replaced the first
+in the queue, and Pages refused the second one's first attempt because the deploy before them was
+still finishing. The site sat on the older version for over 10 minutes, while more pushes were waiting.
+The retry only recovers from the clash; not causing it is a rule for whoever pushes:
+
+- **Push to main only when nothing is deploying.** Run `tools/wait_for_deploys.sh` right before
+  `git push origin HEAD:main`. It waits until neither `deploy.yml` nor `ar.yml` has a run queued or in
+  progress, then one minute more for Pages to let go of the last deployment. Never push past it.
+- **One push per batch, not one per change.** Commit as you go, push the finished set once. Each push
+  is a deploy; a push that touches the boat model or the race files is two (the AR build dispatches its
+  own about a minute later).
+- **After a push, wait for its deploy, and for the AR build's deploy if it triggered one, before the
+  next push.** The same script does that wait.
 
 ## Adding a pitfall
 

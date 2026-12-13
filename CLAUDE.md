@@ -129,6 +129,11 @@ separate decisions; `git push origin HEAD:main` updates the web app while leavin
 known-good code. Prefer that when you're not at the boat (`P25`). Python changes need
 `systemctl restart`; static changes don't (`P26`).
 
+**Every push to main is a deploy, and two at once collide** (`P47`). Commit as you go but push the
+finished set once, and run `tools/wait_for_deploys.sh` right before each `git push origin HEAD:main`: it
+waits until no deploy or AR build is running. A push touching the boat model or race files is two deploys,
+because the AR build dispatches its own.
+
 ---
 
 ## Ports and who owns them
@@ -282,7 +287,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 - `.gitignore` patterns are unanchored: a bare `*.txt` swallowed every `requirements.txt` `P23`
 - The Pi's port/scheme drifted across five files; check the ports table first `P24`
 - `boat-mode` is a live deploy branch — pushing stages code onto the boat `P25`
-- A Pages deploy started while GitHub still finishes the last one is refused; `deploy.yml` retries `P47`
+- Push to main only after `tools/wait_for_deploys.sh`, in batches: overlapping deploys are refused and the site stays old `P47`
 - Static changes reload from disk; Python changes need `systemctl restart` `P26`
 
 ### Touching the route optimizer
@@ -376,6 +381,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 | `tools/upwind_insights.py` | Reruns the upwind follow-up analyses (leeway per heel, helm, gusts, tacks vs waves, inside/outside the Gate, best vs worst moments, port vs stbd, masthead wind asymmetry) on every regatta — [docs/polar.md](docs/polar.md) §9 |
 | `tools/sea_state.py` | Sea state from our own 20 Hz pitch (spread + encounter period), and whether it explains upwind % of ORC at the same wind, with Wowla as control — [docs/polar.md](docs/polar.md) §8 |
 | `tools/export_ar.mjs` + `tools/make_ar.py` | AR race dioramas (USDZ for AR Quick Look): the Node half samples the boats with the 3D replay's own code, the Python half draws the chart and writes USD. Built by `ar.yml` — [docs/logging-and-playback.md](docs/logging-and-playback.md) |
+| `tools/wait_for_deploys.sh` | Run before every push to main: waits until no Pages deploy or AR build is running (`P47`) |
 | `tools/fix_log_times.py` | Repairs recordings mis-dated by the Pi's clock: shifts prefixes, splits mid-file clock steps, renames to GPS truth. Never modifies its input (`P42`) |
 
 ### Legacy backend (root, reference / local dev only)
