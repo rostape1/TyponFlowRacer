@@ -67,6 +67,7 @@ import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/
 import { makeSailboat, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, raceMoments } from './js/sailboat3d.js';
 import { makeGoldenGate, GOLDEN_GATE } from './js/landmarks3d.js';
 import { makeWind, WIND_COLOURS } from './js/wind3d.js';
+import { makeSea, makeWake, makeTrackRibbons } from './js/sea3d.js';
 const $ = id => document.getElementById(id);
 const DEG = Math.PI / 180, TZ = 'America/Los_Angeles', OWN = 'Typon';
 
@@ -105,6 +106,9 @@ map.on('zoom', () => { if (own && $('view').value === 'free') setT(t); });   // 
 const camera = new THREE.Camera();
 let renderer = null, boats = [], own = null, t = 0, playing = false, lastFrame = 0, grow = 1, wx = null;
 const wind = makeWind(THREE);
+// the sea around Typon, drawn first, then each boat with its wake (js/sea3d.js)
+const seaScene = new THREE.Scene(), sea = makeSea(THREE); seaScene.add(sea);
+let ribbons = null;   // the tracks again, over the sea (the map's own lines are under it)
 {   // the colour key beside the Wind box: the arrow colours from 0 to 21+ kn
     const hex = c => '#' + c.toString(16).padStart(6, '0'), top = WIND_COLOURS.at(-1)[0];
     document.querySelector('#windkey b').style.background = 'linear-gradient(90deg,' + WIND_COLOURS.map(([k, c]) => hex(c) + ' ' + (k / top * 100) + '%').join(',') + ')';
@@ -124,6 +128,10 @@ map.on('load', () => map.addLayer({ id: 'three', type: 'custom', renderingMode: 
         renderer.resetState();
         camera.projectionMatrix = main.clone().multiply(new THREE.Matrix4().fromArray(map.transform.getMatrixForModel(bridgeAt, 0)));
         renderer.render(bridge, camera);
+        if (own?.at) {
+            camera.projectionMatrix = main.clone().multiply(new THREE.Matrix4().fromArray(map.transform.getMatrixForModel(own.at, 0)));
+            renderer.render(seaScene, camera);
+        }
         for (const b of boats) if (b.at) {
             camera.projectionMatrix = main.clone().multiply(new THREE.Matrix4().fromArray(map.transform.getMatrixForModel(b.at, 0)));
             renderer.render(b.scene, camera);
@@ -146,6 +154,7 @@ async function useRace(regatta, race) {
         b.style = styleFor(b.own, b.own ? 0 : r++);
         b.model = makeSailboat(THREE, b.style);
         b.scene.add(b.model);
+        b.wake = makeWake(THREE); b.scene.add(b.wake);
         if (b.own) b.scene.add(wind);
     }
     // tracks, coloured as on the 2D pages (RaceTracks.colorFor); Typon's drawn wider
@@ -153,6 +162,10 @@ async function useRace(regatta, race) {
         properties: { color: s.color, w: b.own ? 4 : 2.5 },
         geometry: { type: 'LineString', coordinates: s.latlngs.map(([la, lo]) => [lo, la]) } })));
     map.addSource('tracks', { type: 'geojson', data: { type: 'FeatureCollection', features } });
+    if (ribbons) seaScene.remove(ribbons);
+    ribbons = makeTrackRibbons(THREE, boats.flatMap(b => RaceTracks.segments(b.raw).map(s => ({ color: s.color, px: b.own ? 4 : 2.5,
+        pts: s.latlngs.map(([la, lo]) => eastSouth(own.pts[0].lat, own.pts[0].lon, la, lo)) }))));
+    seaScene.add(ribbons);
     map.addLayer({ id: 'tracks', type: 'line', source: 'tracks', layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'w'], 'line-opacity': 0.85 } }, 'three');
     const bb = new maplibregl.LngLatBounds(); own.pts.forEach(p => bb.extend([p.lon, p.lat]));
@@ -271,12 +284,30 @@ function setT(tt) {
         b.model.rotation.set(0, -(s.hdg || 0) * DEG, -(s.heel || 0) * DEG);
         b.model.userData.setSails(s.boom, s.jib, s.spin);
         b.model.scale.setScalar(grow);
+        wakeFor(b, s);
         if (b.own) me = s;
     }
     wx = me && { twd: me.twd, tws: me.tws };
+    if (me) { const [x, z] = eastSouth(own.pts[0].lat, own.pts[0].lon, me.lat, me.lon); ribbons.position.set(-x, 0, -z); ribbons.userData.setHalf(mpp); }
     if (me) aim(me.hdg || 0, own.at);
     map.triggerRepaint();
     $('seek').value = t; readout(me); drawCursor();
+}
+// metres east and south of a point, near enough over a race course
+const eastSouth = (lat0, lon0, lat, lon) => [(lon - lon0) * DEG * 6371000 * Math.cos(lat0 * DEG), -(lat - lat0) * DEG * 6371000];
+// the wake: the boat's own track over the last 80 s, from its stern aft, with the speed along it
+function wakeFor(b, s) {
+    const half = LOA / 2 * grow, h = (s.hdg || 0) * DEG, pts = [[-Math.sin(h) * half, Math.cos(h) * half, 0]];
+    let prev = [0, 0], tp = t;
+    for (let k = 1; k <= 40; k++) {
+        const q = stateAt(b.pts, t - 2 * k, b.own ? 10 : 45, RaceTracks.GAP_BREAK_S);
+        if (!q) break;
+        const m = eastSouth(s.lat, s.lon, q.lat, q.lon), kn = Math.hypot(m[0] - prev[0], m[1] - prev[1]) / (tp - (t - 2 * k)) / 0.5144;
+        prev = m; tp = t - 2 * k;
+        if (k === 1) pts[0][2] = kn;
+        if (Math.hypot(m[0], m[1]) > half) pts.push([m[0], m[1], kn]);
+    }
+    b.wake.userData.update(pts, grow, s.hdg || 0);
 }
 function frame(now) {
     if (!playing) return;
@@ -312,7 +343,12 @@ function windTick(now) {
     const dt = Math.min(0.1, (now - windLast) / 1000); windLast = now;
     const on = !!($('wind').checked && wx);
     wind.userData.update(dt, on ? wx.twd : null, on ? wx.tws : null, grow);
-    if (on || windWas) map.triggerRepaint();                 // one more frame after switching off, to clear them
+    if (own?.at) {                                           // the waves move in real time too
+        const p = map.getPitch() * DEG, br = map.getBearing() * DEG;
+        sea.userData.update(now / 1000, eastSouth(own.pts[0].lat, own.pts[0].lon, own.at[1], own.at[0]), wx?.twd, wx?.tws,
+            new THREE.Vector3(-Math.sin(br) * Math.sin(p), Math.cos(p), Math.cos(br) * Math.sin(p)));
+    }
+    if (on || windWas || own?.at) map.triggerRepaint();      // one more frame after switching the wind off, to clear it
     windWas = on;
     requestAnimationFrame(windTick);
 }

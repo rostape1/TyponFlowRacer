@@ -363,6 +363,16 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   down for); a side-on two-shot when a rival is within 160 m (until 260 m); a low shot with the Golden
   Gate behind when Typon is within 1.6 km of it; otherwise a new angle every 12 s. Roundings and close
   rivals play at a quarter of the chosen speed. A shot holds at least 4 s unless a moment starts.
+- **Sea and wakes** (`js/sea3d.js`): a disc of water 350 m across around Typon, over the map's flat
+  water, with waves drawn in the shader (the surface stays flat): seven wave trains running downwind,
+  longer and steeper as the true wind rises, white caps from about 14 kn, the sky reflected more at
+  low angles and the sun's glint. The pattern is fixed to the world, so the boats sail through it, and
+  it animates in real time, playing or paused. Waves shorter than a few pixels fade out (no moire), and
+  the whole disc fades as you zoom out, leaving the map. The tracks are drawn again on the water
+  (ribbons the map's line width), because the map's own lines are under the sea. Each boat has a
+  foam wake along its own track for the last 80 s, from the stern, widening and fading with distance
+  and stronger with speed, and a bow wave from about 3 kn. All estimates for the picture: no wave data
+  is logged. Not in the AR dioramas, which can't animate water.
   Cuts are timed in real seconds, not race seconds, so they pace the same at any playback speed.
 - **Model:** `js/sailboat3d.js`, kept separate so an AR export can build the same boat (the flight
   tracker's `export_plane.mjs` does this with its 777).
@@ -484,8 +494,10 @@ Agreed with the owner (2026-12), roughly in order; none started unless marked.
   by themselves.
 - **Web, a "director" camera (done):** cuts like TV sailing coverage: a drone shot at the start, low close-ups
   at the roundings, slow motion at crosses, a long lens with the bridge behind.
-- **Web, water, light and weather:** a sea surface with waves and sun glints near the boats, bow waves
-  and wakes that grow with speed, the real sun for the race date and time, fog through the Gate.
+- **Web, water (done):** a sea with waves and sun glints near Typon, wakes and bow waves. Still open:
+  the sea across the whole bay (cut at the coast with `land_mask.json`), Typon pitching with her logged
+  pitch (20 Hz in the logs, not yet in the race files), static foam wakes in the AR dioramas.
+- **Web, light and weather:** the real sun for the race date and time, fog through the Gate.
 - **Web, photorealistic city and bridge:** Google's Photorealistic 3D Tiles. Needs a Google Cloud API
   key with billing, locked to the site's address; attribution must show, and the tiles can't go
   into the AR files.
