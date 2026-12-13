@@ -885,6 +885,24 @@ Rules:
 - **Check a diorama in Quick Look itself** (on a phone or with Reality Composer) before calling it
   done. A renderer of your own proves the geometry, not what Quick Look shows.
 
+## Two Pages deploys in a row: the second was refused, and the site kept the old race files [P47]
+
+Documentation-only. The guard is the retried "Deploy to GitHub Pages" steps in `deploy.yml`.
+
+On 2026-12-13 a push of new race files (69afdb8) and the AR workflow's own commit right after it
+(ef3a183) both failed to deploy, and so did two reruns: "Deployment request failed ... due to in
+progress deployment. Please cancel cae1c70 first". The `pages-deploy` concurrency group had queued
+them correctly, and the deployments API already showed cae1c70's deployment as `success`, but Pages
+itself still counted it in progress for several minutes (that day a single deploy step also took 5
+minutes instead of 30 s). Nothing retried a refused deploy, so the live site would have stayed on the
+older race files until the next push.
+
+Rules:
+
+- **Retry `deploy-pages` after a refusal** (`deploy.yml` tries three times: at once, after 2 min,
+  after 5 more). Waiting on the deployments API is no use: it reads success while Pages still refuses.
+- **By hand: `gh run rerun <id>` a few minutes later.** Nothing is wrong with the build itself.
+
 ## Adding a pitfall
 
 Writeup goes here under a new `## <one-line title> [Pnn]` heading with the next unused number.

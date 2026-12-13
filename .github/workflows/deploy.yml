@@ -73,7 +73,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment2.outputs.page_url || steps.deployment3.outputs.page_url }}
 
     steps:
       - uses: actions/checkout@v6
@@ -112,6 +112,26 @@ jobs:
         with:
           path: static
 
+      # The concurrency group queues these runs, but GitHub can keep the previous Pages deployment "in
+      # progress" for minutes after its run has finished, and a deploy started then is refused ("in
+      # progress deployment"); the API's deployment status already reads success, so it can't be waited
+      # for. Retry instead: now, after 2 min, after 5 more (P47).
       - name: Deploy to GitHub Pages
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - name: Wait, then retry the deploy (P47)
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 120
+      - name: Deploy to GitHub Pages (retry)
+        id: deployment2
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - name: Wait, then retry the deploy once more (P47)
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        run: sleep 300
+      - name: Deploy to GitHub Pages (last try)
+        id: deployment3
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
         uses: actions/deploy-pages@v5

@@ -282,6 +282,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 - `.gitignore` patterns are unanchored: a bare `*.txt` swallowed every `requirements.txt` `P23`
 - The Pi's port/scheme drifted across five files; check the ports table first `P24`
 - `boat-mode` is a live deploy branch — pushing stages code onto the boat `P25`
+- A Pages deploy started while GitHub still finishes the last one is refused; `deploy.yml` retries `P47`
 - Static changes reload from disk; Python changes need `systemctl restart` `P26`
 
 ### Touching the route optimizer
@@ -413,7 +414,7 @@ node tests/test_helm.mjs           # Helm tab rules + Python parity
 CI runs all eight in `deploy.yml`'s `test` job, plus `py_compile` on the Pi/root Python and `bash -n`
 on the boat shell scripts.
 
-**24 of the 45 pitfalls are mechanically enforced** — a test fails if you undo the fix. Those are
+**24 of the 47 pitfalls are mechanically enforced** — a test fails if you undo the fix. Those are
 `P01` `P03` `P06` `P07` `P08` `P10` `P11` `P15` `P16` `P18` `P20` `P21` `P22` `P24` `P33` `P34` `P36` `P37` `P40` `P41` `P42` `P43` `P44` `P45`. The rest are
 documentation-only: the index is the only thing standing between you and re-introducing them. If you
 fix a doc-only pitfall's code area, consider whether an assertion could move it into the enforced set.
