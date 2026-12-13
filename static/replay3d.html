@@ -355,6 +355,7 @@ function windTick(now) {
     const on = !!($('wind').checked && wx);
     wind.userData.update(dt, on ? wx.twd : null, on ? wx.tws : null, grow);
     if (own?.model) own.model.rotation.x = pitchAt(now / 1000);
+    for (const b of boats) b.model?.userData.flap?.(now / 1000, wx?.tws);   // the flags flap in real time
     if (own?.at) {                                           // the waves move in real time too
         const p = map.getPitch() * DEG, br = map.getBearing() * DEG;
         sea.userData.update(now / 1000, eastSouth(own.pts[0].lat, own.pts[0].lon, own.at[1], own.at[0]), wx?.twd, wx?.tws,

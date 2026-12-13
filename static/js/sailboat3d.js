@@ -349,9 +349,9 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         g.add(new THREE.Mesh(geo, markM));
     }
 
-    if (markM) {                                              // and on both bows, small, under the toerail
+    if (markM) {                                              // and on both sides amidships, small, under the toerail
         const p = [];
-        for (const sx of [1, -1]) for (const q of lettering('TYPON', 0.13, 0.022, Z(3.4), 0.005, sx < 0 ? 1 : -1))
+        for (const sx of [1, -1]) for (const q of lettering('TYPON', 0.13, 0.022, Z(6.8), 0.005, sx < 0 ? 1 : -1))
             for (const [y, z] of sx > 0 ? [q[0], q[1], q[2], q[2], q[1], q[3]] : [q[0], q[2], q[1], q[1], q[2], q[3]]) {
                 const yy = S(z + L / 2) - 0.19 + y;          // between the cove stripe and the toerail
                 p.push(sx * (width(z + L / 2, yy) + 0.012), yy, z);
@@ -459,7 +459,10 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         const b0 = V(0, TOP, MAST_Z), b1 = V(0, sT + 0.1, Z(TOPC) - 0.15), at = b1.clone().lerp(b0, 2.4 / (TOP - b1.y));
         const flag = new THREE.Group(); flag.position.copy(at); flag.rotation.y = 0.6; crew.add(flag);
         const fw = 0.6, fh = 0.4, green = M(0x00603b, 'cloth');
-        mesh([0, 0, 0, 0, 0, fw, 0, -fh, 0, 0, -fh, fw], [0, 1, 2, 2, 1, 3], green, flag);
+        const NX = 10, NY = 3, cloth = [], cix = [];             // a grid, so it can flap (flap below)
+        for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) cloth.push(0, -fh * j / NY, fw * i / NX);
+        for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, b = a + NX + 1; cix.push(a, a + 1, b, b, a + 1, b + 1); }
+        mesh(cloth, cix, green, flag);
         const gold = M(0xd9b44a, 'cloth');
         for (const sx of [1, -1]) {                              // ROLEX on both faces, read from either side
             const p = [];
@@ -467,6 +470,20 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
                 for (const [y, z] of sx > 0 ? [q[0], q[1], q[2], q[2], q[1], q[3]] : [q[0], q[2], q[1], q[1], q[2], q[3]]) p.push(sx * 0.004, y, z);
             mesh(p, p.map((_, i) => i).slice(0, p.length / 3), gold, flag);
         }
+        // flap(t s, tws kn): a wave runs aft along the flag, growing towards the fly, quicker in more wind.
+        // The letters move with the cloth (same function of z), so they stay on it.
+        const base = flag.children.map(m => Float32Array.from(m.geometry.attributes.position.array));
+        g.userData.flap = (t, tws) => {
+            const w = 5 + 0.35 * Math.min(tws || 8, 30), amp = 0.035 + 0.002 * Math.min(tws || 8, 30);
+            flag.children.forEach((m, k) => {
+                const b0 = base[k], pos = m.geometry.attributes.position, a = pos.array;
+                for (let i = 0; i < a.length; i += 3) {
+                    const u = b0[i + 2] / fw;
+                    a[i] = b0[i] + amp * u * (Math.sin(9 * u - w * t) + 0.35 * Math.sin(17 * u - 1.7 * w * t - 3 * b0[i + 1]));
+                }
+                pos.needsUpdate = true; m.geometry.computeVertexNormals();
+            });
+        };
     }
 
     g.userData.setSails = (boomDeg, jibDeg, spinLead = null) => {

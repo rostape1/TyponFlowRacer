@@ -354,7 +354,8 @@ filename as UTC".
 The races of the race picker in 3D: Typon and the AIS rivals as Swan 47 models over the Bay,
 with chase, side, overhead and free cameras (drag to orbit, pinch or scroll to zoom). It plays the
 same `static/races/*.json` files as `race.html`, so it is static and works on GitHub Pages, and it
-loads `js/race-tracks.js` for the % of ORC colours rather than copying them. Built on the BOE flight
+loads `js/race-tracks.js` for the % of ORC colours rather than copying them. Opened from the hub or the **3D** link in the main
+page's tab bar (a link to the page, not a view, so the tab handlers skip `.tab-link`). Built on the BOE flight
 tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one scene per boat.
 
 - **Director view:** cuts between shots like TV sailing coverage, with the shot's name in a caption.
@@ -416,13 +417,15 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   hull with dark antifouling, one navy boot stripe with a thin white gap below it, a thin navy cove stripe, an aluminium
   toerail and silver spars, a weathered teak deck, a reverse transom with TYPON on it, bow and stern pulpits, a masthead rig with two spreader sets, an
   overlapping genoa with its clew well aft of the mast and low by the rail, cambered so its foot bellies out past the shrouds (sheeted at 13° to the stay close-hauled, from a race photo), its aluminium tracks on both side decks with a car on each, and the leeward sheet from the clew through the car to the primary winch (the sheet is a line, so not in AR), navy draft stripes, and her swan logo, TYPON and 59855
-  high on the main (5×7 pixel letters and a pixel swan), and TYPON on the transom and bows in smooth stroked
+  high on the main (5×7 pixel letters and a pixel swan), and TYPON on the transom and on both sides amidships in smooth stroked
   letters; all of it built as geometry, so the AR export needs no textures. The masthead (19.0 m) and the
   boom (1.55 m above the sheer) come from Typon's ORC certificate (BAS, P).
 - **Crew and flag** (from a race photo of Typon, reference only): a helmsman standing aft of the wheel
   to windward, and two trimmers sitting on the windward coaming by the genoa winch, in grey jackets, dark
   trousers and caps; the Rolex Big Boat Series' green ROLEX flag on the backstay, flying aft and to
   leeward (every race file so far is from that regatta: a race from another one would need it taken off).
+  The flag flaps in real time, a wave running aft that is quicker in more wind (`userData.flap`, called from
+  the page's wind tick); the AR export keeps it still.
   They are one group that `setSails` mirrors with the boom's side, on every boat; the AR export keyframes
   the same mirror. The sail
   marks are `OWN_STYLE.marks`; rivals have none, and the AR export leaves those meshes off their boats.

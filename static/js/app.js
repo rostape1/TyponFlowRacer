@@ -2867,7 +2867,7 @@ const sailingCharts = nmeaStore && typeof SailingCharts !== 'undefined' ? new Sa
 
 if (nmeaStore && nmeaClient) {
     // Tab switching
-    document.querySelectorAll('.tab-btn').forEach(btn => {
+    document.querySelectorAll('.tab-btn:not(.tab-link)').forEach(btn => {    // .tab-link: a page link (3D), not a view
         btn.addEventListener('click', () => {
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
@@ -3263,7 +3263,7 @@ if (nmeaStore && nmeaClient) {
     // event and the ResizeObserver, so hook the button itself.
     const _layersBtn = document.getElementById('layers-btn');
     if (_layersBtn) _layersBtn.addEventListener('click', () => setTimeout(positionReplayBar, 320));
-    document.querySelectorAll('.tab-btn').forEach(b =>
+    document.querySelectorAll('.tab-btn:not(.tab-link)').forEach(b =>
         b.addEventListener('click', () => setTimeout(positionReplayBar, 0)));
     // The mobile bottom stack collapses and expands via the hamburger without
     // firing a resize, and the tray grows a row when the layer toggles wrap.

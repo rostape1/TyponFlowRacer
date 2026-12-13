@@ -1722,6 +1722,14 @@ body.panel-collapsed #panel-toggle {
     min-height: 40px;
 }
 
+.tab-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    box-sizing: border-box;
+}
+
 .tab-btn.active {
     color: #3498db;
     border-bottom-color: #3498db;
