@@ -11,7 +11,7 @@ the BOE flight tracker's scripts/make_ar.py.
   --no-map: flat water instead of the OpenStreetMap chart; --no-relief: a flat board. For testing only.
 Needs: pip install usd-core pillow. Built by .github/workflows/ar.yml.
 """
-import io, json, math, os, shutil, sys, tempfile, urllib.request
+import io, json, math, os, random, shutil, sys, tempfile, urllib.request
 from PIL import Image, ImageDraw, ImageFont
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, UsdUtils, Vt
 
@@ -27,6 +27,10 @@ def bridge_vex(real):
     which must span the Gate. True size its towers would be 1-4 cm."""
     h = min(6.0, max(1.0, TOWER_M / (227 * BASE_M / real)))
     return h, min(h, 2.0)
+WIND_N = 16           # wind arrows drifting through the air around Typon
+WIND_R = 0.045        # half the side of the square of air they drift through, board metres
+WIND_Y = (0.004, 0.03)   # their heights: just above the water to above the masthead
+WIND_CLEAR = 0.013    # they shrink away near the boat, so they never hide it
 MAX_ZOOM = 15         # OpenStreetMap zoom cap: a race area is then ~7x7 tiles
 RELIEF_N = 180        # terrain grid points along the board's longer side
 DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/%d/%d/%d.png"   # AWS Terrain Tiles, as the 3D page
@@ -170,6 +174,7 @@ def draw_base(race, x0, y0, x1, y1, offline):
     lat = math.degrees(math.atan(math.sinh(math.pi * (1 - (y0 + y1)))))          # mid-board latitude
     real = max(x1 - x0, y1 - y0) * 40075016.686 * math.cos(lat * DEG)             # metres across the board
     right += [("Boats %dx true size, Golden Gate Bridge and hills height x%.1f." % (round(BOAT_M / 14.3 * real / BASE_M, -1), bridge_vex(real)[0]), font),
+              ("Arrows round Typon: the true wind, pale blue in light air to red at 21+ kn.", font),
               ("Sails estimated from TWA and heel. Map (c) OpenStreetMap contributors.", font)]
     lh = int(fs * 1.4)
     band = lh * max(len(left), len(right)) + fs * 2
@@ -187,6 +192,67 @@ def draw_base(race, x0, y0, x1, y1, offline):
         for n, (t, f) in enumerate(lines):
             d.text((x, H + fs + lh * n), ascii_(t), fill=(14, 31, 61), font=f)
     return out, z, band
+
+
+def add_wind(stage, looks, path, wind, own, keys, data, P):
+    """The true wind at Typon: small arrows drifting downwind through the air around her, as on the 3D
+    page (static/js/wind3d.js), coloured by strength (its WIND_COLOURS, in steps here: Quick Look can't
+    animate a colour, so each arrow carries one mesh per colour and shows one). Each grows in upwind and
+    shrinks away downwind and near the boat, which is also how it can jump back upwind unseen."""
+    root = UsdGeom.Xform.Define(stage, path)
+    op_t, op_yaw, op_s = root.AddTranslateOp(), root.AddRotateYOp(opSuffix="wind"), root.AddScaleOp()
+    # one arrow, 1 unit long, pointing along -z: flat (seen from above) and as an upright fin (from the side)
+    w, hw, hl = 0.06, 0.18, 0.32
+    flat = [(-w, 0, 0), (w, 0, 0), (w, 0, hl - 1), (-w, 0, hl - 1), (-hw, 0, hl - 1), (hw, 0, hl - 1), (0, 0, -1)]
+    fi = [0, 2, 1, 0, 3, 2, 4, 6, 5]
+    pts, nrm, idx = two_sided(flat + [(0, x, z) for x, _, z in flat], [(0, 1, 0)] * 7 + [(1, 0, 0)] * 7, fi + [i + 7 for i in fi])
+    stops = data["windColours"]
+    band = lambda tws: max(i for i, (k, _) in enumerate(stops) if k <= tws or i == 0)
+    rnd = random.Random(7)                            # the same arrows every build
+    arrows = []
+    for a in range(WIND_N):
+        x = UsdGeom.Xform.Define(stage, "%s/A%d" % (path, a))
+        ar = dict(t=x.AddTranslateOp(UsdGeom.XformOp.PrecisionFloat), s=x.AddScaleOp(), u=rnd.uniform(-WIND_R, WIND_R), v=rnd.uniform(-WIND_R, WIND_R),
+                  y=rnd.uniform(*WIND_Y), k=rnd.uniform(0.8, 1.2), bands=[])
+        for b, (_, col) in enumerate(stops):
+            bx = UsdGeom.Xform.Define(stage, "%s/A%d/C%d" % (path, a, b))
+            ar["bands"].append(bx.AddScaleOp())
+            mesh(stage, "%s/A%d/C%d/m" % (path, a, b), pts, nrm, idx, material(stage, looks, color=col, rough=0.5))
+        arrows.append(ar)
+    tiny = Gf.Vec3f(1e-4)
+    dt = data["step"] / data["fps"]
+    prev_yaw, shown = None, None
+    for k, f, wv in zip(keys, own, wind):
+        if f is None or wv is None:
+            op_s.Set(Gf.Vec3f(1e-6), k)
+            continue
+        op_s.Set(Gf.Vec3f(1), k)
+        twd, tws = wv
+        x, z = P(f[0], f[1])
+        op_t.Set(Gf.Vec3d(x, 0, z), k)
+        yaw = -(twd + 180)                            # local -z is downwind
+        if prev_yaw is not None:
+            while yaw - prev_yaw > 180: yaw -= 360
+            while yaw - prev_yaw < -180: yaw += 360
+        prev_yaw = yaw
+        op_yaw.Set(yaw, k)
+        b = band(tws)
+        if b != shown:                                # switch colour sharply: hold the old one until just before
+            for ar in arrows:
+                for j, op in enumerate(ar["bands"]):
+                    if shown is not None:
+                        op.Set(Gf.Vec3f(1) if j == shown else tiny, k - 1)
+                    op.Set(Gf.Vec3f(1) if j == b else tiny, k)
+            shown = b
+        speed, length = tws * 0.0012, 0.008 + tws * 0.0004   # board metres per second of animation; arrow length
+        for ar in arrows:
+            ar["u"] += speed * ar["k"] * dt
+            if ar["u"] > WIND_R:
+                ar["u"] -= 2 * WIND_R; ar["v"] = rnd.uniform(-WIND_R, WIND_R); ar["y"] = rnd.uniform(*WIND_Y)
+            r = math.hypot(ar["u"], ar["v"])
+            env = math.sin(math.pi * (ar["u"] + WIND_R) / (2 * WIND_R)) * min(1.0, max(0.0, (r - WIND_CLEAR) / (0.6 * WIND_CLEAR)))
+            ar["t"].Set(Gf.Vec3f(ar["v"], ar["y"], -ar["u"]), k)
+            ar["s"].Set(Gf.Vec3f(max(1e-4, length * ar["k"] * env)), k)
 
 
 def add_boat(stage, looks, path, boat, model, frames, P, scale):
@@ -312,6 +378,8 @@ def build(data, race, out, offline=False, relief=True):
     keys = range(0, end + 1, data["step"])
     for i, b in enumerate(race["boats"]):
         add_boat(stage, looks, "/Root/Boat%d" % i, b, data["model"], list(zip(keys, b["frames"])), P, BOAT_M / data["model"]["loa"])
+    own = next(b for b in race["boats"] if b["own"])
+    add_wind(stage, looks, "/Root/Wind", race["wind"], own["frames"], list(keys), data, P)
     stage.GetRootLayer().Save()
     ok = UsdUtils.CreateNewARKitUsdzPackage(usdc, os.path.abspath(out))
     shutil.rmtree(work, ignore_errors=True)

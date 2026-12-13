@@ -412,7 +412,11 @@ Terrain Tiles as the 3D page, with the chart draped over it: the Marin Headlands
 Francisco's hills and the islands rise out of the board, as much taller as the bridge so the towers
 stand against the headlands as they really do. Below sea level is 0, so the water is flat; the title
 strip steps down to flat too, and the board's sides follow the land. The title strip states both
-scales. The button only appears when the race has a diorama.
+scales. Small arrows drift downwind through the air around Typon, as on the 3D page: the true wind
+at Typon (`export_ar.mjs` takes TWD and TWS from `stateAt`), coloured by `WIND_COLOURS` in steps
+(Quick Look can't animate a colour, so each arrow carries one mesh per colour and shows one). They
+grow in upwind and shrink away downwind and near the boat. The button only appears when the race has
+a diorama.
 
 - **Two steps, and the boat logic lives in one place.** `tools/export_ar.mjs` builds the model from
   `sailboat3d.js` and samples every boat's position, heading, heel, boom, jib and kite with
@@ -426,14 +430,14 @@ scales. The button only appears when the race has a diorama.
   fetch fails the build, and no diorama ships without its chart or relief.
 - `make_ar.py --no-map` draws flat water instead of the chart, `--no-relief` a flat board. They're for
   testing where those hosts can't be reached, and never for a file that ships.
-- About 1.5–2 MB a race. A race removed from the race files loses its diorama on the next build.
+- About 2.5–3.5 MB a race. A race removed from the race files loses its diorama on the next build.
 
 #### 3D replay and AR: ideas, next
 
 Agreed with the owner (2026-12), roughly in order; none started unless marked.
 
 - **AR, within AR Quick Look (no app):** land relief (done); proper materials (sailcloth, teak, glossy
-  hull, a slightly reflective sea); the wind arrows, pre-animated; boat-model improvements carry over
+  hull, a slightly reflective sea); the wind arrows (done); boat-model improvements carry over
   by themselves.
 - **Web, a "director" camera:** cuts like TV sailing coverage: a drone shot at the start, low close-ups
   at the roundings, slow motion at crosses, a long lens with the bridge behind.

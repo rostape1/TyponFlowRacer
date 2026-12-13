@@ -13,6 +13,7 @@ const read = p => fs.readFileSync(new URL(p, root), 'utf8');
 // static/ has no package.json, so import the browser module from its source rather than its path
 const SB = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/sailboat3d.js')).toString('base64'));
 const RaceTracks = vm.runInNewContext(read('static/js/race-tracks.js') + ';RaceTracks');
+const WIND = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/wind3d.js')).toString('base64'));
 const LM = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/landmarks3d.js')).toString('base64'));
 
 export const SECONDS = 120, FPS = 30, STEP = 2;     // animation length, and a keyframe every STEP frames
@@ -93,11 +94,13 @@ function exportRace(reg, race) {
     const out = boats.map(b => ({ name: b.name, own: b.own,
         ...(st => ({ colour: st.name, hull: hex(st.hull), stripe: hex(st.stripe), kite: st.kite.map(hex), marks: st.marks == null ? null : hex(st.marks) }))(SB.styleFor(b.own, b.own ? 0 : r++)),
         frames: [] }));
+    const wind = [];                                 // the true wind at Typon, [twd, tws], for the wind arrows
     for (let k = 0; k <= SECONDS * FPS; k += STEP) {
         const tt = time(k / FPS);
         boats.forEach((b, i) => {
             const s = SB.stateAt(b.pts, tt, b.own ? 10 : 45, RaceTracks.GAP_BREAK_S);
             out[i].frames.push(s && [s.lat, s.lon, s.hdg || 0, s.heel || 0, s.boom, s.jib, s.spin]);
+            if (b.own) wind.push(s && s.twd != null && s.tws != null ? [Math.round(s.twd), Math.round(s.tws * 10) / 10] : null);
         });
     }
     const pos = time.highlights.map(h => { const s = SB.stateAt(own.pts, h.mid, 600, 1e9); return s && [s.lat, s.lon]; });
@@ -106,7 +109,7 @@ function exportRace(reg, race) {
     const segments = boats.flatMap(b => RaceTracks.segments(b.raw).map(s => ({ rgb: rgb(s.color), own: b.own, pts: s.latlngs })));
     return { id: race.id, label: race.label, day: new Date(start * 1000).toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' }),
         span: clock(start) + ' to ' + clock(end), highlights: time.highlights.map((h, i) => ({ ...h, pos: pos[i] })),
-        boats: out, segments, scale: { red: RaceTracks.RED_PCT, green: RaceTracks.GREEN_PCT } };
+        boats: out, wind, segments, scale: { red: RaceTracks.RED_PCT, green: RaceTracks.GREEN_PCT } };
 }
 
 const index = JSON.parse(read('static/races/index.json'));
@@ -134,4 +137,5 @@ for (const g of index.regattas) {
     const reg = JSON.parse(read('static/races/' + g.file));
     for (const race of reg.races) { const r = exportRace(reg, race); if (r) races.push(r); }
 }
-process.stdout.write(JSON.stringify({ seconds: SECONDS, fps: FPS, step: STEP, model: exportModel(), bridge: exportBridge(), races }));
+process.stdout.write(JSON.stringify({ seconds: SECONDS, fps: FPS, step: STEP, model: exportModel(),
+    windColours: WIND.WIND_COLOURS.map(([k, c]) => [k, hex(c)]), bridge: exportBridge(), races }));

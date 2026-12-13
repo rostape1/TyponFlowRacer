@@ -11,6 +11,7 @@ on:
       - 'static/races/*.json'
       - 'static/js/sailboat3d.js'
       - 'static/js/landmarks3d.js'
+      - 'static/js/wind3d.js'
       - 'static/js/race-tracks.js'
       - 'tools/export_ar.mjs'
       - 'tools/make_ar.py'
