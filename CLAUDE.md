@@ -301,6 +301,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 - A dead logger and a silent NMEA source look identical; `/api/health` separates them `P39`
 - The receiver is a single-client-TCP Lantronix XPort; any power cut can lock the Pi out `P40`
 - The Pi's clock invented the dates on 52 of 76 recordings; GPS time in `$..RMC` is truth `P42`
+- AR Quick Look ignores `doubleSided`: the diorama sails vanished until back faces were written `P46`
 
 ### Touching static serving, the browser cache or the boot script chain
 - Unversioned JS with no `Cache-Control` let Chrome run last week's app against today's Pi `P41`

@@ -66,6 +66,15 @@ def mesh(stage, path, points, normals, indices, mat, uvs=None):
     UsdShade.MaterialBindingAPI.Apply(m.GetPrim()).Bind(mat)
 
 
+def two_sided(pts, nrm, idx):
+    """Every triangle again, facing the other way. AR Quick Look ignores USD's doubleSided and draws a
+    surface from its front only, so a sail (one sheet, nothing behind it) vanished whenever you looked
+    at its back: on the iPhone the boats had masts and booms and no sails at all (P46)."""
+    n = len(pts)
+    back = [i + n for k in range(0, len(idx), 3) for i in (idx[k], idx[k + 2], idx[k + 1])]
+    return pts + pts, nrm + [(-a, -b, -c) for a, b, c in nrm], list(idx) + back
+
+
 def material(stage, cache, color=None, texture=None, rough=0.6):
     key = texture or color
     if key in cache:
@@ -158,7 +167,7 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
         for i, (key, g) in enumerate(part["meshes"].items()):
             pts = [tuple(g["pos"][j:j + 3]) for j in range(0, len(g["pos"]), 3)]
             nrm = [tuple(g["nrm"][j:j + 3]) for j in range(0, len(g["nrm"]), 3)]
-            mesh(stage, "%s/%s/m%d" % (path, name, i), pts, nrm, g["idx"], material(stage, looks, color=color.get(key, key), rough=0.5))
+            mesh(stage, "%s/%s/m%d" % (path, name, i), *two_sided(pts, nrm, g["idx"]), material(stage, looks, color=color.get(key, key), rough=0.5))
     ax = Gf.Vec3f(*model["parts"]["jib"]["axis"])
     tiny = Gf.Vec3f(1e-4, 1e-4, 1e-4)
     prev_yaw, last = None, None

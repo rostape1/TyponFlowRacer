@@ -868,6 +868,23 @@ Rules:
 - When a local check shows old behaviour, first confirm the page is running the edited file
   (`typeof newFunction`, or the page source), before you debug the code.
 
+## AR Quick Look drew the boats with masts and booms but no sails [P46]
+
+Documentation-only. The check is the `two_sided()` call in `tools/make_ar.py`.
+
+The first AR race dioramas (2026-12-13) opened on an iPhone with hulls, masts and booms, but no
+mainsail, jib or spinnaker on any boat. Each sail is a single sheet of triangles. `make_ar.py` set USD's
+`doubleSided = true` on them, and AR Quick Look ignores that: it draws a triangle from its front only.
+Closed solids (hull, boxes, the bridge's tubes) always show a front, so nothing else gave it away. The
+pre-ship check missed it because the Python preview renderer drew both sides.
+
+Rules:
+
+- **Anything that is a single surface in a USDZ for Quick Look gets real back faces**: the triangles
+  again with the winding reversed and the normals negated (`two_sided()`). `doubleSided` is not enough.
+- **Check a diorama in Quick Look itself** (on a phone or with Reality Composer) before calling it
+  done. A renderer of your own proves the geometry, not what Quick Look shows.
+
 ## Adding a pitfall
 
 Writeup goes here under a new `## <one-line title> [Pnn]` heading with the next unused number.
