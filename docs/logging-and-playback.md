@@ -378,10 +378,11 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   each tower is at the water's edge, with the 95–100 m deep channel between them. Suspenders are lines,
   so the AR export leaves them out.
 - Online only: MapLibre and three.js come from cdnjs and are not in `sw.js`'s `ASSETS`.
-- **Typon's looks** follow a photo of her: white hull with navy boot, cove and sheer stripes and a teak
-  toerail, raked stem and transom, bow and stern pulpits, a masthead rig with two spreader sets, an
+- **Typon's looks** follow two photos of her (sailing, and from astern in the travel lift): white
+  hull with dark antifouling, a thin double navy boot stripe, navy cove and sheer stripes and a teak
+  toerail, raked stem and transom with TYPON on it, a swept fin keel with no bulb and a separate rudder, bow and stern pulpits, a masthead rig with two spreader sets, an
   overlapping genoa with its clew well aft of the mast, navy draft stripes, and TYPON and 59855 on the
-  main (5×7 pixel letters built as geometry, so the AR export needs no textures). Beam (4.19 m) and
+  main and transom (5×7 pixel letters built as geometry, so the AR export needs no textures). Beam (4.19 m) and
   waterline (about 11 m) are the published Swan 47 figures; length and mast are Typon's own. The sail
   marks are `OWN_STYLE.marks`; rivals have none, and the AR export leaves those meshes off their boats.
 - **Model, next:** Typon's swan logo on the main, which needs the logo as an image or SVG to trace.

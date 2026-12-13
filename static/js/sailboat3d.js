@@ -44,7 +44,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const DEG = Math.PI / 180;
     const g = new THREE.Group();
     const M = (c, o = 1) => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide, transparent: o < 1, opacity: o });
-    const hullM = M(hull), stripeM = M(stripe), deckM = M(0xd9c7a3), teakM = M(0x9c6b3c), dark = M(0x26303d), steel = M(0xb8c0c8), sailM = M(0xf7f4ea, 0.93);
+    const hullM = M(hull), stripeM = M(stripe), deckM = M(0xd9c7a3), teakM = M(0x9c6b3c), dark = M(0x26303d), bottomM = M(0x161c2a), steel = M(0xb8c0c8), sailM = M(0xf7f4ea, 0.93);
     const markM = marks == null ? null : M(marks);
 
     // hull: stations from bow (u = 0) to transom (u = 1), each a 7-point half-round section. The bow and
@@ -67,12 +67,14 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const rings = Array.from({ length: N + 1 }, (_, i) => sec(i / N));
     const pos = [], idx = [], deck = [], didx = [];
     rings.forEach(r => r.forEach(p => pos.push(...p)));
+    const bidx = [];                                         // below the waterline: antifouling
     for (let i = 0; i < N; i++) for (let j = 0; j < 6; j++) {
         const a = i * 7 + j, b = a + 7;
-        idx.push(a, b, a + 1, a + 1, b, b + 1);
+        (j === 0 || j === 5 ? idx : bidx).push(a, b, a + 1, a + 1, b, b + 1);
     }
     const transom = N * 7;                                   // close the stern
-    for (let j = 1; j < 6; j++) idx.push(transom, transom + j, transom + j + 1);
+    idx.push(transom, transom + 1, transom + 6, transom + 6, transom + 1, transom + 5);   // the transom face (flat)
+    for (let j = 2; j < 5; j++) bidx.push(transom + 1, transom + j, transom + j + 1);       // and under the water
     rings.forEach(r => deck.push(...r[0], ...r[6]));         // deck: port and starboard sheer points
     for (let i = 0; i < N; i++) { const a = 2 * i; didx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
     const mesh = (p, ix, m, parent = g) => {
@@ -82,6 +84,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         const o = new THREE.Mesh(geo, m); parent.add(o); return o;
     };
     mesh(pos, idx, hullM);
+    mesh(pos, bidx, bottomM);
     mesh(deck, didx, deckM);
     // bands along the topsides, both sides, between heights y0(s) and y1(s) (s = sheer height there):
     // the boot stripe, the cove stripe and sheer band (in the stripe colour), and the teak toerail
@@ -94,7 +97,9 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         for (let i = 0; i < N; i++) { const a = 4 * i, b = a + 4; ix.push(a, b, a + 1, a + 1, b, b + 1, a + 2, b + 2, a + 3, a + 3, b + 2, b + 3); }
         mesh(p, ix, m);
     };
-    band(() => 0.12, () => 0.32, stripeM);                  // boot stripe
+    band(() => -0.02, () => 0.08, bottomM);                 // antifouling up to just above the waterline
+    band(() => 0.13, () => 0.18, stripeM);                  // boot stripe: two thin lines
+    band(() => 0.23, () => 0.28, stripeM);
     band(s => s - 0.48, s => s - 0.42, stripeM);            // cove stripe
     band(s => s - 0.30, s => s - 0.06, stripeM);            // sheer band
     band(s => s - 0.02, s => s + 0.08, teakM, 1.0);         // toerail
@@ -118,9 +123,20 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     for (const x of [-1.15, 1.15]) add(new THREE.BoxGeometry(0.08, 0.3, 3.2), hullM, [x, CK + 0.15, 3.3]);   // coamings
     add(new THREE.BoxGeometry(2.2, 0.04, 3.2), teakM, [0, CK + 0.02, 3.3]);             // cockpit sole
     add(new THREE.TorusGeometry(0.6, 0.03, 4, 16), dark, [0, CK + 0.7, 4.7]);           // wheel
-    add(new THREE.BoxGeometry(0.35, 2.0, 1.6), dark, [0, -1.6, 0.4]);                   // keel fin
-    add(new THREE.BoxGeometry(0.6, 0.45, 2.2), dark, [0, -2.45, 0.6]);                  // keel bulb
-    add(new THREE.BoxGeometry(0.12, 1.6, 0.8), dark, [0, -0.9, 5.0]);                   // rudder
+    // fin keel (swept, no bulb; draft about 2.35 m) and the rudder: tapered slabs, root chord at y0,
+    // tip chord at y1, thickness t0 to t1
+    const fin = ([r0, r1], [t0z, t1z], y0, y1, th0, th1) => {
+        const p = [], c = [[-th0 / 2, y0, r0], [-th0 / 2, y0, r1], [th0 / 2, y0, r0], [th0 / 2, y0, r1],
+            [-th1 / 2, y1, t0z], [-th1 / 2, y1, t1z], [th1 / 2, y1, t0z], [th1 / 2, y1, t1z]];
+        for (const f of [[0, 1, 4, 5], [2, 3, 6, 7], [0, 2, 4, 6], [1, 3, 5, 7], [4, 5, 6, 7]])
+            for (const k of [0, 1, 2, 2, 1, 3]) p.push(...c[f[k]]);
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+        geo.computeVertexNormals();
+        g.add(new THREE.Mesh(geo, bottomM));
+    };
+    fin([-1.1, 1.6], [0.0, 1.5], -0.5, -2.35, 0.36, 0.2);   // keel
+    fin([4.7, 5.5], [5.0, 5.5], -0.3, -1.75, 0.14, 0.08);   // rudder
 
     // pulpits, bow and stern
     const sT = sheer(1), bT = half(1) * 0.85, zT = zAt(1), H = 0.65;
@@ -150,14 +166,15 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     };
     // sail marks (Typon only): quads, each four [y, z] corners in the plane x = 0 of a sail, laid a little
     // off it on both sides; text reads bow-ward from either side, as sail numbers do
-    const quads = (x, qs, parent) => {
+    const quadsOn = (parent, o, right, up, qs) => {         // [y, z] -> o + z * right + y * up
         const p = [];
-        for (const [a, b, c, d] of qs) for (const [y, z] of [a, b, c, c, b, d]) p.push(x, y, z);
+        for (const [a, b, c, d] of qs) for (const [y, z] of [a, b, c, c, b, d]) p.push(...o.clone().addScaledVector(right, z).addScaledVector(up, y).toArray());
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
         geo.computeVertexNormals();
         parent.add(new THREE.Mesh(geo, markM));
     };
+    const quads = (x, qs, parent) => quadsOn(parent, V(x, 0, 0), V(0, 0, 1), V(0, 1, 0), qs);
     const stripes = (pairs, w) => pairs.map(([a, b]) =>      // chordwise draft stripes, luff point a to leech point b
         [[a[1] - w / 2, a[2]], [b[1] - w / 2, b[2]], [a[1] + w / 2, a[2]], [b[1] + w / 2, b[2]]]);
     const text = (str, px, zc, yBase, dir) => {              // FONT pixels, runs merged; dir -1 = reads toward the bow
@@ -188,6 +205,13 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
             ...text('59855', 0.09, mid(0.36), yf(0.36), -s),
             ...text('TYPON', 0.075, mid(0.58), yf(0.58), -s),
         ], boom);
+    }
+
+    if (markM) {                                              // her name on the transom, read from astern
+        const sT1 = sheer(1), top = V(0, sT1 - 0.25, zAt(1) + rake(1, sT1 - 0.25, sT1)), bot = V(0, 0.3, zAt(1) + rake(1, 0.3, sT1));
+        const up = top.clone().sub(bot).normalize(), right = V(1, 0, 0), out = right.clone().cross(up);
+        const o = bot.clone().lerp(top, 0.25).addScaledVector(out, 0.02);
+        quadsOn(g, o, right, up, text('TYPON', 0.06, 0, 0, 1));
     }
 
     // genoa: overlapping, its clew well aft of the mast; pivots about the forestay itself, so its luff
