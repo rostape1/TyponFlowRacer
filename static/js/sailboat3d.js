@@ -404,7 +404,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     }
 
     // crew (from a race photo of Typon): grey jackets, dark trousers, caps. The helmsman stands aft of the
-    // wheel to windward, two trimmers sitting on the coaming by the leeward genoa winch;
+    // wheel to windward, two trimmers sitting on the windward coaming by the genoa winch;
     // the regatta's green Rolex flag on the backstay, flying to leeward. Built for the sails to starboard; setSails mirrors the group on the other tack.
     const crew = new THREE.Group(); g.add(crew);
     {
@@ -424,8 +424,8 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
             add(new THREE.BoxGeometry(0.16, 0.015, 0.1), cap, [0, top + 0.16, -0.12], p);       // the cap's brim
         };
         person(false, [-0.55, S(13.15) + 0.03, Z(13.15)], 0);                    // helmsman, aft of the wheel's windward rim
-        person(true, [0.98, S(10.15) + TH, Z(10.15)], Math.PI / 2 - 0.3);       // trimmers on the leeward coaming by the winch,
-        person(true, [0.98, S(10.85) + TH, Z(10.85)], Math.PI / 2 - 0.3);       // legs into the cockpit
+        person(true, [-0.98, S(10.15) + TH, Z(10.15)], -Math.PI / 2 + 0.3);     // trimmers on the windward coaming by the winch,
+        person(true, [-0.98, S(10.85) + TH, Z(10.85)], -Math.PI / 2 + 0.3);     // legs into the cockpit
         // the flag: 0.6 x 0.4 m, hoisted on the backstay 2.4 m above the deck, flying aft and to leeward
         const b0 = V(0, TOP, MAST_Z), b1 = V(0, sT + 0.1, Z(TOPC) - 0.15), at = b1.clone().lerp(b0, 2.4 / (TOP - b1.y));
         const flag = new THREE.Group(); flag.position.copy(at); flag.rotation.y = 0.6; crew.add(flag);
@@ -444,7 +444,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         boom.rotation.y = boomDeg * DEG;
         jib.quaternion.setFromAxisAngle(axis, jibDeg * DEG);
         // spinLead: null = no spinnaker; otherwise signed like the boom (+ = flying to starboard)
-        crew.scale.x = Math.sign(boomDeg) || 1;                     // the trimmers go to leeward
+        crew.scale.x = Math.sign(boomDeg) || 1;                     // the crew to windward, the flag to leeward
         spin.visible = spinLead != null;
         jib.visible = !spin.visible;                                  // the jib is down under the kite
         if (spin.visible) {
