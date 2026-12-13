@@ -18,7 +18,7 @@ header a{color:#8ab4e8;font-size:13px}
 .pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
 select,button{font:600 13px var(--mono);border:1px solid var(--line);background:#11223d;color:var(--ink);border-radius:4px;padding:6px 10px;cursor:pointer}
 #map{background:#0d1d33}
-#shot{position:fixed;left:16px;top:120px;padding:4px 10px;border-left:3px solid #f39c12;background:rgba(10,22,40,.72);color:#fff;font:600 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;pointer-events:none}
+#shot{position:fixed;left:56px;top:62px;padding:4px 10px;border-left:3px solid #f39c12;background:rgba(10,22,40,.72);color:#fff;font:600 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;pointer-events:none}
 .panel{border-top:1px solid var(--line);padding:8px 14px 10px;display:grid;gap:6px}
 .ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 #play{min-width:84px;background:var(--own);color:#111;border-color:var(--own)}
@@ -223,7 +223,7 @@ function direct(hdg, ll) {
         const mid = [(ll[0] + rival.at[0]) / 2, (ll[1] + rival.at[1]) / 2];
         shoot(mid, brgTo(ll, rival.at) + 90, 10, Math.max(110, sep * 1.4 + 50));
     }
-    else if (k === 'bridge') shoot(ll, brgTo(ll, bridgeAt) + 200, 4, 220);                               // the bridge behind her
+    else if (k === 'bridge') shoot(ll, brgTo(ll, bridgeAt) + 200, 4, 160);                               // the bridge behind her
     else { const [, ang, elev, dist] = ROAM[roam % ROAM.length]; shoot(ll, hdg + ang, elev, dist); }
 }
 const slowNow = () => $('view').value === 'director' && shot?.slow;
