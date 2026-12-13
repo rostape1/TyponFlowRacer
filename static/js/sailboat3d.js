@@ -78,7 +78,9 @@ function teakTexture(THREE) {
     return (teakTex = t);
 }
 
-export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.stripe, kite = OWN_STYLE.kite, marks = null } = {}) {
+// label: a rival's name, drawn on both sides of the hull and in white on a black main (the page passes it;
+// the AR export does not, so its boats are unchanged)
+export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.stripe, kite = OWN_STYLE.kite, marks = null, label = null } = {}) {
     const DEG = Math.PI / 180;
     const g = new THREE.Group();
     // finish: what the surface is, for the AR export's materials (tools/make_ar.py FINISH); the page uses
@@ -278,13 +280,15 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         for (const f of [1, 0.5]) rail([V(sx * bB, sB + H * f, zB), ...ST.map(zb => V(sx * (HB(zb) - 0.08), S(zb) + H * f, Z(zb))), V(sx * bT, sT + H * f, zT - 1.3)], 0.008);
     }
 
-    // rig: a masthead sloop with two spreader sets, shrouds, forestay and backstay
+    // rig: a masthead sloop with two spreader sets, cap shrouds, fore and aft lowers, forestay and backstay
     const MAST_Z = Z(6.45), DECK = sheer(0.4), TOP = DECK + 19.0, GOOSE = DECK + 1.55;   // ORC cert: BAS 1.55 + P 16.97 + ~0.5
     add(new THREE.CylinderGeometry(0.09, 0.13, TOP - DECK, 8), spar, [0, (TOP + DECK) / 2, MAST_Z]);
     const spr = [[DECK + 0.36 * (TOP - DECK), 1.25], [DECK + 0.68 * (TOP - DECK), 0.8]];
     for (const [y, w] of spr) add(new THREE.BoxGeometry(2 * w, 0.06, 0.14), spar, [0, y, MAST_Z]);
     const wire = pts => g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x26303d })));
     for (const x of [1, -1]) wire([V(x * 1.85, DECK, MAST_Z + 0.2), ...spr.map(([y, w]) => V(x * w, y, MAST_Z)), V(0, TOP - 0.3, MAST_Z)]);
+    for (const x of [1, -1]) for (const dz of [-0.75, 0.8])                       // the lowers: from under the lower spreaders
+        wire([V(x * 1.55, DECK, MAST_Z + dz), V(x * 0.1, spr[0][0] - 0.05, MAST_Z)]);   // to inboard plates fore and aft of the mast
     const tack = V(0, sheer(0.02) + 0.2, -L / 2 + 0.3), head = V(0, TOP - 0.15, MAST_Z);
     wire([tack, head]);
     wire([V(0, TOP, MAST_Z), V(0, sT + 0.1, Z(TOPC) - 0.15)]);                 // backstay, to the transom
@@ -299,15 +303,15 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     };
     // sail marks (Typon only): quads, each four [y, z] corners in the plane x = 0 of a sail, laid a little
     // off it on both sides; text reads bow-ward from either side, as sail numbers do
-    const quadsOn = (parent, o, right, up, qs) => {         // [y, z] -> o + z * right + y * up
+    const quadsOn = (parent, o, right, up, qs, m = markM) => {   // [y, z] -> o + z * right + y * up
         const p = [];
         for (const [a, b, c, d] of qs) for (const [y, z] of [a, b, c, c, b, d]) p.push(...o.clone().addScaledVector(right, z).addScaledVector(up, y).toArray());
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
         geo.computeVertexNormals();
-        parent.add(new THREE.Mesh(geo, markM));
+        parent.add(new THREE.Mesh(geo, m));
     };
-    const quads = (x, qs, parent) => quadsOn(parent, V(x, 0, 0), V(0, 0, 1), V(0, 1, 0), qs);
+    const quads = (x, qs, parent, m) => quadsOn(parent, V(x, 0, 0), V(0, 0, 1), V(0, 1, 0), qs, m);
     const stripes = (pairs, w) => pairs.map(([a, b]) =>      // chordwise draft stripes, luff point a to leech point b
         [[a[1] - w / 2, a[2]], [b[1] - w / 2, b[2]], [a[1] + w / 2, a[2]], [b[1] + w / 2, b[2]]]);
     const text = (str, px, zc, yBase, dir) => {              // FONT pixels, runs merged; dir -1 = reads toward the bow
@@ -342,11 +346,30 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         L: [[[0, 1], [0, 0], [0.62, 0]]],
         E: [[[0.62, 1], [0, 1], [0, 0], [0.62, 0]], [[0, 0.5], [0.5, 0.5]]],
         X: [[[0, 1], [0.7, 0]], [[0, 0], [0.7, 1]]],
+        // the rest of the alphabet, for the rivals' names
+        A: [[[0, 0], [0.35, 1], [0.7, 0]], [[0.15, 0.43], [0.55, 0.43]]],
+        B: [[[0, 0], [0, 1], [0.36, 1], ...arc(0.36, 0.77, 0.23, 0.23, 90, -90, 8), [0, 0.54]], [[0.36, 0.54], ...arc(0.4, 0.27, 0.27, 0.27, 90, -90, 8), [0, 0]]],
+        C: [arc(0.38, 0.5, 0.34, 0.48, 45, 315, 16)],
+        D: [[[0, 0], [0, 1], [0.3, 1], ...arc(0.3, 0.5, 0.38, 0.5, 90, -90, 12), [0, 0]]],
+        F: [[[0.62, 1], [0, 1], [0, 0]], [[0, 0.52], [0.5, 0.52]]],
+        G: [arc(0.37, 0.5, 0.34, 0.48, 50, 360, 16), [[0.71, 0.5], [0.42, 0.5]]],
+        H: [[[0, 0], [0, 1]], [[0.7, 0], [0.7, 1]], [[0, 0.5], [0.7, 0.5]]],
+        I: [[[0.35, 0], [0.35, 1]], [[0.15, 1], [0.55, 1]], [[0.15, 0], [0.55, 0]]],
+        J: [[[0.6, 1], [0.6, 0.3], ...arc(0.33, 0.3, 0.27, 0.3, 0, -180, 8)]],
+        K: [[[0, 0], [0, 1]], [[0.68, 1], [0, 0.4]], [[0.22, 0.6], [0.7, 0]]],
+        M: [[[0, 0], [0, 1], [0.35, 0.4], [0.7, 1], [0.7, 0]]],
+        Q: [arc(0.35, 0.5, 0.33, 0.48, 0, 360, 24), [[0.42, 0.25], [0.72, -0.05]]],
+        S: [[...arc(0.35, 0.75, 0.3, 0.24, 20, 270, 10), ...arc(0.35, 0.26, 0.32, 0.25, 90, -160, 10)]],
+        U: [[[0, 1], [0, 0.3], ...arc(0.35, 0.3, 0.35, 0.3, 180, 360, 10), [0.7, 1]]],
+        V: [[[0, 1], [0.35, 0], [0.7, 1]]],
+        W: [[[0, 1], [0.17, 0], [0.35, 0.6], [0.53, 0], [0.7, 1]]],
+        Z: [[[0, 1], [0.7, 1], [0, 0], [0.7, 0]]],
+        '-': [[[0.15, 0.5], [0.55, 0.5]]],
     };
     const lettering = (str, h, wd, zc, yBase, dir) => {
         const out = [], n = str.length, w = (n * 0.7 + (n - 1) * 0.3) * h;
         [...str].forEach((ch, k) => {
-            for (const line of STROKES[ch]) for (let i = 1; i < line.length; i++) {
+            for (const line of STROKES[ch] || []) for (let i = 1; i < line.length; i++) {   // a space, or a character we have no strokes for, is a gap
                 const P = ([x, y]) => [yBase + y * h, zc + dir * (-w / 2 + (k + x) * h)];   // letter k starts at k x h
                 let [y0, z0] = P(line[i - 1]), [y1, z1] = P(line[i]);
                 const len = Math.hypot(y1 - y0, z1 - z0) || 1, uy = (y1 - y0) / len, uz = (z1 - z0) / len, e = wd / 2;
@@ -363,7 +386,22 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const BOOM = 5.4, MH = TOP - GOOSE - 0.4;
     const bm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, BOOM), spar); bm.position.z = BOOM / 2; boom.add(bm);
     const leech = f => (BOOM - 0.1) * (1 - f) + 0.6 * Math.sin(Math.PI * f) + 0.05;   // leech z at height fraction f
-    poly([[0, 0.1, 0.05], ...[0, 0.25, 0.5, 0.75].map(f => [0, 0.1 + f * (MH - 0.1), leech(f)]), [0, MH, 0.05]], sailM, boom);
+    poly([[0, 0.1, 0.05], ...[0, 0.25, 0.5, 0.75].map(f => [0, 0.1 + f * (MH - 0.1), leech(f)]), [0, MH, 0.05]], label ? M(0x17181c, 'cloth', 0.96) : sailM, boom);
+    if (label) {                                                // a rival: its name in white on the black main, a word a line
+        const words = label.toUpperCase().split(/\s+/).filter(Boolean), white = M(0xffffff, 'cloth');
+        const yf = f => 0.1 + f * (MH - 0.1), fOf = y => (y - 0.1) / (MH - 0.1), widthH = w => w.length * 0.7 + (w.length - 1) * 0.3;
+        const chordAt = y => leech(fOf(y)) - 0.05, n = words.length;
+        let h = 0.6;                                           // the block centred at 45% height; shrink until every
+        for (let i = 0; i < 6; i++) {                          // line fits in 75% of the chord at its own top
+            const topY = yf(0.45) + ((n - 1) * 1.5 * h + h) / 2;
+            h = Math.min(0.6, ...words.map((w, k) => 0.75 * chordAt(topY - k * 1.5 * h) / widthH(w)));
+        }
+        const top = yf(0.45) + ((n - 1) * 1.5 * h + h) / 2 - h;   // the top line's baseline
+        for (const s of [1, -1]) quads(s * 0.03, words.flatMap((w, k) => {
+            const y = top - k * 1.5 * h, zc = (0.05 + leech(fOf(y + h / 2))) / 2;
+            return lettering(w, h, 0.13 * h, zc, y, -s);
+        }), boom, white);
+    }
     if (markM) {
         const at = f => [[0, 0.1 + f * (MH - 0.1), 0.05], [0, 0.1 + f * (MH - 0.1), leech(f) - 0.05]];
         const mid = f => (0.05 + leech(f)) / 2, yf = f => 0.1 + f * (MH - 0.1);
@@ -385,9 +423,9 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         g.add(new THREE.Mesh(geo, markM));
     }
 
-    if (markM) {                                              // and on both sides amidships, small, under the toerail
+    const sideName = (str, m) => {                           // on both sides amidships, small, under the toerail
         const p = [];
-        for (const sx of [1, -1]) for (const q of lettering('TYPON', 0.13, 0.022, Z(6.8), 0.005, sx < 0 ? 1 : -1))
+        for (const sx of [1, -1]) for (const q of lettering(str, 0.13, 0.022, Z(6.8), 0.005, sx < 0 ? 1 : -1))
             for (const [y, z] of sx > 0 ? [q[0], q[1], q[2], q[2], q[1], q[3]] : [q[0], q[2], q[1], q[1], q[2], q[3]]) {
                 const yy = S(z + L / 2) - 0.19 + y;          // between the cove stripe and the toerail
                 p.push(sx * (width(z + L / 2, yy) + 0.012), yy, z);
@@ -395,8 +433,10 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
         geo.computeVertexNormals();
-        g.add(new THREE.Mesh(geo, markM));
-    }
+        g.add(new THREE.Mesh(geo, m));
+    };
+    if (markM) sideName('TYPON', markM);
+    if (label) sideName(label.toUpperCase(), M(stripe, 'gloss'));   // in the stripe's colour: white on a dark hull
 
     // genoa: overlapping, its clew well aft of the mast and low by the rail; pivots about the forestay itself,
     // so its luff stays on the stay as it swings. Cambered (deepest a third back, deeper low down), so its foot
@@ -569,16 +609,22 @@ export function bearing(a, b) {
 // The race's moments, as [from, to, label] in seconds: the start, each bear-away and round-up (upwind
 // becoming downwind and back, from the race file's scoring mode) and the finish. The AR dioramas play
 // them in slow motion (tools/export_ar.mjs); the 3D page's Director view cuts to them.
-export function raceMoments(pts, start, end) {
-    const wins = [[start - 60, start + 240, 'Start']];
+// The marks rounded, estimated from Typon's track: every switch between upwind and downwind sailing after the
+// start, at least 5 min after the last one. Each is { p, label }, p the track point where she switched.
+export function roundings(pts, start, end) {
+    const out = [];
     let mode = null, last = -Infinity;
     for (const p of pts) {
-        if (p.t < start || !['u', 'd'].includes(p.mode)) continue;
-        if (mode && p.mode !== mode && p.t - last > 300 && wins.length < 6) { wins.push([p.t - 90, p.t + 120, p.mode === 'd' ? 'Bear away' : 'Round up']); last = p.t; }
+        if (p.t < start || p.t > end || !['u', 'd'].includes(p.mode)) continue;
+        if (mode && p.mode !== mode && p.t - last > 300) { out.push({ p, label: p.mode === 'd' ? 'Bear away' : 'Round up' }); last = p.t; }
         mode = p.mode;
     }
-    wins.push([end - 180, end + 30, 'Finish']);
-    return wins;
+    return out;
+}
+export function raceMoments(pts, start, end) {
+    return [[start - 60, start + 240, 'Start'],
+        ...roundings(pts, start, end).slice(0, 4).map(({ p, label }) => [p.t - 90, p.t + 120, label]),
+        [end - 180, end + 30, 'Finish']];
 }
 export function prepareRace(race, fields) {
     const list = race.boats.map(b => {

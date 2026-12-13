@@ -22,6 +22,7 @@ select,button{font:600 13px var(--mono);border:1px solid var(--line);background:
 #mini{position:absolute;top:10px;right:10px;width:240px;height:240px;border:1px solid var(--line);border-radius:6px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.45);background:#0d1d33}
 #mini .maplibregl-ctrl-attrib{display:none}
 #shot{position:fixed;left:56px;top:62px;padding:4px 10px;border-left:3px solid #f39c12;background:rgba(10,22,40,.72);color:#fff;font:600 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;pointer-events:none}
+.marklabel{font:600 11px system-ui,sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000;white-space:nowrap;pointer-events:none}
 .panel{border-top:1px solid var(--line);padding:8px 14px 10px;display:grid;gap:6px}
 .ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 #play{min-width:84px;background:var(--own);color:#111;border-color:var(--own)}
@@ -33,7 +34,7 @@ select,button{font:600 13px var(--mono);border:1px solid var(--line);background:
 .read{display:flex;flex-wrap:wrap;gap:4px 20px;font:14px var(--mono)}
 .read span{white-space:nowrap}.read .k{color:var(--dim);margin-right:5px;font-size:12px}
 #clock{font-weight:700}
-#note{font:12px var(--mono);color:var(--dim)}
+#note{font:11px var(--mono);color:var(--dim)}
 canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
 @media(max-width:600px){#mini{width:140px;height:140px;top:6px;right:6px}header{padding:8px 10px}.pick{margin-left:0}canvas{height:64px}.read{font-size:13px;gap:2px 14px}}
 </style>
@@ -59,8 +60,8 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
     <label>View <select id="view"><option value="director">Director</option><option value="chase" selected>Chase</option><option value="side">Side</option><option value="top">Above</option><option value="free">Free</option></select></label>
   </div>
   <div class="read" id="read"><span id="msg">Loading the race list…</span></div>
-  <div id="note"></div>
   <canvas id="prof" aria-label="Typon's speed through the water, coloured by % of ORC: tap to jump"></canvas>
+  <div id="note"></div>
 </section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.24.0/maplibre-gl.min.js"></script>
 <script src="js/race-tracks.js"></script>
@@ -68,7 +69,7 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
 // Data: static/races/<regatta>.json from tools/race_tracks.py, the same files race.html plays, so this
 // page is static and works on GitHub Pages. Layout and cameras follow the BOE flight tracker's replay3d.html.
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js';
-import { makeSailboat, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, raceMoments } from './js/sailboat3d.js';
+import { makeSailboat, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, raceMoments, roundings } from './js/sailboat3d.js';
 import { makeGoldenGate, GOLDEN_GATE } from './js/landmarks3d.js';
 import { makeWind, WIND_COLOURS } from './js/wind3d.js';
 import { makeSea, makeWake, makeTrackRibbons } from './js/sea3d.js';
@@ -118,6 +119,9 @@ async function miniRace(features) {
     mini.addSource('mtracks', { type: 'geojson', data: { type: 'FeatureCollection', features } });
     mini.addLayer({ id: 'mtracks', type: 'line', source: 'mtracks', layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': ['get', 'color'], 'line-width': ['*', 0.5, ['get', 'w']], 'line-opacity': 0.8 } });
+    for (const id of ['mmarks']) { if (mini.getLayer(id)) mini.removeLayer(id); if (mini.getSource(id)) mini.removeSource(id); }
+    mini.addSource('mmarks', { type: 'geojson', data: { type: 'FeatureCollection', features: marks.map(m => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: m.at } })) } });
+    mini.addLayer({ id: 'mmarks', type: 'circle', source: 'mmarks', paint: { 'circle-color': '#f5c400', 'circle-radius': 3.5, 'circle-stroke-color': '#0a1628', 'circle-stroke-width': 1 } });
     mini.addSource('mboats', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     mini.addLayer({ id: 'mboats', type: 'circle', source: 'mboats', paint: { 'circle-color': ['get', 'c'], 'circle-radius': ['get', 'r'],
         'circle-stroke-color': '#0a1628', 'circle-stroke-width': 1.5 } });
@@ -195,6 +199,24 @@ function placeSun(sec, lat, lon) {
 
 // ---- three.js layer: one scene per boat, each drawn at its own position ----
 const camera = new THREE.Camera();
+let marks = [];          // the marks drawn: { at, scene, model, label }
+const markLists = {};    // regatta key -> its course marks (races/marks-<key>.json), or [] if it has none
+const courseMarks = key => markLists[key] ??= fetch('races/marks-' + key + '.json').then(r => r.ok ? r.json() : { marks: [] })
+    .then(j => j.marks || []).catch(() => []);
+const BUOY = { Y: 0xf5c400, O: 0xff7a00, R: 0xc8102e, G: 0x1e8a3c };
+function makeMark(at, color, label) {       // a buoy 1.8 m tall, banded if two colours, with its name as a small note
+    const scene = new THREE.Scene(), model = new THREE.Group();
+    scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+    const d = new THREE.DirectionalLight(0xffffff, 2.2); d.userData.full = 2.2; sunLights.push(d); scene.add(d);
+    const [top, band] = [...color].map(c => new THREE.MeshLambertMaterial({ color: BUOY[c] ?? BUOY.Y }));
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.85, 1.8, 24), top); body.position.y = 0.75;
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.6, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2), top); cap.position.y = 1.65;
+    model.add(body, cap);
+    if (band) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.8, 0.5, 24), band); b.position.y = 0.55; model.add(b); }
+    scene.add(model);
+    const el = document.createElement('div'); el.className = 'marklabel'; el.textContent = label;   // textContent: P19
+    return { at, scene, model, label: new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -14] }).setLngLat(at).addTo(map) };
+}
 let renderer = null, boats = [], own = null, t = 0, playing = false, lastFrame = 0, grow = 1, wx = null;
 const wind = makeWind(THREE);
 // the sea around Typon, drawn first, then each boat with its wake (js/sea3d.js)
@@ -224,6 +246,10 @@ map.on('load', () => map.addLayer({ id: 'three', type: 'custom', renderingMode: 
             camera.projectionMatrix = main.clone().multiply(new THREE.Matrix4().fromArray(map.transform.getMatrixForModel(own.at, 0)));
             renderer.render(seaScene, camera);
         }
+        for (const m of marks) {
+            camera.projectionMatrix = main.clone().multiply(new THREE.Matrix4().fromArray(map.transform.getMatrixForModel(m.at, 0)));
+            renderer.render(m.scene, camera);
+        }
         for (const b of boats) if (b.at) {
             camera.projectionMatrix = main.clone().multiply(new THREE.Matrix4().fromArray(map.transform.getMatrixForModel(b.at, 0)));
             renderer.render(b.scene, camera);
@@ -245,11 +271,31 @@ async function useRace(regatta, race) {
         b.scene.add(new THREE.AmbientLight(0xffffff, 1.5));
         const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(-0.4, 1, -0.3); d.userData.full = 2.2; sunLights.push(d); b.scene.add(d);
         b.style = styleFor(b.own, b.own ? 0 : r++);
-        b.model = makeSailboat(THREE, b.style);
+        b.model = makeSailboat(THREE, b.own ? b.style : { ...b.style, label: b.name });   // rivals: name on hull and main
         b.scene.add(b.model);
         b.wake = makeWake(THREE); b.scene.add(b.wake);
         if (b.own) b.scene.add(wind);
     }
+    // the marks: the regatta's course marks (races/marks-<regatta>.json) that Typon rounded: she came within
+    // 200 m and her course turned at least 45° there (over 90 s either side of her closest point), or she
+    // switched between upwind and downwind within 400 m of it (roundings() in sailboat3d.js). They are drawn
+    // in their own colours and named. A switch with no known mark near it (the windward-leeward courses'
+    // temporary marks) gets a yellow buoy where she switched, labelled as an estimate.
+    for (const m of marks) m.label.remove();
+    const dist = (a, b) => Math.hypot((a.lon - b.lon) * Math.cos(a.lat * DEG), a.lat - b.lat) * 111320;
+    const brg = (a, b) => Math.atan2((b.lon - a.lon) * Math.cos(a.lat * DEG), b.lat - a.lat) / DEG;
+    const known = await courseMarks(regatta.key), turns = roundings(own.pts, race.start / 1000, race.finish / 1000);
+    const sailed = own.pts.filter(p => p.t >= race.start / 1000 && p.t <= race.finish / 1000);
+    const turnedAt = k => {
+        let c = null, cd = Infinity;
+        for (const p of sailed) { const x = dist(p, k); if (x < cd) { cd = x; c = p; } }
+        if (!c || cd > 200) return false;
+        const a = sailed.find(p => p.t >= c.t - 90), b = sailed.findLast(p => p.t <= c.t + 90);
+        return Math.abs(((brg(c, b) - brg(a, c)) + 540) % 360 - 180) >= 45;
+    };
+    const near = known.filter(k => turnedAt(k) || turns.some(({ p }) => dist(p, k) < 400));
+    marks = [...near.map(k => makeMark([k.lon, k.lat], k.color, k.code + ' ' + k.name)),
+        ...turns.filter(({ p }) => !known.some(k => dist(p, k) < 400)).map(({ p }) => makeMark([p.lon, p.lat], 'Y', 'mark (est.)'))];
     // tracks, coloured as on the 2D pages (RaceTracks.colorFor); Typon's drawn wider
     const features = boats.flatMap(b => RaceTracks.segments(b.raw).map(s => ({ type: 'Feature',
         properties: { color: s.color, w: b.own ? 4 : 2.5 },
@@ -266,18 +312,18 @@ async function useRace(regatta, race) {
     if (['free', 'top'].includes($('view').value)) map.fitBounds(bb, { padding: 40, pitch: 50, duration: 0 });
     const s = $('seek'); s.min = own.pts[0].t; s.max = own.pts.at(-1).t; s.disabled = false; $('play').disabled = false;
     pitchRows = race.pitch || null;
-    $('note').textContent = 'Sails are drawn from TWA and heel (trim, tack side and the spinnaker, shown from ' + SPIN_TWA + '° TWA, are estimates); heel and heading are Typon\'s instruments, rivals\' headings come from their AIS track.'
-        + (pitchRows ? ' Typon pitches as much and as often as she did then (from her logged pitch, not the exact motion).' : ' No pitch is logged for this race, so Typon does not pitch.')
-        + (boats.length > 1 ? ' Rivals: ' + boats.filter(b => !b.own).map(b => b.name + ' (' + b.style.name + ')').join(', ') + '.' : '');
+    // one short line under the chart: what is measured and what is estimated
+    $('note').textContent = 'Typon: heel, heading' + (pitchRows ? ', pitch' : '') + ' logged; sail trim estimated (kite from ' + SPIN_TWA + '° TWA).'
+        + (boats.length > 1 ? ' Rivals from AIS: ' + boats.filter(b => !b.own).map(b => b.name + ' (' + b.style.name.replace(/^.*, /, '') + ')').join(', ') + '.' : '');
     const wxNote = document.createElement('span'); $('note').append(' ', wxNote);
-    wxNote.textContent = 'Fetching the weather of the day…';
+    wxNote.textContent = 'Sky: loading…';
     clouds = null; skyWas = null; const mine = own;
     loadWeather(race, own.pts[0].lat, own.pts[0].lon).then(w => {
         if (own !== mine) return;                              // another race was picked meanwhile
         clouds = w;
         const s0 = race.start / 1000, pc = v => Math.round(v * 100) + '%';
-        wxNote.textContent = w ? 'Sky from Open-Meteo\'s history: ' + pc(cloudAt(s0)) + ' cloud at the start, ' + pc(lowAt(s0)) + ' of it low (fog).'
-            : 'The weather of the day could not be fetched, so the sky is drawn clear.';
+        wxNote.textContent = w ? 'Sky: ' + pc(cloudAt(s0)) + ' cloud, ' + pc(lowAt(s0)) + ' low (Open-Meteo).'
+            : 'Sky: no weather data, drawn clear.';
         setT(t);
     });
     moments = raceMoments(own.pts, race.start / 1000, race.finish / 1000); shot = null;
@@ -388,6 +434,7 @@ function setT(tt) {
     let me = null;
     grow = Math.max(1, mpp * 50 / LOA);                   // far out, bigger than life so they stay visible
     { const k = Math.min(8, grow); bridgeModel.scale.set(k, k, 1); }   // across and up only: its length is the Gate's
+    for (const m of marks) m.model.scale.setScalar(grow);
     for (const b of boats) {
         const s = stateAt(b.pts, t, b.own ? 10 : 45, RaceTracks.GAP_BREAK_S);   // RaceTracks.NOW_TOL_S: own every 5 s, AIS every ~30 s
         b.at = s && [s.lon, s.lat];
@@ -510,6 +557,7 @@ addEventListener('resize', () => own && drawProfile());
         const idx = await (await fetch(RaceTracks.INDEX_URL, { cache: 'no-cache' })).json();
         for (const g of idx.regattas) {
             const reg = await (await fetch('races/' + g.file, { cache: 'no-cache' })).json();
+            reg.key = g.id;                                    // for races/marks-<id>.json
             const og = $('race').appendChild(Object.assign(document.createElement('optgroup'), { label: reg.name }));
             for (const race of reg.races) { RACES[race.id] = [reg, race]; og.appendChild(new Option(race.label, race.id)); }
         }

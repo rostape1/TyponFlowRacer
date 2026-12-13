@@ -1,0 +1,222 @@
+{
+ "note": "Course marks of the Rolex Big Boat Series 2026, from the RegattaLog course viewer embedded on rolexbigboatseries.com (regatta_id 65), read 2026-12-13. Short names only; the viewer has the full descriptions. color: the buoy's colours (Y yellow, O orange, R red, G green; two letters = banded, top first). Windward-leeward courses use temporary marks with no fixed position, so they are not here. Used by replay3d.html.",
+ "marks": [
+  {
+   "code": "1",
+   "name": "Crissy Field",
+   "lat": 37.8082,
+   "lon": -122.4579,
+   "color": "Y"
+  },
+  {
+   "code": "1",
+   "name": "Anita Rock",
+   "lat": 37.8109,
+   "lon": -122.457,
+   "color": "Y"
+  },
+  {
+   "code": "12",
+   "name": "Little Harding Rock",
+   "lat": 37.8435,
+   "lon": -122.4533,
+   "color": "G"
+  },
+  {
+   "code": "15",
+   "name": "Yellow Bluff",
+   "lat": 37.8393,
+   "lon": -122.466,
+   "color": "O"
+  },
+  {
+   "code": "16",
+   "name": "Blackaller",
+   "lat": 37.8095,
+   "lon": -122.467,
+   "color": "Y"
+  },
+  {
+   "code": "16o",
+   "name": "Fort Point",
+   "lat": 37.8118,
+   "lon": -122.4671,
+   "color": "R"
+  },
+  {
+   "code": "17",
+   "name": "Harding Rock",
+   "lat": 37.8382,
+   "lon": -122.446,
+   "color": "RG"
+  },
+  {
+   "code": "18",
+   "name": "Blossom Rock",
+   "lat": 37.8184,
+   "lon": -122.403,
+   "color": "GR"
+  },
+  {
+   "code": "19",
+   "name": "Point Diablo",
+   "lat": 37.8209,
+   "lon": -122.4957,
+   "color": "Y"
+  },
+  {
+   "code": "19",
+   "name": "North Channel 8",
+   "lat": 37.8797,
+   "lon": -122.415,
+   "color": "R"
+  },
+  {
+   "code": "21",
+   "name": "North Channel 1",
+   "lat": 37.832,
+   "lon": -122.409,
+   "color": "G"
+  },
+  {
+   "code": "22",
+   "name": "Point Cavallo",
+   "lat": 37.8241,
+   "lon": -122.462,
+   "color": "O"
+  },
+  {
+   "code": "24",
+   "name": "North Channel 6",
+   "lat": 37.8609,
+   "lon": -122.396,
+   "color": "R"
+  },
+  {
+   "code": "30",
+   "name": "Southampton Shoal",
+   "lat": 37.9162,
+   "lon": -122.422,
+   "color": "R"
+  },
+  {
+   "code": "41",
+   "name": "Bonita Channel",
+   "lat": 37.8336,
+   "lon": -122.568,
+   "color": "R"
+  },
+  {
+   "code": "6",
+   "name": "Fort Mason",
+   "lat": 37.8113,
+   "lon": -122.431,
+   "color": "Y"
+  },
+  {
+   "code": "7",
+   "name": "North Channel 2",
+   "lat": 37.8333,
+   "lon": -122.396,
+   "color": "R"
+  },
+  {
+   "code": "8",
+   "name": "North Channel 4",
+   "lat": 37.847,
+   "lon": -122.396,
+   "color": "R"
+  },
+  {
+   "code": "8",
+   "name": "Point Blunt",
+   "lat": 37.8488,
+   "lon": -122.421,
+   "color": "R"
+  },
+  {
+   "code": "9",
+   "name": "Harding Rock",
+   "lat": 37.8456,
+   "lon": -122.4433,
+   "color": "Y"
+  },
+  {
+   "code": "9",
+   "name": "Harding Rock",
+   "lat": 37.8372,
+   "lon": -122.439,
+   "color": "Y"
+  },
+  {
+   "code": "A",
+   "name": "St. Francis YC",
+   "lat": 37.8108,
+   "lon": -122.445,
+   "color": "Y"
+  },
+  {
+   "code": "ALZ",
+   "name": "Alcatraz",
+   "lat": 37.8262,
+   "lon": -122.429,
+   "color": "O"
+  },
+  {
+   "code": "B3",
+   "name": "Government mark",
+   "lat": 37.8265,
+   "lon": -122.5509,
+   "color": "G"
+  },
+  {
+   "code": "GGB",
+   "name": "Golden Gate Bridge",
+   "lat": 37.8184,
+   "lon": -122.478,
+   "color": "O"
+  },
+  {
+   "code": "OB",
+   "name": "Ocean Beach",
+   "lat": 37.7715,
+   "lon": -122.5359,
+   "color": "O"
+  },
+  {
+   "code": "PB",
+   "name": "Four Fathom Bank",
+   "lat": 37.8125,
+   "lon": -122.541,
+   "color": "RG"
+  },
+  {
+   "code": "R8",
+   "name": "Main Ship Channel 8",
+   "lat": 37.7754,
+   "lon": -122.587,
+   "color": "R"
+  },
+  {
+   "code": "TI",
+   "name": "Treasure Island",
+   "lat": 37.8515,
+   "lon": -122.375,
+   "color": "O"
+  },
+  {
+   "code": "TS",
+   "name": "Treasure Island start",
+   "lat": 37.8201,
+   "lon": -122.383,
+   "color": "O"
+  },
+  {
+   "code": "X",
+   "name": "Golden Gate YC",
+   "lat": 37.8111,
+   "lon": -122.443,
+   "color": "Y"
+  }
+ ]
+}

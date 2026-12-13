@@ -381,7 +381,7 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   the same measures as docs/polar.md §8). The page rocks her in real time with two swells of that
   size and period, so it looks right at any playback speed; it is not the exact motion. A race file
   without `pitch` (built before this, or no pitch logged) leaves her level, and the note under the
-  readout says which. The logs live on the Mac, so `race_tracks.py` has to run there. Not in AR.
+  page's note says which. The logs live on the Mac, so `race_tracks.py` has to run there. Not in AR.
   Cuts are timed in real seconds, not race seconds, so they pace the same at any playback speed.
 - **Model:** `js/sailboat3d.js`, kept separate so an AR export can build the same boat (the flight
   tracker's `export_plane.mjs` does this with its 777).
@@ -425,7 +425,7 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
 - Online only: MapLibre and three.js come from cdnjs and are not in `sw.js`'s `ASSETS`.
 - **Typon's looks** follow two photos of her (sailing, and from astern in the travel lift): white
   hull with dark antifouling, one navy boot stripe with a thin white gap below it, a thin navy cove stripe, an aluminium
-  toerail and silver spars, a weathered teak deck (laid planks with black caulking, a canvas texture drawn by `teakTexture()`; the AR export has no canvas and keeps the flat colour), a reverse transom with TYPON on it, bow and stern pulpits, a masthead rig with two spreader sets, an
+  toerail and silver spars, a weathered teak deck (laid planks with black caulking, a canvas texture drawn by `teakTexture()`; the AR export has no canvas and keeps the flat colour), a reverse transom with TYPON on it, bow and stern pulpits, a masthead rig with two spreader sets (cap shrouds, and fore and aft lowers from just under the lower spreaders, from a photo), an
   overlapping genoa with its clew well aft of the mast and low by the rail, cambered so its foot bellies out past the shrouds (sheeted at 13° to the stay close-hauled, from a race photo), its aluminium tracks on both side decks with a car on each, and the leeward sheet from the clew through the car, aft to a black turning block on the side deck by the coaming and forward and up to the primary winch (from a race photo) (the sheet is a line, so not in AR), navy draft stripes, and her swan logo, TYPON and 59855
   high on the main (5×7 pixel letters and a pixel swan), and TYPON on the transom and on both sides amidships in smooth stroked
   letters; all of it but the teak built as geometry, so the AR export needs no textures. The masthead (19.0 m) and the
@@ -439,6 +439,15 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   They are one group that `setSails` mirrors with the boom's side, on every boat; the AR export keyframes
   the same mirror. The sail
   marks are `OWN_STYLE.marks`; rivals have none, and the AR export leaves those meshes off their boats.
+- **Rivals are named**: a black main with the boat's name in white (one word a line, sized to the chord),
+  and the name amidships on both sides in its stripe colour (`makeSailboat`'s `label`). Not in AR.
+- **Course marks**: `static/races/marks-<regatta>.json` holds the regatta's marks (code, name, position,
+  colour), copied by hand from the RegattaLog course viewer embedded on the regatta's courses page. A race
+  shows only the marks it rounded: Typon passed within 200 m and turned at least 45° (bearing 90 s before vs
+  after), or a rounding (`roundings`, an upwind/downwind switch) lies within 400 m. A buoy in the mark's
+  colours with a small `code name` label. A rounding with no charted mark (the W/L races' laid marks) gets a
+  yellow buoy labelled "mark (est.)". A regatta with no marks file shows only those. Not in AR.
+- **The note** sits under the chart: what is logged and what is estimated, the rivals, and the sky.
 - **Hull, keel and rudder from the Swan 47 drawings.** Typon is the 1975 Sparkman & Stephens Swan 47
   (14.58 m, beam 4.19 m, draft 2.33 m). The owner supplied the published sail plan, inboard profile and
   deck plan (reference only, not in the repo); they were measured at 88 px/m (the beam and the draft
