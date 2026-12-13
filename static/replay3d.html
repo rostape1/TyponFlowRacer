@@ -17,7 +17,10 @@ header a{color:#8ab4e8;font-size:13px}
 #ar{font:600 13px var(--mono);color:#111;background:var(--own);border-radius:4px;padding:6px 10px;text-decoration:none}
 .pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
 select,button{font:600 13px var(--mono);border:1px solid var(--line);background:#11223d;color:var(--ink);border-radius:4px;padding:6px 10px;cursor:pointer}
-#map{background:#0d1d33}
+#stage{position:relative}
+#map{position:absolute;inset:0;background:#0d1d33}
+#mini{position:absolute;top:10px;right:10px;width:240px;height:240px;border:1px solid var(--line);border-radius:6px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.45);background:#0d1d33}
+#mini .maplibregl-ctrl-attrib{display:none}
 #shot{position:fixed;left:56px;top:62px;padding:4px 10px;border-left:3px solid #f39c12;background:rgba(10,22,40,.72);color:#fff;font:600 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;pointer-events:none}
 .panel{border-top:1px solid var(--line);padding:8px 14px 10px;display:grid;gap:6px}
 .ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -32,7 +35,7 @@ select,button{font:600 13px var(--mono);border:1px solid var(--line);background:
 #clock{font-weight:700}
 #note{font:12px var(--mono);color:var(--dim)}
 canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
-@media(max-width:600px){header{padding:8px 10px}.pick{margin-left:0}canvas{height:64px}.read{font-size:13px;gap:2px 14px}}
+@media(max-width:600px){#mini{width:140px;height:140px;top:6px;right:6px}header{padding:8px 10px}.pick{margin-left:0}canvas{height:64px}.read{font-size:13px;gap:2px 14px}}
 </style>
 </head>
 <body>
@@ -44,7 +47,7 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
     <a id="ar" rel="ar" hidden><img alt="" width="1" height="1" style="display:none">View in AR</a>
   </div>
 </header>
-<div id="map"></div>
+<div id="stage"><div id="map"></div><div id="mini" title="The whole race in 2D: Typon orange, rivals in their kite colours"></div></div>
 <div id="shot" hidden></div>
 <section class="panel">
   <div class="ctl">
@@ -52,6 +55,7 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
     <input type="range" id="seek" min="0" max="1" step="1" value="0" disabled aria-label="Time">
     <label>Speed <select id="speed"><option>1</option><option>5</option><option>10</option><option selected>30</option><option>60</option><option>120</option></select>×</label>
     <label title="The true wind, as arrows drifting downwind around Typon, coloured by strength: pale blue in light air, navy around 13 kn, red from 20 kn"><input type="checkbox" id="wind" checked> Wind <span id="windkey" aria-hidden="true"><b></b><small>0</small><small>21+ kn</small></span></label>
+    <label title="A 2D overview of the race in the top right corner"><input type="checkbox" id="minion" checked> 2D map</label>
     <label>View <select id="view"><option value="director">Director</option><option value="chase" selected>Chase</option><option value="side">Side</option><option value="top">Above</option><option value="free">Free</option></select></label>
   </div>
   <div class="read" id="read"><span id="msg">Loading the race list…</span></div>
@@ -101,6 +105,33 @@ const map = new maplibregl.Map({ container: 'map', center: [-122.45, 37.82], zoo
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-left');
 const ready = new Promise(r => map.on('load', r));
 map.on('zoom', () => { if (own && $('view').value === 'free') setT(t); });   // keep far-out boats big enough to see
+
+// ---- the 2D overview, top right: the whole race flat, like race.html, with every boat's position ----
+const mini = new maplibregl.Map({ container: 'mini', interactive: false, attributionControl: false, center: [-122.45, 37.82], zoom: 11,
+    style: { version: 8, sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19 } },
+        layers: [{ id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-saturation': -0.5, 'raster-opacity': 0.85 } }] } });
+const miniReady = new Promise(r => mini.on('load', r));
+const hexOf = c => '#' + c.toString(16).padStart(6, '0');
+async function miniRace(features) {
+    await miniReady;
+    for (const id of ['mtracks', 'mboats']) { if (mini.getLayer(id)) mini.removeLayer(id); if (mini.getSource(id)) mini.removeSource(id); }
+    mini.addSource('mtracks', { type: 'geojson', data: { type: 'FeatureCollection', features } });
+    mini.addLayer({ id: 'mtracks', type: 'line', source: 'mtracks', layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': ['get', 'color'], 'line-width': ['*', 0.5, ['get', 'w']], 'line-opacity': 0.8 } });
+    mini.addSource('mboats', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    mini.addLayer({ id: 'mboats', type: 'circle', source: 'mboats', paint: { 'circle-color': ['get', 'c'], 'circle-radius': ['get', 'r'],
+        'circle-stroke-color': '#0a1628', 'circle-stroke-width': 1.5 } });
+    const bb = new maplibregl.LngLatBounds(); own.pts.forEach(p => bb.extend([p.lon, p.lat]));
+    mini.resize(); mini.fitBounds(bb, { padding: 14, duration: 0 });
+    miniBoats();
+}
+function miniBoats() {   // Typon last, so she is drawn on top
+    const src = $('minion').checked && mini.getSource('mboats');
+    if (!src) return;
+    src.setData({ type: 'FeatureCollection', features: [...boats].sort((a, b) => a.own - b.own).filter(b => b.at).map(b => ({ type: 'Feature',
+        properties: { c: b.own ? '#f39c12' : hexOf(b.style.kite[0]), r: b.own ? 6 : 4.5 }, geometry: { type: 'Point', coordinates: b.at } })) });
+}
+$('minion').addEventListener('change', () => { $('mini').hidden = !$('minion').checked; if ($('minion').checked) { mini.resize(); miniBoats(); } });
 
 // ---- three.js layer: one scene per boat, each drawn at its own position ----
 const camera = new THREE.Camera();
@@ -163,6 +194,7 @@ async function useRace(regatta, race) {
         properties: { color: s.color, w: b.own ? 4 : 2.5 },
         geometry: { type: 'LineString', coordinates: s.latlngs.map(([la, lo]) => [lo, la]) } })));
     map.addSource('tracks', { type: 'geojson', data: { type: 'FeatureCollection', features } });
+    miniRace(features);
     if (ribbons) seaScene.remove(ribbons);
     ribbons = makeTrackRibbons(THREE, boats.flatMap(b => RaceTracks.segments(b.raw).map(s => ({ color: s.color, px: b.own ? 4 : 2.5,
         pts: s.latlngs.map(([la, lo]) => eastSouth(own.pts[0].lat, own.pts[0].lon, la, lo)) }))));
@@ -294,7 +326,7 @@ function setT(tt) {
     if (me) { const [x, z] = eastSouth(own.pts[0].lat, own.pts[0].lon, me.lat, me.lon); ribbons.position.set(-x, 0, -z); ribbons.userData.setHalf(mpp); }
     if (me) aim(me.hdg || 0, own.at);
     map.triggerRepaint();
-    $('seek').value = t; readout(me); drawCursor();
+    $('seek').value = t; readout(me); drawCursor(); miniBoats();
 }
 // metres east and south of a point, near enough over a race course
 const eastSouth = (lat0, lon0, lat, lon) => [(lon - lon0) * DEG * 6371000 * Math.cos(lat0 * DEG), -(lat - lat0) * DEG * 6371000];

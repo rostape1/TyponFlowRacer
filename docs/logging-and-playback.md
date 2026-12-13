@@ -355,7 +355,9 @@ The races of the race picker in 3D: Typon and the AIS rivals as Swan 47 models o
 with chase, side, overhead and free cameras (drag to orbit, pinch or scroll to zoom). It plays the
 same `static/races/*.json` files as `race.html`, so it is static and works on GitHub Pages, and it
 loads `js/race-tracks.js` for the % of ORC colours rather than copying them. Opened from the hub or the **3D** link in the main
-page's tab bar (a link to the page, not a view, so the tab handlers skip `.tab-link`). Built on the BOE flight
+page's tab bar (a link to the page, not a view, so the tab handlers skip `.tab-link`). A 2D overview
+in the top right (a second, flat MapLibre map, `#mini`) shows the whole race with every boat's position,
+Typon orange and rivals in their kite colours; the **2D map** box hides it. Built on the BOE flight
 tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one scene per boat.
 
 - **Director view:** cuts between shots like TV sailing coverage, with the shot's name in a caption.
