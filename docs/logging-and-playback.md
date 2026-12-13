@@ -416,7 +416,12 @@ scales. Small arrows drift downwind through the air around Typon, as on the 3D p
 at Typon (`export_ar.mjs` takes TWD and TWS from `stateAt`), coloured by `WIND_COLOURS` in steps
 (Quick Look can't animate a colour, so each arrow carries one mesh per colour and shows one). They
 grow in upwind and shrink away downwind and near the boat. The button only appears when the race has
-a diorama.
+a diorama. Surfaces have finishes that Quick Look lights with the room it is in: gloss
+topsides and stripes with a clear coat, metal spars and rails, cloth sails and kites, matte teak,
+antifouling and bridge concrete, satin bridge orange. Each three.js material in `sailboat3d.js` and
+`landmarks3d.js` names its finish in `userData.finish`, and `make_ar.py`'s `FINISH` table turns that
+into UsdPreviewSurface roughness, metallic and clearcoat. The water has a soft sheen and the land is
+matte: a roughness map (`rough.png`) marks the chart's water colour as smooth.
 
 - **Two steps, and the boat logic lives in one place.** `tools/export_ar.mjs` builds the model from
   `sailboat3d.js` and samples every boat's position, heading, heel, boom, jib and kite with
@@ -437,7 +442,7 @@ a diorama.
 Agreed with the owner (2026-12), roughly in order; none started unless marked.
 
 - **AR, within AR Quick Look (no app):** land relief (done); proper materials (sailcloth, teak, glossy
-  hull, a slightly reflective sea); the wind arrows (done); boat-model improvements carry over
+  hull, a slightly reflective sea) (done); the wind arrows (done); boat-model improvements carry over
   by themselves.
 - **Web, a "director" camera:** cuts like TV sailing coverage: a drone shot at the start, low close-ups
   at the roundings, slow motion at crosses, a long lens with the bridge behind.

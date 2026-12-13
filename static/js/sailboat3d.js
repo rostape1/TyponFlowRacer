@@ -46,9 +46,12 @@ export const styleFor = (own, rivalIndex) => own ? OWN_STYLE : RIVAL_STYLES[riva
 export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.stripe, kite = OWN_STYLE.kite, marks = null } = {}) {
     const DEG = Math.PI / 180;
     const g = new THREE.Group();
-    const M = (c, o = 1) => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide, transparent: o < 1, opacity: o });
-    const hullM = M(hull), stripeM = M(stripe), deckM = M(0xa8977a), teakM = M(0x9c6b3c), dark = M(0x26303d), bottomM = M(0x161c2a), steel = M(0xb8c0c8), spar = M(0xc9ced3), sailM = M(0xf7f4ea, 0.93);
-    const markM = marks == null ? null : M(marks);
+    // finish: what the surface is, for the AR export's materials (tools/make_ar.py FINISH); the page uses
+    // plain Lambert shading
+    const M = (c, finish, o = 1) => Object.assign(new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide, transparent: o < 1, opacity: o }), { userData: { finish } });
+    const hullM = M(hull, 'gloss'), stripeM = M(stripe, 'gloss'), deckM = M(0xa8977a, 'wood'), teakM = M(0x9c6b3c, 'wood'), dark = M(0x26303d, 'satin'),
+        bottomM = M(0x161c2a, 'matte'), steel = M(0xb8c0c8, 'metal'), spar = M(0xc9ced3, 'metal'), sailM = M(0xf7f4ea, 'cloth', 0.93);
+    const markM = marks == null ? null : M(marks, 'cloth');
 
     // hull: stations from bow (u = 0) to transom (u = 1), each a 7-point half-round section. The bow and
     // the counter overhang: below the sheer, points move aft at the bow and forward at the stern, so the
@@ -254,7 +257,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         geo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
         geo.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
         geo.computeVertexNormals();
-        spin.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+        spin.add(new THREE.Mesh(geo, Object.assign(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { userData: { finish: 'cloth' } })));
         const from = new THREE.Vector3(0, DECK + 1.5, 0), to = new THREE.Vector3(...at(0, 0)), dir = to.clone().sub(from);
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, dir.length(), 6), dark);
         pole.position.copy(from).addScaledVector(dir, 0.5);

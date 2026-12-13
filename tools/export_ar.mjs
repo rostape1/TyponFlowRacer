@@ -43,7 +43,7 @@ function exportModel() {
         const pos = geo.attributes.position.array, nrm = geo.attributes.normal.array, col = geo.attributes.color?.array;
         for (let v = 0; v < pos.length / 3; v += 3) {             // one triangle at a time, grouped by colour
             const c = col ? new THREE.Color(col[v * 3], col[v * 3 + 1], col[v * 3 + 2]) : m.material.color;
-            const key = '#' + c.getHexString(), o = part.meshes[key] || (part.meshes[key] = { pos: [], nrm: [], idx: [], opacity: m.material.opacity });
+            const key = '#' + c.getHexString(), o = part.meshes[key] || (part.meshes[key] = { pos: [], nrm: [], idx: [], opacity: m.material.opacity, finish: m.material.userData.finish || 'satin' });
             for (let k = 0; k < 3; k++) { o.idx.push(o.pos.length / 3); o.pos.push(...pos.slice((v + k) * 3, (v + k) * 3 + 3)); o.nrm.push(...nrm.slice((v + k) * 3, (v + k) * 3 + 3)); }
         }
     });
@@ -122,7 +122,7 @@ function exportBridge() {
         let geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
         if (geo.index) geo = geo.toNonIndexed();
         geo.computeVertexNormals();
-        const key = '#' + m.material.color.getHexString(), o = meshes[key] || (meshes[key] = { pos: [], nrm: [], idx: [] });
+        const key = '#' + m.material.color.getHexString(), o = meshes[key] || (meshes[key] = { pos: [], nrm: [], idx: [], finish: m.material.userData.finish || 'satin' });
         const base = o.pos.length / 3;
         o.pos.push(...geo.attributes.position.array); o.nrm.push(...geo.attributes.normal.array);
         for (let i = 0; i < geo.attributes.position.count; i++) o.idx.push(base + i);

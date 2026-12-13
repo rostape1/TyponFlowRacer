@@ -12,7 +12,7 @@ the BOE flight tracker's scripts/make_ar.py.
 Needs: pip install usd-core pillow. Built by .github/workflows/ar.yml.
 """
 import io, json, math, os, random, shutil, sys, tempfile, urllib.request
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, UsdUtils, Vt
 
 BASE_M = 0.8          # longer side of the chart base, metres
@@ -117,30 +117,52 @@ def two_sided(pts, nrm, idx):
     return pts + pts, nrm + [(-a, -b, -c) for a, b, c in nrm], list(idx) + back
 
 
-def material(stage, cache, color=None, texture=None, rough=0.6):
-    key = texture or color
+# Surface finishes, named by the model (sailboat3d.js, landmarks3d.js: material.userData.finish):
+# UsdPreviewSurface roughness, metallic and clearcoat, which AR Quick Look lights with the room around it.
+FINISH = {
+    "gloss": dict(roughness=0.25, clearcoat=1.0, clearcoatRoughness=0.08),   # topside paint, stripes
+    "metal": dict(roughness=0.3, metallic=1.0),                               # aluminium spars, rails
+    "cloth": dict(roughness=0.9),                                              # sails, kites
+    "wood": dict(roughness=0.85),                                              # teak
+    "matte": dict(roughness=0.9),                                              # antifouling, concrete
+    "satin": dict(roughness=0.5),
+}
+
+
+def material(stage, cache, color=None, texture=None, finish="satin", rough_texture=None):
+    """A UsdPreviewSurface: a flat colour, or a texture, with a finish. rough_texture, a greyscale image,
+    sets the roughness point by point (the chart: a sheen on the water, matte land)."""
+    key = (texture or color, finish, rough_texture)
     if key in cache:
         return cache[key]
     path = "/Root/Looks/M%d" % len(cache)
     mat = UsdShade.Material.Define(stage, path)
     sh = UsdShade.Shader.Define(stage, path + "/PBR")
     sh.CreateIdAttr("UsdPreviewSurface")
-    sh.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(rough)
-    sh.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(0.0)
-    if texture:
-        st = UsdShade.Shader.Define(stage, path + "/st")
+    for k, v in {"roughness": 0.6, "metallic": 0.0, **FINISH[finish]}.items():
+        sh.CreateInput(k, Sdf.ValueTypeNames.Float).Set(v)
+    def tex(name, file, out, kind, raw=False):
+        st = UsdShade.Shader.Define(stage, path + "/st" + name)
         st.CreateIdAttr("UsdPrimvarReader_float2")
         st.CreateInput("varname", Sdf.ValueTypeNames.String).Set("st")
         st.CreateOutput("result", Sdf.ValueTypeNames.Float2)
-        tx = UsdShade.Shader.Define(stage, path + "/tex")
+        tx = UsdShade.Shader.Define(stage, path + "/" + name)
         tx.CreateIdAttr("UsdUVTexture")
-        tx.CreateInput("file", Sdf.ValueTypeNames.Asset).Set(texture)
+        tx.CreateInput("file", Sdf.ValueTypeNames.Asset).Set(file)
         tx.CreateInput("st", Sdf.ValueTypeNames.Float2).ConnectToSource(st.ConnectableAPI(), "result")
-        tx.CreateOutput("rgb", Sdf.ValueTypeNames.Float3)
+        if raw:
+            tx.CreateInput("sourceColorSpace", Sdf.ValueTypeNames.Token).Set("raw")
+        tx.CreateOutput(out, kind)
+        return tx
+    if texture:
+        tx = tex("tex", texture, "rgb", Sdf.ValueTypeNames.Float3)
         sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).ConnectToSource(tx.ConnectableAPI(), "rgb")
     else:
         rgb = tuple(int(color[j:j + 2], 16) / 255 for j in (1, 3, 5))
         sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*rgb))
+    if rough_texture:
+        tr = tex("rough", rough_texture, "r", Sdf.ValueTypeNames.Float, raw=True)
+        sh.GetInput("roughness").ConnectToSource(tr.ConnectableAPI(), "r")
     sh.CreateOutput("surface", Sdf.ValueTypeNames.Token)
     mat.CreateSurfaceOutput().ConnectToSource(sh.ConnectableAPI(), "surface")
     cache[key] = mat
@@ -217,7 +239,7 @@ def add_wind(stage, looks, path, wind, own, keys, data, P):
         for b, (_, col) in enumerate(stops):
             bx = UsdGeom.Xform.Define(stage, "%s/A%d/C%d" % (path, a, b))
             ar["bands"].append(bx.AddScaleOp())
-            mesh(stage, "%s/A%d/C%d/m" % (path, a, b), pts, nrm, idx, material(stage, looks, color=col, rough=0.5))
+            mesh(stage, "%s/A%d/C%d/m" % (path, a, b), pts, nrm, idx, material(stage, looks, color=col))
         arrows.append(ar)
     tiny = Gf.Vec3f(1e-4)
     dt = data["step"] / data["fps"]
@@ -273,7 +295,7 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
                 continue                              # sail marks are Typon's alone
             pts = [tuple(g["pos"][j:j + 3]) for j in range(0, len(g["pos"]), 3)]
             nrm = [tuple(g["nrm"][j:j + 3]) for j in range(0, len(g["nrm"]), 3)]
-            mesh(stage, "%s/%s/m%d" % (path, name, i), *two_sided(pts, nrm, g["idx"]), material(stage, looks, color=color.get(key, key), rough=0.5))
+            mesh(stage, "%s/%s/m%d" % (path, name, i), *two_sided(pts, nrm, g["idx"]), material(stage, looks, color=color.get(key, key), finish=g.get("finish", "satin")))
     ax = Gf.Vec3f(*model["parts"]["jib"]["axis"])
     tiny = Gf.Vec3f(1e-4, 1e-4, 1e-4)
     prev_yaw, last = None, None
@@ -312,6 +334,10 @@ def build(data, race, out, offline=False, relief=True):
     img, zoom, band = draw_base(race, x0, y0, x1, y1, offline)
     work = tempfile.mkdtemp(prefix="diorama-")
     img.save(os.path.join(work, "chart.jpg"), quality=88)
+    # roughness, point by point: the chart's water colour gets a soft sheen, everything else is matte
+    sea = tuple(round(0.8 * w + 0.2 * l) for w, l in zip(WATER, (238, 242, 247)))   # as chart() blends it
+    diff = ImageChops.difference(img, Image.new("RGB", img.size, sea)).convert("L")
+    diff.point(lambda v: 80 if v < 14 else 230).save(os.path.join(work, "rough.png"), optimize=True)
     scale = BASE_M / max(x1 - x0, y1 - y0)
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     P = lambda lat, lon: ((merc(lat, lon)[0] - cx) * scale, (merc(lat, lon)[1] - cy) * scale)   # x east, z south
@@ -351,7 +377,7 @@ def build(data, race, out, offline=False, relief=True):
         for i in range(nx - 1):
             a, b = j * nx + i, (j + 1) * nx + i
             idx += [a, b, a + 1, a + 1, b, b + 1]
-    mesh(stage, "/Root/Chart", pts, nrm, idx, material(stage, looks, texture="chart.jpg", rough=0.9), uvs=uvs)
+    mesh(stage, "/Root/Chart", pts, nrm, idx, material(stage, looks, texture="chart.jpg", finish="matte", rough_texture="rough.png"), uvs=uvs)
     # the board's sides, from below the board up to the land along each edge, so it reads as a solid block
     t = 0.012
     ring = [(i, 0) for i in range(nx)] + [(nx - 1, j) for j in range(1, len(gz))] + \
@@ -374,7 +400,7 @@ def build(data, race, out, offline=False, relief=True):
     for i, (key, g) in enumerate(br["meshes"].items()):
         pts = [tuple(g["pos"][j:j + 3]) for j in range(0, len(g["pos"]), 3)]
         nrm = [tuple(g["nrm"][j:j + 3]) for j in range(0, len(g["nrm"]), 3)]
-        mesh(stage, "/Root/GoldenGate/m%d" % i, pts, nrm, g["idx"], material(stage, looks, color=key, rough=0.6))
+        mesh(stage, "/Root/GoldenGate/m%d" % i, pts, nrm, g["idx"], material(stage, looks, color=key, finish=g.get("finish", "satin")))
     keys = range(0, end + 1, data["step"])
     for i, b in enumerate(race["boats"]):
         add_boat(stage, looks, "/Root/Boat%d" % i, b, data["model"], list(zip(keys, b["frames"])), P, BOAT_M / data["model"]["loa"])

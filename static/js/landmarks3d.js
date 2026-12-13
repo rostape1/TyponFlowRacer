@@ -17,6 +17,7 @@ export const GOLDEN_GATE = {
 export function makeGoldenGate(THREE) {
     const g = new THREE.Group();
     const orange = new THREE.MeshLambertMaterial({ color: 0xc0362c }), concrete = new THREE.MeshLambertMaterial({ color: 0x9a9a92 });
+    orange.userData.finish = 'satin'; concrete.userData.finish = 'matte';            // for the AR export
     const box = (w, h, d, [x, y, z], m = orange) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
     const TOWER = 640, ANCHOR = 983, TOP = 227, DECK = 67, LEG = 16, CABLE = 14;
     for (const s of [-1, 1]) {
