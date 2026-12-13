@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 tools/wait_for_deploys.sh
-git fetch -q origin main live
+git fetch -q origin +refs/heads/main:refs/remotes/origin/main +refs/heads/live:refs/remotes/origin/live   # explicit: a single-branch clone would not track live
 if [ "$(git rev-parse origin/main)" = "$(git rev-parse origin/live)" ]; then
     echo "live is already at main ($(git rev-parse --short origin/main)); starting a deploy anyway"
 else
