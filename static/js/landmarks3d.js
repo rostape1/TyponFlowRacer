@@ -16,7 +16,10 @@ export const GOLDEN_GATE = {
 
 export function makeGoldenGate(THREE) {
     const g = new THREE.Group();
-    const orange = new THREE.MeshLambertMaterial({ color: 0xc0362c }), concrete = new THREE.MeshLambertMaterial({ color: 0x9a9a92 });
+    // International Orange, from the bridge district's paint spec (CMYK 0/69/100/6 = #F04A00). The often
+    // quoted web value #C0362C renders brick red.
+    const ORANGE = 0xf04a00;
+    const orange = new THREE.MeshLambertMaterial({ color: ORANGE }), concrete = new THREE.MeshLambertMaterial({ color: 0x9a9a92 });
     orange.userData.finish = 'satin'; concrete.userData.finish = 'matte';            // for the AR export
     const box = (w, h, d, [x, y, z], m = orange) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
     const TOWER = 640, ANCHOR = 983, TOP = 227, DECK = 67, LEG = 16, CABLE = 14;
@@ -46,6 +49,6 @@ export function makeGoldenGate(THREE) {
         }
     }
     const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(hangers, 3));
-    g.add(new THREE.LineSegments(hg, new THREE.LineBasicMaterial({ color: 0xc0362c })));
+    g.add(new THREE.LineSegments(hg, new THREE.LineBasicMaterial({ color: ORANGE })));
     return g;
 }
