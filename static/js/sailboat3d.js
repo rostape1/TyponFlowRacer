@@ -37,6 +37,9 @@ const FONT = {
     5: ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
     9: ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
     8: ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+    // Typon's swan logo, simplified (her own logo; the owner allows its use). Drawn facing the bow.
+    '@': ['........11.', '........111', '........1..', '.......11..', '.......1...', '1.....11...', '11...111...',
+        '111111111..', '.11111111..', '..111111...'],
 };
 export const styleFor = (own, rivalIndex) => own ? OWN_STYLE : RIVAL_STYLES[rivalIndex % RIVAL_STYLES.length];
 
@@ -44,7 +47,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const DEG = Math.PI / 180;
     const g = new THREE.Group();
     const M = (c, o = 1) => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide, transparent: o < 1, opacity: o });
-    const hullM = M(hull), stripeM = M(stripe), deckM = M(0xd9c7a3), teakM = M(0x9c6b3c), dark = M(0x26303d), bottomM = M(0x161c2a), steel = M(0xb8c0c8), sailM = M(0xf7f4ea, 0.93);
+    const hullM = M(hull), stripeM = M(stripe), deckM = M(0xa8977a), teakM = M(0x9c6b3c), dark = M(0x26303d), bottomM = M(0x161c2a), steel = M(0xb8c0c8), spar = M(0xc9ced3), sailM = M(0xf7f4ea, 0.93);
     const markM = marks == null ? null : M(marks);
 
     // hull: stations from bow (u = 0) to transom (u = 1), each a 7-point half-round section. The bow and
@@ -100,9 +103,8 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     band(() => -0.02, () => 0.08, bottomM);                 // antifouling up to just above the waterline
     band(() => 0.13, () => 0.18, stripeM);                  // boot stripe: two thin lines
     band(() => 0.23, () => 0.28, stripeM);
-    band(s => s - 0.48, s => s - 0.42, stripeM);            // cove stripe
-    band(s => s - 0.30, s => s - 0.06, stripeM);            // sheer band
-    band(s => s - 0.02, s => s + 0.08, teakM, 1.0);         // toerail
+    band(s => s - 0.27, s => s - 0.21, stripeM);            // cove stripe
+    band(s => s - 0.04, s => s + 0.06, steel, 1.0);         // aluminium toerail
 
     const add = (geo, m, [x, y, z], parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o; };
     const rod = (a, b, r, m, parent = g) => {                // a cylinder from point a to point b
@@ -147,9 +149,9 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
 
     // rig: a masthead sloop with two spreader sets, shrouds, forestay and backstay
     const MAST_Z = -1.45, DECK = sheer(0.4), TOP = DECK + 19.8, GOOSE = DECK + 1.0;   // mast 65 ft
-    add(new THREE.CylinderGeometry(0.09, 0.13, TOP - DECK, 8), dark, [0, (TOP + DECK) / 2, MAST_Z]);
+    add(new THREE.CylinderGeometry(0.09, 0.13, TOP - DECK, 8), spar, [0, (TOP + DECK) / 2, MAST_Z]);
     const spr = [[DECK + 0.36 * (TOP - DECK), 1.25], [DECK + 0.68 * (TOP - DECK), 0.8]];
-    for (const [y, w] of spr) add(new THREE.BoxGeometry(2 * w, 0.06, 0.14), dark, [0, y, MAST_Z]);
+    for (const [y, w] of spr) add(new THREE.BoxGeometry(2 * w, 0.06, 0.14), spar, [0, y, MAST_Z]);
     const wire = pts => g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x26303d })));
     for (const x of [1, -1]) wire([V(x * 1.85, DECK, MAST_Z + 0.2), ...spr.map(([y, w]) => V(x * w, y, MAST_Z)), V(0, TOP - 0.3, MAST_Z)]);
     const tack = V(0, sheer(0.02) + 0.2, -L / 2 + 0.3), head = V(0, TOP - 0.15, MAST_Z);
@@ -178,32 +180,37 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const stripes = (pairs, w) => pairs.map(([a, b]) =>      // chordwise draft stripes, luff point a to leech point b
         [[a[1] - w / 2, a[2]], [b[1] - w / 2, b[2]], [a[1] + w / 2, a[2]], [b[1] + w / 2, b[2]]]);
     const text = (str, px, zc, yBase, dir) => {              // FONT pixels, runs merged; dir -1 = reads toward the bow
-        const out = [], w = (str.length * 6 - 1) * px;
-        [...str].forEach((ch, k) => FONT[ch].forEach((row, r) => {
-            for (let c = 0; c < 5; c++) {
-                if (row[c] !== '1' || row[c - 1] === '1') continue;
-                let e = c; while (row[e + 1] === '1') e++;
-                const za = zc + dir * (-w / 2 + (k * 6 + c) * px), zb = zc + dir * (-w / 2 + (k * 6 + e + 1) * px);
-                const y0 = yBase + (6 - r) * px, y1 = y0 + px;
-                out.push([[y0, za], [y0, zb], [y1, za], [y1, zb]]);
-            }
-        }));
+        const out = [], gl = [...str].map(ch => FONT[ch]), w = (gl.reduce((n, f) => n + f[0].length + 1, 0) - 1) * px;
+        let x0 = 0;
+        for (const f of gl) {
+            f.forEach((row, r) => {
+                for (let c = 0; c < row.length; c++) {
+                    if (row[c] !== '1' || row[c - 1] === '1') continue;
+                    let e = c; while (row[e + 1] === '1') e++;
+                    const za = zc + dir * (-w / 2 + (x0 + c) * px), zb = zc + dir * (-w / 2 + (x0 + e + 1) * px);
+                    const y0 = yBase + (f.length - 1 - r) * px, y1 = y0 + px;
+                    out.push([[y0, za], [y0, zb], [y1, za], [y1, zb]]);
+                }
+            });
+            x0 += f[0].length + 1;
+        }
         return out;
     };
 
     // boom + main as one group pivoting on the mast; the main has a little roach
     const boom = new THREE.Group(); boom.position.set(0, GOOSE, MAST_Z); g.add(boom);
     const BOOM = 5.6, MH = TOP - GOOSE - 0.4;
-    const bm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, BOOM), dark); bm.position.z = BOOM / 2; boom.add(bm);
+    const bm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, BOOM), spar); bm.position.z = BOOM / 2; boom.add(bm);
     const leech = f => (BOOM - 0.1) * (1 - f) + 0.6 * Math.sin(Math.PI * f) + 0.05;   // leech z at height fraction f
     poly([[0, 0.1, 0.05], ...[0, 0.25, 0.5, 0.75].map(f => [0, 0.1 + f * (MH - 0.1), leech(f)]), [0, MH, 0.05]], sailM, boom);
     if (markM) {
         const at = f => [[0, 0.1 + f * (MH - 0.1), 0.05], [0, 0.1 + f * (MH - 0.1), leech(f) - 0.05]];
         const mid = f => (0.05 + leech(f)) / 2, yf = f => 0.1 + f * (MH - 0.1);
         for (const s of [1, -1]) quads(s * 0.03, [
-            ...stripes([at(0.25), at(0.5), at(0.75)], 0.12),
-            ...text('59855', 0.09, mid(0.36), yf(0.36), -s),
-            ...text('TYPON', 0.075, mid(0.58), yf(0.58), -s),
+            ...stripes([at(0.3), at(0.5)], 0.12),
+            ...text('59855', 0.08, mid(0.6), yf(0.6), -s),
+            ...text('TYPON', 0.05, mid(0.73), yf(0.73), -s),
+            ...text('@', 0.08, mid(0.79), yf(0.79), -s),              // the swan logo
         ], boom);
     }
 
@@ -222,7 +229,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     poly([[0, 0, 0], [h.x, h.y - 0.3, h.z], [clew.x, clew.y, clew.z]], sailM, jib);
     if (markM) {
         const at = f => [[0, h.y * f, h.z * f + 0.05], [0, clew.y + (h.y - clew.y) * f, clew.z + (h.z - clew.z) * f - 0.1]];
-        for (const s of [1, -1]) quads(s * 0.03, stripes([at(0.25), at(0.5), at(0.75)], 0.12), jib);
+        for (const s of [1, -1]) quads(s * 0.03, stripes([at(0.55), at(0.8)], 0.12), jib);
     }
 
     // symmetrical spinnaker, banded or solid (kite), on a pole to windward. Built for wind from port (pole to
