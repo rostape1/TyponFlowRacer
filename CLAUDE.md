@@ -330,7 +330,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 | `index.html` | Single page: tab bar (Map/Charts/Radar), map, side panel, legends, timeline, modals, playback transport |
 | `hub.html` | Navigation hub at `/hub` — links every view plus live storage figures from `/api/logs` |
 | `race.html` + `js/race-player.js` + `js/review-text.js` | **Crew race page**, static (works on GitHub Pages): races played on a clock over the coloured tracks, the fleet, Typon's instrument strip, and the race review with clickable times — [docs/polar.md](docs/polar.md) §7 |
-| `replay3d.html` + `js/sailboat3d.js` + `js/landmarks3d.js` | **3D race replay**, static: the race files in 3D (MapLibre + three.js), boats heeling and trimming, the Golden Gate Bridge, chase/side/above/free cameras, View in AR — [docs/logging-and-playback.md](docs/logging-and-playback.md) |
+| `replay3d.html` + `js/sailboat3d.js` + `js/landmarks3d.js` + `js/wind3d.js` | **3D race replay**, static: the race files in 3D (MapLibre + three.js), boats heeling and trimming, the Golden Gate Bridge, wind arrows, chase/side/above/free cameras, View in AR — [docs/logging-and-playback.md](docs/logging-and-playback.md) |
 | `calibration.html` + `calibration-plan.md` | The on-water instrument calibration session (paddlewheel, compass, vane, rudder), rendered with `review-text.js`, linked from the hub |
 | `js/app.js` (~3300 lines) | Leaflet map, vessel markers, popups, CPA/TCPA, search, forecast UI, offline pre-fetch, config bootstrap, tile-layer selection |
 | `js/aisstream.js` | Browser WebSocket to AISstream.io → internal vessel format |

@@ -331,6 +331,7 @@ export function prepareRace(race, fields) {
             else { const w = twdAt(p.t); if (w != null && p.hdg != null && Math.abs(wrap(p.hdg - w)) > 3) side = Math.sign(wrap(p.hdg - w)); }
             if (p.twa != null) last = trimFor(p.twa);
             p.boom = side * last.boom; p.jib = side * last.jib; p.spin = last.spin == null ? null : side * Math.max(last.spin, 0.01);
+            if (b.own) p.twd = p.twa != null && p.hdg != null ? (p.hdg - side * p.twa + 360) % 360 : null;   // for the wind arrows
         }
     }
     return list;
@@ -348,6 +349,6 @@ export function stateAt(pts, tt, tol, gapS = 120) {
     const f = gap > 0 && gap <= gapS ? Math.min(1, Math.max(0, (tt - a.t) / gap)) : 0;
     const near = f < 0.5 ? a : b;
     return { i, lat: lerp(a.lat, b.lat, f), lon: lerp(a.lon, b.lon, f), hdg: angLerp(a.hdg, b.hdg, f), heel: lerp(a.heel, b.heel, f),
-        boom: lerp(a.boom, b.boom, f), jib: lerp(a.jib, b.jib, f),
+        boom: lerp(a.boom, b.boom, f), jib: lerp(a.jib, b.jib, f), twd: angLerp(a.twd, b.twd, f), tws: lerp(a.tws, b.tws, f),
         spin: a.spin != null && b.spin != null && Math.sign(a.spin) === Math.sign(b.spin) ? lerp(a.spin, b.spin, f) : near.spin, p: near };
 }
