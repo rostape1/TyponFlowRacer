@@ -407,7 +407,12 @@ back) and the finish, numbered on the chart. The boats are 2 cm long, 10–30× 
 couldn't see them. The Golden Gate Bridge is on every board (the board grows to take it in) at its true
 length, so it spans the Gate on the chart, but taller (towers about 5.5 cm, about twice the masts; up
 to 6×) and up to 2× wider (`bridge_vex`). Enlarging it as much as the boats (towers 11 masts tall) was
-tried and made a tall, narrow wall that hid the board. The title strip states both scales. The button only appears when the race has a diorama.
+tried and made a tall, narrow wall that hid the board. The land is in relief, from the same AWS
+Terrain Tiles as the 3D page, with the chart draped over it: the Marin Headlands, the Presidio, San
+Francisco's hills and the islands rise out of the board, as much taller as the bridge so the towers
+stand against the headlands as they really do. Below sea level is 0, so the water is flat; the title
+strip steps down to flat too, and the board's sides follow the land. The title strip states both
+scales. The button only appears when the race has a diorama.
 
 - **Two steps, and the boat logic lives in one place.** `tools/export_ar.mjs` builds the model from
   `sailboat3d.js` and samples every boat's position, heading, heel, boom, jib and kite with
@@ -417,11 +422,32 @@ tried and made a tall, narrow wall that hid the board. The title strip states bo
 - **Built by `.github/workflows/ar.yml`**, whenever a race file, the boat model or either tool changes
   on `main` (or by hand from the Actions tab). It commits the `.usdz` files and dispatches
   `data-updated` for the deploy, because a `GITHUB_TOKEN` push starts no workflow. It runs in Actions
-  because the chart needs `tile.openstreetmap.org`. A failed tile fetch fails the build, and no
-  diorama ships without its chart.
-- `make_ar.py --no-map` draws flat water instead of the chart. It's for testing where OSM can't be
-  reached, and never for a file that ships.
-- About 0.5–0.9 MB a race. A race removed from the race files loses its diorama on the next build.
+  because the chart needs `tile.openstreetmap.org` (and the relief `s3.amazonaws.com`). A failed tile
+  fetch fails the build, and no diorama ships without its chart or relief.
+- `make_ar.py --no-map` draws flat water instead of the chart, `--no-relief` a flat board. They're for
+  testing where those hosts can't be reached, and never for a file that ships.
+- About 1.5–2 MB a race. A race removed from the race files loses its diorama on the next build.
+
+#### 3D replay and AR: ideas, next
+
+Agreed with the owner (2026-12), roughly in order; none started unless marked.
+
+- **AR, within AR Quick Look (no app):** land relief (done); proper materials (sailcloth, teak, glossy
+  hull, a slightly reflective sea); the wind arrows, pre-animated; boat-model improvements carry over
+  by themselves.
+- **Web, a "director" camera:** cuts like TV sailing coverage: a drone shot at the start, low close-ups
+  at the roundings, slow motion at crosses, a long lens with the bridge behind.
+- **Web, water, light and weather:** a sea surface with waves and sun glints near the boats, bow waves
+  and wakes that grow with speed, the real sun for the race date and time, fog through the Gate.
+- **Web, photorealistic city and bridge:** Google's Photorealistic 3D Tiles. Needs a Google Cloud API
+  key with billing, locked to the site's address; attribution must show, and the tiles can't go
+  into the AR files.
+- **A detailed Swan 47 model** (glTF from Blender, bought or made by a 3D artist), loaded instead of
+  the code-built one, with its sails rigged to move.
+- **Current at Typon:** `race_tracks.py` already measures it; write it to the race files (needs a rerun
+  on the logs) and draw an arrow on the water.
+- **Bigger steps, not planned:** a native iPhone app (RealityKit) for AR at the browser's quality;
+  Unreal or Unity for film-quality renders of a race to video.
 
 ### Replaying on a Mac, away from the boat
 

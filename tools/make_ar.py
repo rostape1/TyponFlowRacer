@@ -8,7 +8,7 @@ Everything about the boats comes from tools/export_ar.mjs, which runs the 3D rep
 the BOE flight tracker's scripts/make_ar.py.
 
   node tools/export_ar.mjs > ar.json && python3 tools/make_ar.py ar.json static/races/ar
-  --no-map: flat water instead of the OpenStreetMap chart. For testing only; never ship one.
+  --no-map: flat water instead of the OpenStreetMap chart; --no-relief: a flat board. For testing only.
 Needs: pip install usd-core pillow. Built by .github/workflows/ar.yml.
 """
 import io, json, math, os, shutil, sys, tempfile, urllib.request
@@ -28,6 +28,8 @@ def bridge_vex(real):
     h = min(6.0, max(1.0, TOWER_M / (227 * BASE_M / real)))
     return h, min(h, 2.0)
 MAX_ZOOM = 15         # OpenStreetMap zoom cap: a race area is then ~7x7 tiles
+RELIEF_N = 180        # terrain grid points along the board's longer side
+DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/%d/%d/%d.png"   # AWS Terrain Tiles, as the 3D page
 WATER = (170, 211, 223)
 DEG = math.pi / 180
 _tiles = {}
@@ -58,6 +60,33 @@ def chart(x0, y0, x1, y1, offline):
     b = ((x1 * n - tx0) * 256, (y1 * n - ty0) * 256)
     img = img.crop((int(a[0]), int(a[1]), int(b[0]), int(b[1])))
     return Image.blend(img, Image.new("RGB", img.size, (238, 242, 247)), 0.2), z
+
+
+def heights(x0, y0, x1, y1, xs, ys, offline):
+    """Land height in metres at mercator points (xs across, ys down), from the AWS terrarium tiles.
+    Below sea level is 0: the tiles carry bathymetry, and the water is drawn flat. Fails loudly."""
+    if offline:
+        return [[0.0] * len(xs) for _ in ys]
+    z = max(1, min(13, int(math.log2(1024 / (max(x1 - x0, y1 - y0) * 256)))))
+    n = 2 ** z
+    tx0, ty0, tx1, ty1 = int(x0 * n), int(y0 * n), int(x1 * n), int(y1 * n)
+    W, H = (tx1 - tx0 + 1) * 256, (ty1 - ty0 + 1) * 256
+    img = Image.new("RGB", (W, H))
+    for tx in range(tx0, tx1 + 1):
+        for ty in range(ty0, ty1 + 1):
+            k = ("dem", z, tx, ty)
+            if k not in _tiles:
+                req = urllib.request.Request(DEM % k[1:], headers={"User-Agent": "race-diorama-maker/1.0"})
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    _tiles[k] = Image.open(io.BytesIO(r.read())).convert("RGB")
+            img.paste(_tiles[k], ((tx - tx0) * 256, (ty - ty0) * 256))
+    px = img.load()
+    def h(u, v):                                       # bilinear, in tile pixels
+        u, v = min(max(u, 0), W - 1.001), min(max(v, 0), H - 1.001)
+        i, j, fu, fv = int(u), int(v), u - int(u), v - int(v)
+        e = lambda a, b: (lambda r, g, bb: r * 256 + g + bb / 256 - 32768)(*px[a, b])
+        return max(0.0, (e(i, j) * (1 - fu) + e(i + 1, j) * fu) * (1 - fv) + (e(i, j + 1) * (1 - fu) + e(i + 1, j + 1) * fu) * fv)
+    return [[h((x * n - tx0) * 256 - 0.5, (y * n - ty0) * 256 - 0.5) for x in xs] for y in ys]
 
 
 def mesh(stage, path, points, normals, indices, mat, uvs=None):
@@ -140,7 +169,7 @@ def draw_base(race, x0, y0, x1, y1, offline):
     right = [("%d  %s, %s (slow motion)" % (n, h["label"], h["at"]), font) for n, h in enumerate(race["highlights"], 1)]
     lat = math.degrees(math.atan(math.sinh(math.pi * (1 - (y0 + y1)))))          # mid-board latitude
     real = max(x1 - x0, y1 - y0) * 40075016.686 * math.cos(lat * DEG)             # metres across the board
-    right += [("Boats %dx true size, Golden Gate Bridge height x%.1f." % (round(BOAT_M / 14.3 * real / BASE_M, -1), bridge_vex(real)[0]), font),
+    right += [("Boats %dx true size, Golden Gate Bridge and hills height x%.1f." % (round(BOAT_M / 14.3 * real / BASE_M, -1), bridge_vex(real)[0]), font),
               ("Sails estimated from TWA and heel. Map (c) OpenStreetMap contributors.", font)]
     lh = int(fs * 1.4)
     band = lh * max(len(left), len(right)) + fs * 2
@@ -209,7 +238,7 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
         ops["spin_s"].Set(tiny if spin is None else Gf.Vec3f(1 if spin > 0 else -1, 1, 1), k)
 
 
-def build(data, race, out, offline=False):
+def build(data, race, out, offline=False, relief=True):
     frames_all = [f for b in race["boats"] for f in b["frames"] if f]
     xs, ys = zip(*[merc(f[0], f[1]) for f in frames_all] + [merc(*e) for e in data["bridge"]["ends"]])   # the bridge is always on the board
     pad = 0.1 * max(max(xs) - min(xs), max(ys) - min(ys))
@@ -232,18 +261,49 @@ def build(data, race, out, offline=False):
     looks = {}
     hw, hh = (x1 - x0) * scale / 2, (y1 - y0) * scale / 2
     hs = hh + 2 * hh * band / (img.size[1] - band)      # south edge, past the title strip
-    mesh(stage, "/Root/Chart", [(-hw, 0, -hh), (hw, 0, -hh), (hw, 0, hs), (-hw, 0, hs)], None, [0, 2, 1, 0, 3, 2],
-         material(stage, looks, texture="chart.jpg", rough=0.9), uvs=[(0, 1), (1, 1), (1, 0), (0, 0)])
-    t = 0.012                                          # edge, so it reads as a board
-    eb = [(-hw, -t, -hh), (hw, -t, -hh), (hw, -t, hs), (-hw, -t, hs), (-hw, 0, -hh), (hw, 0, -hh), (hw, 0, hs), (-hw, 0, hs)]
-    mesh(stage, "/Root/Edge", eb, None, [0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7, 0, 2, 1, 0, 3, 2],
-         material(stage, looks, color="#0a1628"))
-    br = data["bridge"]                               # the Golden Gate Bridge, true size across, taller
-    x = UsdGeom.Xform.Define(stage, "/Root/GoldenGate")
-    bx, bz = P(*br["mid"])
+    br = data["bridge"]
     s = scale / (40075016.686 * math.cos(br["mid"][0] * DEG))   # board metres per real metre
+    vh, vw = bridge_vex(BASE_M / s)
+    # the chart draped over the land's relief, hills as much taller as the bridge (so its towers stand
+    # against the headlands as they really do); the water and the title strip stay flat at 0
+    nx = RELIEF_N if hw >= hh else max(2, round(RELIEF_N * hw / hh))
+    nz = RELIEF_N if hh >= hw else max(2, round(RELIEF_N * hh / hw))
+    gx = [-hw + 2 * hw * i / (nx - 1) for i in range(nx)]
+    gz = [-hh + 2 * hh * j / (nz - 1) for j in range(nz)] + [hh + 1e-4, hs]   # a step down to the flat title strip
+    hm = heights(x0, y0, x1, y1, [cx + x / scale for x in gx], [cy + z / scale for z in gz[:-2]], not relief) + [[0.0] * nx] * 2
+    gy = [[v * s * vh for v in row] for row in hm]
+    pts = [(gx[i], gy[j][i], gz[j]) for j in range(len(gz)) for i in range(nx)]
+    uvs = [((x + hw) / (2 * hw), 1 - (z + hh) / (hs + hh)) for x, _, z in pts]
+    nrm = []
+    for j in range(len(gz)):
+        for i in range(nx):
+            i0, i1, j0, j1 = max(i - 1, 0), min(i + 1, nx - 1), max(j - 1, 0), min(j + 1, len(gz) - 1)
+            dx = (gy[j][i1] - gy[j][i0]) / (gx[i1] - gx[i0]); dz = (gy[j1][i] - gy[j0][i]) / (gz[j1] - gz[j0])
+            l = math.sqrt(dx * dx + 1 + dz * dz); nrm.append((-dx / l, 1 / l, -dz / l))
+    idx = []
+    for j in range(len(gz) - 1):
+        for i in range(nx - 1):
+            a, b = j * nx + i, (j + 1) * nx + i
+            idx += [a, b, a + 1, a + 1, b, b + 1]
+    mesh(stage, "/Root/Chart", pts, nrm, idx, material(stage, looks, texture="chart.jpg", rough=0.9), uvs=uvs)
+    # the board's sides, from below the board up to the land along each edge, so it reads as a solid block
+    t = 0.012
+    ring = [(i, 0) for i in range(nx)] + [(nx - 1, j) for j in range(1, len(gz))] + \
+           [(i, len(gz) - 1) for i in range(nx - 2, -1, -1)] + [(0, j) for j in range(len(gz) - 2, 0, -1)] + [(0, 0)]
+    ep, ei = [], []
+    for k, (i, j) in enumerate(ring):
+        ep += [(gx[i], -t, gz[j]), (gx[i], gy[j][i], gz[j])]
+        if k:
+            a = 2 * (k - 1)
+            ei += [a, a + 2, a + 1, a + 1, a + 2, a + 3]
+    ep += [(-hw, -t, -hh), (hw, -t, -hh), (hw, -t, hs), (-hw, -t, hs)]
+    c = len(ep) - 4
+    ei += [c, c + 2, c + 1, c, c + 3, c + 2]
+    ep, _, ei = two_sided(ep, [(0, 1, 0)] * len(ep), ei)   # winding varies round the ring: write both faces
+    mesh(stage, "/Root/Edge", ep, None, ei, material(stage, looks, color="#0a1628"))
+    x = UsdGeom.Xform.Define(stage, "/Root/GoldenGate")   # the Golden Gate Bridge, true length, taller
+    bx, bz = P(*br["mid"])
     x.AddTranslateOp().Set(Gf.Vec3d(bx, 0, bz)); x.AddRotateYOp().Set(-br["bearing"])
-    vh, vw = bridge_vex(BASE_M / s)   # taller and a little wider, never longer
     x.AddScaleOp().Set(Gf.Vec3f(s * vw, s * vh, s))
     for i, (key, g) in enumerate(br["meshes"].items()):
         pts = [tuple(g["pos"][j:j + 3]) for j in range(0, len(g["pos"]), 3)]
@@ -268,7 +328,7 @@ def build(data, race, out, offline=False):
         print("  check:", msg)
 
 
-def main(src, out_dir, offline=False):
+def main(src, out_dir, offline=False, relief=True):
     data = json.load(open(src))
     os.makedirs(out_dir, exist_ok=True)
     want = {r["id"] for r in data["races"]}
@@ -276,9 +336,9 @@ def main(src, out_dir, offline=False):
         if name.endswith(".usdz") and name[:-5] not in want:
             os.remove(os.path.join(out_dir, name)); print("removed", name)
     for race in data["races"]:
-        build(data, race, os.path.join(out_dir, race["id"] + ".usdz"), offline)
+        build(data, race, os.path.join(out_dir, race["id"] + ".usdz"), offline, relief)
 
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if a != "--no-map"]
-    main(args[0], args[1], offline="--no-map" in sys.argv)
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    main(args[0], args[1], offline="--no-map" in sys.argv, relief="--no-relief" not in sys.argv)
