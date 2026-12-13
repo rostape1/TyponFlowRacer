@@ -33,8 +33,10 @@ function exportModel() {
     parts.hull.pivot = [0, 0, 0];
     parts.jib.axis = jibAxis.toArray();
     const partOf = m => { for (let o = m.parent; o; o = o.parent) for (const [k, p] of Object.entries(parts)) if (p.node === o) return k; };
+    const { blooper } = g.userData.parts;                       // the blooper is not animated in AR: left out
     g.traverse(m => {
         if (!m.isMesh) return;
+        for (let o = m.parent; o; o = o.parent) if (o === blooper) return;
         const part = parts[partOf(m)];
         const local = new THREE.Matrix4().copy(part.node.matrixWorld).invert().multiply(m.matrixWorld);
         let geo = m.geometry.clone().applyMatrix4(local);
@@ -48,7 +50,7 @@ function exportModel() {
         }
     });
     for (const p of Object.values(parts)) delete p.node;
-    return { loa: SB.LOA, hullKey: hex(HULL), stripeKey: hex(STRIPE), kiteKeys: KITE.map(hex), markKey: hex(MARKS), parts };
+    return { loa: SB.LOA, hullKey: hex(HULL), stripeKey: hex(STRIPE), kiteKeys: KITE.map(hex), markKey: hex(MARKS), ownKeys: Object.values(SB.KITE_MARKS).map(hex), parts };
 }
 
 // ---- the clock: slow motion through the start, each bear-away and round-up (upwind becoming

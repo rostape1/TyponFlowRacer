@@ -391,8 +391,13 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   from Typon's heel where it is 5° or more. That also gives a true wind direction
   (TWD = HDG − side × TWA), which decides the side for the rivals, and for Typon when she sails flat
   (runs). Trim is a rough curve on TWA (`trimFor`), not a measurement.
-- **Spinnaker:** a symmetrical kite, shown from TWA 110° (`SPIN_TWA`) and up, with the jib down. Typon's
-  is red and white bands; each rival's is solid, picked to stand out from its hull (`RIVAL_STYLES`, the one
+- **Spinnaker:** a symmetrical kite, shown from TWA 110° (`SPIN_TWA`) and up, with the jib down. Typon's kite
+  follows a race photo of her (reference only, not in the repo): a red panel down from the head, a white band
+  with S 5590 (front and back) and a yellow eagle, and red below with a white chevron. The panels are an anti-aliased
+  canvas texture in the browser (`panelTexture`); AR has per-triangle colours, and its number reads backwards on
+  one gybe. Dead downwind (TWA ≥ `BLOOPER_TWA`, 170°) she also flies her **blooper**: tacked at the stem, flown to
+  leeward well outside the main, red and white bands, while the kite is pulled to windward on its pole. Not in AR.
+  Each rival's is solid, picked to stand out from its hull (`RIVAL_STYLES`, the one
   colour table for the page and the AR export). It sits on a pole to windward and turns to leeward as the wind comes forward. The logs don't
   record sail changes, so when it goes up and comes down is an estimate too.
 - **Wind** (`js/wind3d.js`, the Wind box): thin arrows drifting downwind through the air around Typon,
@@ -439,8 +444,16 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   They are one group that `setSails` mirrors with the boom's side, on every boat; the AR export keyframes
   the same mirror. The sail
   marks are `OWN_STYLE.marks`; rivals have none, and the AR export leaves those meshes off their boats.
-- **Rivals are named**: a black main with the boat's name in white (one word a line, sized to the chord),
-  and the name amidships on both sides in its stripe colour (`makeSailboat`'s `label`). Not in AR.
+- **Rivals** (`js/rival3d.js`) are ready-made models, not the Swan: the one nearest each boat's class
+  (`RIVAL_MODEL`), scaled to its real length (`RIVAL_LOA`, from the class in `race_review.py`'s certificates:
+  Wowla J/100 10.0 m, Frequent Flyer Farr 30 9.43 m). Wowla uses a J/105 built from its published dimensions
+  (supplied by the owner, `static/models/j105.glb`), with its own asymmetric kite on the sprit; the others use
+  "Sailboat" by vinish.dev (CC BY 4.0, `static/models/sailboat.glb`, credited in the map's attribution) with the
+  Swan's symmetrical kite scaled to its rig (the Farr 30's certificate lists a symmetric spinnaker). A small
+  reader in `rival3d.js` (`parseGlb`) loads them, so there is no loader library. Each part gets a role (hull,
+  stripe, main, boom, jib, kite) that takes the rival's colours and the replay's trim. A black main carries the
+  boat's name in white (one word a line, sized to the chord), and the name is amidships on both sides in the
+  stripe colour. If a model fails to load, that rival falls back to the Swan. AR still builds rivals from the Swan.
 - **Course marks**: `static/races/marks-<regatta>.json` holds the regatta's marks (code, name, position,
   colour), copied by hand from the RegattaLog course viewer embedded on the regatta's courses page. A race
   shows only the marks it rounded: Typon passed within 200 m and turned at least 45° (bearing 90 s before vs

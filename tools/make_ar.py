@@ -292,8 +292,8 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
         if name == "spin": ops["spin"], ops["spin_s"] = x.AddRotateYOp(), x.AddScaleOp()
         if name == "crew": ops["crew"] = x.AddScaleOp()   # mirrored to keep the crew to windward
         for i, (key, g) in enumerate(part["meshes"].items()):
-            if key == model["markKey"] and not boat["marks"]:
-                continue                              # sail marks are Typon's alone
+            if (key == model["markKey"] or key in model.get("ownKeys", [])) and not boat["marks"]:
+                continue                              # sail marks, and her kite's number and eagle, are Typon's alone
             pts = [tuple(g["pos"][j:j + 3]) for j in range(0, len(g["pos"]), 3)]
             nrm = [tuple(g["nrm"][j:j + 3]) for j in range(0, len(g["nrm"]), 3)]
             mesh(stage, "%s/%s/m%d" % (path, name, i), *two_sided(pts, nrm, g["idx"]), material(stage, looks, color=color.get(key, key), finish=g.get("finish", "satin")))

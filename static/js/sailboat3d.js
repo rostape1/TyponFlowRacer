@@ -21,7 +21,7 @@ export const LOA = 14.58;
 // gets a solid kite that stands out from its hull. Rivals take these in race-file order.
 // Typon (from a photo): white hull, navy boot, cove and sheer stripes; navy draft stripes, TYPON and her sail
 // number on the sails (marks). Rivals get no marks.
-export const OWN_STYLE = { hull: 0xf4f6f9, stripe: 0x1b2a4a, kite: [0xd62828, 0xf7f4ea], marks: 0x1b2a4a, name: 'white hull, navy stripes, red and white kite' };
+export const OWN_STYLE = { hull: 0xf4f6f9, stripe: 0x1b2a4a, kite: [0xe3121b, 0xf4f2ee], marks: 0x1b2a4a, name: 'white hull, navy stripes, red and white kite' };
 // Hulls are real boat colours; the kites are what tell the boats apart (the white rival from Typon too).
 export const RIVAL_STYLES = [
     { hull: 0x1b2a4a, stripe: 0xffffff, kite: [0xf1c40f, 0xf1c40f], name: 'dark blue hull, yellow kite' },
@@ -42,6 +42,22 @@ const FONT = {
     // Typon's swan logo, simplified (her own logo; the owner allows its use). Drawn facing the bow.
     '@': ['........11.', '........111', '........1..', '.......11..', '.......1...', '1.....11...', '11...111...',
         '111111111..', '.11111111..', '..111111...'],
+};
+// Typon's spinnaker panels (from a race photo of her, reference only): u across 0..1, v foot to head;
+// true = red. A red panel down from the head, a white band (sail number and eagle, clear of the red), then red below with
+// white edges and a white chevron pointing up.
+// the eagle on it, wings raised, head turned to its right (to the left seen from ahead): an outline, x across
+// (- = the eagle's right), y up, about 1 wide
+const EAGLE = [[-0.02, 0.7], [0.04, 0.62], [0.06, 0.52], [0.1, 0.5], [0.48, 0.82], [0.42, 0.7], [0.46, 0.66], [0.36, 0.56],
+    [0.4, 0.52], [0.28, 0.42], [0.3, 0.38], [0.14, 0.32], [0.12, 0.22], [0.26, 0.2], [0.28, 0.16], [0.1, 0.15], [0.12, 0.04],
+    [0, 0.08], [-0.12, 0.04], [-0.1, 0.15], [-0.28, 0.16], [-0.26, 0.2], [-0.12, 0.22], [-0.14, 0.32], [-0.3, 0.38],
+    [-0.28, 0.42], [-0.4, 0.52], [-0.36, 0.56], [-0.46, 0.66], [-0.42, 0.7], [-0.48, 0.82], [-0.1, 0.5], [-0.08, 0.58],
+    [-0.16, 0.6], [-0.1, 0.66]];
+const typonKite = (u, v) => {
+    const c = Math.abs(u - 0.5);
+    if (v > 0.78) return c < 0.17;
+    if (v > 0.44 || c > 0.42) return false;
+    return Math.abs(v - (0.3 - 0.5 * c)) > 0.055;
 };
 export const styleFor = (own, rivalIndex) => own ? OWN_STYLE : RIVAL_STYLES[rivalIndex % RIVAL_STYLES.length];
 
@@ -77,6 +93,84 @@ function teakTexture(THREE) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace;
     return (teakTex = t);
 }
+
+// smooth lettering for the hull and the flag: each letter strokes in a box 0.7 wide and 1 high (x right,
+// y up), drawn as quads of width wd, letters h high; same [y, z] quads and dir as text(). Shared with
+// rival3d.js for the rivals' names
+const ARC_DEG = Math.PI / 180;
+const arc = (cx, cy, rx, ry, a0, a1, n = 10) => Array.from({ length: n + 1 }, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * ARC_DEG; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
+const bowl = [[0, 1], [0.38, 1], ...arc(0.38, 0.75, 0.25, 0.25, 90, -90, 8), [0, 0.5]];
+const STROKES = {
+    T: [[[0, 1], [0.7, 1]], [[0.35, 1], [0.35, 0]]],
+    Y: [[[0, 1], [0.35, 0.5], [0.7, 1]], [[0.35, 0.5], [0.35, 0]]],
+    P: [[[0, 0], ...bowl]],
+    R: [[[0, 0], ...bowl], [[0.3, 0.5], [0.68, 0]]],
+    O: [arc(0.35, 0.5, 0.33, 0.48, 0, 360, 24)],
+    N: [[[0, 0], [0, 1], [0.7, 0], [0.7, 1]]],
+    L: [[[0, 1], [0, 0], [0.62, 0]]],
+    E: [[[0.62, 1], [0, 1], [0, 0], [0.62, 0]], [[0, 0.5], [0.5, 0.5]]],
+    X: [[[0, 1], [0.7, 0]], [[0, 0], [0.7, 1]]],
+    // the rest of the alphabet, for the rivals' names
+    A: [[[0, 0], [0.35, 1], [0.7, 0]], [[0.15, 0.43], [0.55, 0.43]]],
+    B: [[[0, 0], [0, 1], [0.36, 1], ...arc(0.36, 0.77, 0.23, 0.23, 90, -90, 8), [0, 0.54]], [[0.36, 0.54], ...arc(0.4, 0.27, 0.27, 0.27, 90, -90, 8), [0, 0]]],
+    C: [arc(0.38, 0.5, 0.34, 0.48, 45, 315, 16)],
+    D: [[[0, 0], [0, 1], [0.3, 1], ...arc(0.3, 0.5, 0.38, 0.5, 90, -90, 12), [0, 0]]],
+    F: [[[0.62, 1], [0, 1], [0, 0]], [[0, 0.52], [0.5, 0.52]]],
+    G: [arc(0.37, 0.5, 0.34, 0.48, 50, 360, 16), [[0.71, 0.5], [0.42, 0.5]]],
+    H: [[[0, 0], [0, 1]], [[0.7, 0], [0.7, 1]], [[0, 0.5], [0.7, 0.5]]],
+    I: [[[0.35, 0], [0.35, 1]], [[0.15, 1], [0.55, 1]], [[0.15, 0], [0.55, 0]]],
+    J: [[[0.6, 1], [0.6, 0.3], ...arc(0.33, 0.3, 0.27, 0.3, 0, -180, 8)]],
+    K: [[[0, 0], [0, 1]], [[0.68, 1], [0, 0.4]], [[0.22, 0.6], [0.7, 0]]],
+    M: [[[0, 0], [0, 1], [0.35, 0.4], [0.7, 1], [0.7, 0]]],
+    Q: [arc(0.35, 0.5, 0.33, 0.48, 0, 360, 24), [[0.42, 0.25], [0.72, -0.05]]],
+    S: [[...arc(0.35, 0.75, 0.3, 0.24, 20, 270, 10), ...arc(0.35, 0.26, 0.32, 0.25, 90, -160, 10)]],
+    U: [[[0, 1], [0, 0.3], ...arc(0.35, 0.3, 0.35, 0.3, 180, 360, 10), [0.7, 1]]],
+    V: [[[0, 1], [0.35, 0], [0.7, 1]]],
+    W: [[[0, 1], [0.17, 0], [0.35, 0.6], [0.53, 0], [0.7, 1]]],
+    Z: [[[0, 1], [0.7, 1], [0, 0], [0.7, 0]]],
+    '-': [[[0.15, 0.5], [0.55, 0.5]]],
+    // digits for Typon's spinnaker number
+    0: [arc(0.35, 0.5, 0.3, 0.48, 0, 360, 24)],
+    5: [[[0.62, 1], [0.08, 1], [0.04, 0.56], ...arc(0.33, 0.31, 0.32, 0.31, 130, -140, 12)]],
+    9: [arc(0.35, 0.7, 0.3, 0.29, 0, 360, 20), [[0.65, 0.7], [0.58, 0.2], [0.4, 0]]],
+};
+export const lettering = (str, h, wd, zc, yBase, dir) => {
+    const out = [], n = str.length, w = (n * 0.7 + (n - 1) * 0.3) * h;
+    [...str].forEach((ch, k) => {
+        for (const line of STROKES[ch] || []) for (let i = 1; i < line.length; i++) {   // a space, or a character we have no strokes for, is a gap
+            const P = ([x, y]) => [yBase + y * h, zc + dir * (-w / 2 + (k + x) * h)];   // letter k starts at k x h
+            let [y0, z0] = P(line[i - 1]), [y1, z1] = P(line[i]);
+            const len = Math.hypot(y1 - y0, z1 - z0) || 1, uy = (y1 - y0) / len, uz = (z1 - z0) / len, e = wd / 2;
+            y0 -= uy * e; z0 -= uz * e; y1 += uy * e; z1 += uz * e;       // square ends, so the joints close
+            const ny = -uz * e, nz = uy * e;
+            out.push([[y0 + ny, z0 + nz], [y1 + ny, z1 + nz], [y0 - ny, z0 - nz], [y1 - ny, z1 - nz]]);
+        }
+    });
+    return out;
+};
+
+// A sail's panels drawn on a canvas, anti-aliased (4x4 samples a pixel), so their edges are smooth however
+// coarse the mesh: fn(u, v) -> true for the first colour; u across 0..1, v foot (0) to head (1). Browser only,
+// like teakTexture: the AR export keeps the mesh's per-triangle colours.
+const panelTex = {};
+function panelTexture(THREE, key, fn, c1, c2) {
+    if (key in panelTex) return panelTex[key];
+    if (typeof document === 'undefined') return (panelTex[key] = null);
+    const W = 256, H = 512, N = 4, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'), img = x.createImageData(W, H), rgb = h => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
+    const A = rgb(c1), B = rgb(c2);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+        let k = 0;
+        for (let sj = 0; sj < N; sj++) for (let si = 0; si < N; si++) k += fn((i + (si + 0.5) / N) / W, 1 - (j + (sj + 0.5) / N) / H) ? 1 : 0;
+        const f = k / (N * N), o = (j * W + i) * 4;
+        for (let ch = 0; ch < 3; ch++) img.data[o + ch] = Math.round(A[ch] * f + B[ch] * (1 - f));
+        img.data[o + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    return (panelTex[key] = t);
+}
+const blooperBands = (u, v) => !(v > 0.3 ? Math.floor((1 - v) * 10) % 2 : Math.floor(u * 6) % 2);   // red bands, red and white stripes low down
 
 // label: a rival's name, drawn on both sides of the hull and in white on a black main (the page passes it;
 // the AR export does not, so its boats are unchanged)
@@ -332,54 +426,6 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         return out;
     };
 
-    // smooth lettering for the hull and the flag: each letter strokes in a box 0.7 wide and 1 high (x right,
-    // y up), drawn as quads of width wd, letters h high; same [y, z] quads and dir as text()
-    const arc = (cx, cy, rx, ry, a0, a1, n = 10) => Array.from({ length: n + 1 }, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * DEG; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
-    const bowl = [[0, 1], [0.38, 1], ...arc(0.38, 0.75, 0.25, 0.25, 90, -90, 8), [0, 0.5]];
-    const STROKES = {
-        T: [[[0, 1], [0.7, 1]], [[0.35, 1], [0.35, 0]]],
-        Y: [[[0, 1], [0.35, 0.5], [0.7, 1]], [[0.35, 0.5], [0.35, 0]]],
-        P: [[[0, 0], ...bowl]],
-        R: [[[0, 0], ...bowl], [[0.3, 0.5], [0.68, 0]]],
-        O: [arc(0.35, 0.5, 0.33, 0.48, 0, 360, 24)],
-        N: [[[0, 0], [0, 1], [0.7, 0], [0.7, 1]]],
-        L: [[[0, 1], [0, 0], [0.62, 0]]],
-        E: [[[0.62, 1], [0, 1], [0, 0], [0.62, 0]], [[0, 0.5], [0.5, 0.5]]],
-        X: [[[0, 1], [0.7, 0]], [[0, 0], [0.7, 1]]],
-        // the rest of the alphabet, for the rivals' names
-        A: [[[0, 0], [0.35, 1], [0.7, 0]], [[0.15, 0.43], [0.55, 0.43]]],
-        B: [[[0, 0], [0, 1], [0.36, 1], ...arc(0.36, 0.77, 0.23, 0.23, 90, -90, 8), [0, 0.54]], [[0.36, 0.54], ...arc(0.4, 0.27, 0.27, 0.27, 90, -90, 8), [0, 0]]],
-        C: [arc(0.38, 0.5, 0.34, 0.48, 45, 315, 16)],
-        D: [[[0, 0], [0, 1], [0.3, 1], ...arc(0.3, 0.5, 0.38, 0.5, 90, -90, 12), [0, 0]]],
-        F: [[[0.62, 1], [0, 1], [0, 0]], [[0, 0.52], [0.5, 0.52]]],
-        G: [arc(0.37, 0.5, 0.34, 0.48, 50, 360, 16), [[0.71, 0.5], [0.42, 0.5]]],
-        H: [[[0, 0], [0, 1]], [[0.7, 0], [0.7, 1]], [[0, 0.5], [0.7, 0.5]]],
-        I: [[[0.35, 0], [0.35, 1]], [[0.15, 1], [0.55, 1]], [[0.15, 0], [0.55, 0]]],
-        J: [[[0.6, 1], [0.6, 0.3], ...arc(0.33, 0.3, 0.27, 0.3, 0, -180, 8)]],
-        K: [[[0, 0], [0, 1]], [[0.68, 1], [0, 0.4]], [[0.22, 0.6], [0.7, 0]]],
-        M: [[[0, 0], [0, 1], [0.35, 0.4], [0.7, 1], [0.7, 0]]],
-        Q: [arc(0.35, 0.5, 0.33, 0.48, 0, 360, 24), [[0.42, 0.25], [0.72, -0.05]]],
-        S: [[...arc(0.35, 0.75, 0.3, 0.24, 20, 270, 10), ...arc(0.35, 0.26, 0.32, 0.25, 90, -160, 10)]],
-        U: [[[0, 1], [0, 0.3], ...arc(0.35, 0.3, 0.35, 0.3, 180, 360, 10), [0.7, 1]]],
-        V: [[[0, 1], [0.35, 0], [0.7, 1]]],
-        W: [[[0, 1], [0.17, 0], [0.35, 0.6], [0.53, 0], [0.7, 1]]],
-        Z: [[[0, 1], [0.7, 1], [0, 0], [0.7, 0]]],
-        '-': [[[0.15, 0.5], [0.55, 0.5]]],
-    };
-    const lettering = (str, h, wd, zc, yBase, dir) => {
-        const out = [], n = str.length, w = (n * 0.7 + (n - 1) * 0.3) * h;
-        [...str].forEach((ch, k) => {
-            for (const line of STROKES[ch] || []) for (let i = 1; i < line.length; i++) {   // a space, or a character we have no strokes for, is a gap
-                const P = ([x, y]) => [yBase + y * h, zc + dir * (-w / 2 + (k + x) * h)];   // letter k starts at k x h
-                let [y0, z0] = P(line[i - 1]), [y1, z1] = P(line[i]);
-                const len = Math.hypot(y1 - y0, z1 - z0) || 1, uy = (y1 - y0) / len, uz = (z1 - z0) / len, e = wd / 2;
-                y0 -= uy * e; z0 -= uz * e; y1 += uy * e; z1 += uz * e;       // square ends, so the joints close
-                const ny = -uz * e, nz = uy * e;
-                out.push([[y0 + ny, z0 + nz], [y1 + ny, z1 + nz], [y0 - ny, z0 - nz], [y1 - ny, z1 - nz]]);
-            }
-        });
-        return out;
-    };
 
     // boom + main as one group pivoting on the mast; the main has a little roach
     const boom = new THREE.Group(); boom.position.set(0, GOOSE, MAST_Z); g.add(boom);
@@ -485,30 +531,86 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     // port, sail flying to starboard) and mirrored for the other gybe; the whole group pivots on the
     // mast so the sail turns to leeward as the wind comes forward.
     const spin = new THREE.Group(); spin.position.set(0, 0, MAST_Z); spin.visible = false; g.add(spin);
+    const kiteMarks = new THREE.Group(); spin.add(kiteMarks);
     {
-        const W = 9.5, FOOT_Y = DECK + 2.0, FOOT_Z = -5.6, HEAD_Y = TOP - 0.5, HEAD_Z = -0.6, BELLY = 3.2, NU = 12, NV = 16;
+        const W = 9.5, FOOT_Y = DECK + 2.0, FOOT_Z = -5.6, HEAD_Y = TOP - 0.5, HEAD_Z = -0.6, BELLY = 3.2, NU = markM ? 32 : 12, NV = markM ? 40 : 16;
         const at = (u, v) => {
             const w = W * (0.8 + 0.5 * Math.sin(Math.PI * v * 0.9)) * Math.sqrt(1 - v);
             const belly = BELLY * Math.sin(Math.PI * u) * Math.pow(Math.sin(Math.PI * Math.min(v, 0.999)), 0.7) + 1.2 * Math.sin(Math.PI * v);
             return [(u - 0.5) * w, FOOT_Y + v * (HEAD_Y - FOOT_Y), FOOT_Z + v * (HEAD_Z - FOOT_Z) - belly];
         };
-        const ka = new THREE.Color(kite[0]), kb = new THREE.Color(kite[1]), sp = [], sc = [];
+        const ka = new THREE.Color(kite[0]), kb = new THREE.Color(kite[1]), sp = [], sc = [], uv = [];
         for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
             const a = at(i / NU, j / NV), b = at((i + 1) / NU, j / NV), c = at(i / NU, (j + 1) / NV), d = at((i + 1) / NU, (j + 1) / NV);
             sp.push(...a, ...b, ...c, ...c, ...b, ...d);
-            const col = Math.floor(j / 2) % 2 ? kb : ka;               // horizontal bands, two cells tall (one colour twice = solid)
-            for (let k = 0; k < 6; k++) sc.push(col.r, col.g, col.b);
+            uv.push(i / NU, j / NV, (i + 1) / NU, j / NV, i / NU, (j + 1) / NV, i / NU, (j + 1) / NV, (i + 1) / NU, j / NV, (i + 1) / NU, (j + 1) / NV);
+            for (const [du, dv] of [[1 / 3, 1 / 3], [2 / 3, 2 / 3]]) {   // each triangle its own colour, from its centre
+                const col = markM ? (typonKite((i + du) / NU, (j + dv) / NV) ? ka : kb)   // Typon: her kite's panels
+                    : Math.floor(j / 2) % 2 ? kb : ka;                   // horizontal bands, two cells tall (one colour twice = solid)
+                for (let k = 0; k < 3; k++) sc.push(col.r, col.g, col.b);
+            }
         }
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
         geo.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
         geo.computeVertexNormals();
-        spin.add(new THREE.Mesh(geo, Object.assign(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { userData: { finish: 'cloth' } })));
+        const tex = markM && panelTexture(THREE, 'kite', typonKite, kite[0], kite[1]);   // Typon's panels, smooth in the browser
+        spin.add(new THREE.Mesh(geo, Object.assign(new THREE.MeshLambertMaterial(tex ? { map: tex, side: THREE.DoubleSide } : { vertexColors: true, side: THREE.DoubleSide }), { userData: { finish: 'cloth' } })));
         const from = new THREE.Vector3(0, DECK + 1.5, 0), to = new THREE.Vector3(...at(0, 0)), dir = to.clone().sub(from);
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, dir.length(), 6), dark);
         pole.position.copy(from).addScaledVector(dir, 0.5);
         pole.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
         spin.add(pole);
+        if (markM) {                                           // her sail number and the eagle on the white band
+            // quads in metres ([y up from the foot, z across]) laid on the kite: the number front and back (the
+            // back one a little lower, as on the sail), read from ahead and from astern; the eagle on the front.
+            // In their own group, mirrored back with the kite on the other gybe so they never read backwards
+            // (they sit on the centre line, where the kite is symmetrical).
+            const K = HEAD_Y - FOOT_Y, wAt = v => W * (0.8 + 0.5 * Math.sin(Math.PI * v * 0.9)) * Math.sqrt(1 - v);
+            const onKite = (qs, m, off, tris = qs.flatMap(([a, b, c, d]) => [a, b, c, c, b, d])) => {   // off: metres off the sail, + = in front (the convex side)
+                const p = [], e = 1e-3;
+                for (const [y, z] of tris) {
+                    const v = y / K, u = 0.5 + z / wAt(v), q = V(...at(u, v));
+                    const n = V(...at(u + e, v)).sub(q).cross(V(...at(u, v + e)).sub(q)).normalize();
+                    if (n.z > 0) n.negate();                       // the front faces forward (-z)
+                    p.push(...q.addScaledVector(n, off).toArray());
+                }
+                const geo = new THREE.BufferGeometry();
+                geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+                geo.computeVertexNormals();
+                kiteMarks.add(new THREE.Mesh(geo, m));
+            };
+            const numM = M(KITE_MARKS.number, 'cloth'), eagleM = M(KITE_MARKS.eagle, 'cloth');
+            onKite(lettering('S 5590', 0.85, 0.14, 0, 0.67 * K, -1), numM, 0.12);    // front: read from ahead (-x is right)
+            onKite(lettering('S 5590', 0.85, 0.14, 0, 0.61 * K, 1), numM, -0.12);    // back: read from astern
+            const ES = 3.2, eagle = EAGLE.map(([x, y]) => new THREE.Vector2(x, y));   // 3.4 m across, under the number
+            onKite([], eagleM, 0.12, THREE.ShapeUtils.triangulateShape(eagle, []).flat().map(k => [0.455 * K + EAGLE[k][1] * ES, -EAGLE[k][0] * ES]));
+        }
+    }
+    // the blooper (Typon only, dead downwind): a light sail tacked at the stem and flown to leeward outside
+    // the main, its head eased off the masthead, red and white bands (from a race photo of her). Built to
+    // starboard; setSails mirrors it with the boom.
+    const bloop = new THREE.Group(); bloop.visible = false; g.add(bloop);
+    if (markM) {
+        const T = V(0.5, DECK + 0.7, Z(0.6)), C = V(14, DECK + 2.5, MAST_Z - 2), H = V(9.5, TOP - 4.5, MAST_Z - 2.5);   // well out, clear of the kite
+        const out = V(0.5, 0, -0.85).normalize(), NU = 16, NV = 24, sp = [], sc = [], uv = [];
+        const red = new THREE.Color(kite[0]), wht = new THREE.Color(kite[1]);
+        const at = (u, v) => T.clone().lerp(C, u).lerp(H, v).addScaledVector(out, 2.2 * Math.sin(Math.PI * u) * Math.pow(Math.sin(Math.PI * Math.min(v, 0.999)), 0.6)).toArray();
+        for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
+            const a = at(i / NU, j / NV), b = at((i + 1) / NU, j / NV), c = at(i / NU, (j + 1) / NV), d = at((i + 1) / NU, (j + 1) / NV);
+            sp.push(...a, ...b, ...c, ...c, ...b, ...d);
+            uv.push(i / NU, j / NV, (i + 1) / NU, j / NV, i / NU, (j + 1) / NV, i / NU, (j + 1) / NV, (i + 1) / NU, j / NV, (i + 1) / NU, (j + 1) / NV);
+            const col = blooperBands((i + 0.5) / NU, (j + 0.5) / NV) ? red : wht;
+            for (let k = 0; k < 6; k++) sc.push(col.r, col.g, col.b);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        geo.computeVertexNormals();
+        const tex = panelTexture(THREE, 'blooper', blooperBands, kite[0], kite[1]);
+        bloop.add(new THREE.Mesh(geo, Object.assign(new THREE.MeshLambertMaterial(tex ? { map: tex, side: THREE.DoubleSide } : { vertexColors: true, side: THREE.DoubleSide }), { userData: { finish: 'cloth' } })));
     }
 
     // crew (from a race photo of Typon): grey jackets, dark trousers, caps. The helmsman stands aft of the
@@ -565,7 +667,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         };
     }
 
-    g.userData.setSails = (boomDeg, jibDeg, spinLead = null) => {
+    g.userData.setSails = (boomDeg, jibDeg, spinLead = null, blooper = false) => {
         boom.rotation.y = boomDeg * DEG;
         jib.quaternion.setFromAxisAngle(axis, jibDeg * DEG);
         jib.scale.x = Math.sign(jibDeg) || 1;                       // the belly to leeward
@@ -577,11 +679,13 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         sheet.visible = jib.visible;
         if (spin.visible) {
             const side = Math.sign(spinLead) || Math.sign(boomDeg) || 1;
-            spin.scale.x = side;
-            spin.rotation.y = spinLead * DEG;
+            spin.scale.x = side; kiteMarks.scale.x = side;
+            spin.rotation.y = (spinLead - (blooper ? side * 12 : 0)) * DEG;   // with the blooper up, pulled to windward on its pole
+            spin.position.x = blooper ? -side * 2.5 : 0;
         }
+        bloop.visible = spin.visible && blooper; bloop.scale.x = Math.sign(boomDeg) || 1;   // not in AR
     };
-    g.userData.parts = { boom, jib, jibAxis: axis, spin, crew };   // for the AR export (tools/export_ar.mjs)
+    g.userData.parts = { boom, jib, jibAxis: axis, spin, crew, blooper: bloop };   // for the AR export (tools/export_ar.mjs)
     g.rotation.order = 'YXZ';
     return g;
 }
@@ -590,11 +694,15 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
  * Sail angles off the centre line for a true wind angle (unsigned, degrees): close-hauled the main
  * is nearly central, by a run it is out against the shrouds. A rough trim curve, for the picture only.
  */
-export const SPIN_TWA = 110;   // spinnaker up at this TWA and above (the logs don't record sail changes)
+// the colours of the number and the eagle on Typon's kite (the AR export leaves them off the rivals)
+export const KITE_MARKS = { number: 0x9b1b30, eagle: 0xe8e01a };
+export const SPIN_TWA = 110;
+export const BLOOPER_TWA = 170;   // Typon's blooper up at this TWA and above (the owner's choice: 180 +- 10)   // spinnaker up at this TWA and above (the logs don't record sail changes)
 export function trimFor(twa) {
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     return { boom: clamp(4 + (twa - 35) * 0.6, 3, 80), jib: clamp(13 + (twa - 35) * 0.3, 13, 45),
-        spin: twa >= SPIN_TWA ? clamp((180 - twa) * 0.6, 0, 45) : null };   // dead downwind: straight ahead
+        spin: twa >= SPIN_TWA ? clamp((180 - twa) * 0.6, 0, 45) : null,   // dead downwind: straight ahead
+        blooper: twa >= BLOOPER_TWA };
 }
 
 // ---- race data: shared by replay3d.html and the AR export (tools/export_ar.mjs), so both show the
@@ -658,6 +766,7 @@ export function prepareRace(race, fields) {
             else { const w = twdAt(p.t); if (w != null && p.hdg != null && Math.abs(wrap(p.hdg - w)) > 3) side = Math.sign(wrap(p.hdg - w)); }
             if (p.twa != null) last = trimFor(p.twa);
             p.boom = side * last.boom; p.jib = side * last.jib; p.spin = last.spin == null ? null : side * Math.max(last.spin, 0.01);
+            p.blooper = !!last.blooper;
             if (b.own) p.twd = p.twa != null && p.hdg != null ? (p.hdg - side * p.twa + 360) % 360 : null;   // for the wind arrows
         }
     }
@@ -677,5 +786,6 @@ export function stateAt(pts, tt, tol, gapS = 120) {
     const near = f < 0.5 ? a : b;
     return { i, lat: lerp(a.lat, b.lat, f), lon: lerp(a.lon, b.lon, f), hdg: angLerp(a.hdg, b.hdg, f), heel: lerp(a.heel, b.heel, f),
         boom: lerp(a.boom, b.boom, f), jib: lerp(a.jib, b.jib, f), twd: angLerp(a.twd, b.twd, f), tws: lerp(a.tws, b.tws, f),
-        spin: a.spin != null && b.spin != null && Math.sign(a.spin) === Math.sign(b.spin) ? lerp(a.spin, b.spin, f) : near.spin, p: near };
+        spin: a.spin != null && b.spin != null && Math.sign(a.spin) === Math.sign(b.spin) ? lerp(a.spin, b.spin, f) : near.spin,
+        blooper: near.blooper, p: near };
 }

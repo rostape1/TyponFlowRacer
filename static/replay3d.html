@@ -69,6 +69,7 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
 // Data: static/races/<regatta>.json from tools/race_tracks.py, the same files race.html plays, so this
 // page is static and works on GitHub Pages. Layout and cameras follow the BOE flight tracker's replay3d.html.
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js';
+import { makeRival, loadRivalModel, rivalModelFor } from './js/rival3d.js';
 import { makeSailboat, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, raceMoments, roundings } from './js/sailboat3d.js';
 import { makeGoldenGate, GOLDEN_GATE } from './js/landmarks3d.js';
 import { makeWind, WIND_COLOURS } from './js/wind3d.js';
@@ -91,7 +92,7 @@ maplibregl.addProtocol('dem0', async (params, abort) => {
 });
 const DEM = 'dem0://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 const map = new maplibregl.Map({ container: 'map', center: [-122.45, 37.82], zoom: 12, pitch: 55, maxPitch: 85,
-    attributionControl: { compact: true },
+    attributionControl: { compact: true, customAttribution: 'rivals: <a href="https://vinish.dev/free-3d-models/">“Sailboat” by vinish.dev</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>' },
     style: { version: 8,
         sources: {
             osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19,
@@ -266,12 +267,19 @@ async function useRace(regatta, race) {
     own = boats.find(b => b.own);
     if (!own) { msg('This race has no track for Typon.'); return; }
     let r = 0;
+    const rivalParts = {};                                 // rival models (js/rival3d.js), loaded once each
+    for (const b of boats) if (!b.own) { const k = rivalModelFor(b.name);
+        rivalParts[k] ??= await loadRivalModel(k).catch(e => (console.warn('rival model:', e.message), null)); }
     for (const b of boats) {
         b.scene = new THREE.Scene();
         b.scene.add(new THREE.AmbientLight(0xffffff, 1.5));
         const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(-0.4, 1, -0.3); d.userData.full = 2.2; sunLights.push(d); b.scene.add(d);
         b.style = styleFor(b.own, b.own ? 0 : r++);
-        b.model = makeSailboat(THREE, b.own ? b.style : { ...b.style, label: b.name });   // rivals: name on hull and main
+        // rivals: the model nearest their class at their own length (js/rival3d.js), or the Swan if it failed to
+        // load; their name on the hull and the main
+        const k = !b.own && rivalModelFor(b.name);
+        b.model = b.own ? makeSailboat(THREE, b.style) : rivalParts[k] ? makeRival(THREE, rivalParts[k], k, { ...b.style, name: b.name })
+            : makeSailboat(THREE, { ...b.style, label: b.name });
         b.scene.add(b.model);
         b.wake = makeWake(THREE); b.scene.add(b.wake);
         if (b.own) b.scene.add(wind);
@@ -440,7 +448,7 @@ function setT(tt) {
         b.at = s && [s.lon, s.lat];
         if (!s) continue;
         b.model.rotation.set(b.own ? b.model.rotation.x : 0, -(s.hdg || 0) * DEG, -(s.heel || 0) * DEG);   // pitch: windTick
-        b.model.userData.setSails(s.boom, s.jib, s.spin);
+        b.model.userData.setSails(s.boom, s.jib, s.spin, s.blooper);
         b.model.scale.setScalar(grow);
         wakeFor(b, s);
         if (b.own) me = s;
@@ -455,7 +463,7 @@ function setT(tt) {
 const eastSouth = (lat0, lon0, lat, lon) => [(lon - lon0) * DEG * 6371000 * Math.cos(lat0 * DEG), -(lat - lat0) * DEG * 6371000];
 // the wake: the boat's own track over the last 80 s, from its stern aft, with the speed along it
 function wakeFor(b, s) {
-    const half = LOA / 2 * grow, h = (s.hdg || 0) * DEG, pts = [[-Math.sin(h) * half, Math.cos(h) * half, 0]];
+    const half = (b.model.userData.loa || LOA) / 2 * grow, h = (s.hdg || 0) * DEG, pts = [[-Math.sin(h) * half, Math.cos(h) * half, 0]];
     let prev = [0, 0], tp = t;
     for (let k = 1; k <= 40; k++) {
         const q = stateAt(b.pts, t - 2 * k, b.own ? 10 : 45, RaceTracks.GAP_BREAK_S);
