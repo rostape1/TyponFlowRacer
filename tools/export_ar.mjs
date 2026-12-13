@@ -13,6 +13,7 @@ const read = p => fs.readFileSync(new URL(p, root), 'utf8');
 // static/ has no package.json, so import the browser module from its source rather than its path
 const SB = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/sailboat3d.js')).toString('base64'));
 const RaceTracks = vm.runInNewContext(read('static/js/race-tracks.js') + ';RaceTracks');
+const LM = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/landmarks3d.js')).toString('base64'));
 
 export const SECONDS = 120, FPS = 30, STEP = 2;     // animation length, and a keyframe every STEP frames
 const TZ = 'America/Los_Angeles';
@@ -111,9 +112,28 @@ function exportRace(reg, race) {
 }
 
 const index = JSON.parse(read('static/races/index.json'));
+// the Golden Gate Bridge: its meshes, by colour, and where it stands (make_ar.py fits every board to it)
+function exportBridge() {
+    const g = LM.makeGoldenGate(THREE); g.updateMatrixWorld(true);
+    const meshes = {};
+    g.traverse(m => {
+        if (!m.isMesh) return;                                   // the suspender lines stay out
+        let geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
+        if (geo.index) geo = geo.toNonIndexed();
+        geo.computeVertexNormals();
+        const key = '#' + m.material.color.getHexString(), o = meshes[key] || (meshes[key] = { pos: [], nrm: [], idx: [] });
+        const base = o.pos.length / 3;
+        o.pos.push(...geo.attributes.position.array); o.nrm.push(...geo.attributes.normal.array);
+        for (let i = 0; i < geo.attributes.position.count; i++) o.idx.push(base + i);
+    });
+    const GG = LM.GOLDEN_GATE, [lat, lon] = GG.mid, b = GG.bearing * Math.PI / 180, m = GG.halfLength;
+    const end = k => [lat + k * m * Math.cos(b) / 111320, lon + k * m * Math.sin(b) / (111320 * Math.cos(lat * Math.PI / 180))];
+    return { meshes, mid: GG.mid, bearing: GG.bearing, ends: [end(-1), end(1)] };
+}
+
 const races = [];
 for (const g of index.regattas) {
     const reg = JSON.parse(read('static/races/' + g.file));
     for (const race of reg.races) { const r = exportRace(reg, race); if (r) races.push(r); }
 }
-process.stdout.write(JSON.stringify({ seconds: SECONDS, fps: FPS, step: STEP, model: exportModel(), races }));
+process.stdout.write(JSON.stringify({ seconds: SECONDS, fps: FPS, step: STEP, model: exportModel(), bridge: exportBridge(), races }));

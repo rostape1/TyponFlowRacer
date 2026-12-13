@@ -372,7 +372,15 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   sea level. A `dem0://` protocol handler clamps heights below 0 m to 0 before MapLibre sees them.
 - **No made-up positions:** a boat is hidden across a hole in its track (`RaceTracks.GAP_BREAK_S`)
   and outside its track.
+- **The Golden Gate Bridge** (`js/landmarks3d.js`) at true scale and position: towers 227 m, main span
+  1280 m, deck about 67 m up. Tower positions are from Structurae, checked against the terrain tiles:
+  each tower is at the water's edge, with the 95–100 m deep channel between them. Suspenders are lines,
+  so the AR export leaves them out.
 - Online only: MapLibre and three.js come from cdnjs and are not in `sw.js`'s `ASSETS`.
+- **Model, next (from a photo of Typon):** navy cove and sheer stripes with a teak toerail; a masthead
+  rig with two spreader sets; an overlapping genoa (clew well aft of the mast); navy draft stripes on
+  both sails; Typon's own logo, "TYPON" and 59855 on the main; a sloped transom with a pulpit. The
+  boat logo is Typon's own, so it may be used.
 
 #### AR dioramas (`races/ar/<race>.usdz`)
 
@@ -380,8 +388,9 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
 It's a chart base about 80 cm across with every boat's track coloured by % of ORC, a title strip along
 the south edge, and the boats sailing the whole race in two minutes. Slow motion covers the start,
 each bear-away and round-up (where the race file's scoring mode turns from upwind to downwind and
-back) and the finish, numbered on the chart. The boats are about 3.5 cm long, roughly 2.5× true
-scale, or you couldn't see them. The button only appears when the race has a diorama.
+back) and the finish, numbered on the chart. The boats are 2.5 cm long, about 20× true size, or you
+couldn't see them. The Golden Gate Bridge is on every board (the board grows to take it in), true
+size across but 2.5× taller, or its towers would be 2 cm. The title strip states both scales. The button only appears when the race has a diorama.
 
 - **Two steps, and the boat logic lives in one place.** `tools/export_ar.mjs` builds the model from
   `sailboat3d.js` and samples every boat's position, heading, heel, boom, jib and kite with

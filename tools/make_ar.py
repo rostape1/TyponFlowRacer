@@ -16,7 +16,8 @@ from PIL import Image, ImageDraw, ImageFont
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, UsdUtils, Vt
 
 BASE_M = 0.8          # longer side of the chart base, metres
-BOAT_M = 0.035        # length of a model boat (true scale would be ~1.5 mm)
+BOAT_M = 0.025        # length of a model boat (true scale would be ~1.5 mm)
+BRIDGE_VEX = 2.5      # the Golden Gate Bridge's height is exaggerated this much, or its towers are 2 cm
 MAX_ZOOM = 15         # OpenStreetMap zoom cap: a race area is then ~7x7 tiles
 WATER = (170, 211, 223)
 DEG = math.pi / 180
@@ -119,7 +120,10 @@ def draw_base(race, x0, y0, x1, y1, offline):
     left += [("%s: %s" % (b["name"], b["colour"]), font) for b in race["boats"]]
     left += [("Track colour: %% of own ORC certificate, red <=%d%%, green >=%d%%" % (sc["red"], sc["green"]), font)]
     right = [("%d  %s, %s (slow motion)" % (n, h["label"], h["at"]), font) for n, h in enumerate(race["highlights"], 1)]
-    right += [("Sails estimated from TWA and heel. Map (c) OpenStreetMap contributors.", font)]
+    lat = math.degrees(math.atan(math.sinh(math.pi * (1 - (y0 + y1)))))          # mid-board latitude
+    real = max(x1 - x0, y1 - y0) * 40075016.686 * math.cos(lat * DEG)             # metres across the board
+    right += [("Boats %dx true size, Golden Gate Bridge height x%.1f." % (round(BOAT_M / 14.3 * real / BASE_M, -1), BRIDGE_VEX), font),
+              ("Sails estimated from TWA and heel. Map (c) OpenStreetMap contributors.", font)]
     lh = int(fs * 1.4)
     band = lh * max(len(left), len(right)) + fs * 2
     out = Image.new("RGB", (W, H + band), (255, 255, 255))
@@ -187,7 +191,7 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
 
 def build(data, race, out, offline=False):
     frames_all = [f for b in race["boats"] for f in b["frames"] if f]
-    xs, ys = zip(*[merc(f[0], f[1]) for f in frames_all])
+    xs, ys = zip(*[merc(f[0], f[1]) for f in frames_all] + [merc(*e) for e in data["bridge"]["ends"]])   # the bridge is always on the board
     pad = 0.1 * max(max(xs) - min(xs), max(ys) - min(ys))
     x0, x1, y0, y1 = min(xs) - pad, max(xs) + pad, min(ys) - pad, max(ys) + pad
     img, zoom, band = draw_base(race, x0, y0, x1, y1, offline)
@@ -214,6 +218,15 @@ def build(data, race, out, offline=False):
     eb = [(-hw, -t, -hh), (hw, -t, -hh), (hw, -t, hs), (-hw, -t, hs), (-hw, 0, -hh), (hw, 0, -hh), (hw, 0, hs), (-hw, 0, hs)]
     mesh(stage, "/Root/Edge", eb, None, [0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7, 0, 2, 1, 0, 3, 2],
          material(stage, looks, color="#0a1628"))
+    br = data["bridge"]                               # the Golden Gate Bridge, true size across, taller
+    x = UsdGeom.Xform.Define(stage, "/Root/GoldenGate")
+    bx, bz = P(*br["mid"])
+    s = scale / (40075016.686 * math.cos(br["mid"][0] * DEG))   # board metres per real metre
+    x.AddTranslateOp().Set(Gf.Vec3d(bx, 0, bz)); x.AddRotateYOp().Set(-br["bearing"]); x.AddScaleOp().Set(Gf.Vec3f(s, s * BRIDGE_VEX, s))
+    for i, (key, g) in enumerate(br["meshes"].items()):
+        pts = [tuple(g["pos"][j:j + 3]) for j in range(0, len(g["pos"]), 3)]
+        nrm = [tuple(g["nrm"][j:j + 3]) for j in range(0, len(g["nrm"]), 3)]
+        mesh(stage, "/Root/GoldenGate/m%d" % i, pts, nrm, g["idx"], material(stage, looks, color=key, rough=0.6))
     keys = range(0, end + 1, data["step"])
     for i, b in enumerate(race["boats"]):
         add_boat(stage, looks, "/Root/Boat%d" % i, b, data["model"], list(zip(keys, b["frames"])), P, BOAT_M / data["model"]["loa"])
