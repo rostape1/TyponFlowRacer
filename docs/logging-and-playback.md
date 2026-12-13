@@ -409,9 +409,14 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   check out). They fix the deck outline seen from above, the sheer, the long raked stem, the canoe body
   (about 0.9 m deep), the IOR reverse transom (its top curving aft to the centre line, the face sloping
   aft to a point just above the water, as in the travel-lift photo), the swept S&S fin keel running on
-  from the forefoot, the spade rudder under the counter, and the mast 6.45 m aft of the stem head. No
-  lines plan is published, so the cross-sections are estimated (V forward, round bilge amidships). The
-  tables are `HB`, `S` and `KB` in `sailboat3d.js`; with a lines plan or offsets, put them there.
+  from the forefoot, the spade rudder under the counter, and the mast 6.45 m aft of the stem head. The
+  section shape amidships and aft (`MID`) is measured off the body plan of S&S's lines plan (design
+  2201, from a photo of a book page): firm topsides, then a V into the keel; forward it blends into a
+  plain V. That photo was at an angle, folded and partly shadowed, so only the largest section was
+  measured, each axis against its own scale. The lines plan gives DWL 34.5 ft (10.5 m); the model's
+  waterline is about 11.7 m, because the waterline was taken from the inboard profile. A flat,
+  straight-on photo of the lines plan (or its table of offsets) would give every station and settle the
+  waterline. The tables are `HB`, `S`, `KB` and `MID` in `sailboat3d.js`.
 - **Deck from Nautor's general arrangement** (drawing Swan 47/013, from classicswan.org, reference only):
   a flush foredeck with its hatches, and aft one long low trunk (outline `TW`): a short doghouse with
   the companionway under a sprayhood, then the cockpit with teak coamings, ports and winches on them,

@@ -70,11 +70,17 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const S = table([[0, 1.74], [0.44, 1.7], [2.33, 1.55], [5.98, 1.38], [9.77, 1.28], [ZC, 1.2]]);
     const KB = table([[0, 1.74], [2.02, 0], [2.78, -0.27], [3.92, -0.5], [5.05, -0.78], [6.2, -0.88], [7.3, -0.92], [8.5, -0.92],
         [9.6, -0.85], [10.7, -0.72], [11.3, -0.6], [12.4, -0.42], [13.0, -0.25], [ZC, -0.07]]);
-    const NX = table([[0, 1.3], [3, 1.5], [6, 2.3], [9.5, 2.3], [ZC, 1.8]]);
+    // section shape: half-width as a fraction of HB, by t = 0 at the deck edge to 1 at the centre line
+    // bottom. Amidships and aft, MID is measured off the body plan of the S&S lines plan (design 2201;
+    // its largest section, scaled to its own beam and depth): firm topsides, then a V into the keel.
+    // Forward it blends into a plain V (NX, a superellipse exponent), as the bow sections there are.
+    const MID = table([[0, 1], [0.37, 0.98], [0.5, 0.93], [0.63, 0.83], [0.79, 0.6], [0.92, 0.28], [1, 0]]);
+    const NX = table([[0, 1.3], [3, 1.5]]), FWD = table([[2.5, 0], [5.5, 1]]);
+    const shape = (zb, t) => { const n = NX(zb), v = Math.pow(1 - Math.pow(t, n), 1 / n), f = FWD(zb); return (1 - f) * v + f * MID(t); };
     const width = (zb, y) => {                                   // half-width at height y
-        const s = S(zb), kb = KB(zb), n = NX(zb);
+        const s = S(zb), kb = KB(zb);
         if (y <= kb || s - kb < 1e-3) return 0;
-        return HB(zb) * Math.pow(1 - Math.pow(Math.max(0, Math.min(1, (s - y) / (s - kb))), n), 1 / n);
+        return HB(zb) * shape(zb, Math.max(0, Math.min(1, (s - y) / (s - kb))));
     };
     // the transom: from the deck corners (ZC, height sT) to the tip (TIP), its top centre at TOPC
     const TIP = [L, 0.39], TOPC = 14.02, sT = S(ZC), hT = HB(ZC);
@@ -85,14 +91,10 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     // the rings: per side, KT + 1 points down the topsides to the antifouling line, then KBN round the bilge
     const KT = 5, KBN = 5, P = KT + 1 + KBN, NS = 40, AF = 0.08;
     const ring = zb => {
-        const s = S(zb), kb = KB(zb), n = NX(zb), hb = HB(zb), ya = Math.max(kb, AF), out = [];
+        const s = S(zb), kb = KB(zb), ya = Math.max(kb, AF), out = [];
         if (s - kb < 1e-3) return Array.from({ length: P }, () => [0, s, Z(zb)]);
         for (let k = 0; k <= KT; k++) { const y = s - (s - ya) * k / KT; out.push([width(zb, y), y, Z(zb)]); }
-        const th0 = kb < AF ? Math.asin(Math.pow((s - ya) / (s - kb), n / 2)) : Math.PI / 2;
-        for (let k = 1; k <= KBN; k++) {
-            const th = th0 + (Math.PI / 2 - th0) * k / KBN;
-            out.push([hb * Math.pow(Math.max(0, Math.cos(th)), 2 / n), s - (s - kb) * Math.pow(Math.sin(th), 2 / n), Z(zb)]);
-        }
+        for (let k = 1; k <= KBN; k++) { const y = ya - (ya - kb) * k / KBN; out.push([width(zb, y), y, Z(zb)]); }
         return out;
     };
     const transomRing = Array.from({ length: P }, (_, k) => { const y = sT - (sT - TIP[1]) * Math.min(k, KT) / KT; return [trW(y), y, Z(trEdge(y))]; });
