@@ -27,8 +27,8 @@ function exportModel() {
     const g = SB.makeSailboat(THREE, { hull: HULL, stripe: STRIPE, kite: KITE, marks: MARKS });
     g.userData.setSails(0, 0, 0);
     g.rotation.set(0, 0, 0); g.updateMatrixWorld(true);
-    const { boom, jib, jibAxis, spin } = g.userData.parts;
-    const parts = { hull: { node: g }, boom: { node: boom }, jib: { node: jib }, spin: { node: spin } };
+    const { boom, jib, jibAxis, spin, crew } = g.userData.parts;
+    const parts = { hull: { node: g }, boom: { node: boom }, jib: { node: jib }, spin: { node: spin }, crew: { node: crew } };
     for (const p of Object.values(parts)) { p.pivot = p.node.position.toArray(); p.meshes = {}; }
     parts.hull.pivot = [0, 0, 0];
     parts.jib.axis = jibAxis.toArray();

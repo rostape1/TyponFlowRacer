@@ -400,8 +400,15 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   hull with dark antifouling, one navy boot stripe with a thin white gap below it, a thin navy cove stripe, an aluminium
   toerail and silver spars, a weathered teak deck, a reverse transom with TYPON on it, bow and stern pulpits, a masthead rig with two spreader sets, an
   overlapping genoa with its clew well aft of the mast, navy draft stripes, and her swan logo, TYPON and 59855
-  high on the main, TYPON on the transom (5×7 pixel letters and a pixel swan, built as geometry, so the AR export needs no textures). The mast's
-  height is Typon's own. The sail
+  high on the main (5×7 pixel letters and a pixel swan), and TYPON on the transom and bows in smooth stroked
+  letters; all of it built as geometry, so the AR export needs no textures. The masthead (19.0 m) and the
+  boom (1.55 m above the sheer) come from Typon's ORC certificate (BAS, P).
+- **Crew and flag** (from a race photo of Typon, reference only): a helmsman standing aft of the wheel
+  to windward, and two trimmers sitting on the leeward coaming by the genoa winch, in grey jackets, dark
+  trousers and caps; the Rolex Big Boat Series' green ROLEX flag on the backstay, flying aft and to
+  leeward (every race file so far is from that regatta: a race from another one would need it taken off).
+  They are one group that `setSails` mirrors with the boom's side, on every boat; the AR export keyframes
+  the same mirror. The sail
   marks are `OWN_STYLE.marks`; rivals have none, and the AR export leaves those meshes off their boats.
 - **Hull, keel and rudder from the Swan 47 drawings.** Typon is the 1975 Sparkman & Stephens Swan 47
   (14.58 m, beam 4.19 m, draft 2.33 m). The owner supplied the published sail plan, inboard profile and

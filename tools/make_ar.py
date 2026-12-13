@@ -279,7 +279,7 @@ def add_wind(stage, looks, path, wind, own, keys, data, P):
 
 def add_boat(stage, looks, path, boat, model, frames, P, scale):
     """One boat: an Xform keyframed for position, heading, heel and visibility, holding the model's
-    parts, of which the boom, jib and spinnaker are keyframed too."""
+    parts, of which the boom, jib, spinnaker and crew are keyframed too."""
     root = UsdGeom.Xform.Define(stage, path)
     op_t, op_yaw, op_roll, op_s = root.AddTranslateOp(), root.AddRotateYOp(opSuffix="yaw"), root.AddRotateZOp(opSuffix="heel"), root.AddScaleOp()
     color = {model["hullKey"]: boat["hull"], model["stripeKey"]: boat["stripe"], **dict(zip(model["kiteKeys"], boat["kite"])), model["markKey"]: boat["marks"]}
@@ -290,6 +290,7 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
         if name == "boom": ops["boom"] = x.AddRotateYOp()
         if name == "jib": ops["jib"], ops["jib_s"] = x.AddOrientOp(), x.AddScaleOp()
         if name == "spin": ops["spin"], ops["spin_s"] = x.AddRotateYOp(), x.AddScaleOp()
+        if name == "crew": ops["crew"] = x.AddScaleOp()   # mirrored to put the trimmers to leeward
         for i, (key, g) in enumerate(part["meshes"].items()):
             if key == model["markKey"] and not boat["marks"]:
                 continue                              # sail marks are Typon's alone
@@ -324,6 +325,8 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
         ops["jib_s"].Set(Gf.Vec3f(1) if spin is None else tiny, k)
         ops["spin"].Set(spin or 0.0, k)
         ops["spin_s"].Set(tiny if spin is None else Gf.Vec3f(1 if spin > 0 else -1, 1, 1), k)
+        if "crew" in ops:
+            ops["crew"].Set(Gf.Vec3f(-1 if boom < 0 else 1, 1, 1), k)
 
 
 def build(data, race, out, offline=False, relief=True):

@@ -9,7 +9,7 @@
  * userData.setSails(boomDeg, jibDeg, spinLead): + swings the sail out to starboard, - to port;
  * spinLead null takes the spinnaker down (and puts the jib back).
  * Typon is the 1975 Sparkman & Stephens Swan 47: 14.58 m (47'10") long, beam 4.19 m, draft 2.33 m;
- * mast 65 ft (19.8 m, taken as above the deck). The hull outline, the keel, the rudder and the mast's
+ * masthead 19.0 m and boom 1.55 m above the sheer (Typon's ORC certificate: BAS, P). The hull outline, the keel, the rudder and the mast's
  * place are measured off the published sail plan, inboard profile and deck plan (reference only, not in
  * the repo); the cross-sections are estimated, as no lines plan is published. The rig (masthead, two
  * spreaders, an overlapping genoa), stripes and sail marks follow photos of Typon. The trim is
@@ -243,7 +243,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     }
 
     // rig: a masthead sloop with two spreader sets, shrouds, forestay and backstay
-    const MAST_Z = Z(6.45), DECK = sheer(0.4), TOP = DECK + 19.8, GOOSE = DECK + 1.0;   // mast 65 ft
+    const MAST_Z = Z(6.45), DECK = sheer(0.4), TOP = DECK + 19.0, GOOSE = DECK + 1.55;   // ORC cert: BAS 1.55 + P 16.97 + ~0.5
     add(new THREE.CylinderGeometry(0.09, 0.13, TOP - DECK, 8), spar, [0, (TOP + DECK) / 2, MAST_Z]);
     const spr = [[DECK + 0.36 * (TOP - DECK), 1.25], [DECK + 0.68 * (TOP - DECK), 0.8]];
     for (const [y, w] of spr) add(new THREE.BoxGeometry(2 * w, 0.06, 0.14), spar, [0, y, MAST_Z]);
@@ -292,6 +292,36 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         return out;
     };
 
+    // smooth lettering for the hull and the flag: each letter strokes in a box 0.7 wide and 1 high (x right,
+    // y up), drawn as quads of width wd, letters h high; same [y, z] quads and dir as text()
+    const arc = (cx, cy, rx, ry, a0, a1, n = 10) => Array.from({ length: n + 1 }, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * DEG; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
+    const bowl = [[0, 1], [0.38, 1], ...arc(0.38, 0.75, 0.25, 0.25, 90, -90, 8), [0, 0.5]];
+    const STROKES = {
+        T: [[[0, 1], [0.7, 1]], [[0.35, 1], [0.35, 0]]],
+        Y: [[[0, 1], [0.35, 0.5], [0.7, 1]], [[0.35, 0.5], [0.35, 0]]],
+        P: [[[0, 0], ...bowl]],
+        R: [[[0, 0], ...bowl], [[0.3, 0.5], [0.68, 0]]],
+        O: [arc(0.35, 0.5, 0.33, 0.48, 0, 360, 24)],
+        N: [[[0, 0], [0, 1], [0.7, 0], [0.7, 1]]],
+        L: [[[0, 1], [0, 0], [0.62, 0]]],
+        E: [[[0.62, 1], [0, 1], [0, 0], [0.62, 0]], [[0, 0.5], [0.5, 0.5]]],
+        X: [[[0, 1], [0.7, 0]], [[0, 0], [0.7, 1]]],
+    };
+    const lettering = (str, h, wd, zc, yBase, dir) => {
+        const out = [], n = str.length, w = (n * 0.7 + (n - 1) * 0.3) * h;
+        [...str].forEach((ch, k) => {
+            for (const line of STROKES[ch]) for (let i = 1; i < line.length; i++) {
+                const P = ([x, y]) => [yBase + y * h, zc + dir * (-w / 2 + (k + x) * h)];   // letter k starts at k x h
+                let [y0, z0] = P(line[i - 1]), [y1, z1] = P(line[i]);
+                const len = Math.hypot(y1 - y0, z1 - z0) || 1, uy = (y1 - y0) / len, uz = (z1 - z0) / len, e = wd / 2;
+                y0 -= uy * e; z0 -= uz * e; y1 += uy * e; z1 += uz * e;       // square ends, so the joints close
+                const ny = -uz * e, nz = uy * e;
+                out.push([[y0 + ny, z0 + nz], [y1 + ny, z1 + nz], [y0 - ny, z0 - nz], [y1 - ny, z1 - nz]]);
+            }
+        });
+        return out;
+    };
+
     // boom + main as one group pivoting on the mast; the main has a little roach
     const boom = new THREE.Group(); boom.position.set(0, GOOSE, MAST_Z); g.add(boom);
     const BOOM = 5.4, MH = TOP - GOOSE - 0.4;
@@ -311,8 +341,8 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
 
     if (markM) {                                              // her name on the transom, read from astern
         const p = [];                                         // laid on the curved face, a little proud of it
-        for (const q of text('TYPON', 0.045, 0, 0, 1))
-            for (const [y, x] of [q[0], q[1], q[2], q[2], q[1], q[3]]) { const yy = 0.74 + y; p.push(x, yy, Z(trZ(x, yy)) + 0.015); }
+        for (const q of lettering('TYPON', 0.2, 0.032, 0, 0, 1))
+            for (const [y, x] of [q[0], q[1], q[2], q[2], q[1], q[3]]) { const yy = 0.8 + y; p.push(x, yy, Z(trZ(x, yy)) + 0.015); }
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
         geo.computeVertexNormals();
@@ -321,7 +351,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
 
     if (markM) {                                              // and on both bows, small, under the toerail
         const p = [];
-        for (const sx of [1, -1]) for (const q of text('TYPON', 0.02, Z(3.4), 0, sx < 0 ? 1 : -1))
+        for (const sx of [1, -1]) for (const q of lettering('TYPON', 0.13, 0.022, Z(3.4), 0.005, sx < 0 ? 1 : -1))
             for (const [y, z] of sx > 0 ? [q[0], q[1], q[2], q[2], q[1], q[3]] : [q[0], q[2], q[1], q[1], q[2], q[3]]) {
                 const yy = S(z + L / 2) - 0.19 + y;          // between the cove stripe and the toerail
                 p.push(sx * (width(z + L / 2, yy) + 0.012), yy, z);
@@ -373,10 +403,48 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         spin.add(pole);
     }
 
+    // crew (from a race photo of Typon): grey jackets, dark trousers, caps. The helmsman stands aft of the
+    // wheel to windward, two trimmers sitting on the coaming by the leeward genoa winch;
+    // the regatta's green Rolex flag on the backstay, flying to leeward. Built for the sails to starboard; setSails mirrors the group on the other tack.
+    const crew = new THREE.Group(); g.add(crew);
+    {
+        const jacket = M(0x8a929c, 'cloth'), legs = M(0x1d2230, 'cloth'), skin = M(0xc99a78, 'matte'), cap = M(0x2b3340, 'cloth');
+        // one person, facing local -z, feet (standing) or seat (sitting) at the origin
+        const person = (sit, [x, y, z], yaw) => {
+            const p = new THREE.Group(); p.position.set(x, y, z); p.rotation.y = yaw; crew.add(p);
+            const hip = sit ? 0.06 : 0.86, top = hip + 0.62;
+            for (const sx of [1, -1]) {
+                if (sit) { rod(V(sx * 0.1, 0.07, 0), V(sx * 0.11, 0.12, -0.42), 0.075, legs, p); rod(V(sx * 0.11, 0.12, -0.42), V(sx * 0.12, -0.3, -0.55), 0.065, legs, p); }
+                else rod(V(sx * 0.1, 0, 0), V(sx * 0.1, hip, 0), 0.075, legs, p);
+                rod(V(sx * 0.21, top - 0.1, 0), V(sx * 0.17, top - 0.4, -0.3), 0.055, jacket, p);   // arms, forward
+            }
+            add(new THREE.CapsuleGeometry(0.16, 0.34, 3, 8), jacket, [0, hip + 0.3, 0], p).scale.set(1.15, 1, 0.8);
+            add(new THREE.SphereGeometry(0.105, 10, 8), skin, [0, top + 0.13, 0], p);
+            add(new THREE.SphereGeometry(0.11, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), cap, [0, top + 0.15, 0], p);
+            add(new THREE.BoxGeometry(0.16, 0.015, 0.1), cap, [0, top + 0.16, -0.12], p);       // the cap's brim
+        };
+        person(false, [-0.55, S(13.15) + 0.03, Z(13.15)], 0);                    // helmsman, aft of the wheel's windward rim
+        person(true, [0.98, S(10.15) + TH, Z(10.15)], Math.PI / 2 - 0.3);       // trimmers on the leeward coaming by the winch,
+        person(true, [0.98, S(10.85) + TH, Z(10.85)], Math.PI / 2 - 0.3);       // legs into the cockpit
+        // the flag: 0.6 x 0.4 m, hoisted on the backstay 2.4 m above the deck, flying aft and to leeward
+        const b0 = V(0, TOP, MAST_Z), b1 = V(0, sT + 0.1, Z(TOPC) - 0.15), at = b1.clone().lerp(b0, 2.4 / (TOP - b1.y));
+        const flag = new THREE.Group(); flag.position.copy(at); flag.rotation.y = 0.6; crew.add(flag);
+        const fw = 0.6, fh = 0.4, green = M(0x00603b, 'cloth');
+        mesh([0, 0, 0, 0, 0, fw, 0, -fh, 0, 0, -fh, fw], [0, 1, 2, 2, 1, 3], green, flag);
+        const gold = M(0xd9b44a, 'cloth');
+        for (const sx of [1, -1]) {                              // ROLEX on both faces, read from either side
+            const p = [];
+            for (const q of lettering('ROLEX', 0.1, 0.018, fw / 2, -fh / 2 - 0.05, -sx))
+                for (const [y, z] of sx > 0 ? [q[0], q[1], q[2], q[2], q[1], q[3]] : [q[0], q[2], q[1], q[1], q[2], q[3]]) p.push(sx * 0.004, y, z);
+            mesh(p, p.map((_, i) => i).slice(0, p.length / 3), gold, flag);
+        }
+    }
+
     g.userData.setSails = (boomDeg, jibDeg, spinLead = null) => {
         boom.rotation.y = boomDeg * DEG;
         jib.quaternion.setFromAxisAngle(axis, jibDeg * DEG);
         // spinLead: null = no spinnaker; otherwise signed like the boom (+ = flying to starboard)
+        crew.scale.x = Math.sign(boomDeg) || 1;                     // the trimmers go to leeward
         spin.visible = spinLead != null;
         jib.visible = !spin.visible;                                  // the jib is down under the kite
         if (spin.visible) {
@@ -385,7 +453,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
             spin.rotation.y = spinLead * DEG;
         }
     };
-    g.userData.parts = { boom, jib, jibAxis: axis, spin };   // for the AR export (tools/export_ar.mjs)
+    g.userData.parts = { boom, jib, jibAxis: axis, spin, crew };   // for the AR export (tools/export_ar.mjs)
     g.rotation.order = 'YXZ';
     return g;
 }
