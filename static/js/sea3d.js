@@ -114,9 +114,48 @@ export function makeWake(THREE, { n = 40 } = {}) {
         bow.add(new THREE.Mesh(w, bowMat));
     }
     g.userData.bow = bow;
-    g.userData.update = (pts, grow = 1, hdg = 0) => {
+    // spray off the bow: droplets thrown up, out and aft from both sides of the stem, falling back under
+    // gravity, each on its own short loop in real time (the vertex shader flies them; tick sets the clock).
+    // More of them, higher, with more speed and wind; none in light air, or when zoomed out (grow)
+    const N = 160, seed = new Float32Array(N * 4 * 4), corner = new Float32Array(N * 4 * 2), six = [];
+    for (let i = 0; i < N; i++) {
+        const r = [Math.random(), Math.random(), Math.random(), Math.random()];
+        for (let k = 0; k < 4; k++) { seed.set(r, (i * 4 + k) * 4); corner.set([[-1, -1], [1, -1], [-1, 1], [1, 1]][k], (i * 4 + k) * 2); }
+        six.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3);
+    }
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 4 * 3), 3));
+    sg.setAttribute('seed', new THREE.BufferAttribute(seed, 4)); sg.setAttribute('corner', new THREE.BufferAttribute(corner, 2)); sg.setIndex(six);
+    const sprayMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+        uniforms: { uTime: { value: 0 }, uAmt: { value: 0 }, uRight: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 1, 0) } },
+        vertexShader: `attribute vec4 seed; attribute vec2 corner; uniform float uTime, uAmt; uniform vec3 uRight, uUp;
+            varying float vA; varying vec2 vC;
+            void main() {
+                float life = 0.8 + 0.6 * seed.w, t = fract(uTime / life + seed.x), tt = t * life;
+                float side = seed.y < 0.5 ? -1.0 : 1.0, k = 0.5 + 0.8 * uAmt;
+                vec3 p = vec3(side * (0.3 + 0.5 * seed.z), 0.3, -6.7 + 1.4 * seed.z)                    // from the stem, either side
+                    + vec3(side * (1.0 + 2.2 * seed.z), 1.6 + 2.8 * seed.w, 0.8 + 2.4 * fract(seed.y * 7.0)) * k * tt   // out, up, aft
+                    + vec3(0.0, -4.9 * tt * tt, 0.0);
+                p += (uRight * corner.x + uUp * corner.y) * (0.08 + 0.22 * t);                         // spreading as it flies
+                vA = 0.75 * (1.0 - t) * step(fract(seed.z * 13.0), uAmt) * step(-0.2, p.y);
+                vC = corner;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+            }`,
+        fragmentShader: 'varying float vA; varying vec2 vC; void main() { float r = dot(vC, vC); if (r > 1.0) discard; gl_FragColor = vec4(0.96, 0.98, 1.0, vA * (1.0 - r)); }',
+    });
+    const spray = new THREE.Mesh(sg, sprayMat); spray.frustumCulled = false; bow.add(spray);
+    const Y = new THREE.Vector3(0, 1, 0);
+    // tick(time s, view): view = unit vector toward the camera, x east, y up, z south; the droplets face it
+    g.userData.tick = (time, view) => {
+        sprayMat.uniforms.uTime.value = time;
+        const v = view.clone().applyAxisAngle(Y, -bow.rotation.y), r = Y.clone().cross(v).normalize();
+        sprayMat.uniforms.uRight.value.copy(r); sprayMat.uniforms.uUp.value.copy(v.clone().cross(r).normalize());
+    };
+    g.userData.update = (pts, grow = 1, hdg = 0, tws = null) => {
         bow.rotation.y = -hdg * Math.PI / 180; bow.scale.set(grow, 1, grow);
         const v = pts.length ? pts[0][2] : 0;
+        sprayMat.uniforms.uAmt.value = Math.min(1, Math.max(0, (v - 5) / 4)) * Math.min(1, Math.max(0.15, ((tws ?? 10) - 8) / 10));
+        spray.visible = grow < 1.5 && sprayMat.uniforms.uAmt.value > 0.01;
         bowMat.opacity = Math.min(0.75, Math.max(0, (v - 2) / 7));
         bow.visible = bowMat.opacity > 0.01;
         ribbon.visible = pts.length > 1;

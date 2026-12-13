@@ -19,8 +19,9 @@ export function makeGoldenGate(THREE) {
     // International Orange, from the bridge district's paint spec (CMYK 0/69/100/6 = #F04A00). The often
     // quoted web value #C0362C renders brick red.
     const ORANGE = 0xf04a00;
-    const orange = new THREE.MeshLambertMaterial({ color: ORANGE }), concrete = new THREE.MeshLambertMaterial({ color: 0x9a9a92 });
-    orange.userData.finish = 'satin'; concrete.userData.finish = 'matte';            // for the AR export
+    // PBR, lit by the sun and the sky (the page sets the scene's environment); finish is for the AR export
+    const orange = new THREE.MeshStandardMaterial({ color: ORANGE, roughness: 0.55, metalness: 0.1 }), concrete = new THREE.MeshStandardMaterial({ color: 0x9a9a92, roughness: 0.92 });
+    orange.userData.finish = 'satin'; concrete.userData.finish = 'matte';
     const box = (w, h, d, [x, y, z], m = orange) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
     const TOWER = 640, ANCHOR = 983, TOP = 227, DECK = 67, LEG = 16, CABLE = 14;
     for (const s of [-1, 1]) {

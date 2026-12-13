@@ -396,7 +396,22 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   with her sail number 59855 (front and back; the photo shows her old S 5590) and a yellow eagle, and red below with a white chevron. The panels are an anti-aliased
   canvas texture in the browser (`panelTexture`); AR has per-triangle colours, and its number reads backwards on
   one gybe. Dead downwind (TWA ≥ `BLOOPER_TWA`, 170°) she also flies her **blooper**: tacked at the stem, flown to
-  leeward well outside the main, red and white bands, while the kite is pulled to windward on its pole. Not in AR.
+  leeward well outside the main, its head close under the masthead, luff, leech and foot all curved, a size smaller
+  than the kite (scaled 0.85 about the tack), red and white bands, while the kite is pulled to windward on its pole. Not in AR.
+- **Typon's bow and deck details** (from photos of her): the cove stripe ends forward in the Swan arrow (a
+  gap, a short dash, a gap, then a long arrowhead pointing forward; `COVE_ARROW` holds the distances from the
+  stem); the headsail furler (a drum at the stem and a foil up the forestay); hooded red and green navigation
+  lights on the bow pulpit; two aluminium spinnaker poles stowed on the side decks, and the windward one leaves
+  the deck while the kite is up. Telltales flutter on the genoa luff (red) and the main leech (green).
+- **Materials, light and shadow:** physically based materials (`surface()` in `sailboat3d.js`: gloss,
+  metal, cloth, wood, matte, satin, glass) lit by an environment map rendered from a gradient sky with the
+  sun in it (PMREM, refreshed when the sun or the cloud cover moves), and neutral tone mapping, which keeps
+  the white hull white. Each boat's sun light casts real shadows, onto the boat and, through a shadow-only
+  plane, onto the water; the shadow box grows with the zoom scale. MapLibre's canvas is created with
+  `antialias: true`, since three.js's own flag does nothing on a shared GL context. Bloom and screen-space
+  ambient occlusion are not done: they need their own render passes, which a MapLibre custom layer can't have.
+- **Spray** (`js/sea3d.js`): particles thrown up at the bow, more of them the faster the boat goes and the
+  stronger the wind; only when zoomed in close.
   Each rival's is solid, picked to stand out from its hull (`RIVAL_STYLES`, the one
   colour table for the page and the AR export). It sits on a pole to windward and turns to leeward as the wind comes forward. The logs don't
   record sail changes, so when it goes up and comes down is an estimate too.

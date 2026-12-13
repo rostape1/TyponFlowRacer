@@ -8,7 +8,7 @@
  * port (+x), except the J/105's asymmetric kite, built flying to starboard (-x).
  * The page only: the AR export (tools/export_ar.mjs) still builds the rivals from makeSailboat.
  */
-import { makeSailboat, lettering } from './sailboat3d.js';
+import { makeSailboat, lettering, surface } from './sailboat3d.js';
 
 // overall length (m) by rival name, upper case, from the boat's class (tools/race_review.py CERTS):
 // Wowla J/100 10.0 m, Frequent Flyer Farr 30 9.43 m. A rival not listed is drawn 10 m long.
@@ -83,7 +83,7 @@ const vertsOf = parts => { const all = []; for (const p of parts) for (let i = 0
 
 export function makeRival(THREE, parts, key, { name, hull, stripe, kite }) {
     const spec = MODELS[key], DEG = Math.PI / 180, label = name.toUpperCase(), s = (RIVAL_LOA[label] || 10) / spec.loa;
-    const M = (c, finish, o = 1) => Object.assign(new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide, transparent: o < 1, opacity: o }), { userData: { finish } });
+    const M = (c, finish, o = 1) => surface(THREE, c, finish, { opacity: o });
     const hullM = M(hull, 'gloss'), stripeM = M(stripe, 'gloss'), roofM = M(0xeeece6, 'satin'), black = M(0x17181c, 'cloth', 0.96),
         white = M(0xffffff, 'cloth'), cloth = M(0xf7f4ea, 'cloth', 0.93), kiteM = M(kite[0], 'cloth'), other = {};
     const matFor = mat => other[mat] ??= M(...(spec.colours[mat] || [0x808890, 'satin']));

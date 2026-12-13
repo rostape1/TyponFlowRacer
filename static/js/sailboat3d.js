@@ -173,14 +173,42 @@ function panelTexture(THREE, key, fn, c1, c2) {
 }
 const blooperBands = (u, v) => !(v > 0.3 ? Math.floor((1 - v) * 10) % 2 : Math.floor(u * 6) % 2);   // red bands, red and white stripes low down
 
+// Physically based surfaces, by finish (the same names as material.userData.finish, which the AR export
+// reads: tools/make_ar.py FINISH is its own table, tuned for AR Quick Look). Lit by the sun and by the sky
+// reflected in them (the page sets each scene's environment). opts: opacity, map, vertexColors.
+const FINISH = {
+    gloss: { roughness: 0.35, clearcoat: 0.3, clearcoatRoughness: 0.1, envMapIntensity: 0.45 },   // topside paint: a sheen, still white
+    metal: { roughness: 0.32, metalness: 1 },                              // spars, rails, winches
+    cloth: { roughness: 0.82 }, wood: { roughness: 0.8 }, matte: { roughness: 0.92 },
+    satin: { roughness: 0.5 }, glass: { roughness: 0.06 },
+};
+export function surface(THREE, color, finish = 'satin', { opacity = 1, map = null, vertexColors = false } = {}) {
+    const f = FINISH[finish] || FINISH.satin, P = f.clearcoat ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
+    const m = new P({ color, side: THREE.DoubleSide, transparent: opacity < 1, opacity, map, vertexColors, metalness: 0, ...f });
+    m.userData.finish = finish;
+    return m;
+}
+
 // label: a rival's name, drawn on both sides of the hull and in white on a black main (the page passes it;
 // the AR export does not, so its boats are unchanged)
 export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.stripe, kite = OWN_STYLE.kite, marks = null, label = null } = {}) {
     const DEG = Math.PI / 180;
     const g = new THREE.Group();
-    // finish: what the surface is, for the AR export's materials (tools/make_ar.py FINISH); the page uses
-    // plain Lambert shading
-    const M = (c, finish, o = 1) => Object.assign(new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide, transparent: o < 1, opacity: o }), { userData: { finish } });
+    // telltales: strips of yarn on a sail, streaming aft from `at` along `dir` (unit, aft along the sail),
+    // lying on the sail (normal `n`), on both faces; they flutter in real time (flap)
+    const tells = [];
+    const telltale = (parent, at, dir, n, color, len = 0.4) => {
+        const m = surface(THREE, color, 'cloth');
+        for (const side of [1, -1]) {
+            const piv = new THREE.Group(), y = n.clone().cross(dir).normalize();
+            piv.matrix.makeBasis(dir, y, n.clone().multiplyScalar(side)).setPosition(at.clone().addScaledVector(n, side * 0.025));
+            piv.matrix.decompose(piv.position, piv.quaternion, piv.scale);
+            piv.add(new THREE.Mesh(new THREE.PlaneGeometry(len, 0.03).translate(len / 2, 0, 0), m));
+            piv.userData.ph = tells.length * 1.7; parent.add(piv); tells.push(piv);
+        }
+    };
+    // finish: what the surface is: its PBR look here (surface()), and the AR export's materials
+    const M = (c, finish, o = 1) => surface(THREE, c, finish, { opacity: o });
     const hullM = M(hull, 'gloss'), stripeM = M(stripe, 'gloss'), deckM = M(0xa39a8a, 'wood'), teakM = M(0x8f8371, 'wood'), dark = M(0x26303d, 'satin'),
         bottomM = M(0x161c2a, 'matte'), steel = M(0xb8c0c8, 'metal'), spar = M(0xc9ced3, 'metal'), sailM = M(0xf7f4ea, 'cloth', 0.93);
     const markM = marks == null ? null : M(marks, 'cloth');
@@ -263,15 +291,15 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     // bands along the topsides, both sides, between heights y0(s) and y1(s) (s = sheer height there): the
     // antifouling's top, the boot stripe, the cove stripe and the aluminium toerail. They end at the stem
     // and run out to the transom's edge (below its tip, to the tip).
-    const band = (y0, y1, m, out = 1.012) => {
-        const p = [], ix = [], n = rings.length;
+    const band = (y0, y1, m, out = 1.012, from = 0) => {      // from: metres aft of the stem where it starts
+        const p = [], ix = [], first = Math.ceil(from / ZC * NS), n = rings.length - first;
         const at = (i, y) => {
             if (i > NS) return y < TIP[1] ? [0, TIP[1], Z(TIP[0])] : [trW(y) * out, y, Z(trEdge(y))];
             const zb = ZC * i / NS, kb = KB(zb);
             return y <= kb ? [0, kb, Z(zb)] : [width(zb, y) * out, y, Z(zb)];
         };
-        for (let i = 0; i < n; i++) {
-            const s = i > NS ? sT : S(ZC * i / NS);
+        for (let k = 0; k < n; k++) {
+            const i = k + first, s = i > NS ? sT : S(ZC * i / NS);
             for (const sx of [1, -1]) for (const y of [y0(s), y1(s)]) { const [x, yy, z] = at(i, y); p.push(sx * x, yy, z); }
         }
         for (let i = 0; i < n - 1; i++) { const a = 4 * i, b = a + 4; ix.push(a, b, a + 1, a + 1, b, b + 1, a + 2, a + 3, b + 2, a + 3, b + 3, b + 2); }
@@ -279,7 +307,21 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     };
     band(() => -0.02, () => AF, bottomM);                    // antifouling up to just above the waterline
     band(() => 0.11, () => 0.18, stripeM);                  // one navy boot stripe, a thin white gap above the bottom paint
-    band(s => s - 0.25, s => s - 0.22, stripeM);            // cove stripe: one thin line
+    // cove stripe: one thin line, ending forward in the Swan's mark (from a photo of Typon's bow): a gap, a
+    // short dash, a gap, and a long arrowhead pointing forward, twice the line's depth at its aft end
+    band(s => s - 0.25, s => s - 0.22, stripeM, 1.012, COVE_ARROW[4]);
+    const strip = (zb0, zb1, halfAt, n = 16) => {             // on the topsides, centred on the cove line, both sides
+        const p = [], ix = [];
+        for (let i = 0; i <= n; i++) {
+            const t = i / n, zb = zb0 + (zb1 - zb0) * t, s = S(zb), h = halfAt(t);
+            for (const sx of [1, -1]) for (const y of [s - 0.235 - h, s - 0.235 + h]) p.push(sx * width(zb, y) * 1.014, y, Z(zb));
+            if (i) { const a = 4 * (i - 1), b = a + 4; ix.push(a, b, a + 1, a + 1, b, b + 1, a + 2, a + 3, b + 2, a + 3, b + 3, b + 2); }
+        }
+        mesh(p, ix, stripeM);
+    };
+    const [A0, A1, D0, D1] = COVE_ARROW;
+    strip(A0, A1, t => 0.03 * (t < 0.88 ? t / 0.88 : (1 - t) / 0.12));   // the arrowhead: a long point forward, a short one aft
+    strip(D0, D1, () => 0.015, 2);                                     // the dash
     band(s => s - 0.04, s => s + 0.06, steel, 1.0);         // aluminium toerail
     // the older helpers, by fraction u of the deck's length (stem head to the transom corners)
     const sheer = u => S(u * ZC), half = u => HB(u * ZC), zAt = u => Z(u * ZC);
@@ -368,6 +410,22 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     rail([V(-bT, sT, zT - 0.15), V(-bT, sT + H, zT - 0.15)]); rail([V(bT, sT, zT - 0.15), V(bT, sT + H, zT - 0.15)]);
     const sB = sheer(0.1), bB = half(0.1) * 0.85, zB = zAt(0.1);
     rail([V(-bB, sB, zB), V(-bB, sB + H, zB), V(0, sheer(0.02) + H, zAt(0.02)), V(bB, sB + H, zB), V(bB, sB, zB)]);
+    // the bow (from a photo of Typon's): navigation lights in hooded covers on the pulpit, red to port and
+    // green to starboard, and the stowed spinnaker poles, aluminium with black ends, on chocks along each
+    // side deck (the windward one leaves the deck when the kite is up: setSails)
+    for (const sx of [1, -1]) {
+        const at = V(0, sheer(0.02) + H, zAt(0.02)).lerp(V(sx * bB, sB + H, zB), 0.45);
+        add(new THREE.BoxGeometry(0.16, 0.12, 0.14), steel, [at.x, at.y + 0.02, at.z]);                          // the hood
+        add(new THREE.BoxGeometry(0.1, 0.06, 0.02), M(sx > 0 ? 0x1aa53a : 0xd0141e, 'gloss'), [at.x + sx * 0.03, at.y, at.z - 0.075]);   // the lens
+    }
+    const poles = [1, -1].map(sx => {
+        const p = new THREE.Group(); g.add(p);
+        const P0 = 1.6, P1 = 7.3, x = zb => sx * (HB(zb) - 0.32);
+        rod(V(x(P0), S(P0) + 0.1, Z(P0)), V(x(P1), S(P1) + 0.1, Z(P1)), 0.045, spar, p);
+        for (const zb of [P0, P1]) { const e = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.25, 10), dark);
+            e.position.set(x(zb), S(zb) + 0.1, Z(zb)); e.rotation.x = Math.PI / 2; p.add(e); }
+        return p;
+    });
     // stanchions and the two lifelines between the pulpits
     const ST = [2.6, 4.6, 6.6, 8.6, 10.6];
     for (const sx of [1, -1]) {
@@ -386,6 +444,13 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         wire([V(x * 1.55, DECK, MAST_Z + dz), V(x * 0.1, spr[0][0] - 0.05, MAST_Z)]);   // to inboard plates fore and aft of the mast
     const tack = V(0, sheer(0.02) + 0.2, -L / 2 + 0.3), head = V(0, TOP - 0.15, MAST_Z);
     wire([tack, head]);
+    {   // the headsail furler: a drum at the stem, a foil up the forestay
+        const drum = add(new THREE.CylinderGeometry(0.11, 0.13, 0.2, 16), dark, [0, 0, 0]);
+        drum.position.copy(tack).add(V(0, 0.02, 0));
+        const dir = head.clone().sub(tack).normalize();
+        drum.quaternion.setFromUnitVectors(V(0, 1, 0), dir);
+        rod(tack.clone().addScaledVector(dir, 0.12), head.clone().addScaledVector(dir, -0.4), 0.028, spar);
+    }
     wire([V(0, TOP, MAST_Z), V(0, sT + 0.1, Z(TOPC) - 0.15)]);                 // backstay, to the transom
 
     const poly = (pts, m, parent) => {                        // a flat fan of triangles
@@ -434,6 +499,8 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const bm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, BOOM), spar); bm.position.z = BOOM / 2; boom.add(bm);
     const leech = f => (BOOM - 0.1) * (1 - f) + 0.6 * Math.sin(Math.PI * f) + 0.05;   // leech z at height fraction f
     poly([[0, 0.1, 0.05], ...[0, 0.25, 0.5, 0.75].map(f => [0, 0.1 + f * (MH - 0.1), leech(f)]), [0, MH, 0.05]], label ? M(0x17181c, 'cloth', 0.96) : sailM, boom);
+    for (const f of [0.3, 0.55, 0.8])                          // telltales streaming off the main's leech
+        telltale(boom, V(0, 0.1 + f * (MH - 0.1), leech(f) - 0.12), V(0, 0, 1), V(1, 0, 0), 0x2e8b57, 0.35);
     if (label) {                                                // a rival: its name in white on the black main, a word a line
         const words = label.toUpperCase().split(/\s+/).filter(Boolean), white = M(0xffffff, 'cloth');
         const yf = f => 0.1 + f * (MH - 0.1), fOf = y => (y - 0.1) / (MH - 0.1), widthH = w => w.length * 0.7 + (w.length - 1) * 0.3;
@@ -505,6 +572,11 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         mesh(p, ix, m, jib);
     };
     grid(0, 1, 12, 10, sailM);
+    for (const v of [0.25, 0.5, 0.75]) {                     // telltales on the luff, a metre back, at three heights
+        const a = sailAt(v, 0.1), b = sailAt(v, 0.14), c = sailAt(v + 0.02, 0.1);
+        const dir = b.clone().sub(a).normalize(), n = dir.clone().cross(c.clone().sub(a)).normalize();
+        telltale(jib, a, dir, n, 0xd62828);
+    }
     if (markM) for (const v of [0.55, 0.8]) for (const off of [0.03, -0.03]) grid(v - 0.003, v + 0.003, 1, 10, markM, off);   // draft stripes
     // the genoa tracks: aluminium T-track along each side deck, just inboard of the toerail, from abreast the
     // mast's aft shrouds to the cockpit, a car on each; the leeward sheet runs clew -> car -> aft to a black turning block on the side deck by the
@@ -557,7 +629,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
         geo.computeVertexNormals();
         const tex = markM && panelTexture(THREE, 'kite', typonKite, kite[0], kite[1]);   // Typon's panels, smooth in the browser
-        spin.add(new THREE.Mesh(geo, Object.assign(new THREE.MeshLambertMaterial(tex ? { map: tex, side: THREE.DoubleSide } : { vertexColors: true, side: THREE.DoubleSide }), { userData: { finish: 'cloth' } })));
+        spin.add(new THREE.Mesh(geo, tex ? surface(THREE, 0xffffff, 'cloth', { map: tex }) : surface(THREE, 0xffffff, 'cloth', { vertexColors: true })));
         const from = new THREE.Vector3(0, DECK + 1.5, 0), to = new THREE.Vector3(...at(0, 0)), dir = to.clone().sub(from);
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, dir.length(), 6), dark);
         pole.position.copy(from).addScaledVector(dir, 0.5);
@@ -594,10 +666,16 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     // starboard; setSails mirrors it with the boom.
     const bloop = new THREE.Group(); bloop.visible = false; g.add(bloop);
     if (markM) {
-        const T = V(0.5, DECK + 0.7, Z(0.6)), C = V(14, DECK + 2.5, MAST_Z - 2), H = V(9.5, TOP - 4.5, MAST_Z - 2.5);   // well out, clear of the kite
-        const out = V(0.5, 0, -0.85).normalize(), NU = 16, NV = 24, sp = [], sc = [], uv = [];
+        // head close by the masthead; luff and leech both curve out to leeward, the foot sags in a curve
+        const T = V(0.5, DECK + 0.7, Z(0.6)), C = V(11, DECK + 1.5, MAST_Z - 2), H = V(1.2, TOP - 0.8, MAST_Z - 1.2);
+        const out = V(0.5, 0, -0.85).normalize(), NU = 20, NV = 32, sp = [], sc = [], uv = [];
         const red = new THREE.Color(kite[0]), wht = new THREE.Color(kite[1]);
-        const at = (u, v) => T.clone().lerp(C, u).lerp(H, v).addScaledVector(out, 2.2 * Math.sin(Math.PI * u) * Math.pow(Math.sin(Math.PI * Math.min(v, 0.999)), 0.6)).toArray();
+        const at = (u, v) => {
+            const p = T.clone().lerp(C, u).lerp(H, v), arc = Math.sin(Math.PI * Math.min(v, 1));
+            p.x += arc * (4.5 + 3.5 * u);                                   // the luff (u 0) and leech (u 1) bow outward
+            p.y -= 1.2 * Math.sin(Math.PI * u) * (1 - v) ** 3;              // the foot sags
+            return p.addScaledVector(out, 2.0 * Math.sin(Math.PI * u) * Math.pow(Math.sin(Math.PI * Math.min(v, 0.999)), 0.6)).toArray();
+        };
         for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
             const a = at(i / NU, j / NV), b = at((i + 1) / NU, j / NV), c = at(i / NU, (j + 1) / NV), d = at((i + 1) / NU, (j + 1) / NV);
             sp.push(...a, ...b, ...c, ...c, ...b, ...d);
@@ -611,7 +689,10 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
         geo.computeVertexNormals();
         const tex = panelTexture(THREE, 'blooper', blooperBands, kite[0], kite[1]);
-        bloop.add(new THREE.Mesh(geo, Object.assign(new THREE.MeshLambertMaterial(tex ? { map: tex, side: THREE.DoubleSide } : { vertexColors: true, side: THREE.DoubleSide }), { userData: { finish: 'cloth' } })));
+        const m = bloop.add(new THREE.Mesh(geo, tex ? surface(THREE, 0xffffff, 'cloth', { map: tex }) : surface(THREE, 0xffffff, 'cloth', { vertexColors: true })));
+        // a size smaller than the spinnaker (the owner's note): shrunk about the tack, which stays at the stem
+        const k = 0.85, mesh = m.children[m.children.length - 1];
+        mesh.scale.setScalar(k); mesh.position.copy(T).multiplyScalar(1 - k);
     }
 
     // crew (from a race photo of Typon): grey jackets, dark trousers, caps. The helmsman stands aft of the
@@ -668,6 +749,15 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         };
     }
 
+    {   // the telltales flutter, quicker in more wind; chained after the flag's flap (if this boat has one)
+        const flagFlap = g.userData.flap;
+        g.userData.flap = (t, tws) => {
+            flagFlap?.(t, tws);
+            const w = 6 + 0.4 * Math.min(tws || 8, 30);
+            for (const p of tells) { const ph = p.userData.ph, m = p.children[0];
+                m.rotation.y = 0.2 * Math.sin(w * t + ph) + 0.08 * Math.sin(2.3 * w * t + ph); m.rotation.z = 0.12 * Math.sin(1.6 * w * t + 2 * ph); }
+        };
+    }
     g.userData.setSails = (boomDeg, jibDeg, spinLead = null, blooper = false) => {
         boom.rotation.y = boomDeg * DEG;
         jib.quaternion.setFromAxisAngle(axis, jibDeg * DEG);
@@ -684,6 +774,8 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
             spin.rotation.y = (spinLead - (blooper ? side * 12 : 0)) * DEG;   // with the blooper up, pulled to windward on its pole
             spin.position.x = blooper ? -side * 2.5 : 0;
         }
+        const up = spin.visible ? -(Math.sign(spinLead) || Math.sign(boomDeg) || 1) : 0;   // the windward pole is in use
+        poles[0].visible = up !== 1; poles[1].visible = up !== -1;
         bloop.visible = spin.visible && blooper; bloop.scale.x = Math.sign(boomDeg) || 1;   // not in AR
     };
     g.userData.parts = { boom, jib, jibAxis: axis, spin, crew, blooper: bloop };   // for the AR export (tools/export_ar.mjs)
@@ -697,6 +789,8 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
  */
 // the colours of the number and the eagle on Typon's kite (the AR export leaves them off the rivals)
 export const KITE_MARKS = { number: 0x9b1b30, eagle: 0xe8e01a };
+// the cove stripe's forward end, metres aft of the stem: arrowhead, dash, and where the line starts
+export const COVE_ARROW = [1.3, 2.9, 3.02, 3.25, 3.37];
 export const SPIN_TWA = 110;
 export const BLOOPER_TWA = 170;   // Typon's blooper up at this TWA and above (the owner's choice: 180 +- 10)   // spinnaker up at this TWA and above (the logs don't record sail changes)
 export function trimFor(twa) {
