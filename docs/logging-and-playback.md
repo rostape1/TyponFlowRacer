@@ -365,6 +365,9 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   from Typon's heel where it is 5° or more. That also gives a true wind direction
   (TWD = HDG − side × TWA), which decides the side for the rivals, and for Typon when she sails flat
   (runs). Trim is a rough curve on TWA (`trimFor`), not a measurement.
+- **Spinnaker:** a red and white symmetrical kite, shown from TWA 110° (`SPIN_TWA`) and up, with the
+  jib down. It sits on a pole to windward and turns to leeward as the wind comes forward. The logs don't
+  record sail changes, so when it goes up and comes down is an estimate too.
 - **Terrain:** the AWS terrarium tiles include bathymetry, which would put the bay tens of metres below
   sea level. A `dem0://` protocol handler clamps heights below 0 m to 0 before MapLibre sees them.
 - **No made-up positions:** a boat is hidden across a hole in its track (`RaceTracks.GAP_BREAK_S`)

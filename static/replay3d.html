@@ -56,7 +56,7 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
 // Data: static/races/<regatta>.json from tools/race_tracks.py, the same files race.html plays, so this
 // page is static and works on GitHub Pages. Layout and cameras follow the BOE flight tracker's replay3d.html.
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js';
-import { makeSailboat, trimFor, LOA } from './js/sailboat3d.js';
+import { makeSailboat, trimFor, LOA, SPIN_TWA } from './js/sailboat3d.js';
 const $ = id => document.getElementById(id);
 const DEG = Math.PI / 180, TZ = 'America/Los_Angeles', OWN = 'Typon';
 const HULLS = [0x3498db, 0x9b59b6, 0x1abc9c, 0xe74c3c];   // rivals, in race-file order
@@ -144,7 +144,7 @@ function prepare(race, fields) {
             if (b.own && p.heel != null && Math.abs(p.heel) >= 5) side = Math.sign(p.heel);
             else { const w = twdAt(p.t); if (w != null && p.hdg != null && Math.abs(wrap(p.hdg - w)) > 3) side = Math.sign(wrap(p.hdg - w)); }
             if (p.twa != null) last = trimFor(p.twa);
-            p.boom = side * last.boom; p.jib = side * last.jib;
+            p.boom = side * last.boom; p.jib = side * last.jib; p.spin = last.spin == null ? null : side * Math.max(last.spin, 0.01);
         }
     }
     return list;
@@ -175,7 +175,7 @@ async function useRace(regatta, race) {
     const bb = new maplibregl.LngLatBounds(); own.pts.forEach(p => bb.extend([p.lon, p.lat]));
     if (['free', 'top'].includes($('view').value)) map.fitBounds(bb, { padding: 40, pitch: 50, duration: 0 });
     const s = $('seek'); s.min = own.pts[0].t; s.max = own.pts.at(-1).t; s.disabled = false; $('play').disabled = false;
-    $('note').textContent = 'Sails are drawn from TWA and heel (trim and tack side are estimates); heel and heading are Typon\'s instruments, rivals\' headings come from their AIS track.'
+    $('note').textContent = 'Sails are drawn from TWA and heel (trim, tack side and the spinnaker, shown from ' + SPIN_TWA + '° TWA, are estimates); heel and heading are Typon\'s instruments, rivals\' headings come from their AIS track.'
         + (boats.length > 1 ? ' Rivals: ' + boats.filter(b => !b.own).map((b, i) => b.name + ' (' + ['blue', 'purple', 'teal', 'red'][i % 4] + ')').join(', ') + '.' : '');
     setT(race.start / 1000);
     drawProfile();
@@ -239,7 +239,8 @@ function stateAt(pts, tt, tol) {
     const f = gap > 0 && gap <= RaceTracks.GAP_BREAK_S ? Math.min(1, Math.max(0, (tt - a.t) / gap)) : 0;
     const near = f < 0.5 ? a : b;
     return { i, lat: lerp(a.lat, b.lat, f), lon: lerp(a.lon, b.lon, f), hdg: angLerp(a.hdg, b.hdg, f), heel: lerp(a.heel, b.heel, f),
-        boom: lerp(a.boom, b.boom, f), jib: lerp(a.jib, b.jib, f), p: near };
+        boom: lerp(a.boom, b.boom, f), jib: lerp(a.jib, b.jib, f),
+        spin: a.spin != null && b.spin != null && Math.sign(a.spin) === Math.sign(b.spin) ? lerp(a.spin, b.spin, f) : near.spin, p: near };
 }
 function setT(tt) {
     t = Math.max(own.pts[0].t, Math.min(own.pts.at(-1).t, tt));
@@ -250,7 +251,7 @@ function setT(tt) {
         b.at = s && [s.lon, s.lat];
         if (!s) continue;
         b.model.rotation.set(0, -(s.hdg || 0) * DEG, -(s.heel || 0) * DEG);
-        b.model.userData.setSails(s.boom, s.jib);
+        b.model.userData.setSails(s.boom, s.jib, s.spin);
         b.model.scale.setScalar(Math.max(1, mpp * 50 / LOA));   // far out, bigger than life so it stays visible
         if (b.own) me = s;
     }

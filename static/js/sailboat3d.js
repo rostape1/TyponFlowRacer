@@ -6,7 +6,8 @@
  * Units are metres. x = starboard, y = up from the waterline, bow toward -z.
  * The returned group has rotation order 'YXZ', so rotation.y is the heading (use -hdg) and
  * rotation.z is the heel (use -heel: + heel is to starboard, as logged).
- * userData.setSails(boomDeg, jibDeg): + swings the sail out to starboard, - to port.
+ * userData.setSails(boomDeg, jibDeg, spinLead): + swings the sail out to starboard, - to port;
+ * spinLead null takes the spinnaker down (and puts the jib back).
  * Proportions are approximate (LOA 14.3 m, beam 4.3 m, mast about 19 m above deck); the trim is
  * illustrative, not measured.
  */
@@ -84,9 +85,47 @@ export function makeSailboat(THREE, { hull = 0xf4f6f9, stripe = 0xf39c12 } = {})
     const h = head.clone().sub(tack), clew = new THREE.Vector3(0, 0.35, MAST_Z + 1.2 - tack.z);   // just abaft the mast
     tri([0, 0, 0], [h.x, h.y - 0.3, h.z], [clew.x, clew.y, clew.z], sailM, jib);
 
-    g.userData.setSails = (boomDeg, jibDeg) => {
+    // symmetrical spinnaker, red and white, on a pole to windward. Built for wind from port (pole to
+    // port, sail flying to starboard) and mirrored for the other gybe; the whole group pivots on the
+    // mast so the sail turns to leeward as the wind comes forward.
+    const spin = new THREE.Group(); spin.position.set(0, 0, MAST_Z); spin.visible = false; g.add(spin);
+    {
+        const W = 9.5, FOOT_Y = DECK + 2.0, FOOT_Z = -5.6, HEAD_Y = TOP - 0.5, HEAD_Z = -0.6, BELLY = 3.2, NU = 12, NV = 16;
+        const at = (u, v) => {
+            const w = W * (0.8 + 0.5 * Math.sin(Math.PI * v * 0.9)) * Math.sqrt(1 - v);
+            const belly = BELLY * Math.sin(Math.PI * u) * Math.pow(Math.sin(Math.PI * Math.min(v, 0.999)), 0.7) + 1.2 * Math.sin(Math.PI * v);
+            return [(u - 0.5) * w, FOOT_Y + v * (HEAD_Y - FOOT_Y), FOOT_Z + v * (HEAD_Z - FOOT_Z) - belly];
+        };
+        const red = new THREE.Color(0xd62828), white = new THREE.Color(0xf7f4ea), sp = [], sc = [];
+        for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
+            const a = at(i / NU, j / NV), b = at((i + 1) / NU, j / NV), c = at(i / NU, (j + 1) / NV), d = at((i + 1) / NU, (j + 1) / NV);
+            sp.push(...a, ...b, ...c, ...c, ...b, ...d);
+            const col = Math.floor(j / 2) % 2 ? white : red;           // horizontal bands, two cells tall
+            for (let k = 0; k < 6; k++) sc.push(col.r, col.g, col.b);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
+        geo.computeVertexNormals();
+        spin.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+        const from = new THREE.Vector3(0, DECK + 1.5, 0), to = new THREE.Vector3(...at(0, 0)), dir = to.clone().sub(from);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, dir.length(), 6), dark);
+        pole.position.copy(from).addScaledVector(dir, 0.5);
+        pole.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        spin.add(pole);
+    }
+
+    g.userData.setSails = (boomDeg, jibDeg, spinLead = null) => {
         boom.rotation.y = boomDeg * DEG;
         jib.quaternion.setFromAxisAngle(axis, jibDeg * DEG);
+        // spinLead: null = no spinnaker; otherwise signed like the boom (+ = flying to starboard)
+        spin.visible = spinLead != null;
+        jib.visible = !spin.visible;                                  // the jib is down under the kite
+        if (spin.visible) {
+            const side = Math.sign(spinLead) || Math.sign(boomDeg) || 1;
+            spin.scale.x = side;
+            spin.rotation.y = spinLead * DEG;
+        }
     };
     g.rotation.order = 'YXZ';
     return g;
@@ -96,7 +135,9 @@ export function makeSailboat(THREE, { hull = 0xf4f6f9, stripe = 0xf39c12 } = {})
  * Sail angles off the centre line for a true wind angle (unsigned, degrees): close-hauled the main
  * is nearly central, by a run it is out against the shrouds. A rough trim curve, for the picture only.
  */
+export const SPIN_TWA = 110;   // spinnaker up at this TWA and above (the logs don't record sail changes)
 export function trimFor(twa) {
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-    return { boom: clamp(4 + (twa - 35) * 0.6, 3, 80), jib: clamp(7 + (twa - 35) * 0.35, 6, 40) };
+    return { boom: clamp(4 + (twa - 35) * 0.6, 3, 80), jib: clamp(7 + (twa - 35) * 0.35, 6, 40),
+        spin: twa >= SPIN_TWA ? clamp((180 - twa) * 0.6, 0, 45) : null };   // dead downwind: straight ahead
 }
