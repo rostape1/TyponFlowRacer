@@ -415,7 +415,7 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
 - **Typon's looks** follow two photos of her (sailing, and from astern in the travel lift): white
   hull with dark antifouling, one navy boot stripe with a thin white gap below it, a thin navy cove stripe, an aluminium
   toerail and silver spars, a weathered teak deck, a reverse transom with TYPON on it, bow and stern pulpits, a masthead rig with two spreader sets, an
-  overlapping genoa with its clew well aft of the mast and low by the rail, cambered so its foot bellies out past the shrouds (sheeted at 13° to the stay close-hauled, from a race photo), navy draft stripes, and her swan logo, TYPON and 59855
+  overlapping genoa with its clew well aft of the mast and low by the rail, cambered so its foot bellies out past the shrouds (sheeted at 13° to the stay close-hauled, from a race photo), its aluminium tracks on both side decks with a car on each, and the leeward sheet from the clew through the car to the primary winch (the sheet is a line, so not in AR), navy draft stripes, and her swan logo, TYPON and 59855
   high on the main (5×7 pixel letters and a pixel swan), and TYPON on the transom and bows in smooth stroked
   letters; all of it built as geometry, so the AR export needs no textures. The masthead (19.0 m) and the
   boom (1.55 m above the sheer) come from Typon's ORC certificate (BAS, P).

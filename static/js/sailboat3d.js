@@ -383,6 +383,24 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     };
     grid(0, 1, 12, 10, sailM);
     if (markM) for (const v of [0.55, 0.8]) for (const off of [0.03, -0.03]) grid(v - 0.003, v + 0.003, 1, 10, markM, off);   // draft stripes
+    // the genoa tracks: aluminium T-track along each side deck, just inboard of the toerail, from abreast the
+    // mast's aft shrouds to the cockpit, a car on each; the leeward sheet runs clew -> car -> primary winch
+    const GT0 = 7.9, GT1 = 10.9, GX = zb => HB(zb) - 0.2, LEAD = 9.5;
+    for (const sx of [1, -1]) {
+        const pts = [];
+        for (let zb = GT0; zb <= GT1 + 1e-6; zb += 0.5) pts.push(V(sx * GX(zb), S(zb) + 0.02, Z(zb)));
+        for (let i = 1; i < pts.length; i++) rod(pts[i - 1], pts[i], 0.018, steel);
+        add(new THREE.BoxGeometry(0.07, 0.06, 0.16), dark, [sx * GX(LEAD), S(LEAD) + 0.05, Z(LEAD)]);   // the car and its block
+    }
+    const sheetGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
+    const sheet = new THREE.Line(sheetGeo, new THREE.LineBasicMaterial({ color: 0x26303d }));
+    sheet.frustumCulled = false; g.add(sheet);
+    const setSheet = side => {                              // after the genoa has swung: its clew, in the hull's frame
+        jib.updateMatrix();
+        const c = clew.clone().applyMatrix4(jib.matrix);
+        sheetGeo.attributes.position.array.set([...c.toArray(), side * GX(LEAD), S(LEAD) + 0.09, Z(LEAD), side * 1.02, S(10.3) + TH + 0.15, Z(10.3)]);
+        sheetGeo.attributes.position.needsUpdate = true;
+    };
 
     // symmetrical spinnaker, banded or solid (kite), on a pole to windward. Built for wind from port (pole to
     // port, sail flying to starboard) and mirrored for the other gybe; the whole group pivots on the
@@ -455,10 +473,12 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         boom.rotation.y = boomDeg * DEG;
         jib.quaternion.setFromAxisAngle(axis, jibDeg * DEG);
         jib.scale.x = Math.sign(jibDeg) || 1;                       // the belly to leeward
+        setSheet(Math.sign(jibDeg) || 1);
         // spinLead: null = no spinnaker; otherwise signed like the boom (+ = flying to starboard)
         crew.scale.x = Math.sign(boomDeg) || 1;                     // the crew to windward, the flag to leeward
         spin.visible = spinLead != null;
         jib.visible = !spin.visible;                                  // the jib is down under the kite
+        sheet.visible = jib.visible;
         if (spin.visible) {
             const side = Math.sign(spinLead) || Math.sign(boomDeg) || 1;
             spin.scale.x = side;
