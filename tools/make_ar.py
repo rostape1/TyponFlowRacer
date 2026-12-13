@@ -147,7 +147,7 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
     parts, of which the boom, jib and spinnaker are keyframed too."""
     root = UsdGeom.Xform.Define(stage, path)
     op_t, op_yaw, op_roll, op_s = root.AddTranslateOp(), root.AddRotateYOp(opSuffix="yaw"), root.AddRotateZOp(opSuffix="heel"), root.AddScaleOp()
-    color = {model["hullKey"]: boat["hull"], model["stripeKey"]: boat["stripe"]}
+    color = {model["hullKey"]: boat["hull"], model["stripeKey"]: boat["stripe"], **dict(zip(model["kiteKeys"], boat["kite"]))}
     ops = {}
     for name, part in model["parts"].items():
         x = UsdGeom.Xform.Define(stage, "%s/%s" % (path, name))

@@ -58,11 +58,10 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
 // Data: static/races/<regatta>.json from tools/race_tracks.py, the same files race.html plays, so this
 // page is static and works on GitHub Pages. Layout and cameras follow the BOE flight tracker's replay3d.html.
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js';
-import { makeSailboat, LOA, SPIN_TWA, prepareRace, stateAt } from './js/sailboat3d.js';
+import { makeSailboat, LOA, SPIN_TWA, prepareRace, stateAt, styleFor } from './js/sailboat3d.js';
 import { makeGoldenGate, GOLDEN_GATE } from './js/landmarks3d.js';
 const $ = id => document.getElementById(id);
 const DEG = Math.PI / 180, TZ = 'America/Los_Angeles', OWN = 'Typon';
-const HULLS = [0x3498db, 0x9b59b6, 0x1abc9c, 0xe74c3c];   // rivals, in race-file order
 
 // AWS terrain tiles carry bathymetry, so the bay would be drawn tens of metres below sea level and the
 // boats would float over a hole. Clamp everything below 0 m to 0 m: hills stay, the water is flat.
@@ -130,7 +129,8 @@ async function useRace(regatta, race) {
         b.scene = new THREE.Scene();
         b.scene.add(new THREE.AmbientLight(0xffffff, 1.5));
         const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(-0.4, 1, -0.3); b.scene.add(d);
-        b.model = makeSailboat(THREE, b.own ? {} : { hull: HULLS[r++ % HULLS.length], stripe: 0xffffff });
+        b.style = styleFor(b.own, b.own ? 0 : r++);
+        b.model = makeSailboat(THREE, b.style);
         b.scene.add(b.model);
     }
     // tracks, coloured as on the 2D pages (RaceTracks.colorFor); Typon's drawn wider
@@ -144,7 +144,7 @@ async function useRace(regatta, race) {
     if (['free', 'top'].includes($('view').value)) map.fitBounds(bb, { padding: 40, pitch: 50, duration: 0 });
     const s = $('seek'); s.min = own.pts[0].t; s.max = own.pts.at(-1).t; s.disabled = false; $('play').disabled = false;
     $('note').textContent = 'Sails are drawn from TWA and heel (trim, tack side and the spinnaker, shown from ' + SPIN_TWA + '° TWA, are estimates); heel and heading are Typon\'s instruments, rivals\' headings come from their AIS track.'
-        + (boats.length > 1 ? ' Rivals: ' + boats.filter(b => !b.own).map((b, i) => b.name + ' (' + ['blue', 'purple', 'teal', 'red'][i % 4] + ')').join(', ') + '.' : '');
+        + (boats.length > 1 ? ' Rivals: ' + boats.filter(b => !b.own).map(b => b.name + ' (' + b.style.name + ')').join(', ') + '.' : '');
     setT(race.start / 1000);
     drawProfile();
     // the AR diorama of this race, if one has been built (tools/make_ar.py; opens in AR Quick Look on

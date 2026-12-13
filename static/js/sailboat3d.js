@@ -13,7 +13,18 @@
  */
 export const LOA = 14.3;
 
-export function makeSailboat(THREE, { hull = 0xf4f6f9, stripe = 0xf39c12 } = {}) {
+// Colours, one place for the 3D page and the AR export. Typon keeps her red and white kite; each rival
+// gets a solid kite that stands out from its hull. Rivals take these in race-file order.
+export const OWN_STYLE = { hull: 0xf4f6f9, stripe: 0xf39c12, kite: [0xd62828, 0xf7f4ea], name: 'white hull, orange stripe, red and white kite' };
+export const RIVAL_STYLES = [
+    { hull: 0x3498db, kite: [0xf1c40f, 0xf1c40f], name: 'blue hull, yellow kite' },
+    { hull: 0x9b59b6, kite: [0x27ae60, 0x27ae60], name: 'purple hull, green kite' },
+    { hull: 0x1abc9c, kite: [0xe67e22, 0xe67e22], name: 'teal hull, orange kite' },
+    { hull: 0xe74c3c, kite: [0x1f3a93, 0x1f3a93], name: 'red hull, navy kite' },
+].map(s => ({ stripe: 0xffffff, ...s }));
+export const styleFor = (own, rivalIndex) => own ? OWN_STYLE : RIVAL_STYLES[rivalIndex % RIVAL_STYLES.length];
+
+export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.stripe, kite = OWN_STYLE.kite } = {}) {
     const DEG = Math.PI / 180;
     const g = new THREE.Group();
     const M = (c, o = 1) => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide, transparent: o < 1, opacity: o });
@@ -85,7 +96,7 @@ export function makeSailboat(THREE, { hull = 0xf4f6f9, stripe = 0xf39c12 } = {})
     const h = head.clone().sub(tack), clew = new THREE.Vector3(0, 0.35, MAST_Z + 1.2 - tack.z);   // just abaft the mast
     tri([0, 0, 0], [h.x, h.y - 0.3, h.z], [clew.x, clew.y, clew.z], sailM, jib);
 
-    // symmetrical spinnaker, red and white, on a pole to windward. Built for wind from port (pole to
+    // symmetrical spinnaker, banded or solid (kite), on a pole to windward. Built for wind from port (pole to
     // port, sail flying to starboard) and mirrored for the other gybe; the whole group pivots on the
     // mast so the sail turns to leeward as the wind comes forward.
     const spin = new THREE.Group(); spin.position.set(0, 0, MAST_Z); spin.visible = false; g.add(spin);
@@ -96,11 +107,11 @@ export function makeSailboat(THREE, { hull = 0xf4f6f9, stripe = 0xf39c12 } = {})
             const belly = BELLY * Math.sin(Math.PI * u) * Math.pow(Math.sin(Math.PI * Math.min(v, 0.999)), 0.7) + 1.2 * Math.sin(Math.PI * v);
             return [(u - 0.5) * w, FOOT_Y + v * (HEAD_Y - FOOT_Y), FOOT_Z + v * (HEAD_Z - FOOT_Z) - belly];
         };
-        const red = new THREE.Color(0xd62828), white = new THREE.Color(0xf7f4ea), sp = [], sc = [];
+        const ka = new THREE.Color(kite[0]), kb = new THREE.Color(kite[1]), sp = [], sc = [];
         for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
             const a = at(i / NU, j / NV), b = at((i + 1) / NU, j / NV), c = at(i / NU, (j + 1) / NV), d = at((i + 1) / NU, (j + 1) / NV);
             sp.push(...a, ...b, ...c, ...c, ...b, ...d);
-            const col = Math.floor(j / 2) % 2 ? white : red;           // horizontal bands, two cells tall
+            const col = Math.floor(j / 2) % 2 ? kb : ka;               // horizontal bands, two cells tall (one colour twice = solid)
             for (let k = 0; k < 6; k++) sc.push(col.r, col.g, col.b);
         }
         const geo = new THREE.BufferGeometry();
