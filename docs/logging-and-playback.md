@@ -417,6 +417,11 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
 - **The sun** is where it was at that moment of the race (`sunAt`, the Astronomical Almanac's low-precision
   formula, checked against sunrise and solar noon at the Gate): it moves every scene's light, the sea's glint
   and the hills' shading, and goes weaker and warmer when low. Looking into it, the sails are backlit.
+- **The weather of the day**: hourly cloud cover and low cloud from Open-Meteo's history
+  (`archive-api.open-meteo.com`, about 25 km cells), fetched when a race loads. Cloud greys the sky and dims the
+  sun; low cloud (the Bay's fog) brings the haze in close. Not the forecast downloader (`data-loader.js` has
+  only the next 49 h), and not cached by `sw.js` (its Open-Meteo rule is the exact host `api.open-meteo.com`).
+  If the fetch fails the sky is clear and the note says so.
 - Online only: MapLibre and three.js come from cdnjs and are not in `sw.js`'s `ASSETS`.
 - **Typon's looks** follow two photos of her (sailing, and from astern in the travel lift): white
   hull with dark antifouling, one navy boot stripe with a thin white gap below it, a thin navy cove stripe, an aluminium

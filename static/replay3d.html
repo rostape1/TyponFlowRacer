@@ -146,12 +146,46 @@ function sunAt(sec, lat, lon) {
     const az = Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(la) - Math.sin(la) * Math.cos(H));
     return { alt, az };
 }
+// ---- the weather then: hourly cloud cover from Open-Meteo's history (ERA5 and the like, about 25 km
+// cells), fetched when a race loads. Overcast greys the sky and dims the sun; low cloud, which is how the Bay's
+// fog shows up there, brings the haze in close. Not the Pi's weather downloader: that one only has forecasts.
+// Fails quietly to a clear sky and says so in the note.
+let clouds = null;      // { t: [s], all: [0..1], low: [0..1] }
+const SKY_CLEAR = ['#6fa8ee', '#e6eefa', '#eef3fa'], SKY_GREY = ['#98a3ae', '#d3d9df', '#d8dde2'];
+function seriesAt(arr, sec) {
+    if (!clouds) return 0;
+    const i = Math.max(0, Math.min(clouds.t.length - 2, Math.floor((sec - clouds.t[0]) / 3600)));
+    const f = Math.max(0, Math.min(1, (sec - clouds.t[i]) / 3600));
+    return (arr[i] ?? 0) * (1 - f) + (arr[i + 1] ?? arr[i] ?? 0) * f;
+}
+const cloudAt = sec => seriesAt(clouds?.all, sec), lowAt = sec => seriesAt(clouds?.low, sec);
+let skyWas = null;
+function placeSky(sec) {
+    const c = cloudAt(sec), lo = lowAt(sec), key = Math.round(c * 20) + ',' + Math.round(lo * 20);
+    if (key === skyWas) return; skyWas = key;
+    const mix = (a, b) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), c).getHexString();
+    map.setSky({ 'sky-color': mix(SKY_CLEAR[0], SKY_GREY[0]), 'horizon-color': mix(SKY_CLEAR[1], SKY_GREY[1]), 'fog-color': mix(SKY_CLEAR[2], SKY_GREY[2]),
+        'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.7 + 0.25 * lo, 'fog-ground-blend': 0.7 - 0.45 * lo });
+}
+async function loadWeather(race, lat, lon) {
+    clouds = null; skyWas = null;
+    const day = ms => new Date(ms).toISOString().slice(0, 10);
+    const u = 'https://archive-api.open-meteo.com/v1/archive?latitude=' + lat.toFixed(3) + '&longitude=' + lon.toFixed(3)
+        + '&start_date=' + day(race.start) + '&end_date=' + day(race.finish) + '&hourly=cloud_cover,cloud_cover_low&timezone=GMT';
+    try {
+        const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status);
+        const h = (await r.json()).hourly;
+        if (!h?.time?.length) throw new Error('no hours');
+        const pc = v => v == null ? null : v / 100;
+        return { t: h.time.map(x => Date.parse(x + 'Z') / 1000), all: h.cloud_cover.map(pc), low: h.cloud_cover_low.map(pc) };
+    } catch (e) { console.warn('race weather:', e.message); return null; }
+}
 const sunLights = [];                     // every scene's DirectionalLight, so the sun moves them all
 let sunAz = null;
 function placeSun(sec, lat, lon) {
     const { alt, az } = sunAt(sec, lat, lon), a = Math.max(alt, 2 * DEG);   // the scene is x east, y up, z south
     const dir = new THREE.Vector3(Math.cos(a) * Math.sin(az), Math.sin(a), -Math.cos(a) * Math.cos(az));
-    const k = Math.min(1, 0.35 + 1.3 * Math.sin(a));                   // weaker and warmer when low
+    const k = Math.min(1, 0.35 + 1.3 * Math.sin(a)) * (1 - 0.7 * cloudAt(sec));   // weaker when low, and under cloud
     const colour = new THREE.Color(0xffffff).lerp(new THREE.Color(0xffc890), Math.max(0, 1 - Math.sin(a) / 0.35));
     for (const l of sunLights) { l.position.copy(dir); l.intensity = l.userData.full * k; l.color.copy(colour); }
     sea.userData.setSun(dir);
@@ -235,6 +269,17 @@ async function useRace(regatta, race) {
     $('note').textContent = 'Sails are drawn from TWA and heel (trim, tack side and the spinnaker, shown from ' + SPIN_TWA + '° TWA, are estimates); heel and heading are Typon\'s instruments, rivals\' headings come from their AIS track.'
         + (pitchRows ? ' Typon pitches as much and as often as she did then (from her logged pitch, not the exact motion).' : ' No pitch is logged for this race, so Typon does not pitch.')
         + (boats.length > 1 ? ' Rivals: ' + boats.filter(b => !b.own).map(b => b.name + ' (' + b.style.name + ')').join(', ') + '.' : '');
+    const wxNote = document.createElement('span'); $('note').append(' ', wxNote);
+    wxNote.textContent = 'Fetching the weather of the day…';
+    clouds = null; skyWas = null; const mine = own;
+    loadWeather(race, own.pts[0].lat, own.pts[0].lon).then(w => {
+        if (own !== mine) return;                              // another race was picked meanwhile
+        clouds = w;
+        const s0 = race.start / 1000, pc = v => Math.round(v * 100) + '%';
+        wxNote.textContent = w ? 'Sky from Open-Meteo\'s history: ' + pc(cloudAt(s0)) + ' cloud at the start, ' + pc(lowAt(s0)) + ' of it low (fog).'
+            : 'The weather of the day could not be fetched, so the sky is drawn clear.';
+        setT(t);
+    });
     moments = raceMoments(own.pts, race.start / 1000, race.finish / 1000); shot = null;
     setT(race.start / 1000);
     drawProfile();
@@ -354,7 +399,7 @@ function setT(tt) {
         if (b.own) me = s;
     }
     wx = me && { twd: me.twd, tws: me.tws };
-    if (me) placeSun(t, me.lat, me.lon);
+    if (me) { placeSun(t, me.lat, me.lon); placeSky(t); }
     if (me) { const [x, z] = eastSouth(own.pts[0].lat, own.pts[0].lon, me.lat, me.lon); ribbons.position.set(-x, 0, -z); ribbons.userData.setHalf(mpp); }
     map.triggerRepaint();
     $('seek').value = t; readout(me); drawCursor(); miniBoats();
