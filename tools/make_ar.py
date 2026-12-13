@@ -322,7 +322,7 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
         ops["boom"].Set(boom, k)
         a = jib * DEG / 2
         ops["jib"].Set(Gf.Quatf(math.cos(a), ax * math.sin(a)), k)
-        ops["jib_s"].Set(Gf.Vec3f(1) if spin is None else tiny, k)
+        ops["jib_s"].Set(Gf.Vec3f(-1 if jib < 0 else 1, 1, 1) if spin is None else tiny, k)   # mirrored: the belly to leeward
         ops["spin"].Set(spin or 0.0, k)
         ops["spin_s"].Set(tiny if spin is None else Gf.Vec3f(1 if spin > 0 else -1, 1, 1), k)
         if "crew" in ops:

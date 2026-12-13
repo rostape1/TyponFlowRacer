@@ -362,16 +362,27 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         g.add(new THREE.Mesh(geo, markM));
     }
 
-    // genoa: overlapping, its clew well aft of the mast; pivots about the forestay itself, so its luff
-    // stays on the stay as it swings
+    // genoa: overlapping, its clew well aft of the mast and low by the rail; pivots about the forestay itself,
+    // so its luff stays on the stay as it swings. Cambered (deepest a third back, deeper low down), so its foot
+    // bellies out past the shrouds as a real genoa does. Built bellying to starboard; setSails mirrors it.
     const jib = new THREE.Group(); jib.position.copy(tack); g.add(jib);
     const axis = head.clone().sub(tack).normalize();
-    const h = head.clone().sub(tack), clew = V(0, 0.5, MAST_Z + 2.4 - tack.z);
-    poly([[0, 0, 0], [h.x, h.y - 0.3, h.z], [clew.x, clew.y, clew.z]], sailM, jib);
-    if (markM) {
-        const at = f => [[0, h.y * f, h.z * f + 0.05], [0, clew.y + (h.y - clew.y) * f, clew.z + (h.z - clew.z) * f - 0.1]];
-        for (const s of [1, -1]) quads(s * 0.03, stripes([at(0.55), at(0.8)], 0.12), jib);
-    }
+    const h = head.clone().sub(tack), clew = V(0, S(8.8) + 0.45 - tack.y, MAST_Z + 2.4 - tack.z);
+    const JH = V(h.x, h.y - 0.3, h.z);                       // the genoa's head, a little below the stay's top
+    const sailAt = (v, u, off = 0) => {                       // v up the luff 0..1, u luff to leech 0..1
+        const lu = JH.clone().multiplyScalar(v), le = clew.clone().lerp(JH, v);
+        const p = lu.clone().lerp(le, u);
+        p.x += (0.2 - 0.1 * v) * le.distanceTo(lu) * 6.75 * u * (1 - u) * (1 - u) + off;
+        return p;
+    };
+    const grid = (v0, v1, nv, nu, m, off = 0) => {            // a patch of the sail as a mesh
+        const p = [], ix = [];
+        for (let i = 0; i <= nv; i++) for (let j = 0; j <= nu; j++) p.push(...sailAt(v0 + (v1 - v0) * i / nv, j / nu, off).toArray());
+        for (let i = 0; i < nv; i++) for (let j = 0; j < nu; j++) { const a = i * (nu + 1) + j, b = a + nu + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
+        mesh(p, ix, m, jib);
+    };
+    grid(0, 1, 12, 10, sailM);
+    if (markM) for (const v of [0.55, 0.8]) for (const off of [0.03, -0.03]) grid(v - 0.003, v + 0.003, 1, 10, markM, off);   // draft stripes
 
     // symmetrical spinnaker, banded or solid (kite), on a pole to windward. Built for wind from port (pole to
     // port, sail flying to starboard) and mirrored for the other gybe; the whole group pivots on the
@@ -443,6 +454,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     g.userData.setSails = (boomDeg, jibDeg, spinLead = null) => {
         boom.rotation.y = boomDeg * DEG;
         jib.quaternion.setFromAxisAngle(axis, jibDeg * DEG);
+        jib.scale.x = Math.sign(jibDeg) || 1;                       // the belly to leeward
         // spinLead: null = no spinnaker; otherwise signed like the boom (+ = flying to starboard)
         crew.scale.x = Math.sign(boomDeg) || 1;                     // the crew to windward, the flag to leeward
         spin.visible = spinLead != null;
@@ -465,7 +477,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
 export const SPIN_TWA = 110;   // spinnaker up at this TWA and above (the logs don't record sail changes)
 export function trimFor(twa) {
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-    return { boom: clamp(4 + (twa - 35) * 0.6, 3, 80), jib: clamp(7 + (twa - 35) * 0.35, 6, 40),
+    return { boom: clamp(4 + (twa - 35) * 0.6, 3, 80), jib: clamp(13 + (twa - 35) * 0.3, 13, 45),
         spin: twa >= SPIN_TWA ? clamp((180 - twa) * 0.6, 0, 45) : null };   // dead downwind: straight ahead
 }
 
@@ -518,7 +530,7 @@ export function prepareRace(race, fields) {
         return Math.abs(c[0] - tt) < 1800 ? c[1] : null;
     };
     for (const b of list) {
-        let side = 1, last = { boom: 4, jib: 7 };
+        let side = 1, last = { boom: 4, jib: 13 };
         for (const p of b.pts) {
             if (b.own && p.heel != null && Math.abs(p.heel) >= 5) side = Math.sign(p.heel);
             else { const w = twdAt(p.t); if (w != null && p.hdg != null && Math.abs(wrap(p.hdg - w)) > 3) side = Math.sign(wrap(p.hdg - w)); }
