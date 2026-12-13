@@ -145,9 +145,8 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         mesh(p, ix, m);
     };
     band(() => -0.02, () => AF, bottomM);                    // antifouling up to just above the waterline
-    band(() => 0.13, () => 0.18, stripeM);                  // boot stripe: two thin lines
-    band(() => 0.23, () => 0.28, stripeM);
-    band(s => s - 0.27, s => s - 0.21, stripeM);            // cove stripe
+    band(() => 0.11, () => 0.18, stripeM);                  // one navy boot stripe, a thin white gap above the bottom paint
+    band(s => s - 0.25, s => s - 0.22, stripeM);            // cove stripe: one thin line
     band(s => s - 0.04, s => s + 0.06, steel, 1.0);         // aluminium toerail
     // the older helpers, by fraction u of the deck's length (stem head to the transom corners)
     const sheer = u => S(u * ZC), half = u => HB(u * ZC), zAt = u => Z(u * ZC);

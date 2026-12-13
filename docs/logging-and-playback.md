@@ -397,7 +397,7 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   so the AR export leaves them out.
 - Online only: MapLibre and three.js come from cdnjs and are not in `sw.js`'s `ASSETS`.
 - **Typon's looks** follow two photos of her (sailing, and from astern in the travel lift): white
-  hull with dark antifouling, a thin double navy boot stripe, a thin navy cove stripe, an aluminium
+  hull with dark antifouling, one navy boot stripe with a thin white gap below it, a thin navy cove stripe, an aluminium
   toerail and silver spars, a weathered teak deck, a reverse transom with TYPON on it, bow and stern pulpits, a masthead rig with two spreader sets, an
   overlapping genoa with its clew well aft of the mast, navy draft stripes, and her swan logo, TYPON and 59855
   high on the main, TYPON on the transom (5×7 pixel letters and a pixel swan, built as geometry, so the AR export needs no textures). The mast's
