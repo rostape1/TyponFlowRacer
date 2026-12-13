@@ -357,6 +357,13 @@ same `static/races/*.json` files as `race.html`, so it is static and works on Gi
 loads `js/race-tracks.js` for the % of ORC colours rather than copying them. Built on the BOE flight
 tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one scene per boat.
 
+- **Director view:** cuts between shots like TV sailing coverage, with the shot's name in a caption.
+  A circling drone over the start; a low close-up off the bow at each bear-away and round-up, and abeam
+  at the finish (the moments are `raceMoments` in `sailboat3d.js`, the same ones the AR dioramas slow
+  down for); a side-on two-shot when a rival is within 160 m (until 260 m); a low shot with the Golden
+  Gate behind when Typon is within 1.6 km of it; otherwise a new angle every 12 s. Roundings and close
+  rivals play at a quarter of the chosen speed. A shot holds at least 4 s unless a moment starts.
+  Cuts are timed in real seconds, not race seconds, so they pace the same at any playback speed.
 - **Model:** `js/sailboat3d.js`, kept separate so an AR export can build the same boat (the flight
   tracker's `export_plane.mjs` does this with its 777).
 - **Attitude:** heading and heel are Typon's instruments (heel + = to starboard). Rivals have only
@@ -444,7 +451,7 @@ Agreed with the owner (2026-12), roughly in order; none started unless marked.
 - **AR, within AR Quick Look (no app):** land relief (done); proper materials (sailcloth, teak, glossy
   hull, a slightly reflective sea) (done); the wind arrows (done); boat-model improvements carry over
   by themselves.
-- **Web, a "director" camera:** cuts like TV sailing coverage: a drone shot at the start, low close-ups
+- **Web, a "director" camera (done):** cuts like TV sailing coverage: a drone shot at the start, low close-ups
   at the roundings, slow motion at crosses, a long lens with the bridge behind.
 - **Web, water, light and weather:** a sea surface with waves and sun glints near the boats, bow waves
   and wakes that grow with speed, the real sun for the race date and time, fog through the Gate.

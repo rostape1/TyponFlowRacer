@@ -18,6 +18,7 @@ header a{color:#8ab4e8;font-size:13px}
 .pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
 select,button{font:600 13px var(--mono);border:1px solid var(--line);background:#11223d;color:var(--ink);border-radius:4px;padding:6px 10px;cursor:pointer}
 #map{background:#0d1d33}
+#shot{position:fixed;left:16px;top:120px;padding:4px 10px;border-left:3px solid #f39c12;background:rgba(10,22,40,.72);color:#fff;font:600 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;pointer-events:none}
 .panel{border-top:1px solid var(--line);padding:8px 14px 10px;display:grid;gap:6px}
 .ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 #play{min-width:84px;background:var(--own);color:#111;border-color:var(--own)}
@@ -44,13 +45,14 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
   </div>
 </header>
 <div id="map"></div>
+<div id="shot" hidden></div>
 <section class="panel">
   <div class="ctl">
     <button id="play" disabled>▶ Play</button>
     <input type="range" id="seek" min="0" max="1" step="1" value="0" disabled aria-label="Time">
     <label>Speed <select id="speed"><option>1</option><option>5</option><option>10</option><option selected>30</option><option>60</option><option>120</option></select>×</label>
     <label title="The true wind, as arrows drifting downwind around Typon, coloured by strength: pale blue in light air, navy around 13 kn, red from 20 kn"><input type="checkbox" id="wind" checked> Wind <span id="windkey" aria-hidden="true"><b></b><small>0</small><small>21+ kn</small></span></label>
-    <label>View <select id="view"><option value="chase" selected>Chase</option><option value="side">Side</option><option value="top">Above</option><option value="free">Free</option></select></label>
+    <label>View <select id="view"><option value="director">Director</option><option value="chase" selected>Chase</option><option value="side">Side</option><option value="top">Above</option><option value="free">Free</option></select></label>
   </div>
   <div class="read" id="read"><span id="msg">Loading the race list…</span></div>
   <div id="note"></div>
@@ -62,7 +64,7 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
 // Data: static/races/<regatta>.json from tools/race_tracks.py, the same files race.html plays, so this
 // page is static and works on GitHub Pages. Layout and cameras follow the BOE flight tracker's replay3d.html.
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js';
-import { makeSailboat, LOA, SPIN_TWA, prepareRace, stateAt, styleFor } from './js/sailboat3d.js';
+import { makeSailboat, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, raceMoments } from './js/sailboat3d.js';
 import { makeGoldenGate, GOLDEN_GATE } from './js/landmarks3d.js';
 import { makeWind, WIND_COLOURS } from './js/wind3d.js';
 const $ = id => document.getElementById(id);
@@ -158,6 +160,7 @@ async function useRace(regatta, race) {
     const s = $('seek'); s.min = own.pts[0].t; s.max = own.pts.at(-1).t; s.disabled = false; $('play').disabled = false;
     $('note').textContent = 'Sails are drawn from TWA and heel (trim, tack side and the spinnaker, shown from ' + SPIN_TWA + '° TWA, are estimates); heel and heading are Typon\'s instruments, rivals\' headings come from their AIS track.'
         + (boats.length > 1 ? ' Rivals: ' + boats.filter(b => !b.own).map(b => b.name + ' (' + b.style.name + ')').join(', ') + '.' : '');
+    moments = raceMoments(own.pts, race.start / 1000, race.finish / 1000); shot = null;
     setT(race.start / 1000);
     drawProfile();
     // the AR diorama of this race, if one has been built (tools/make_ar.py; opens in AR Quick Look on
@@ -178,15 +181,58 @@ function aim(hdg, ll) {
     const v = $('view').value;
     if (v === 'free') return;
     if (v === 'top') { map.jumpTo({ center: ll, zoom: 15.5, pitch: 0, bearing: 0 }); return; }
-    const from = offset(ll, hdg + cam.ang, cam.dist * Math.cos(cam.elev * DEG));
-    const fa = Math.max(cam.dist * Math.sin(cam.elev * DEG), (map.queryTerrainElevation?.(from) || 0) + 4);
-    try { map.jumpTo(map.calculateCameraOptionsFromTo(from, fa, ll, 3)); } catch (e) {}
+    if (v === 'director') { direct(hdg, ll); return; }
+    shoot(ll, hdg + cam.ang, cam.elev, cam.dist);
 }
-function handlers() { const on = !follow(); ['dragPan', 'dragRotate', 'scrollZoom', 'touchZoomRotate', 'doubleClickZoom', 'keyboard'].forEach(h => map[h][on ? 'enable' : 'disable']()); }
+// the camera dist metres from target, looking at it from bearing brg (from the target) and elev degrees up
+function shoot(target, brg, elev, dist) {
+    const from = offset(target, brg, dist * Math.cos(elev * DEG));
+    const fa = Math.max(dist * Math.sin(elev * DEG), (map.queryTerrainElevation?.(from) || 0) + 4);
+    try { map.jumpTo(map.calculateCameraOptionsFromTo(from, fa, target, 3)); } catch (e) {}
+}
+
+// ---- Director: cuts like TV sailing coverage. A drone over the start, low close-ups at the roundings
+// (raceMoments, the same moments the AR dioramas slow down for), a two-shot when a rival is close, a long
+// low shot with the Golden Gate behind, and otherwise a new angle every 12 s. Roundings and close
+// rivals play at a quarter speed. ----
+const metres = (a, b) => Math.hypot((b[0] - a[0]) * Math.cos(a[1] * DEG), b[1] - a[1]) * 111320;
+const brgTo = (a, b) => (Math.atan2((b[0] - a[0]) * Math.cos(a[1] * DEG), b[1] - a[1]) / DEG + 360) % 360;
+const ROAM = [['Chase', 155, 14, 70], ['Abeam', -90, 5, 90], ['From the bow', 25, 6, 55], ['From above', 200, 32, 170], ['On the water', 125, 2, 45]];
+let moments = [], shot = null, roam = 0;
+function direct(hdg, ll) {
+    const now = performance.now(), m = moments.find(([a, b]) => t >= a && t <= b);
+    let rival = null, sep = Infinity;
+    for (const b of boats) if (!b.own && b.at) { const d = metres(ll, b.at); if (d < sep) { sep = d; rival = b; } }
+    const close = rival && sep < (shot?.key === 'cross ' + rival.name ? 260 : 160);   // in at 160 m, out at 260 m
+    let want;
+    if (m) want = { key: 'moment ' + m[0], label: m[2], slow: m[2] !== 'Start' && m[2] !== 'Finish' };
+    else if (close) want = { key: 'cross ' + rival.name, label: 'Close to ' + rival.name, slow: true };
+    else if (metres(ll, bridgeAt) < 1600) want = { key: 'bridge', label: 'The Golden Gate' };
+    else want = { key: 'roam', label: ROAM[roam % ROAM.length][0] };
+    if (!shot || (shot.key !== want.key && (now - shot.since > 4000 || want.key.startsWith('moment')))
+        || (want.key === 'roam' && now - shot.since > 12000)) {
+        if (want.key === 'roam' && shot) want.label = ROAM[++roam % ROAM.length][0];
+        shot = { ...want, since: now };
+        $('shot').textContent = shot.label + (shot.slow ? ' · slow motion' : '');
+    }
+    const age = (now - shot.since) / 1000, k = shot.key;
+    if (k.startsWith('moment') && shot.label.startsWith('Start')) shoot(ll, hdg + 160 + age * 4, 38, 420);    // a drone, circling
+    else if (k.startsWith('moment') && shot.label.startsWith('Finish')) shoot(ll, hdg - 90, 6, 120);
+    else if (k.startsWith('moment')) shoot(ll, hdg + 30, 3, 45);                                              // low, off the bow
+    else if (k.startsWith('cross') && rival?.at) {                                                          // both boats, from the side
+        const mid = [(ll[0] + rival.at[0]) / 2, (ll[1] + rival.at[1]) / 2];
+        shoot(mid, brgTo(ll, rival.at) + 90, 10, Math.max(110, sep * 1.4 + 50));
+    }
+    else if (k === 'bridge') shoot(ll, brgTo(ll, bridgeAt) + 200, 4, 220);                               // the bridge behind her
+    else { const [, ang, elev, dist] = ROAM[roam % ROAM.length]; shoot(ll, hdg + ang, elev, dist); }
+}
+const slowNow = () => $('view').value === 'director' && shot?.slow;
+function handlers() { const on = !follow() && $('view').value !== 'director'; ['dragPan', 'dragRotate', 'scrollZoom', 'touchZoomRotate', 'doubleClickZoom', 'keyboard'].forEach(h => map[h][on ? 'enable' : 'disable']()); }
 $('view').onchange = () => {
     const v = $('view').value;
     if (v === 'chase') Object.assign(cam, { ang: 155, elev: 14, dist: 70 });
     if (v === 'side') Object.assign(cam, { ang: -90, elev: 5, dist: 90 });
+    shot = null; $('shot').hidden = v !== 'director';
     handlers(); if (own) setT(t);
 };
 handlers();
@@ -235,7 +281,7 @@ function setT(tt) {
 function frame(now) {
     if (!playing) return;
     const dt = Math.min(0.25, (now - lastFrame) / 1000); lastFrame = now;
-    setT(t + dt * Number($('speed').value));
+    setT(t + dt * Number($('speed').value) * (slowNow() ? 0.25 : 1));
     if (t >= own.pts.at(-1).t) { pause(); return; }
     requestAnimationFrame(frame);
 }

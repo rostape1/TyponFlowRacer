@@ -54,14 +54,7 @@ function exportModel() {
 // ---- the clock: slow motion through the start, each bear-away and round-up (upwind becoming
 // downwind and back, from the race file's scoring mode) and the finish ----
 function highlightClock(own, start, end) {
-    const wins = [[start - 60, start + 240, 'Start']];
-    let mode = null, last = -Infinity;
-    for (const p of own.pts) {                       // a rounding: upwind becomes downwind, or back
-        if (p.t < start || !['u', 'd'].includes(p.mode)) continue;
-        if (mode && p.mode !== mode && p.t - last > 300 && wins.length < 6) { wins.push([p.t - 90, p.t + 120, p.mode === 'd' ? 'Bear away' : 'Round up']); last = p.t; }
-        mode = p.mode;
-    }
-    wins.push([end - 180, end + 30, 'Finish']);
+    const wins = SB.raceMoments(own.pts, start, end);
     const t0 = start - 60, t1 = end + 30, merged = [];
     for (const [a, b, k] of wins.map(([a, b, k]) => [Math.max(t0, a), Math.min(t1, b), k]).sort((x, y) => x[0] - y[0]))
         if (merged.length && a <= merged.at(-1)[1]) { const m = merged.at(-1); m[1] = Math.max(m[1], b); m[2] += ' and ' + k.toLowerCase(); } else merged.push([a, b, k]);

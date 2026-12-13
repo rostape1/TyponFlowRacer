@@ -302,6 +302,20 @@ export function bearing(a, b) {
     const la1 = a.lat * DEG, la2 = b.lat * DEG, dl = (b.lon - a.lon) * DEG;
     return (Math.atan2(Math.sin(dl) * Math.cos(la2), Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(dl)) / DEG + 360) % 360;
 }
+// The race's moments, as [from, to, label] in seconds: the start, each bear-away and round-up (upwind
+// becoming downwind and back, from the race file's scoring mode) and the finish. The AR dioramas play
+// them in slow motion (tools/export_ar.mjs); the 3D page's Director view cuts to them.
+export function raceMoments(pts, start, end) {
+    const wins = [[start - 60, start + 240, 'Start']];
+    let mode = null, last = -Infinity;
+    for (const p of pts) {
+        if (p.t < start || !['u', 'd'].includes(p.mode)) continue;
+        if (mode && p.mode !== mode && p.t - last > 300 && wins.length < 6) { wins.push([p.t - 90, p.t + 120, p.mode === 'd' ? 'Bear away' : 'Round up']); last = p.t; }
+        mode = p.mode;
+    }
+    wins.push([end - 180, end + 30, 'Finish']);
+    return wins;
+}
 export function prepareRace(race, fields) {
     const list = race.boats.map(b => {
         const pts = b.pts.map((r, i) => {
