@@ -414,6 +414,9 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   1280 m, deck about 67 m up. Tower positions are from Structurae, checked against the terrain tiles:
   each tower is at the water's edge, with the 95–100 m deep channel between them. Suspenders are lines,
   so the AR export leaves them out.
+- **The sun** is where it was at that moment of the race (`sunAt`, the Astronomical Almanac's low-precision
+  formula, checked against sunrise and solar noon at the Gate): it moves every scene's light, the sea's glint
+  and the hills' shading, and goes weaker and warmer when low. Looking into it, the sails are backlit.
 - Online only: MapLibre and three.js come from cdnjs and are not in `sw.js`'s `ASSETS`.
 - **Typon's looks** follow two photos of her (sailing, and from astern in the travel lift): white
   hull with dark antifouling, one navy boot stripe with a thin white gap below it, a thin navy cove stripe, an aluminium

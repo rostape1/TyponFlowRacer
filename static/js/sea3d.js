@@ -80,6 +80,7 @@ export function makeSea(THREE, { radius = 350 } = {}) {
         u.uDir.value = ((twd ?? 240) + 180) * Math.PI / 180;    // waves run downwind
         u.uView.value.copy(view);
     };
+    sea.userData.setSun = dir => mat.uniforms.uSun.value.copy(dir);   // the glint follows the sun (replay3d.html sunAt)
     return sea;
 }
 
