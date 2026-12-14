@@ -643,6 +643,12 @@ ignored. Everything but the positions is estimated, and the page's note says so:
 The first: Sat 25 April 2026, 18 boats in two starts (09:50 and 09:55), out the Gate to about 122.69° W and
 back.
 
+**Where the downloads come from:** Jibeset (jibeset.net), which runs the YRA's race tracking. Its GPS share
+page, `https://www.jibeset.net/gpssharework.php?A0=YRA&A1=<event>&A2=<share>&A3=<key>`, offers the track
+download (`trdl_<share>.txt`). The first was YRA event `T005922950`, share `SH6ac1ae7e7fdde`. The `A3` key
+in the owner's link is left out here: ask the owner for the link of each new race. Other YRA races are
+likely to have the same kind of page.
+
 #### 3D replay and AR: ideas, next
 
 Agreed with the owner (2026-12), roughly in order; none started unless marked.
