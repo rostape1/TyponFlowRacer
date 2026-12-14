@@ -554,7 +554,11 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   more of the owner's photos (2026-12-14): a short bridge deck aft of the companionway, then a footwell
   0.9 m wide and 0.45 m deep between teak benches (white sides, teak sole; an opening in the deck,
   stations `FW0`..`FW1`), the white wheel pedestal standing in its after end with the compass on top
-  and the wheel's rim dipping into it, and the helmsman's platform aft at deck level; stanchions and two
+  and the wheel's rim dipping into it, and the helmsman's platform aft at deck level. The mainsheet traveller crosses the bridge deck
+  (zb 9.55): a steel track with end stops, a car that follows the boom (clamped at the track ends), and a
+  three-part tackle up to a block under the boom 3.1 m aft of the mast, set in `setSails`. The car and
+  tackle are `parts.mainsheet`, left out of the AR export because they could not follow the boom there;
+  the track stays. Stanchions and two
   lifelines between the pulpits. From three photos of Typon: the trunk's sides are white with two
   navy bands, the ports in the upper one; the roof tapers forward to a blunt front with angled corners
   just aft of the mast; the open

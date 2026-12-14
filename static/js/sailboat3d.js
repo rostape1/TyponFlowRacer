@@ -538,6 +538,29 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const BOOM = 5.4, MH = TOP - GOOSE - 0.4;
     const bm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, BOOM), spar); bm.position.z = BOOM / 2; boom.add(bm);
     const leech = f => (BOOM - 0.1) * (1 - f) + 0.6 * Math.sin(Math.PI * f) + 0.05;   // leech z at height fraction f
+    // the mainsheet traveller (from a photo of Typon): a track across the bridge deck, just aft of the
+    // companionway at the cockpit's forward end, its car under the boom; the mainsheet a three-part tackle from
+    // a block on the car up to a block under the boom, 3.1 m aft of the mast. The car and tackle follow the
+    // boom (setSails); left out of the AR export, where the boom swings but they could not follow
+    const TRZ = 9.55, TRY = S(TRZ) + 0.06, TRX = TW(TRZ) - 0.14, SHEET_AT = TRZ - 6.45;
+    add(new THREE.BoxGeometry(2 * TRX, 0.035, 0.07), steel, [0, TRY - 0.02, Z(TRZ)]);              // the track
+    for (const sx of [1, -1]) add(new THREE.BoxGeometry(0.06, 0.06, 0.09), dark, [sx * TRX, TRY - 0.01, Z(TRZ)]);   // its end stops
+    const rope = M(0xd9d4c8, 'cloth'), mainsheet = new THREE.Group(); g.add(mainsheet);
+    const car = add(new THREE.BoxGeometry(0.16, 0.05, 0.1), dark, [0, TRY + 0.01, Z(TRZ)], mainsheet);
+    const lowBlock = add(new THREE.SphereGeometry(0.075, 8, 6), dark, [0, TRY + 0.09, Z(TRZ)], mainsheet);
+    const highBlock = add(new THREE.SphereGeometry(0.075, 8, 6), dark, [0, 0, 0], mainsheet);
+    const parts3 = [-0.025, 0, 0.025].map(() => { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 5), rope); mainsheet.add(r); return r; });
+    const setMainsheet = boomRad => {
+        const bx = SHEET_AT * Math.sin(boomRad), bz = MAST_Z + SHEET_AT * Math.cos(boomRad), by = GOOSE - 0.15;
+        const cx = Math.max(-TRX + 0.1, Math.min(TRX - 0.1, bx));
+        car.position.x = lowBlock.position.x = cx;
+        highBlock.position.set(bx, by, bz);
+        const a = lowBlock.position, d = new THREE.Vector3(bx - cx, by - a.y, bz - a.z), len = d.length(), up = new THREE.Vector3(0, 1, 0);
+        parts3.forEach((r, i) => {
+            r.position.set(cx + [-0.035, 0, 0.035][i] + d.x / 2, a.y + d.y / 2, a.z + d.z / 2);
+            r.scale.set(1, len, 1); r.quaternion.setFromUnitVectors(up, d.clone().normalize());
+        });
+    };
     poly([[0, 0.1, 0.05], ...[0, 0.25, 0.5, 0.75].map(f => [0, 0.1 + f * (MH - 0.1), leech(f)]), [0, MH, 0.05]], label ? M(0x17181c, 'cloth', 0.96) : sailM, boom);
     for (const f of [0.3, 0.55, 0.8])                          // telltales streaming off the main's leech
         telltale(boom, V(0, 0.1 + f * (MH - 0.1), leech(f) - 0.12), V(0, 0, 1), V(1, 0, 0), 0x2e8b57, 0.35);
@@ -830,7 +853,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         };
     }
     g.userData.setSails = (boomDeg, jibDeg, spinLead = null, blooper = false) => {
-        boom.rotation.y = boomDeg * DEG;
+        boom.rotation.y = boomDeg * DEG; setMainsheet(boomDeg * DEG);
         jib.quaternion.setFromAxisAngle(axis, jibDeg * DEG);
         jib.scale.x = Math.sign(jibDeg) || 1;                       // the belly to leeward
         setSheet(Math.sign(jibDeg) || 1);
@@ -849,7 +872,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         poles[0].visible = up !== 1; poles[1].visible = up !== -1;
         bloop.visible = spin.visible && blooper; bloop.scale.x = Math.sign(boomDeg) || 1;   // not in AR
     };
-    g.userData.parts = { boom, jib, jibAxis: axis, spin, crew, blooper: bloop, cheer: g.userData.cheer };   // for the AR export (tools/export_ar.mjs)
+    g.userData.parts = { boom, jib, jibAxis: axis, spin, crew, blooper: bloop, cheer: g.userData.cheer, mainsheet };   // for the AR export (tools/export_ar.mjs)
     g.rotation.order = 'YXZ';
     return g;
 }
