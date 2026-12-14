@@ -42,6 +42,7 @@ body.full{grid-template-rows:1fr}body.full>header,body.full>.panel{display:none}
 #aheadbox{position:absolute;left:10px;bottom:10px;z-index:2;padding:4px 10px;background:rgba(10,22,40,.78);color:#fff;font:600 12px/1.5 var(--mono);pointer-events:none}
 #aheadbox .lead{color:#ff8a80}#aheadbox .trail{color:#8ee6a8}#aheadbox small{display:block;font-weight:400;opacity:.7}
 .tackclock.rival{font-size:13px;border-left-color:#8ee6a8}.tackclock.rival.lead{border-left-color:#ff8a80}
+#tackclock{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:2}
 .tackclock.back{border-left-color:#2ecc71;background:rgba(20,110,60,.85)}
 .tackclock .detail{font-size:12px;font-weight:600;opacity:.85}
 .tackclock.slow{border-left-color:#8a96a3;color:#d5dde5}
@@ -60,7 +61,7 @@ body.full{grid-template-rows:1fr}body.full>header,body.full>.panel{display:none}
 #clock{font-weight:700}
 #note{font:11px var(--mono);color:var(--dim)}
 canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
-@media(max-width:600px){.tackclock.rival{font-size:10px;padding:2px 6px}.tackclock.rival .detail{font-size:9px}#aheadbox{font-size:10px;padding:2px 6px}#count{top:auto;bottom:8px;padding:2px 10px 3px}#count b{font-size:24px}#count span{font-size:11px}#finish{bottom:50px;max-height:calc(50% - 50px);padding:6px 10px 8px;font-size:11px;line-height:1.35}#finish h3{font-size:12px;margin-bottom:3px}#finish p{margin-bottom:4px}#finish table{font-size:11px}#finish small{display:none}#mini{width:140px;height:140px;top:6px;right:6px}header{padding:8px 10px}.pick{margin-left:0}canvas{height:64px}.read{font-size:13px;gap:2px 14px}}
+@media(max-width:600px){#tackclock{left:10px;top:auto;bottom:40px;transform:none;font-size:11px;padding:2px 6px}#tackclock .detail{font-size:10px}.tackclock.rival{font-size:10px;padding:2px 6px}.tackclock.rival .detail{font-size:9px}#aheadbox{font-size:10px;padding:2px 6px}#count{top:auto;bottom:8px;padding:2px 10px 3px}#count b{font-size:24px}#count span{font-size:11px}#finish{bottom:50px;max-height:calc(50% - 50px);padding:6px 10px 8px;font-size:11px;line-height:1.35}#finish h3{font-size:12px;margin-bottom:3px}#finish p{margin-bottom:4px}#finish table{font-size:11px}#finish small{display:none}#mini{width:140px;height:140px;top:6px;right:6px}header{padding:8px 10px}.pick{margin-left:0}canvas{height:64px}.read{font-size:13px;gap:2px 14px}}
 </style>
 </head>
 <body>
@@ -677,10 +678,10 @@ function setT(tt) {
 // lull, or a slower new tack). At 4x and slower it plays out live: the time and her speed while she turns and
 // speeds up again, then the result. Paused or scrubbing, the result shows from the turn to 20 s after.
 let turnsTimed = [], clockShown = null;
-const clockEl = document.createElement('div'); clockEl.className = 'tackclock'; clockEl.hidden = true;
-// not dimmed as if behind the hills: the boat is at sea level, which MapLibre's terrain test can count as covered
-// centred under her: beside her, it hid behind the minimap on a phone
-const clock3d = new maplibregl.Marker({ element: clockEl, anchor: 'top', offset: [0, 24], opacityWhenCovered: '1' }).setLngLat([0, 0]).addTo(map);
+// In a fixed place on the view, the same in every view: pinned under the boat, it went off the screen or
+// behind the minimap whenever the camera put her near an edge (far views, the Director's two-shots, a phone)
+const clockEl = document.createElement('div'); clockEl.className = 'tackclock'; clockEl.id = 'tackclock'; clockEl.hidden = true;
+$('stage').append(clockEl);
 const kn = v => v == null ? '–' : v.toFixed(1);
 // two lines: the headline (time to speed, boat lengths lost), then the detail
 function tackResult(s) {
@@ -696,7 +697,6 @@ function tackClock(me) {
     const s = playing && !live ? (clockShown && now < clockShown.until && t >= clockShown.m.t0 ? clockShown.m : null) : m;
     clockEl.hidden = !s || !me;
     if (clockEl.hidden) return;
-    clock3d.setLngLat([me.lon, me.lat]);
     const back = s.tback != null && t >= s.tback;
     if (live && !back && t < (s.tback ?? s.t1 + 20)) {                    // live: the clock running, her speed now
         const v = speedAt(own.pts, t), d = v != null && s.v0 != null ? v - s.v0 : null;
