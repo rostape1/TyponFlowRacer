@@ -552,8 +552,8 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   a flush foredeck with its hatches, and aft one long low trunk (outline `TW`): a doghouse, then the
   cockpit with winches on its coamings, the binnacle and wheel near the stern. The cockpit, from three
   more of the owner's photos (2026-12-14) and the owner's reading of them: a raised teak bridge deck between the
-  coamings (`BD`, 0.2 m above the deck, below the coaming tops) runs from the front entrance (the companionway in
-  the after face of a short doghouse, `DH` 8.5; no hatch on the teak in front of it) aft past the traveller to the back
+  coamings (`BD`, 0.2 m above the deck, below the coaming tops) runs from the front entrance (the companionway, a
+  dark hatch on the roof of a short doghouse, `DH` 8.5, between its two cowl vents; plain teak aft of it) aft past the traveller to the back
   entrance (a blue perspex hatch in a raised white surround); it is long enough to lie on, where a step goes down to the benches; then a footwell
   0.9 m wide and 0.45 m deep between teak benches (white sides, teak sole; an opening in the deck,
   stations `FW0`..`FW1`), the white wheel pedestal standing in its after end with the compass on top

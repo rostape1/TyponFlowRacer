@@ -255,7 +255,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const KT = 5, KBN = 5, P = KT + 1 + KBN, NS = 40, AF = 0.08;
     // the cockpit's footwell (from photos of Typon, looking aft from the companionway and forward from the
     // stern and from the wheel, and the owner's reading of them): forward of it a raised teak bridge deck between
-    // the coamings, below their tops, one level from the front entrance (the companionway, aft of the doghouse)
+    // the coamings, below their tops, one level from the doghouse (the companionway on its roof, the front entrance)
     // aft past the mainsheet traveller to the back entrance, where it steps down to the benches and the footwell. The footwell runs between the teak benches to the wheel pedestal, which stands in its after end;
     // aft of it the helmsman's platform at deck level. Stations FW0..FW1 of the deck (10.85 to 12.9 m from the
     // stem), 0.9 m wide and 0.45 m deep, a teak grating on its sole
@@ -408,9 +408,9 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
             }
             mesh(walls, wi, hullM); mesh(sole, si, teakM);
         }
-        const xd = TW(DH), yd = S(DH);                              // the doghouse's after end, the companionway (the front entrance) in it
+        const xd = TW(DH), yd = S(DH);                              // the doghouse's after end
         mesh([-xd, yd, Z(DH), xd, yd, Z(DH), -xd, yd + TH, Z(DH), xd, yd + TH, Z(DH)], [0, 1, 2, 2, 1, 3], hullM);
-        add(new THREE.BoxGeometry(0.62, TH - BD - 0.03, 0.02), dark, [0, yd + (TH + BD) / 2, Z(DH) + 0.01]);
+        add(new THREE.BoxGeometry(0.6, 0.05, 0.7), dark, [0, S(8.0) + TH + 0.03, Z(8.0)]);   // the companionway (the front entrance), on the roof between the cowl vents
         const quad = (a, b, y0, y1, off, m, sx) => {             // a flat panel on the trunk's side, zb a..b
             const pa = [sx * (TW(a) + off), S(a) + y0, Z(a)], pb = [sx * (TW(b) + off), S(b) + y0, Z(b)];
             mesh([...pa, ...pb, pa[0], S(a) + y1, pa[2], pb[0], S(b) + y1, pb[2]], [0, 1, 2, 2, 1, 3], m);
@@ -427,7 +427,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         }
         const hatch = (zb, len, wid, y = S(zb)) => add(new THREE.BoxGeometry(wid, 0.05, len), dark, [0, y + 0.03, Z(zb)]);
         // the bridge deck's back entrance, just aft of the traveller: a hatch in a raised white surround over the
-        // step (the front entrance is the companionway in the doghouse's after face; the deck before it is plain teak)
+        // step (the front entrance is the companionway on the doghouse roof; the deck aft of it is plain teak)
         add(new THREE.BoxGeometry(0.78, 0.1, 0.62), hullM, [0, S(10.5) + BD + 0.05, Z(10.5)]);
         add(new THREE.BoxGeometry(0.58, 0.02, 0.44), M(0x24357a, 'gloss'), [0, S(10.5) + BD + 0.101, Z(10.5)]);   // blue perspex
         hatch(6.95, 0.55, 0.55);                                    // between the mast and the doghouse
