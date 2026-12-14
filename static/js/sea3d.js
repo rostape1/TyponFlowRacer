@@ -103,14 +103,19 @@ export function makeWake(THREE, { n = 40 } = {}) {
     const ribbon = new THREE.Mesh(geo, foam);
     ribbon.frustumCulled = false;
     g.add(ribbon);
-    // the bow wave: a thin white wedge either side of the stem, in the boat's frame (set by the page)
+    // the bow wave: a thin band of foam either side of the stem, in the boat's frame (set by the page), white
+    // along the hull and fading out to the water outboard and aft (a solid sheet read as a white wedge from above)
     const bow = new THREE.Group(); g.add(bow);
-    const bowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-        polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    const bowMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { uOp: { value: 0 } },
+        vertexShader: 'attribute float a; varying float vA; void main() { vA = a; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'uniform float uOp; varying float vA; void main() { gl_FragColor = vec4(0.97, 0.98, 1.0, uOp * vA * vA); }' });
     for (const sx of [1, -1]) {
-        const w = new THREE.BufferGeometry();
-        w.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.04, -7.0, sx * 0.9, 0.04, -5.2, sx * 0.25, 0.04, -5.0, sx * 2.6, 0.04, -1.5], 3));
-        w.setIndex([0, 1, 2, 2, 1, 3]);
+        const w = new THREE.BufferGeometry();       // stem, then pairs along the hull (inner) and outboard (outer)
+        w.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.04, -7.1, sx * 0.55, 0.04, -5.3, sx * 0.35, 0.04, -5.6,
+            sx * 1.5, 0.04, -3.0, sx * 1.0, 0.04, -3.6, sx * 2.0, 0.04, -1.0], 3));
+        w.setAttribute('a', new THREE.Float32BufferAttribute([1, 0, 0.9, 0, 0.55, 0], 1));
+        w.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5]);
         bow.add(new THREE.Mesh(w, bowMat));
     }
     g.userData.bow = bow;
@@ -156,8 +161,8 @@ export function makeWake(THREE, { n = 40 } = {}) {
         const v = pts.length ? pts[0][2] : 0;
         sprayMat.uniforms.uAmt.value = Math.min(1, Math.max(0, (v - 5) / 4)) * Math.min(1, Math.max(0.15, ((tws ?? 10) - 8) / 10));
         spray.visible = grow < 1.5 && sprayMat.uniforms.uAmt.value > 0.01;
-        bowMat.opacity = Math.min(0.75, Math.max(0, (v - 2) / 7));
-        bow.visible = bowMat.opacity > 0.01;
+        bowMat.uniforms.uOp.value = Math.min(0.7, Math.max(0, (v - 2) / 7));
+        bow.visible = bowMat.uniforms.uOp.value > 0.01;
         ribbon.visible = pts.length > 1;
         if (!ribbon.visible) return;
         let age = 0;

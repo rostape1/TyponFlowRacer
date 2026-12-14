@@ -433,6 +433,11 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   side comes from the heel.
 - **Haze:** low cloud brings it in close, but it lifts between noon and 1 pm local time, so the city shows
   in the afternoon (the owner's choice; the Bay's morning fog has usually burnt off by then).
+- **On the water,** a boat's shadow is lighter than on deck and fades out from about 16 m (x the zoom scale)
+  to the edge of its catcher, so a long low-sun sail shadow thins away; the shadow edge is softened (PCF
+  radius 3). The bow wave is a band of foam along the hull fading outboard and aft. Boats are cut at the
+  waterline by a clipping plane, not hidden by the map's depth buffer, which was too coarse on an iPhone.
+  The attribution starts folded to its (i) button.
 - **Spray** (`js/sea3d.js`): particles thrown up at the bow, more of them the faster the boat goes and the
   stronger the wind; only when zoomed in close.
   Each rival's is solid, picked to stand out from its hull (`RIVAL_STYLES`, the one

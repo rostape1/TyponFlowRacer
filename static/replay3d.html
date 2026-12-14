@@ -135,6 +135,8 @@ const map = new maplibregl.Map({ container: 'map', canvasContextAttributes: { an
         sky: { 'sky-color': '#6fa8ee', 'horizon-color': '#e6eefa', 'fog-color': '#eef3fa', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.7, 'fog-ground-blend': 0.7 } } });
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-left');
 const ready = new Promise(r => map.on('load', r));
+// the attribution starts folded to its (i) button: open, it covered a sixth of the view on a phone
+map.on('load', () => document.querySelectorAll('.maplibregl-ctrl-attrib').forEach(e => { e.classList.remove('maplibregl-compact-show'); e.removeAttribute('open'); }));
 map.on('error', e => {                    // the vector land failed: fall back to the flat raster, visibly a different map
     if (e.sourceId !== 'ofm' || map.getLayoutProperty('osm', 'visibility') === 'visible') return;
     console.warn('vector map failed, using the OpenStreetMap raster:', e.error?.message);
@@ -295,6 +297,17 @@ function makeMark(at, color, label) {       // a buoy 1.8 m tall, banded if two 
     return { at, scene, model, label: new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -14] }).setLngLat(at).addTo(map) };
 }
 const WATERLINE = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.02)];   // keeps y >= -0.02 m: the sea is at 0
+// the shadow on the water: lighter than on deck (the sea scatters light into it), and fading out from half the
+// catcher's width to its edge, so a long low-sun shadow of the sails thins away instead of ending in a hard grey band
+function softShadow() {
+    const m = new THREE.ShadowMaterial({ opacity: 0.2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+    m.onBeforeCompile = sh => {
+        sh.vertexShader = 'varying vec2 vXZ;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvXZ = position.xz;');
+        sh.fragmentShader = 'varying vec2 vXZ;\n' + sh.fragmentShader.replace(/gl_FragColor = vec4\( color, opacity \* \( 1\.0 - getShadowMask\(\) \) \);/,
+            'gl_FragColor = vec4( color, opacity * ( 1.0 - getShadowMask() ) * ( 1.0 - smoothstep( 0.2, 0.5, length( vXZ ) ) ) );');
+    };
+    return m;
+}
 let renderer = null, boats = [], own = null, t = 0, playing = false, lastFrame = 0, grow = 1, wx = null;
 const wind = makeWind(THREE);
 // the sea around Typon, drawn first, then each boat with its wake (js/sea3d.js)
@@ -364,10 +377,9 @@ async function useRace(regatta, race) {
         const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(-0.4, 1, -0.3); d.userData.full = 2.2; sunLights.push(d); b.scene.add(d);
         // sun shadows: the boat on itself (sails on the deck) and on the water, caught by an invisible plane
         // (the sea is another scene). The light's box follows the boat's size (grow); see shadowsFor
-        d.castShadow = true; d.shadow.mapSize.setScalar(b.own ? 2048 : 1024); d.shadow.bias = -0.0004; d.shadow.normalBias = 0.04;
+        d.castShadow = true; d.shadow.mapSize.setScalar(b.own ? 2048 : 1024); d.shadow.bias = -0.0004; d.shadow.normalBias = 0.04; d.shadow.radius = 3;   // a softer edge (PCF)
         b.sun = d;
-        b.catcher = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.3,
-            depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
+        b.catcher = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), softShadow());
         b.catcher.position.y = 0.05; b.catcher.receiveShadow = true; b.scene.add(b.catcher);
         b.style = styleFor(b.own, b.own ? 0 : r++);
         // rivals: the model nearest their class at their own length (js/rival3d.js), or the Swan if it failed to
