@@ -253,6 +253,11 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const trZ = (x, y) => { const e = trEdge(y), c = TOPC + tr(y) * (TIP[0] - TOPC), w = trW(y); return c - (c - e) * (w > 0 ? Math.min(1, (x / w) ** 2) : 0); };
     // the rings: per side, KT + 1 points down the topsides to the antifouling line, then KBN round the bilge
     const KT = 5, KBN = 5, P = KT + 1 + KBN, NS = 40, AF = 0.08;
+    // the cockpit's footwell (from photos of Typon, looking aft from the companionway and forward from the
+    // stern): between the teak benches, from just aft of the bridge deck to the wheel pedestal, which stands in
+    // its after end; aft of it the helmsman's platform at deck level. Stations FW0..FW1 of the deck (9.8 to
+    // 12.9 m from the stem), 0.9 m wide and 0.45 m deep, a teak grating on its sole
+    const FW0 = 29, FW1 = 38, FWH = 0.45, FWD_ = 0.45;
     const ring = zb => {
         const s = S(zb), kb = KB(zb), ya = Math.max(kb, AF), out = [];
         if (s - kb < 1e-3) return Array.from({ length: P }, () => [0, s, Z(zb)]);
@@ -283,9 +288,15 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         for (let j = 0; j <= J; j++) { const y = sT - (sT - TIP[1]) * j / J, w = trW(y); for (let i = 0; i <= I; i++) { const x = -w + 2 * w * i / I; p.push(x, y, Z(trZ(x, y))); } }
         for (let j = 0; j < J; j++) for (let i = 0; i < I; i++) { const a = j * (I + 1) + i, b = a + I + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
         mesh(p, ix, hullM);
-        const d = [], di = [];
-        rings.slice(0, NS + 1).forEach(r => d.push(-r[0][0], r[0][1], r[0][2], r[0][0], r[0][1], r[0][2]));
-        for (let i = 0; i < NS; i++) { const a = 2 * i; di.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+        // the deck, open over the cockpit's footwell (FW: stations FW0..FW1, FWH either side of the centre line):
+        // four points a station, the edge, the footwell's side (on the centre line elsewhere), and the other two
+        const d = [], di = [], hw = i => (i >= FW0 && i <= FW1 ? FWH : 0);
+        rings.slice(0, NS + 1).forEach((r, i) => d.push(-r[0][0], r[0][1], r[0][2], -hw(i), r[0][1], r[0][2], hw(i), r[0][1], r[0][2], r[0][0], r[0][1], r[0][2]));
+        for (let i = 0; i < NS; i++) for (let k = 0; k < 3; k++) {
+            if (k === 1 && i >= FW0 && i + 1 <= FW1) continue;   // the footwell
+            const a = 4 * i + k, b = a + 4;
+            di.push(a, b, a + 1, a + 1, b, b + 1);
+        }
         const base = d.length / 3;
         for (let i = 0; i <= I; i++) { const x = -hT + 2 * hT * i / I; d.push(x, sT, Z(ZC), x, sT, Z(trZ(x, sT))); }
         for (let i = 0; i < I; i++) { const a = base + 2 * i; di.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
@@ -365,7 +376,32 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
             mesh(p, ix, m);
         };
         strip(T0, DH, 0, TH, hullM);                                // the doghouse roof
-        strip(DH, T1 - 0.1, 0.12, 0.03, teakM, 16);                 // the cockpit sole
+        // teak inside the coamings: the bridge deck, the benches either side of the footwell, the helm platform
+        const zf0 = ZC * FW0 / NS, zf1 = ZC * FW1 / NS;
+        strip(DH, zf0, 0.12, 0.03, teakM, 4); strip(zf1, T1 - 0.1, 0.12, 0.03, teakM, 6);
+        for (const sx of [1, -1]) {
+            const p = [], ix = [], k = 12;
+            for (let i = 0; i <= k; i++) { const zb = zf0 + (zf1 - zf0) * i / k, y = S(zb) + 0.03; p.push(sx * FWH, y, Z(zb), sx * (TW(zb) - 0.12), y, Z(zb)); }
+            for (let i = 0; i < k; i++) { const a = 2 * i; ix.push(...(sx > 0 ? [a, a + 2, a + 1, a + 1, a + 2, a + 3] : [a, a + 1, a + 2, a + 1, a + 3, a + 2])); }
+            mesh(p, ix, teakM);
+        }
+        {   // the footwell: white sides and ends, the teak sole, following the sheer
+            const k = 12, walls = [], wi = [], sole = [], si = [];
+            for (let i = 0; i <= k; i++) {
+                const zb = zf0 + (zf1 - zf0) * i / k, y = S(zb), z = Z(zb);
+                walls.push(-FWH, y + 0.03, z, -FWH, y - FWD_, z, FWH, y + 0.03, z, FWH, y - FWD_, z);
+                sole.push(-FWH, y - FWD_, z, FWH, y - FWD_, z);
+            }
+            for (let i = 0; i < k; i++) { const a = 4 * i, b = a + 4, c = 2 * i;
+                wi.push(a, b, a + 1, a + 1, b, b + 1, a + 2, a + 3, b + 2, a + 3, b + 3, b + 2);
+                si.push(c, c + 1, c + 2, c + 1, c + 3, c + 2); }
+            for (const [zb, j] of [[zf0, 0], [zf1, k]]) {          // the two ends
+                const y = S(zb), z = Z(zb), o = walls.length / 3;
+                walls.push(-FWH, y + 0.03, z, FWH, y + 0.03, z, -FWH, y - FWD_, z, FWH, y - FWD_, z);
+                wi.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);
+            }
+            mesh(walls, wi, hullM); mesh(sole, si, teakM);
+        }
         const xd = TW(DH), yd = S(DH);                              // the doghouse's after end, the companionway in it
         mesh([-xd, yd, Z(DH), xd, yd, Z(DH), -xd, yd + TH, Z(DH), xd, yd + TH, Z(DH)], [0, 1, 2, 2, 1, 3], hullM);
         add(new THREE.BoxGeometry(0.62, TH - 0.04, 0.02), dark, [0, yd + TH / 2, Z(DH) + 0.01]);
@@ -386,12 +422,13 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         const hatch = (zb, len, wid, y = S(zb)) => add(new THREE.BoxGeometry(wid, 0.05, len), dark, [0, y + 0.03, Z(zb)]);
         hatch(8.95, 0.7, 0.6, S(8.95) + TH);                      // the companionway, open
         hatch(6.95, 0.55, 0.55);                                    // between the mast and the doghouse
-        hatch(11.2, 0.6, 0.6, S(11.2) + 0.03);                     // the bridge deck
         hatch(5.8, 0.45, 0.45); hatch(4.15, 0.85, 0.85); hatch(1.75, 0.5, 0.45);   // foredeck and anchor locker
         for (const [zb, x, y] of [[7.4, 0.75, 0], [9.25, 1.0, TH], [10.3, 1.02, TH], [12.05, 0.94, TH]])     // winches
             for (const sx of [1, -1]) add(new THREE.CylinderGeometry(0.09, 0.12, 0.2, 10), steel, [sx * x, S(zb) + y + 0.1, Z(zb)]);
-        add(new THREE.CylinderGeometry(0.09, 0.12, 0.65, 8), dark, [0, S(12.7) + 0.33, Z(12.7)]);   // binnacle
-        add(new THREE.TorusGeometry(0.5, 0.025, 4, 18), dark, [0, S(12.85) + 0.62, Z(12.85)]);      // wheel
+        // the wheel pedestal, white, standing on the footwell's sole at its after end, the compass on top
+        add(new THREE.CylinderGeometry(0.1, 0.14, 1.1, 10), hullM, [0, S(12.7) - FWD_ + 0.55, Z(12.7)]);
+        add(new THREE.CylinderGeometry(0.12, 0.12, 0.12, 12), steel, [0, S(12.7) + 0.71, Z(12.7)]);   // the compass
+        add(new THREE.TorusGeometry(0.6, 0.025, 4, 24), steel, [0, S(12.85) + 0.42, Z(12.85)]);       // the wheel, its rim dipping into the footwell
     }
     // keel and rudder, as measured: the S&S fin, its leading edge raked well aft and running on from the
     // forefoot, tip aft of the root (draft 2.32 m); a spade rudder under the counter. Foils with a NACA

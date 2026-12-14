@@ -550,7 +550,11 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   plan (or its table of offsets) would give every station. The tables are `HB`, `S`, `KB` and `MID` in `sailboat3d.js`.
 - **Deck from Nautor's general arrangement** (drawing Swan 47/013, from classicswan.org, reference only):
   a flush foredeck with its hatches, and aft one long low trunk (outline `TW`): a doghouse, then the
-  cockpit with winches on its coamings, the binnacle and wheel near the stern; stanchions and two
+  cockpit with winches on its coamings, the binnacle and wheel near the stern. The cockpit, from three
+  more of the owner's photos (2026-12-14): a short bridge deck aft of the companionway, then a footwell
+  0.9 m wide and 0.45 m deep between teak benches (white sides, teak sole; an opening in the deck,
+  stations `FW0`..`FW1`), the white wheel pedestal standing in its after end with the compass on top
+  and the wheel's rim dipping into it, and the helmsman's platform aft at deck level; stanchions and two
   lifelines between the pulpits. From three photos of Typon: the trunk's sides are white with two
   navy bands, the ports in the upper one; the roof tapers forward to a blunt front with angled corners
   just aft of the mast; the open
