@@ -40,7 +40,7 @@ body.full{grid-template-rows:1fr}body.full>header,body.full>.panel{display:none}
 #finish:not([hidden])~#mini{display:none}
 #finish button{position:absolute;top:4px;right:6px;background:none;border:0;color:#c8d6e5;font-size:20px;cursor:pointer}
 #aheadbox{position:absolute;left:10px;bottom:10px;z-index:2;padding:4px 10px;background:rgba(10,22,40,.78);color:#fff;font:600 12px/1.5 var(--mono);pointer-events:none}
-#aheadbox .lead{color:#ff8a80}#aheadbox .trail{color:#8ee6a8}#aheadbox small{display:block;font-weight:400;opacity:.7}
+#aheadbox .lead{color:#ff8a80}#aheadbox .count{color:#c8d6e5;font-weight:400}#aheadbox .trail{color:#8ee6a8}#aheadbox small{display:block;font-weight:400;opacity:.7}
 .tackclock.rival{font-size:13px;border-left-color:#8ee6a8}.tackclock.rival.lead{border-left-color:#ff8a80}
 #tackclock{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:2}
 .tackclock.back{border-left-color:#2ecc71;background:rgba(20,110,60,.85)}
@@ -96,7 +96,7 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
 // page is static and works on GitHub Pages. Layout and cameras follow the BOE flight tracker's replay3d.html.
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js';
 import { makeRival, loadRivalModel, rivalModelFor } from './js/rival3d.js';
-import { makeSailboat, surface, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, raceMoments, roundings, manoeuvres, speedAt } from './js/sailboat3d.js';
+import { makeSailboat, surface, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, raceMoments, roundings, manoeuvres, speedAt, idxAt } from './js/sailboat3d.js';
 import { makeGoldenGate, GOLDEN_GATE } from './js/landmarks3d.js';
 import { makeWind, WIND_COLOURS } from './js/wind3d.js';
 import { makeSea, makeWake, makeTrackRibbons } from './js/sea3d.js';
@@ -488,8 +488,13 @@ async function useRace(regatta, race) {
     const s = $('seek'); s.min = own.pts[0].t; s.max = own.pts.at(-1).t; s.disabled = false; $('play').disabled = false;
     pitchRows = race.pitch || null;
     // one short line under the chart: what is measured and what is estimated
-    $('note').textContent = 'Typon: heel, heading' + (pitchRows ? ', pitch' : '') + ' logged; sail trim estimated (kite from ' + SPIN_TWA + '° TWA).'
+    $('note').textContent = race.source === 'tracker'
+        ? 'From the race tracker: every boat\'s position every 30 s. Speed and course over the ground; the wind from Open-Meteo, '
+            + 'its direction set by the fleet\'s tacks; heel and sail trim estimated from it. Who\'s ahead: progress along Typon\'s track. '
+            + 'Boats: ' + boats.filter(b => !b.own).map(b => b.name).join(', ') + '.'
+        : 'Typon: heel, heading' + (pitchRows ? ', pitch' : '') + ' logged; sail trim estimated (kite from ' + SPIN_TWA + '° TWA).'
         + (boats.length > 1 ? ' Rivals from AIS: ' + boats.filter(b => !b.own).map(b => b.name + ' (' + b.style.name.replace(/^.*, /, '') + ')').join(', ') + '.' : '');
+    ownCum = cumulative(own.pts);
     const wxNote = document.createElement('span'); $('note').append(' ', wxNote);
     wxNote.textContent = 'Sky: loading…';
     clouds = null; skyWas = null; const mine = own;
@@ -517,7 +522,7 @@ async function startLine(race, gun) {
     if (!me || me.twd == null) return null;
     const at = (pts, tol) => { const q = stateAt(pts, gun, tol, RaceTracks.GAP_BREAK_S); return q && { lat: q.lat, lon: q.lon }; };
     const pos = boats.map(b => at(b.pts, b.own ? 10 : 45));
-    try {                                                // the rest of the fleet, if its file loads
+    if (race.fleet) try {                                // the rest of the fleet, if the race has its file and it loads
         const f = await (await fetch('races/' + race.fleet)).json(), [ti, la, lo] = ['t', 'lat', 'lon'].map(k => f.fields.indexOf(k));
         for (const v of f.vessels) {
             const q = v.pts.find(p => p[ti] >= gun && p[ti] <= gun + 45);
@@ -784,7 +789,60 @@ document.addEventListener('keydown', e => { if (e.code === 'Space' && own && !['
 // the same speed keep that difference until they meet, so it is how far ahead or behind she would cross it
 // if she tacked (or gybed) now; and in time, that distance at her VMG now. Off on reaches, where it means
 // nothing, and in the finale ----
+// From a race tracker (no wind measured), how far along Typon's own track: the place on it nearest the rival,
+// and when Typon was (or will be) there. Later than now: the rival is ahead by that time, and by the distance
+// she sails from here to there; earlier: behind. Her own pace, so it allows for the tide and the wind she
+// had. Only her track within an hour of now, so a rival is not matched to the other leg of a course out and
+// back, and only within 1.5 km of it.
+let ownCum = null;
+const cumulative = pts => pts.reduce((a, p, i) => (a.push(i ? a[i - 1] + metres([pts[i - 1].lon, pts[i - 1].lat], [p.lon, p.lat]) : 0), a), []);
+function alongTrack(ll) {
+    const pts = own.pts, i0 = idxAt(pts, t - 3600), i1 = idxAt(pts, t + 3600), c = Math.cos(ll[1] * DEG);
+    let best = null;
+    for (let i = i0; i < i1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        if (b.t - a.t > RaceTracks.GAP_BREAK_S) continue;
+        const ax = (a.lon - ll[0]) * c * 111320, ay = (a.lat - ll[1]) * 111320, bx = (b.lon - ll[0]) * c * 111320, by = (b.lat - ll[1]) * 111320;
+        const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy, f = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0;
+        const d = Math.hypot(ax + f * dx, ay + f * dy);
+        if (!best || d < best.d) best = { d, t: a.t + f * (b.t - a.t), m: ownCum[i] + f * (ownCum[i + 1] - ownCum[i]) };
+    }
+    return best && best.d < 1500 ? best : null;
+}
+function whoAheadTracked(me) {
+    const found = [], on = $('ahead').checked && !fin && me, j = on && idxAt(own.pts, t);
+    const mNow = on && ownCum[j] + (own.pts[j + 1] ? Math.max(0, Math.min(1, (t - own.pts[j].t) / (own.pts[j + 1].t - own.pts[j].t))) * (ownCum[j + 1] - ownCum[j]) : 0);
+    for (const b of boats) {
+        if (b.own) continue;
+        const r = on && b.at && Math.hypot(...eastSouth(me.lat, me.lon, b.at[1], b.at[0]));
+        const k = r < 3000 ? alongTrack(b.at) : null;
+        if (k) found.push({ b, r, dt: k.t - t, dm: k.m - mNow });
+    }
+    // a tag on the four nearest boats; in the box the six closest in time, and how many are ahead and behind
+    const tagged = new Set(found.slice().sort((x, y) => x.r - y.r).slice(0, 4).map(f => f.b));
+    const line = f => f.b.name + ' ' + Math.round(Math.abs(f.dm)) + ' m ' + (f.dt > 0 ? 'ahead' : 'behind');
+    for (const b of boats) {
+        if (b.own) continue;
+        const f = tagged.has(b) && found.find(x => x.b === b);
+        if (!f) { if (b.tag) b.tag.getElement().hidden = true; continue; }
+        if (!b.tag) {
+            const el = document.createElement('div'); el.className = 'tackclock rival';
+            b.tag = new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, 20], opacityWhenCovered: '1' }).setLngLat(b.at).addTo(map);
+        }
+        const el = b.tag.getElement(); el.hidden = false; b.tag.setLngLat(b.at); el.classList.toggle('lead', f.dt > 0);
+        const a = document.createElement('div'), d = document.createElement('div'); d.className = 'detail';
+        a.textContent = line(f); d.textContent = '≈ ' + mmss(Math.abs(f.dt));         // textContent: P19
+        el.replaceChildren(a, d);
+    }
+    const box = $('aheadbox'); box.hidden = !found.length;
+    if (!found.length) return;
+    const near = found.slice().sort((x, y) => Math.abs(x.dt) - Math.abs(y.dt)).slice(0, 6).sort((x, y) => y.dt - x.dt);
+    const up = found.filter(f => f.dt > 0).length;
+    box.replaceChildren(Object.assign(document.createElement('div'), { className: 'count', textContent: up + ' ahead, ' + (found.length - up) + ' behind within 3 km' }),
+        ...near.map(f => Object.assign(document.createElement('div'), { className: f.dt > 0 ? 'lead' : 'trail', textContent: line(f) + ' · ' + mmss(Math.abs(f.dt)) })));
+}
 function whoAhead(me) {
+    if (curRace?.source === 'tracker') return whoAheadTracked(me);
     const mode = me?.p?.mode, on = $('ahead').checked && !fin && (mode === 'u' || mode === 'd') && me.twd != null;
     const vmg = on && me.p.spd && me.p.twa != null ? Math.abs(me.p.spd * 0.5144 * Math.cos(me.p.twa * DEG)) : null;
     const rows = [];
@@ -909,7 +967,8 @@ const n = (v, d = 0, u = '') => v == null ? '—' : v.toFixed(d) + u;
 function msg(m) { $('read').replaceChildren(Object.assign(document.createElement('span'), { id: 'msg', textContent: m })); }
 function readout(s) {
     if (!s) { msg(clock(t) + ' · no Typon data at this moment'); return; }
-    const p = s.p, items = [['', clock(t), 'clock'], ['STW', n(p.spd, 1, ' kn')], ['TWA', n(p.twa, 0, '°') + (p.tgt_twa != null ? ' (target ' + n(p.tgt_twa, 0, '°') + ')' : '')],
+    const trk = curRace?.source === 'tracker';
+    const p = s.p, items = [['', clock(t), 'clock'], [trk ? 'SOG' : 'STW', n(p.spd, 1, ' kn')], ['TWA', n(p.twa, 0, '°') + (p.tgt_twa != null ? ' (target ' + n(p.tgt_twa, 0, '°') + ')' : '')],
         ['TWS', n(p.tws, 1, ' kn')], ['TWD', n(s.twd, 0, '°')], ['heel', n(s.heel == null ? null : Math.abs(s.heel), 0, '°') + (s.heel ? (s.heel > 0 ? ' stbd' : ' port') : '')],
         ['HDG', n(s.hdg, 0, '°')], ['ORC', n(p.pct, 0, '%') + ({ u: ' upwind', d: ' downwind', r: ' reach' }[p.mode] || '')]];
     $('read').replaceChildren(...items.map(([k, v, id]) => {
@@ -953,7 +1012,7 @@ function drawProfile() {
     cx.strokeStyle = '#c8d6e5'; cx.lineWidth = 1; cx.stroke();
     cx.font = '11px ui-monospace,monospace'; cx.fillStyle = '#7f93ab';
     cx.fillText(clock(t0), 2, h - 1); const e = clock(t1); cx.fillText(e, w - cx.measureText(e).width - 2, h - 1);
-    cx.fillText('speed vs ORC target (line), colour = % of ORC', 4, 10);
+    cx.fillText(curRace?.source === 'tracker' ? 'speed over the ground (from the tracker)' : 'speed vs ORC target (line), colour = % of ORC', 4, 10);
     base = cx.getImageData(0, 0, cv.width, cv.height); drawCursor();
 }
 function drawCursor() {

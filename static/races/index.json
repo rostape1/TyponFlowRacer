@@ -4,6 +4,12 @@
    "id": "bbs2026",
    "name": "BBS 2026",
    "file": "bbs2026.json"
+  },
+  {
+   "id": "trk-2026-04-25",
+   "name": "Sat 25 Apr 2026",
+   "file": "trk-2026-04-25.json",
+   "source": "tracker"
   }
  ]
 }

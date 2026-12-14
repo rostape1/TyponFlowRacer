@@ -374,9 +374,16 @@ def main():
         with open(out, 'w') as f:
             json.dump(doc, f, separators=(',', ':'))
         print(f'wrote {os.path.relpath(out, bp.REPO)} ({os.path.getsize(out) / 1024:.0f} KB)')
-    # The picker's list: every regatta whose file exists, in regattas.json order.
+    # The picker's list: every regatta whose file exists, in regattas.json order, then the races made from a
+    # race tracker's download (tools/tracker_race.py), kept as they were
     idx = [dict(id=r['id'], name=r['name'], file=f"{r['id']}.json") for r in regattas.regattas()
            if os.path.exists(os.path.join(RACES_DIR, f"{r['id']}.json"))]
+    try:
+        with open(os.path.join(RACES_DIR, 'index.json')) as f:
+            idx += [r for r in json.load(f).get('regattas', []) if r.get('source') == 'tracker'
+                    and os.path.exists(os.path.join(RACES_DIR, r['file']))]
+    except (OSError, ValueError):
+        pass
     with open(os.path.join(RACES_DIR, 'index.json'), 'w') as f:
         json.dump(dict(regattas=idx), f, indent=1)
     print(f'wrote static/races/index.json ({len(idx)} regatta(s))')

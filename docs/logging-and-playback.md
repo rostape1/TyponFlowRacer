@@ -611,6 +611,38 @@ matte: a roughness map (`rough.png`) marks the chart's water colour as smooth.
   testing where those hosts can't be reached, and never for a file that ships.
 - About 2.5–3.5 MB a race. A race removed from the race files loses its diorama on the next build.
 
+#### Races from a race tracker (`tools/tracker_race.py`)
+
+For a race the Pi did not log, a race tracker's download (a text file: per boat its sail number, name,
+MMSI, start and finish, then a fix every ~30 s) becomes a race of its own:
+
+```bash
+python3 tools/tracker_race.py <download.txt> [--label "Spring race"] [--id trk-2026-04-25]
+```
+
+It writes `static/races/<id>.json` (a regatta of one race, every boat in the file, Typon's start as the gun
+and her finish as the finish, everyone's finish time for the finish card) and adds it to `index.json` with
+`"source": "tracker"`; `race_tracks.py` keeps such entries when it rewrites the index. The times are the
+club's local time as written in the file; the epochs beside them were 3 h out in the first file and are
+ignored. Everything but the positions is estimated, and the page's note says so:
+
+- **Speed and course over the ground**, from the fixes either side of each one. The readout says SOG, and
+  there is no % of ORC (no speed through the water to score), so the tracks are grey.
+- **The wind:** Open-Meteo's hindcast, inside and outside the Gate mixed by longitude, its direction
+  corrected by the whole fleet's tacks and gybes: the middle of the courses before and after points into
+  the wind (189 of them in the April race). The model's speed is kept, so TWS is the model's.
+- **TWA and heel.** In a foul tide the course over the ground points closer to the wind than a boat sails
+  (14–28° on the ebb out of the Gate), so upwind the boat is drawn at no less than 38°, her bow turned off
+  her track. Heel from TWA and TWS on a rough curve (about 15° upwind in 7 kn), to leeward.
+- **Who's ahead** (`whoAheadTracked`): not by the wind but along Typon's own track: the nearest place on it
+  (within an hour of now and 1.5 km), when she was or will be there, and how far she sails to it. Her own
+  pace, so the tide and the wind she had are in it. Tags on the four nearest boats; the box lists the six
+  closest in time and how many within 3 km are ahead and behind. Elapsed time: the two starts (5 min apart
+  in April) are not allowed for.
+
+The first: Sat 25 April 2026, 18 boats in two starts (09:50 and 09:55), out the Gate to about 122.69° W and
+back.
+
 #### 3D replay and AR: ideas, next
 
 Agreed with the owner (2026-12), roughly in order; none started unless marked.
