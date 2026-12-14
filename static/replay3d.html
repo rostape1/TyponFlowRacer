@@ -345,8 +345,8 @@ let pitchRows = null;    // Typon's pitching, [t, spread °, period s] every 30 
     const hex = c => '#' + c.toString(16).padStart(6, '0'), top = WIND_COLOURS.at(-1)[0];
     document.querySelector('#windkey b').style.background = 'linear-gradient(90deg,' + WIND_COLOURS.map(([k, c]) => hex(c) + ' ' + (k / top * 100) + '%').join(',') + ')';
 }
-// the Golden Gate Bridge, at true position and length. Zoomed out, it grows taller and wider with the boats
-// (up to 8x), so its towers stay about 11 masts tall instead of shrinking next to bigger-than-life boats.
+// the Golden Gate Bridge, at true position and size, whatever the zoom. (It used to grow taller and wider with
+// the boats when zoomed out, its length fixed; its proportions then changed with the zoom, which looked wrong.)
 const bridge = new THREE.Scene(), bridgeAt = [GOLDEN_GATE.mid[1], GOLDEN_GATE.mid[0]];
 let bridgeModel;
 bridge.add(new THREE.AmbientLight(0xffffff, AMBIENT));
@@ -654,7 +654,6 @@ function setT(tt) {
     const mpp = 40075016.686 * Math.cos(own.pts[0].lat * DEG) / (512 * 2 ** map.getZoom());
     let me = null;
     grow = Math.max(1, mpp * 50 / LOA);                   // far out, bigger than life so they stay visible
-    { const k = Math.min(8, grow); bridgeModel.scale.set(k, k, 1); }   // across and up only: its length is the Gate's
     for (const m of marks) m.model.scale.setScalar(grow);
     for (const b of boats) {
         const s = stateAt(b.pts, t, b.own ? 10 : 45, RaceTracks.GAP_BREAK_S);   // RaceTracks.NOW_TOL_S: own every 5 s, AIS every ~30 s

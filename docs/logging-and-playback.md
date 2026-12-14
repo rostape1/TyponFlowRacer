@@ -485,9 +485,9 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   sea level. A `dem0://` protocol handler clamps heights below 0 m to 0 before MapLibre sees them.
 - **No made-up positions:** a boat is hidden across a hole in its track (`RaceTracks.GAP_BREAK_S`)
   and outside its track.
-- **The Golden Gate Bridge** (`js/landmarks3d.js`) at true scale and position (zoomed out, when the
-  boats are drawn bigger than life, it grows taller and wider with them, up to 8×, so it still dwarfs
-  them; its length never changes): towers 227 m, main span
+- **The Golden Gate Bridge** (`js/landmarks3d.js`) at true scale and position, whatever the zoom
+  (it once grew taller and wider with the bigger-than-life boats when zoomed out, its length fixed, and
+  the owner saw its proportions change with the zoom): towers 227 m, main span
   1280 m, deck about 67 m up. Tower positions are from Structurae, checked against the terrain tiles:
   each tower is at the water's edge, with the 95–100 m deep channel between them. Suspenders are lines,
   so the AR export leaves them out.
