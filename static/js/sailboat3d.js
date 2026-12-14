@@ -426,9 +426,8 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
             cowl.scale.set(1, 0.9, 1.15);
         }
         const hatch = (zb, len, wid, y = S(zb)) => add(new THREE.BoxGeometry(wid, 0.05, len), dark, [0, y + 0.03, Z(zb)]);
-        // the bridge deck's two entrances: the front one, the companionway's white sliding hatch, and the back one
-        // just aft of the traveller, an open hatch in a raised white surround over the step
-        add(new THREE.BoxGeometry(0.66, 0.05, 0.6), hullM, [0, S(8.85) + BD + 0.025, Z(8.85)]);
+        // the bridge deck's back entrance, just aft of the traveller: a hatch in a raised white surround over the
+        // step (the front entrance is the companionway in the doghouse's after face; the deck before it is plain teak)
         add(new THREE.BoxGeometry(0.78, 0.1, 0.62), hullM, [0, S(10.5) + BD + 0.05, Z(10.5)]);
         add(new THREE.BoxGeometry(0.58, 0.02, 0.44), M(0x24357a, 'gloss'), [0, S(10.5) + BD + 0.101, Z(10.5)]);   // blue perspex
         hatch(6.95, 0.55, 0.55);                                    // between the mast and the doghouse
