@@ -420,17 +420,17 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   committee-boat end (starboard, looking upwind), labelled as estimates. The replay opens at the gun. The race
   files begin there too, so the boats are seen crossing, not lining up: showing the pre-start would need
   `tools/race_tracks.py` to keep a few minutes before the gun, rebuilt on the Mac where the logs are.
-- **The tack clock:** beside Typon, how long each tack or gybe takes, with her speed through the water: counting
-  while she turns, with her speed now and what she has lost since it began; then the total with a tick, her
-  speed going in and the lowest it got (up to 20 s after she is round, as it bottoms out late; BBS 2026 median
-  loss 1.1 to 2.1 kn a tack); and green once she is back to 95% of her speed going in, with the time from the
-  start of the turn (BBS 2026 medians: 48 to 68 s; a tack she never recovers from within 2 min, say into a
-  lull, has no green), held for 20 s of the race or 4 s on screen (at 30x a tack is over in half a second).
+- **The tack clock:** beside Typon, what each tack or gybe cost. Its time is to back up to speed: from when her
+  heading leaves the old course by 10° to when she is back to 95% of her speed going in (BBS 2026 medians: 48
+  to 68 s), with her speed going in and the lowest it got (up to 20 s after she is round, as it bottoms out
+  late; median loss 1.1 to 2.1 kn a tack) and the turn itself (10 to 15 s). At review speed (over 4x) a tack is
+  over in a blink, so the result alone shows as she starts to turn and stays 5 s on screen: green if she got
+  back to speed within 2 min, grey if not (a lull, or a slower new tack). At 4x and slower it plays out live,
+  the time running and her speed now. Paused, the result shows from the turn to 20 s after.
   `manoeuvres()` in `sailboat3d.js` finds them where the wind changes sides (her heel flips) and stays changed
-  30 s either way, with a turn of at least 50° (tack) or 30° (gybe). A tack starts when her heading leaves the
-  old course by 10° and ends within 10° of the new one, interpolated between the 5 s points: good to a second
-  or two. BBS 2026 medians: 10 to 15 s a tack. Gybes are undercounted: downwind she sails nearly flat, and the
-  side comes from the heel.
+  30 s either way, with a turn of at least 50° (tack) or 30° (gybe), interpolating between the 5 s points:
+  good to a second or two (the recovery to 5 s). Gybes are undercounted: downwind she sails nearly flat, and
+  the side comes from the heel.
 - **Haze:** low cloud brings it in close, but it lifts between noon and 1 pm local time, so the city shows
   in the afternoon (the owner's choice; the Bay's morning fog has usually burnt off by then).
 - **On the water,** a boat's shadow is lighter than on deck and fades out from about 16 m (x the zoom scale)
