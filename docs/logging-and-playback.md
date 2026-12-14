@@ -553,15 +553,15 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   cockpit with winches on its coamings, the binnacle and wheel near the stern. The cockpit, from three
   more of the owner's photos (2026-12-14) and the owner's reading of them: a raised teak bridge deck between the
   coamings (`BD`, 0.2 m above the deck, below the coaming tops) runs from the front entrance (the companionway in
-  the doghouse's after face, its white sliding hatch) aft past the traveller to the back entrance (an open hatch
-  in a raised white surround), where a step goes down to the benches; then a footwell
+  the after face of a short doghouse, `DH` 8.5, its white sliding hatch) aft past the traveller to the back
+  entrance (a blue perspex hatch in a raised white surround); it is long enough to lie on, where a step goes down to the benches; then a footwell
   0.9 m wide and 0.45 m deep between teak benches (white sides, teak sole; an opening in the deck,
   stations `FW0`..`FW1`), the white wheel pedestal standing in its after end with the compass on top
   and the wheel's rim dipping into it, and the helmsman's platform aft at deck level. From a photo of the helm: the compass is a stainless can
   with a black dome, the wheel a grey rim on four stainless spokes in an X, its hub on an axle from the
   pedestal, and a stainless grab rail loops aft round the pedestal. The mainsheet traveller crosses the bridge deck
-  (zb 10.0, just forward of the back entrance): a steel track with end stops, a car that follows the boom (clamped at the track ends), and a
-  three-part tackle up to a block under the boom 3.55 m aft of the mast, set in `setSails`. The car and
+  (zb 10.06, just forward of the back entrance): a steel track with end stops on a white riser, a car that follows the boom (clamped at the track ends), and a
+  three-part tackle up to a block under the boom 3.6 m aft of the mast, set in `setSails`. The car and
   tackle are `parts.mainsheet`, left out of the AR export because they could not follow the boom there;
   the track stays. Stanchions and two
   lifelines between the pulpits. From three photos of Typon: the trunk's sides are white with two

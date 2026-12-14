@@ -358,7 +358,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     // then the cockpit, the winches on its coamings, the wheel and binnacle aft. The trunk's sides are white with
     // two navy bands, the ports in the upper one, and two cowl vents stand on the doghouse (from a photo of Typon)
     const TW = table([[7.3, 0.42], [7.45, 0.6], [8.2, 0.72], [9.1, 0.88], [10.0, 1.02], [11.1, 1.1], [12.5, 0.98], [13.2, 0.8], [13.6, 0.35], [13.7, 0.05]]);
-    const TH = 0.36, T0 = 7.3, T1 = 13.7, DH = 9.3, BD = 0.2;       // DH: the doghouse's aft end; BD: the bridge deck's height above the deck
+    const TH = 0.36, T0 = 7.3, T1 = 13.7, DH = 8.5, BD = 0.2;       // DH: the doghouse's aft end (short: the bridge deck is long enough to lie on); BD: the bridge deck's height above the deck
     {
         const n = 32, w = [], wi = [];
         for (let i = 0; i <= n; i++) { const zb = T0 + (T1 - T0) * i / n, x = TW(zb), y = S(zb); w.push(-x, y, Z(zb), -x, y + TH, Z(zb), x, y, Z(zb), x, y + TH, Z(zb)); }
@@ -420,17 +420,17 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
             quad(a + 0.04, b - 0.04, 0.18, 0.27, 0.014, dark, sx);
         }
         for (const sx of [1, -1]) {                                 // cowl vents on the doghouse
-            const y = S(8.9) + TH;
-            add(new THREE.CylinderGeometry(0.08, 0.1, 0.3, 10), hullM, [sx * 0.6, y + 0.15, Z(8.9)]);
-            const cowl = add(new THREE.SphereGeometry(0.13, 10, 8), hullM, [sx * 0.6, y + 0.33, Z(8.9)]);
+            const y = S(8.0) + TH;
+            add(new THREE.CylinderGeometry(0.08, 0.1, 0.3, 10), hullM, [sx * 0.6, y + 0.15, Z(8.0)]);
+            const cowl = add(new THREE.SphereGeometry(0.13, 10, 8), hullM, [sx * 0.6, y + 0.33, Z(8.0)]);
             cowl.scale.set(1, 0.9, 1.15);
         }
         const hatch = (zb, len, wid, y = S(zb)) => add(new THREE.BoxGeometry(wid, 0.05, len), dark, [0, y + 0.03, Z(zb)]);
         // the bridge deck's two entrances: the front one, the companionway's white sliding hatch, and the back one
         // just aft of the traveller, an open hatch in a raised white surround over the step
-        add(new THREE.BoxGeometry(0.66, 0.05, 0.6), hullM, [0, S(9.65) + BD + 0.025, Z(9.65)]);
+        add(new THREE.BoxGeometry(0.66, 0.05, 0.6), hullM, [0, S(8.85) + BD + 0.025, Z(8.85)]);
         add(new THREE.BoxGeometry(0.78, 0.1, 0.62), hullM, [0, S(10.5) + BD + 0.05, Z(10.5)]);
-        add(new THREE.BoxGeometry(0.58, 0.02, 0.44), dark, [0, S(10.5) + BD + 0.101, Z(10.5)]);
+        add(new THREE.BoxGeometry(0.58, 0.02, 0.44), M(0x24357a, 'gloss'), [0, S(10.5) + BD + 0.101, Z(10.5)]);   // blue perspex
         hatch(6.95, 0.55, 0.55);                                    // between the mast and the doghouse
         hatch(5.8, 0.45, 0.45); hatch(4.15, 0.85, 0.85); hatch(1.75, 0.5, 0.45);   // foredeck and anchor locker
         for (const [zb, x, y] of [[7.4, 0.75, 0], [9.6, 0.95, TH], [11.2, 1.05, TH], [12.15, 0.92, TH]])     // winches
@@ -560,9 +560,10 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const leech = f => (BOOM - 0.1) * (1 - f) + 0.6 * Math.sin(Math.PI * f) + 0.05;   // leech z at height fraction f
     // the mainsheet traveller (from photos of Typon): a track across the bridge deck, just forward of the
     // back entrance, its car under the boom; the mainsheet a three-part tackle from
-    // a block on the car up to a block under the boom, 3.55 m aft of the mast. The car and tackle follow the
+    // a block on the car up to a block under the boom, 3.6 m aft of the mast. The car and tackle follow the
     // boom (setSails); left out of the AR export, where the boom swings but they could not follow
-    const TRZ = 10.0, TRY = S(TRZ) + BD + 0.04, TRX = TW(TRZ) - 0.14, SHEET_AT = TRZ - 6.45;
+    const TRZ = 10.06, TRY = S(TRZ) + BD + 0.14, TRX = TW(TRZ) - 0.14, SHEET_AT = TRZ - 6.45;
+    add(new THREE.BoxGeometry(2 * TRX, 0.1, 0.12), hullM, [0, TRY - 0.087, Z(TRZ)]);               // the white riser it sits on
     add(new THREE.BoxGeometry(2 * TRX, 0.035, 0.07), steel, [0, TRY - 0.02, Z(TRZ)]);              // the track
     for (const sx of [1, -1]) add(new THREE.BoxGeometry(0.06, 0.06, 0.09), dark, [sx * TRX, TRY - 0.01, Z(TRZ)]);   // its end stops
     const rope = M(0xd9d4c8, 'cloth'), mainsheet = new THREE.Group(); g.add(mainsheet);
