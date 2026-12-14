@@ -786,14 +786,13 @@ function whoAhead(me) {
         el.classList.toggle('lead', du > 0);
         const a = document.createElement('div'), d = document.createElement('div'); d.className = 'detail';
         a.textContent = b.name + ' ' + Math.round(Math.abs(du)) + ' m ' + (du > 0 ? 'ahead' : 'behind');   // textContent: P19
-        d.textContent = (vmg > 0.3 ? '≈ ' + mmss(Math.abs(du) / vmg) + ' · ' : '') + (mode === 'u' ? 'tack now: cross ' : 'gybe now: cross ') + (du > 0 ? 'behind' : 'ahead');
-        el.replaceChildren(a, d);
+        d.textContent = vmg > 0.3 ? '≈ ' + mmss(Math.abs(du) / vmg) : '';
+        el.replaceChildren(a, ...(d.textContent ? [d] : []));
         rows.push([du, b.name + ' ' + Math.round(Math.abs(du)) + ' m ' + (du > 0 ? 'ahead' : 'behind') + (vmg > 0.3 ? ' · ' + mmss(Math.abs(du) / vmg) : '')]);
     }
     // the same in a corner, as the rivals are often off the screen
     const box = $('aheadbox'); box.hidden = !rows.length;
-    if (rows.length) box.replaceChildren(Object.assign(document.createElement('small'), { textContent: mode === 'u' ? 'up the wind, if we tacked now' : 'down the wind, if we gybed now' }),
-        ...rows.sort((x, y) => y[0] - x[0]).map(([du, txt]) => Object.assign(document.createElement('div'), { className: du > 0 ? 'lead' : 'trail', textContent: txt })));
+    if (rows.length) box.replaceChildren(...rows.sort((x, y) => y[0] - x[0]).map(([du, txt]) => Object.assign(document.createElement('div'), { className: du > 0 ? 'lead' : 'trail', textContent: txt })));
 }
 $('ahead').onchange = () => own && setT(t);
 
