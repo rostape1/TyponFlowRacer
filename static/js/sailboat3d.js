@@ -824,6 +824,33 @@ export function roundings(pts, start, end) {
     }
     return out;
 }
+// Typon's tacks and gybes, timed: [{ kind: 'Tack' | 'Gybe', t0, t1 }]. One is where the wind changes sides
+// (her heel flips; TWD comes from it, prepareRace) and stays changed 30 s either way, with her heading 30 s
+// after at least 50° (a tack) or 30° (a gybe) from 30 s before. It starts when her heading leaves the old
+// course by 10° and ends when it is within 10° of the new one, interpolated between the 5 s points, so a
+// time is good to a second or two, not better.
+export function manoeuvres(pts, start, end) {
+    const side = p => p.hdg == null || p.twd == null ? 0 : Math.sign(wrap(p.hdg - p.twd));
+    const at = tt => { const i = idxAt(pts, tt), a = pts[i], b = pts[i + 1];
+        if (!b || Math.abs(a.t - tt) > 10 && Math.abs(b.t - tt) > 10) return null;
+        const f = Math.max(0, Math.min(1, (tt - a.t) / (b.t - a.t || 1)));
+        return a.hdg == null || b.hdg == null ? null : { hdg: (a.hdg + wrap(b.hdg - a.hdg) * f + 360) % 360, twd: f < 0.5 ? a.twd : b.twd }; };
+    const out = [];
+    for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i], tc = b.t;
+        if (tc < start || tc > end || !side(a) || !side(b) || side(a) === side(b)) continue;
+        if (out.length && tc - out.at(-1).t1 < 20) continue;
+        const pre = at(tc - 30), post = at(tc + 30);
+        if (!pre || !post || side(pre) === side(post) || side(pre) !== side(a)) continue;
+        const turn = Math.abs(wrap(post.hdg - pre.hdg)), kind = Math.abs(wrap(b.hdg - b.twd)) < 90 ? 'Tack' : 'Gybe';
+        if (turn < (kind === 'Tack' ? 50 : 30)) continue;
+        let t0 = tc, t1 = tc;
+        for (let tt = tc; tt >= tc - 30; tt -= 0.5) { const q = at(tt); if (q && Math.abs(wrap(q.hdg - pre.hdg)) <= 10) { t0 = tt; break; } }
+        for (let tt = tc; tt <= tc + 30; tt += 0.5) { const q = at(tt); if (q && Math.abs(wrap(q.hdg - post.hdg)) <= 10) { t1 = tt; break; } }
+        if (t1 > t0) out.push({ kind, t0, t1 });
+    }
+    return out;
+}
 export function raceMoments(pts, start, end) {
     return [[start - 60, start + 240, 'Start'],
         ...roundings(pts, start, end).slice(0, 4).map(({ p, label }) => [p.t - 90, p.t + 120, label]),
