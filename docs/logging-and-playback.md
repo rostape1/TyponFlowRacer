@@ -533,6 +533,12 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   (`userData.parts` in `rival3d.js`): each boat's main carries its name, one mesh per tack, shown so it reads
   the right way from the leeward side. The tracker diorama was 7.9 MB with Swan rivals; a local build of it
   with the new models, no chart and no relief, came to 12.1 MB without the names and 13.9 MB with them.
+  **Crew on the rivals** (Dec 2026): a helm standing aft and two or three sitting on the windward seat, facing
+  in, the same figures as Typon's; jackets and caps in red, yellow, grey or black (`CREW_COLOURS`), a mix per
+  boat by its name. The places are each model's measured cockpit (`MODELS[key].crew`: sole and seat heights),
+  scaled with the boat; the people are true size. Mirrored to windward with the boom. In AR each rival carries
+  its own crew meshes (`crewOf` in `export_ar.mjs`): about 2 MB more on a tracker diorama (about 16 MB).
+  Typon's crew is unchanged (the owner's choice).
 - **Course marks**: `static/races/marks-<regatta>.json` holds the regatta's marks (code, name, position,
   colour), copied by hand from the RegattaLog course viewer embedded on the regatta's courses page. A race
   shows only the marks it rounded: Typon passed within 200 m and turned at least 45° (bearing 90 s before vs

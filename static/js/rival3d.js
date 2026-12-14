@@ -25,6 +25,7 @@ const MODELS = {
     // "Sailboat" by vinish.dev, https://vinish.dev/free-3d-models/, CC BY 4.0 (credited on the map)
     generic: {
         url: 'models/sailboat.glb', loa: 8.45, wl: 1.86, name: { y: 2.0, z: -0.4, h: 0.12 },
+        crew: { helm: [0.35, 0.16, -3.3], seat: { x: 0.95, y: 0.42, z: [-2.85, -2.3, -1.75] } },   // sole, seats (measured)
         role: (node, mat) => node === 'Boom' ? (mat === 'Sailcloth' ? 'main' : 'boom') : mat === 'Sailcloth' ? 'jib'
             : mat === 'Gelcoat_White' ? 'hull' : mat === 'Gelcoat_Navy' ? 'stripe' : mat === 'Aluminium' && node === 'Sailboat' ? 'mast' : 'fixed',
         roof: c => c[1] > 2.45 && Math.abs(c[0]) < 1.0 && c[2] < 1.5,   // the coachroof is in the hull's material: keep it white
@@ -36,6 +37,7 @@ const MODELS = {
     // a J/105 built from its published dimensions (supplied by the owner); 10.52 m, asymmetric kite on a sprit
     j105: {
         url: 'models/j105.glb', loa: 10.52, wl: 2.02, name: { y: 2.45, z: -0.6, h: 0.16 },
+        crew: { helm: [0.5, 0.28, -4.3], seat: { x: 1.0, y: 0.62, z: [-3.5, -2.85, -2.2] } },
         role: node => ({ Mainsail: 'main', Boom: 'boom', Jib: 'jib', Spinnaker: 'kite', Hull: 'hull', BootStripe: 'stripe', Mast: 'mast' })[node] || 'fixed',
         colours: { deck_grey: [0xc9cbcc, 'satin'], cabin_white: [0xeeece6, 'gloss'], window_dark: [0x1b2430, 'glass'],
             keel_grey: [0x161c2a, 'matte'], lead_grey: [0x161c2a, 'matte'], aluminium: [0xc9ced3, 'metal'],
@@ -65,8 +67,34 @@ export function parseGlb(buf) {
     }));
 }
 const loaded = {};
+const nameHash = name => [...name.toUpperCase()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+// the rivals' crews' foul-weather gear: jackets and caps in the usual sailing colours, a different mix per boat
+export const CREW_COLOURS = [0xc0392b, 0xf1c40f, 0x8a929c, 0x1e2126];   // red, yellow, grey, black
+
+// one person in foul-weather gear, as Typon's crew (sailboat3d.js): facing local -z, feet (standing) or seat
+// (sitting) at the origin
+function person(THREE, M, sit, jacketC, capC) {
+    const p = new THREE.Group(), V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const jacket = M(jacketC, 'cloth'), legs = M(0x1d2230, 'cloth'), skin = M(0xc99a78, 'matte'), cap = M(capC, 'cloth');
+    const add = (geo, m, [x, y, z]) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); p.add(o); return o; };
+    const rod = (a, b, r, m) => {
+        const d = new THREE.Vector3().subVectors(b, a), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 6), m);
+        o.position.copy(a).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); p.add(o);
+    };
+    const hip = sit ? 0.06 : 0.86, top = hip + 0.62;
+    for (const sx of [1, -1]) {
+        if (sit) { rod(V(sx * 0.1, 0.07, 0), V(sx * 0.11, 0.12, -0.42), 0.075, legs); rod(V(sx * 0.11, 0.12, -0.42), V(sx * 0.12, -0.3, -0.55), 0.065, legs); }
+        else rod(V(sx * 0.1, 0, 0), V(sx * 0.1, hip, 0), 0.075, legs);
+        rod(V(sx * 0.21, top - 0.1, 0), V(sx * 0.17, top - 0.4, -0.3), 0.055, jacket);
+    }
+    add(new THREE.CapsuleGeometry(0.16, 0.34, 3, 8), jacket, [0, hip + 0.3, 0]).scale.set(1.15, 1, 0.8);
+    add(new THREE.SphereGeometry(0.105, 10, 8), skin, [0, top + 0.13, 0]);
+    add(new THREE.SphereGeometry(0.11, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), cap, [0, top + 0.15, 0]);
+    add(new THREE.BoxGeometry(0.16, 0.015, 0.1), cap, [0, top + 0.16, -0.12]);
+    return p;
+}
 export const rivalModelFor = name => RIVAL_MODEL[name.toUpperCase()]
-    || ([...name.toUpperCase()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 2 ? 'j105' : 'generic');
+    || (nameHash(name) % 2 ? 'j105' : 'generic');
 export const loadRivalModel = key => loaded[key] ??= fetch(MODELS[key].url)
     .then(r => { if (!r.ok) throw new Error(MODELS[key].url + ': HTTP ' + r.status); return r.arrayBuffer(); }).then(parseGlb);
 
@@ -181,6 +209,21 @@ export function makeRival(THREE, parts, key, { name, hull, stripe, kite }) {
     }
     spin.visible = false;
 
+    // the crew: one at the helm, standing aft, and two or three sitting on the windward seat facing in, in
+    // red, yellow, grey or black jackets and caps (by the boat's name). Built to port (windward with the sails
+    // to starboard), mirrored on the other tack; people at true size, the places scaled with the boat
+    const crew = new THREE.Group(); g.add(crew);
+    {
+        const h = nameHash(name), C = CREW_COLOURS, n = 2 + (h >> 3) % 2, at = ([x, y, z]) => [-x * s, y * s, -z * s];
+        const pick = k => [C[(h + k) % 4], C[(h + 2 * k + 1 + (h >> 5) % 3) % 4]];   // jacket, cap
+        const helm = person(THREE, M, false, ...pick(0)); helm.position.set(...at(spec.crew.helm)); crew.add(helm);
+        const st = spec.crew.seat;
+        for (let k = 0; k < n; k++) {
+            const p = person(THREE, M, true, ...pick(k + 1)); p.position.set(...at([st.x, st.y, st.z[k + 3 - n]]));
+            p.rotation.y = -Math.PI / 2 + 0.3; crew.add(p);
+        }
+    }
+
     g.userData.setSails = (boomDeg, jibDeg, spinLead = null) => {
         const bs = Math.sign(boomDeg) || 1, js = Math.sign(jibDeg) || 1;
         boomG.rotation.y = boomDeg * DEG;                    // model frame: + swings the boom to -x, our starboard
@@ -191,12 +234,13 @@ export function makeRival(THREE, parts, key, { name, hull, stripe, kite }) {
         spin.visible = spinLead != null;
         jibMirror.visible = !spin.visible;                   // the jib is down under the kite
         if (spin.visible) spinSet(spinLead, bs);
+        crew.scale.x = bs;                                   // to windward
     };
     g.userData.loa = s * spec.loa;                           // for the wake's start, at the stern
     // for the AR export: what swings and about what. The main is mirrored to leeward (boomMirror); the J/105's
     // kite turns (|lead| - 20) / 2 on its sprit and is mirrored by side (asymKite), the generic's as the Swan's
     g.userData.parts = { boom: boomG, jib: jibPivot, jibFrame: jibMirror, jibAxis, spin: by.kite ? spin.children[0] : spin.parent,
-        boomMirror: true, asymKite: !!by.kite, mainText };   // mainText[1] reads right on starboard (boom >= 0), [0] on port
+        boomMirror: true, asymKite: !!by.kite, mainText, crew };   // mainText[1] reads right on starboard (boom >= 0), [0] on port
     g.rotation.order = 'YXZ';
     return g;
 }

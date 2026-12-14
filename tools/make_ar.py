@@ -311,6 +311,14 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
             pts = [tuple(g["pos"][q:q + 3]) for q in range(0, len(g["pos"]), 3)]
             nrm = [tuple(g["nrm"][q:q + 3]) for q in range(0, len(g["nrm"]), 3)]
             mesh(stage, "%s/boom/name%d/m%d" % (path, j, i), *two_sided(pts, nrm, g["idx"]), material(stage, looks, color=key, finish=g.get("finish", "cloth")))
+    # a rival's crew, its own colours, mirrored to windward like Typon's
+    if boat.get("crew"):
+        cx = UsdGeom.Xform.Define(stage, "%s/crew" % path)
+        ops["crew"] = cx.AddScaleOp()
+        for i, (key, g) in enumerate(boat["crew"].items()):
+            pts = [tuple(g["pos"][q:q + 3]) for q in range(0, len(g["pos"]), 3)]
+            nrm = [tuple(g["nrm"][q:q + 3]) for q in range(0, len(g["nrm"]), 3)]
+            mesh(stage, "%s/crew/m%d" % (path, i), *two_sided(pts, nrm, g["idx"]), material(stage, looks, color=key, finish=g.get("finish", "cloth")))
     ax = Gf.Vec3f(*model["parts"]["jib"]["axis"])
     tiny = Gf.Vec3f(1e-4, 1e-4, 1e-4)
     prev_yaw, last = None, None

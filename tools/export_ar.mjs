@@ -80,7 +80,7 @@ function exportRivalModel(key) {                             // the rivals' J/10
     const P = g.userData.parts;
     g.userData.setSails(0, 0, P.asymKite ? 20 : 0);           // the J/105's kite at rest at a lead of 20
     g.updateMatrixWorld(true);
-    const parts = exportParts(g, { hull: g, boom: P.boom, jib: P.jib, spin: P.spin });
+    const parts = exportParts(g, { hull: g, boom: P.boom, jib: P.jib, spin: P.spin }, [P.crew]);   // each boat's crew: crewOf
     parts.jib.axis = P.jibAxis.clone().transformDirection(P.jibFrame.matrixWorld).toArray();
     return { ...keys(), boomMirror: P.boomMirror, asymKite: P.asymKite, parts };
 }
@@ -92,6 +92,17 @@ function mainName(key, name) {
     g.userData.setSails(0, 0, P.asymKite ? 20 : 0); g.updateMatrixWorld(true);
     const pivot = P.boom.getWorldPosition(new THREE.Vector3()).toArray();
     return [P.mainText[1], P.mainText[0]].map(grp => { const meshes = {}; grp.traverse(m => m.isMesh && m.geometry.attributes.position?.count && addMesh(meshes, m, pivot)); return meshes; });
+}
+
+// a rival's crew (a helm and two or three sitting, their jackets and caps by the boat's name), built to port,
+// in the crew group's frame (the boat's origin), mirrored to windward in AR as on the page
+function crewOf(key, name) {
+    const g = RV.makeRival(THREE, RIVAL_PARTS[key], key, { name, hull: HULL, stripe: STRIPE, kite: KITE });
+    const P = g.userData.parts;
+    g.userData.setSails(1, 1, null); g.updateMatrixWorld(true);   // to starboard: the crew as built
+    const meshes = {}, pivot = P.crew.getWorldPosition(new THREE.Vector3()).toArray();
+    P.crew.traverse(m => m.isMesh && m.geometry.attributes.position?.count && addMesh(meshes, m, pivot));
+    return meshes;
 }
 
 // ---- the clock: slow motion through the start, each bear-away and round-up (upwind becoming
@@ -128,7 +139,7 @@ function exportRace(reg, race) {
     const start = race.start / 1000, end = race.finish / 1000, time = highlightClock(own, start, end);
     let r = 0;
     const out = boats.map(b => ({ name: b.name, own: b.own, model: b.own ? 'swan' : RV.rivalModelFor(b.name),
-        ...(b.own ? {} : { mainName: mainName(RV.rivalModelFor(b.name), b.name) }),
+        ...(b.own ? {} : { mainName: mainName(RV.rivalModelFor(b.name), b.name), crew: crewOf(RV.rivalModelFor(b.name), b.name) }),
         ...(st => ({ colour: st.name, hull: hex(st.hull), stripe: hex(st.stripe), kite: st.kite.map(hex), marks: st.marks == null ? null : hex(st.marks) }))(SB.styleFor(b.own, b.own ? 0 : r++)),
         frames: [] }));
     const wind = [];                                 // the true wind at Typon, [twd, tws], for the wind arrows
