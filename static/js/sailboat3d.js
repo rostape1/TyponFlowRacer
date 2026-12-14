@@ -427,8 +427,18 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
             for (const sx of [1, -1]) add(new THREE.CylinderGeometry(0.09, 0.12, 0.2, 10), steel, [sx * x, S(zb) + y + 0.1, Z(zb)]);
         // the wheel pedestal, white, standing on the footwell's sole at its after end, the compass on top
         add(new THREE.CylinderGeometry(0.1, 0.14, 1.1, 10), hullM, [0, S(12.7) - FWD_ + 0.55, Z(12.7)]);
-        add(new THREE.CylinderGeometry(0.12, 0.12, 0.12, 12), steel, [0, S(12.7) + 0.71, Z(12.7)]);   // the compass
-        add(new THREE.TorusGeometry(0.6, 0.025, 4, 24), steel, [0, S(12.85) + 0.42, Z(12.85)]);       // the wheel, its rim dipping into the footwell
+        // the compass, from a photo of Typon's helm: a stainless can on the pedestal, its black dome on top
+        add(new THREE.CylinderGeometry(0.11, 0.11, 0.11, 16), steel, [0, S(12.7) + 0.705, Z(12.7)]);
+        add(new THREE.SphereGeometry(0.1, 16, 6, 0, 2 * Math.PI, 0, Math.PI / 2), dark, [0, S(12.7) + 0.76, Z(12.7)]);
+        // a stainless grab rail looping aft round the pedestal, at the wheel's hub
+        add(new THREE.TorusGeometry(0.22, 0.014, 4, 14, Math.PI), steel, [0, S(12.7) + 0.4, Z(12.7)]).rotation.x = Math.PI / 2;
+        // the wheel, its rim dipping into the footwell: a grey rim, four stainless spokes in an X, the hub on an axle from the pedestal
+        const WY = S(12.85) + 0.42, WZ = Z(12.85), rimM = M(0xb4b5b0, 'satin');
+        add(new THREE.TorusGeometry(0.6, 0.025, 6, 32), rimM, [0, WY, WZ]);
+        for (const a of [1, 3, 5, 7].map(k => k * Math.PI / 4))
+            add(new THREE.CylinderGeometry(0.012, 0.012, 0.58, 5), steel, [-0.3 * Math.sin(a), WY + 0.3 * Math.cos(a), WZ]).rotation.z = a;
+        add(new THREE.CylinderGeometry(0.04, 0.04, 0.08, 10), steel, [0, WY, WZ]).rotation.x = Math.PI / 2;               // the hub
+        add(new THREE.CylinderGeometry(0.025, 0.025, Z(12.85) - Z(12.7), 6), steel, [0, WY, (WZ + Z(12.7)) / 2]).rotation.x = Math.PI / 2;   // the axle
     }
     // keel and rudder, as measured: the S&S fin, its leading edge raked well aft and running on from the
     // forefoot, tip aft of the root (draft 2.32 m); a spade rudder under the counter. Foils with a NACA

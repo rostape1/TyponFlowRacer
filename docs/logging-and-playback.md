@@ -554,7 +554,9 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   more of the owner's photos (2026-12-14): a short bridge deck aft of the companionway, then a footwell
   0.9 m wide and 0.45 m deep between teak benches (white sides, teak sole; an opening in the deck,
   stations `FW0`..`FW1`), the white wheel pedestal standing in its after end with the compass on top
-  and the wheel's rim dipping into it, and the helmsman's platform aft at deck level. The mainsheet traveller crosses the bridge deck
+  and the wheel's rim dipping into it, and the helmsman's platform aft at deck level. From a photo of the helm: the compass is a stainless can
+  with a black dome, the wheel a grey rim on four stainless spokes in an X, its hub on an axle from the
+  pedestal, and a stainless grab rail loops aft round the pedestal. The mainsheet traveller crosses the bridge deck
   (zb 9.55): a steel track with end stops, a car that follows the boom (clamped at the track ends), and a
   three-part tackle up to a block under the boom 3.1 m aft of the mast, set in `setSails`. The car and
   tackle are `parts.mainsheet`, left out of the AR export because they could not follow the boom there;
