@@ -6,15 +6,17 @@
  * rotation order 'YXZ', userData.setSails(boomDeg, jibDeg, spinLead), plus userData.loa.
  * The models' own frame: bow toward +z, port at +x, keel bottom at y = 0; sails built with their belly to
  * port (+x), except the J/105's asymmetric kite, built flying to starboard (-x).
- * The page only: the AR export (tools/export_ar.mjs) still builds the rivals from makeSailboat.
+ * The AR export (tools/export_ar.mjs) uses the same models, through userData.parts.
  */
 import { makeSailboat, lettering, surface } from './sailboat3d.js';
 
 // overall length (m) by rival name, upper case, from the boat's class (tools/race_review.py CERTS):
 // Wowla J/100 10.0 m, Frequent Flyer Farr 30 9.43 m. A rival not listed is drawn 10 m long.
 export const RIVAL_LOA = { 'WOWLA': 10.0, 'FREQUENT FLYER': 9.43 };
-// the model per rival: the J/105 for the J/100 (the same builder, a little bigger), the generic one otherwise
-export const RIVAL_MODEL = { 'WOWLA': 'j105' };
+// the model per rival: the J/105 for the J/100 (the same builder, a little bigger), the generic one for the
+// Farr 30. A boat not listed (a race tracker's fleet, where the classes are not known) gets one or the other
+// by its name, so a fleet is a mix and each boat always looks the same
+export const RIVAL_MODEL = { 'WOWLA': 'j105', 'FREQUENT FLYER': 'generic' };
 
 // role(node, material): what a part is. hull and stripe take the rival's colours; main and boom swing on
 // the gooseneck; jib pivots on its luff; kite is the model's own spinnaker (else makeSailboat's is used).
@@ -63,7 +65,8 @@ export function parseGlb(buf) {
     }));
 }
 const loaded = {};
-export const rivalModelFor = name => RIVAL_MODEL[name.toUpperCase()] || 'generic';
+export const rivalModelFor = name => RIVAL_MODEL[name.toUpperCase()]
+    || ([...name.toUpperCase()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 2 ? 'j105' : 'generic');
 export const loadRivalModel = key => loaded[key] ??= fetch(MODELS[key].url)
     .then(r => { if (!r.ok) throw new Error(MODELS[key].url + ': HTTP ' + r.status); return r.arrayBuffer(); }).then(parseGlb);
 
@@ -190,6 +193,10 @@ export function makeRival(THREE, parts, key, { name, hull, stripe, kite }) {
         if (spin.visible) spinSet(spinLead, bs);
     };
     g.userData.loa = s * spec.loa;                           // for the wake's start, at the stern
+    // for the AR export: what swings and about what. The main is mirrored to leeward (boomMirror); the J/105's
+    // kite turns (|lead| - 20) / 2 on its sprit and is mirrored by side (asymKite), the generic's as the Swan's
+    g.userData.parts = { boom: boomG, jib: jibPivot, jibFrame: jibMirror, jibAxis, spin: by.kite ? spin.children[0] : spin.parent,
+        boomMirror: true, asymKite: !!by.kite, mainText };   // mainText[1] reads right on starboard (boom >= 0), [0] on port
     g.rotation.order = 'YXZ';
     return g;
 }

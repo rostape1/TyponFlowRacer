@@ -525,7 +525,13 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   reader in `rival3d.js` (`parseGlb`) loads them, so there is no loader library. Each part gets a role (hull,
   stripe, main, boom, jib, kite) that takes the rival's colours and the replay's trim. A black main carries the
   boat's name in white (one word a line, sized to the chord), and the name is amidships on both sides in the
-  stripe colour. If a model fails to load, that rival falls back to the Swan. AR still builds rivals from the Swan.
+  stripe colour. If a model fails to load, that rival falls back to the Swan. A boat not in `RIVAL_MODEL` (the
+  tracker races' fleets) gets the J/105 or the generic model from a hash of its name (`rivalModelFor`), so
+  only Typon is a Swan 47. `RIVAL_STYLES` has 14 schemes, mostly white hulls, with some dark blue, black and red;
+  the first four are the BBS rivals' and stay first. The AR export uses the same models, colours and names
+  (`userData.parts` in `rival3d.js`): each boat's main carries its name, one mesh per tack, shown so it reads
+  the right way from the leeward side. The tracker diorama was 7.9 MB with Swan rivals; a local build of it
+  with the new models, no chart and no relief, came to 12.1 MB without the names and 13.9 MB with them.
 - **Course marks**: `static/races/marks-<regatta>.json` holds the regatta's marks (code, name, position,
   colour), copied by hand from the RegattaLog course viewer embedded on the regatta's courses page. A race
   shows only the marks it rounded: Typon passed within 200 m and turned at least 45° (bearing 90 s before vs
