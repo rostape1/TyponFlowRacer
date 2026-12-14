@@ -718,9 +718,13 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         person(false, [-0.55, S(13.15) + 0.03, Z(13.15)], 0);                    // helmsman, aft of the wheel's windward rim
         person(true, [-0.98, S(10.15) + TH, Z(10.15)], -Math.PI / 2 + 0.3);     // trimmers on the windward coaming by the winch,
         person(true, [-0.98, S(10.85) + TH, Z(10.85)], -Math.PI / 2 + 0.3);     // legs into the cockpit
-        // the flag: 0.6 x 0.4 m, hoisted on the backstay 2.4 m above the deck, flying aft and to leeward
+        // the flag: 0.6 x 0.4 m, hoisted on the backstay 2.4 m above the deck, flying aft and to leeward. Its hoist
+        // (the local -y edge) lies along the stay, which slopes aft to the transom (upright, it stood off the
+        // stay at an angle: the owner's note), and it swings 0.6 rad to leeward about the stay
         const b0 = V(0, TOP, MAST_Z), b1 = V(0, sT + 0.1, Z(TOPC) - 0.15), at = b1.clone().lerp(b0, 2.4 / (TOP - b1.y));
-        const flag = new THREE.Group(); flag.position.copy(at); flag.rotation.y = 0.6; crew.add(flag);
+        const stay = b1.clone().sub(b0).normalize();
+        const flag = new THREE.Group(); flag.position.copy(at); crew.add(flag);
+        flag.quaternion.setFromAxisAngle(stay, -0.6).multiply(new THREE.Quaternion().setFromUnitVectors(V(0, -1, 0), stay));
         const fw = 0.6, fh = 0.4, green = M(0x00603b, 'cloth');
         const NX = 10, NY = 3, cloth = [], cix = [];             // a grid, so it can flap (flap below)
         for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) cloth.push(0, -fh * j / NY, fw * i / NX);
