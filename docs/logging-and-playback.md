@@ -415,11 +415,27 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   buildings extruded to their mapped heights from zoom 12, so the city has a skyline. If those tiles fail, the
   page falls back to the flat OpenStreetMap raster (a visibly different map, and a console warning).
 - **The start line** (estimated; nobody records it, and it moves from race to race): white dashes on the water
-  square to the wind at the gun, through Typon 5 s after it, as long as the rivals and the AIS fleet near her
-  then (within 500 m of her and 80 m of the line), plus 40 m each end; orange buoys at the pin and the
-  committee-boat end (starboard, looking upwind), labelled as estimates. The replay opens at the gun. The race
-  files begin there too, so the boats are seen crossing, not lining up: showing the pre-start would need
-  `tools/race_tracks.py` to keep a few minutes before the gun, rebuilt on the Mac where the logs are.
+  square to the wind at the gun, through Typon at the gun (so she always starts on time: the owner's call,
+  since the real line is unknown), as long as the rivals and the AIS fleet near her then (within 500 m of her
+  and 80 m of the line), plus 40 m each end; orange buoys at the pin and the committee-boat end (starboard,
+  looking upwind), labelled as estimates.
+- **The countdown:** the replay opens 15 s before the gun when the race file has the minutes before it:
+  `tools/race_tracks.py` keeps the last `PRESTART_S` (180 s) before the gun as each boat's `pre`, apart from
+  `pts` so the race page's tracks and scores stay gun-to-finish; the 3D page puts it in front. From 60 s out,
+  a box at the top shows the seconds to the gun, her distance square to the line in metres and her speed; at
+  the gun, "GUN" and her speed there, for 6 s. Race files built before 2026-12-14 have no `pre`, so they open
+  at the gun with "GUN" alone, until rebuilt on the Mac.
+- **The finish line** (estimated too): 250 m, square to Typon's course over her last 30 s, through where she
+  was at the race's finish time (her track can stop short of it, by a minute in R4: carried on at her last
+  speed).
+- **The finish:** when playback reaches the end, a card: the review's headline (the bold opening of "##
+  Headline" in `static/reviews/<race>.md`) and each rival's gap on the water, in elapsed time, from
+  `race.finishes` (the rivals' finish times in `regattas.json`, written by `race_tracks.py`; for a rival with
+  AIS and no time given, the end of its track if that is within 400 m of our finish), and for rivals with
+  AIS, metres: how far the boat behind was from our finish point when the one ahead crossed (a straight
+  line, so rough). In the Director view the camera first swings over 4 s so the city (downtown) is behind
+  her, low and close, and the crew stand on the windward side and wave at it (`celebrate()` in
+  `sailboat3d.js`; left out of the AR export). Play, seek, a new race or another view ends it.
 - **The tack clock:** beside Typon, what each tack or gybe cost. Its time is to back up to speed: from when her
   heading leaves the old course by 10° to when she is back to 95% of her speed going in (BBS 2026 medians: 48
   to 68 s), with her speed going in and the lowest it got (up to 20 s after she is round, as it bottoms out
@@ -594,6 +610,19 @@ Agreed with the owner (2026-12), roughly in order; none started unless marked.
   the S&S Association's lines plan or a scan of Typon at her next haul-out.
 - **Current at Typon:** `race_tracks.py` already measures it; write it to the race files (needs a rerun
   on the logs) and draw an arrow on the water.
+- **Director's cut, the owner's list of 2026-12-14** (status kept here as each lands):
+  - *The finish* (done, above): when Typon crosses, the camera swings round so the city is behind her and closes in;
+    the crew stand up and wave at the camera. Then a short card: the review's headline, and for each
+    rival how far ahead or behind she was, in metres (rivals with AIS) and in time (their finish
+    times from `regattas.json`).
+  - *The start:* begin 15 s before the gun, with the seconds to the gun on screen, and under it her
+    distance to the (estimated) line in metres. Typon is taken to start on time; at the gun, her speed.
+    (Done, above; needs the race files rebuilt with the minutes before the gun: `race_tracks.py`, **on the Mac**.)
+  - *Slow motion:* a label on screen whenever the director slows playback (done: a yellow "slow motion ¼×"
+    line under the shot's name).
+  - *Who is ahead:* by the wind, not the distance: if Typon tacked now, would she cross ahead of or
+    behind each rival, and by how much.
+  - *Roundings:* keep the reaching marks among the director's moments.
 - **Bigger steps, not planned:** a native iPhone app (RealityKit) for AR at the browser's quality;
   Unreal or Unity for film-quality renders of a race to video.
 

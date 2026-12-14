@@ -21,7 +21,21 @@ select,button{font:600 13px var(--mono);border:1px solid var(--line);background:
 #map{position:absolute;inset:0;background:#0d1d33}
 #mini{position:absolute;top:10px;right:10px;width:240px;height:240px;border:1px solid var(--line);border-radius:6px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.45);background:#0d1d33}
 #mini .maplibregl-ctrl-attrib{display:none}
-#shot{position:fixed;left:56px;top:62px;padding:4px 10px;border-left:3px solid #f39c12;background:rgba(10,22,40,.72);color:#fff;font:600 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;pointer-events:none}
+#shot{position:absolute;left:56px;top:10px;z-index:2;padding:4px 10px;border-left:3px solid #f39c12;background:rgba(10,22,40,.72);color:#fff;font:600 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;pointer-events:none}
+#shot .slowmo{display:block;margin-top:3px;color:#ffd166;font-size:12px}
+#count{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:2;text-align:center;padding:4px 16px 6px;background:rgba(10,22,40,.78);border-bottom:3px solid #f39c12;color:#fff;font-family:var(--mono);pointer-events:none}
+#count b{display:block;font-size:34px;line-height:1.1;letter-spacing:.04em}
+#count span{font-size:13px;font-weight:600;opacity:.9}
+#count.gun{border-bottom-color:#2ecc71}
+#finish{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:3;width:min(560px,calc(100% - 20px));max-height:calc(100% - 28px);overflow:auto;box-sizing:border-box;padding:10px 14px 12px;background:rgba(10,22,40,.88);border-left:3px solid #f39c12;color:#e8eef5;font:13px/1.45 system-ui,sans-serif}
+#finish h3{margin:0 0 6px;font:700 15px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:#fff}
+#finish p{margin:0 0 8px}
+#finish table{border-collapse:collapse;font:12px var(--mono)}
+#finish td{padding:1px 12px 1px 0;white-space:nowrap}
+#finish .ahead{color:#ff8a80}#finish .behind{color:#8ee6a8}
+#finish small{display:block;margin-top:6px;opacity:.7}
+#finish:not([hidden])~#mini{display:none}
+#finish button{position:absolute;top:4px;right:6px;background:none;border:0;color:#c8d6e5;font-size:20px;cursor:pointer}
 .tackclock.back{border-left-color:#2ecc71;background:rgba(20,110,60,.85)}
 .tackclock .detail{font-size:12px;font-weight:600;opacity:.85}
 .tackclock.slow{border-left-color:#8a96a3;color:#d5dde5}
@@ -40,7 +54,7 @@ select,button{font:600 13px var(--mono);border:1px solid var(--line);background:
 #clock{font-weight:700}
 #note{font:11px var(--mono);color:var(--dim)}
 canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
-@media(max-width:600px){#mini{width:140px;height:140px;top:6px;right:6px}header{padding:8px 10px}.pick{margin-left:0}canvas{height:64px}.read{font-size:13px;gap:2px 14px}}
+@media(max-width:600px){#count{top:auto;bottom:8px;padding:2px 10px 3px}#count b{font-size:24px}#count span{font-size:11px}#finish{bottom:6px;max-height:58%;padding:6px 10px 8px;font-size:11px;line-height:1.35}#finish h3{font-size:12px;margin-bottom:3px}#finish p{margin-bottom:4px}#finish table{font-size:11px}#finish small{display:none}#mini{width:140px;height:140px;top:6px;right:6px}header{padding:8px 10px}.pick{margin-left:0}canvas{height:64px}.read{font-size:13px;gap:2px 14px}}
 </style>
 </head>
 <body>
@@ -52,8 +66,7 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
     <a id="ar" rel="ar" hidden><img alt="" width="1" height="1" style="display:none">View in AR</a>
   </div>
 </header>
-<div id="stage"><div id="map"></div><div id="mini" title="The whole race in 2D: Typon orange, rivals in their kite colours"></div></div>
-<div id="shot" hidden></div>
+<div id="stage"><div id="map"></div><div id="shot" hidden></div><div id="count" hidden><b></b><span></span></div><div id="finish" hidden></div><div id="mini" title="The whole race in 2D: Typon orange, rivals in their kite colours"></div></div>
 <section class="panel">
   <div class="ctl">
     <button id="play" disabled>▶ Play</button>
@@ -316,6 +329,8 @@ const wind = makeWind(THREE);
 const seaScene = new THREE.Scene(), sea = makeSea(THREE); seaScene.add(sea);
 let ribbons = null;      // the tracks again, over the sea (the map's own lines are under it)
 let startRibbon = null;  // the start line, likewise: white dashes
+let finishRibbon = null; // and the finish line
+let curRace = null, gunT = 0, startGeom = null, finishGeom = null;   // the gun (s), the estimated lines ([lon, lat] pairs)
 let pitchRows = null;    // Typon's pitching, [t, spread °, period s] every 30 s (race.pitch)
 {   // the colour key beside the Wind box: the arrow colours from 0 to 21+ kn
     const hex = c => '#' + c.toString(16).padStart(6, '0'), top = WIND_COLOURS.at(-1)[0];
@@ -365,7 +380,8 @@ async function useRace(regatta, race) {
     pause(); await ready;
     if (map.getLayer('tracks')) map.removeLayer('tracks');
     if (map.getSource('tracks')) map.removeSource('tracks');
-    boats = prepareRace(race, regatta.fields).filter(b => b.pts.length);
+    endFinale(); curRace = race; gunT = race.start / 1000; startGeom = finishGeom = null;
+    boats = prepareRace(withPre(race), regatta.fields).filter(b => b.pts.length);
     sunLights.splice(1);                                   // keep the bridge's; the boats' are made below
     own = boats.find(b => b.own);
     if (!own) { msg('This race has no track for Typon.'); return; }
@@ -422,19 +438,25 @@ async function useRace(regatta, race) {
     for (const id of ['startline']) { if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id); }
     const ours = own;
     if (startRibbon) { seaScene.remove(startRibbon); startRibbon = null; }
+    if (finishRibbon) { seaScene.remove(finishRibbon); finishRibbon = null; }
+    for (const id of ['finishline']) { if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id); }
     startLine(race, gun).then(line => {
         if (!line || own !== ours) return;                 // or another race was picked meanwhile
-        map.addSource('startline', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } } });
-        map.addLayer({ id: 'startline', type: 'line', source: 'startline', layout: { 'line-cap': 'butt' },
-            paint: { 'line-color': '#ffffff', 'line-width': 3, 'line-dasharray': [3, 2], 'line-opacity': 0.9 } }, 'three');
-        // the sea is drawn over the map near the boats, so the line goes on it as dashes too, 12 m on and 8 m off
-        const [a, b] = line.map(([lo, la]) => eastSouth(own.pts[0].lat, own.pts[0].lon, la, lo)), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        const P = f => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], runs = [];
-        for (let m = 0; m < len; m += 20) runs.push({ color: '#ffffff', px: 4, pts: [P(m / len), P(Math.min(len, m + 12) / len)] });
-        startRibbon = makeTrackRibbons(THREE, runs, { radius: 900 }); seaScene.add(startRibbon);
+        startGeom = line; startRibbon = waterLine('startline', line);
         marks.push(makeMark(line[0], 'O', 'start pin (est.)'), makeMark(line[1], 'O', 'committee boat (est.)'));
         setT(t);
     });
+    // the finish, also estimated: square to Typon's course over her last 30 s, through where she was at her
+    // finish time (her track can end a few seconds, or in R4 a minute, before it: carried on at her last
+    // speed), 250 m long
+    {
+        const last = own.pts.at(-1), prev = own.pts.findLast(p => p.t <= last.t - 30) || own.pts[0];
+        const crs = brgTo([prev.lon, prev.lat], [last.lon, last.lat]);
+        const at = offset([last.lon, last.lat], crs, Math.max(0, race.finish / 1000 - last.t) * (last.spd || 6) * 0.5144);
+        finishGeom = { at, crs, line: [offset(at, crs - 90, 125), offset(at, crs + 90, 125)] };
+        finishRibbon = waterLine('finishline', finishGeom.line);
+        marks.push(makeMark(finishGeom.line[0], 'O', 'finish (est.)'), makeMark(finishGeom.line[1], 'O', 'finish (est.)'));
+    }
     // tracks, coloured as on the 2D pages (RaceTracks.colorFor); Typon's drawn wider
     const features = boats.flatMap(b => RaceTracks.segments(b.raw).map(s => ({ type: 'Feature',
         properties: { color: s.color, w: b.own ? 4 : 2.5 },
@@ -467,7 +489,7 @@ async function useRace(regatta, race) {
     });
     moments = raceMoments(own.pts, race.start / 1000, race.finish / 1000); shot = null;
     turnsTimed = manoeuvres(own.pts, race.start / 1000, race.finish / 1000); clockShown = null;
-    setT(race.start / 1000);
+    setT(openingT());
     drawProfile();
     // the AR diorama of this race, if one has been built (tools/make_ar.py; opens in AR Quick Look on
     // iPhone, iPad and Vision Pro)
@@ -477,9 +499,9 @@ async function useRace(regatta, race) {
 
 // [pin, committee boat] as [lon, lat], or null: see the start line in useRace
 async function startLine(race, gun) {
-    const me = stateAt(own.pts, gun + 5, 30, RaceTracks.GAP_BREAK_S);
+    const me = stateAt(own.pts, gun, 30, RaceTracks.GAP_BREAK_S);
     if (!me || me.twd == null) return null;
-    const at = (pts, tol) => { const q = stateAt(pts, gun + 5, tol, RaceTracks.GAP_BREAK_S); return q && { lat: q.lat, lon: q.lon }; };
+    const at = (pts, tol) => { const q = stateAt(pts, gun, tol, RaceTracks.GAP_BREAK_S); return q && { lat: q.lat, lon: q.lon }; };
     const pos = boats.map(b => at(b.pts, b.own ? 10 : 45));
     try {                                                // the rest of the fleet, if its file loads
         const f = await (await fetch('races/' + race.fleet)).json(), [ti, la, lo] = ['t', 'lat', 'lon'].map(k => f.fields.indexOf(k));
@@ -493,13 +515,30 @@ async function startLine(race, gun) {
     const ux = Math.sin(w), uy = Math.cos(w);
     const local = pos.filter(Boolean).map(p => { const e = (p.lon - me.lon) * c * 111320, n = (p.lat - me.lat) * 111320;
         return { u: e * ux + n * uy, x: e * uy - n * ux, d: Math.hypot(e, n) }; }).filter(p => p.d < 500);
-    // where along the wind: through Typon, 5 s after the gun (other classes and spectators crowd the start
+    // where along the wind: through Typon at the gun, so she starts on time (other classes and spectators crowd the start
     // area, and the rivals' AIS can be a minute late); the fleet within 80 m of that only widens it
     const mid = 0;
     const on = local.filter(p => Math.abs(p.u - mid) < 80);
     const x0 = Math.min(-60, ...on.map(p => p.x)) - 40, x1 = Math.max(60, ...on.map(p => p.x)) + 40;
     const end = x => { const e = mid * ux + x * uy, n = mid * uy - x * ux; return [me.lon + e / (c * 111320), me.lat + n / 111320]; };
     return [end(x0), end(x1)];
+}
+
+// the race file with each boat's minutes before the gun (race_tracks.py's 'pre', when the files have it) put
+// in front of its track, for the countdown
+const withPre = race => ({ ...race, boats: race.boats.map(b => !b.pre?.pts?.length ? b : { ...b, pts: [...b.pre.pts, ...b.pts],
+    ...(b.inst ? { inst: [...(b.pre.inst || b.pre.pts.map(() => [null, null])), ...b.inst] } : {}) }) });
+// a line on the water: dashed on the map and, since the sea is drawn over the map near the boats, as dashes on
+// the sea too, 12 m on and 8 m off. Returns the sea's ribbon (moved with the others in setT)
+function waterLine(id, line) {
+    map.addSource(id, { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } } });
+    map.addLayer({ id, type: 'line', source: id, layout: { 'line-cap': 'butt' },
+        paint: { 'line-color': '#ffffff', 'line-width': 3, 'line-dasharray': [3, 2], 'line-opacity': 0.9 } }, 'three');
+    const [a, b] = line.map(([lo, la]) => eastSouth(own.pts[0].lat, own.pts[0].lon, la, lo)), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const P = f => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], runs = [];
+    for (let m = 0; m < len; m += 20) runs.push({ color: '#ffffff', px: 4, pts: [P(m / len), P(Math.min(len, m + 12) / len)] });
+    const r = makeTrackRibbons(THREE, runs, { radius: 900 }); seaScene.add(r);
+    return r;
 }
 
 // ---- cameras (from the flight tracker, distances scaled to a 14 m boat) ----
@@ -511,6 +550,7 @@ function offset(ll, brg, dist) {
 const cam = { ang: 155, elev: 14, dist: 70 };   // chase sits a little off the quarter: dead astern the sails are edge-on
 const follow = () => ['chase', 'side'].includes($('view').value);
 function aim(hdg, ll) {
+    if (fin) return;                                       // the finale has the camera (windTick)
     const v = $('view').value;
     if (v === 'free') return;
     if (v === 'top') { map.jumpTo({ center: ll, zoom: 15.5, pitch: 0, bearing: 0 }); return; }
@@ -546,7 +586,7 @@ function direct(hdg, ll) {
         || (want.key === 'roam' && now - shot.since > 12000)) {
         if (want.key === 'roam' && shot) want.label = ROAM[++roam % ROAM.length][0];
         shot = { ...want, since: now };
-        $('shot').textContent = shot.label + (shot.slow ? ' · slow motion' : '');
+        $('shot').replaceChildren(shot.label, ...(shot.slow ? [Object.assign(document.createElement('span'), { className: 'slowmo', textContent: '◷ slow motion ¼×' })] : []));
     }
     const age = (now - shot.since) / 1000, k = shot.key;
     if (k.startsWith('moment') && shot.label.startsWith('Start')) shoot(ll, hdg + 160 + age * 4, 38, 420);    // a drone, circling
@@ -565,7 +605,7 @@ $('view').onchange = () => {
     const v = $('view').value;
     if (v === 'chase') Object.assign(cam, { ang: 155, elev: 14, dist: 70 });
     if (v === 'side') Object.assign(cam, { ang: -90, elev: 5, dist: 90 });
-    shot = null; $('shot').hidden = v !== 'director';
+    endFinale(); shot = null; $('shot').hidden = v !== 'director';
     handlers(); if (own) setT(t);
 };
 handlers();
@@ -614,9 +654,9 @@ function setT(tt) {
     }
     wx = me && { twd: me.twd, tws: me.tws };
     if (me) { placeSun(t, me.lat, me.lon); placeSky(t); }
-    if (me) { const [x, z] = eastSouth(own.pts[0].lat, own.pts[0].lon, me.lat, me.lon); for (const r of [ribbons, startRibbon]) if (r) { r.position.set(-x, 0, -z); r.userData.setHalf(mpp); } }
+    if (me) { const [x, z] = eastSouth(own.pts[0].lat, own.pts[0].lon, me.lat, me.lon); for (const r of [ribbons, startRibbon, finishRibbon]) if (r) { r.position.set(-x, 0, -z); r.userData.setHalf(mpp); } }
     map.triggerRepaint();
-    $('seek').value = t; readout(me); drawCursor(); miniBoats(); tackClock(me);
+    $('seek').value = t; readout(me); drawCursor(); miniBoats(); tackClock(me); countdown(me);
 }
 // ---- the tack clock: beside Typon, what each tack or gybe cost. Its time is to back up to speed: from when
 // her heading leaves the old course to when she is back to 95% of her speed going in (manoeuvres() in
@@ -687,14 +727,100 @@ function frame(now) {
     if (!playing) return;
     const dt = Math.min(0.25, (now - lastFrame) / 1000); lastFrame = now;
     setT(t + dt * Number($('speed').value) * (slowNow() ? 0.25 : 1));
-    if (t >= own.pts.at(-1).t) { pause(); return; }
+    if (t >= own.pts.at(-1).t) { pause(); finale(); return; }
     requestAnimationFrame(frame);
 }
-function play() { if (!own) return; if (t >= own.pts.at(-1).t) setT(own.pts[0].t); playing = true; lastFrame = performance.now(); $('play').textContent = '❚❚ Pause'; requestAnimationFrame(frame); }
+function play() { if (!own) return; endFinale(); if (t >= own.pts.at(-1).t) setT(openingT()); playing = true; lastFrame = performance.now(); $('play').textContent = '❚❚ Pause'; requestAnimationFrame(frame); }
 function pause() { playing = false; $('play').textContent = '▶ Play'; }
 $('play').onclick = () => playing ? pause() : play();
-$('seek').oninput = e => setT(Number(e.target.value));
+$('seek').oninput = e => { endFinale(); setT(Number(e.target.value)); };
 document.addEventListener('keydown', e => { if (e.code === 'Space' && own && !['SELECT', 'INPUT'].includes(e.target.tagName)) { e.preventDefault(); playing ? pause() : play(); } });
+
+// ---- the start: from 15 s before the gun (when the race file has the minutes before it), the seconds to
+// go, her distance to the estimated line and her speed; at the gun, her speed there, for 6 s. The line runs
+// through her at the gun, so she is always on time: what the countdown shows is how she came up to it ----
+const openingT = () => Math.max(own.pts[0].t, gunT - 15);
+const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+function countdown(me) {
+    const el = $('count'), on = t >= gunT - 60 && t < gunT + 6;
+    el.hidden = !on; if (!on) return;
+    const pre = t < gunT;
+    el.classList.toggle('gun', !pre);
+    let d = null;
+    if (pre && me && startGeom) {                          // metres from the line, square to it
+        const [a, b] = startGeom.map(([lo, la]) => eastSouth(me.lat, me.lon, la, lo));
+        d = Math.abs(a[0] * b[1] - a[1] * b[0]) / Math.hypot(b[0] - a[0], b[1] - a[1]);
+    }
+    const v = pre ? me?.p?.spd : speedAt(own.pts, gunT);
+    el.querySelector('b').textContent = pre ? mmss(Math.ceil(gunT - t)) : 'GUN';
+    el.querySelector('span').textContent = (pre ? (d == null ? 'to the line' : Math.round(d) + ' m to the line') : 'on the line')
+        + (v == null ? '' : ' · ' + v.toFixed(1) + ' kn');
+}
+
+// ---- the finish: when playback reaches the end, the summary card; in the Director view the camera first
+// swings round over 4 s so the city is behind her and closes in, and the crew stand up and wave at it ----
+const CITY = [-122.3999, 37.7946];                       // downtown San Francisco
+let fin = null, finToken = 0;
+function finale() {
+    if (!own?.at || !finishGeom) return;
+    const tok = ++finToken, director = $('view').value === 'director';
+    if (director) {
+        const s = stateAt(own.pts, t, 10, RaceTracks.GAP_BREAK_S);
+        fin = { since: performance.now(), b0: (map.getBearing() + 180) % 360, b1: brgTo(CITY, own.at), hdg: s?.hdg || 0 };
+        $('shot').replaceChildren('Finish');
+    }
+    setTimeout(() => { if (tok === finToken) finishCard(); }, director ? 2500 : 0);
+}
+function finaleTick(now) {
+    const k = Math.min(1, (now - fin.since) / 4000), e = k < 0.5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2;
+    const brg = fin.b0 + (((fin.b1 - fin.b0) % 360 + 540) % 360 - 180) * e;
+    shoot(own.at, brg, 14 - 8 * e, 80 - 50 * e);
+    setT(t);                                               // the boats' size follows the new zoom
+    own.model.userData.celebrate?.(true, now / 1000, brg - fin.hdg);
+}
+function endFinale() {
+    finToken++; $('finish').hidden = true;
+    if (fin) { fin = null; own?.model?.userData.celebrate?.(false); }
+}
+// the card: the review's headline (its bold opening, static/reviews/<race>.md) and every rival's gap at the
+// finish: time from their finish times (regattas.json, as race.finishes; for a rival with AIS and none
+// given, the end of its track if that is at our finish), and for rivals with AIS, metres: how far from our
+// finish point we were when they finished, or they were when we did
+const headlines = {};
+async function headline(race) {
+    if (!race.review) return null;
+    if (!(race.id in headlines)) headlines[race.id] = fetch(race.review).then(r => r.ok ? r.text() : '').then(md => {
+        const m = md.match(/^## Headline\s*\n+\*\*([\s\S]+?)\*\*/m);
+        return m ? m[1].replace(/\s+/g, ' ').replace(/\*/g, '') : null;
+    }).catch(() => null);
+    return headlines[race.id];
+}
+async function finishCard() {
+    const race = curRace, tok = finToken, el = $('finish');
+    const finT = race.finish / 1000, at = finishGeom.at, here = (b, tt) => { const q = stateAt(b.pts, tt, b.own ? 10 : 60, RaceTracks.GAP_BREAK_S); return q && [q.lon, q.lat]; };
+    const rows = [];
+    for (const name of new Set([...Object.keys(race.finishes || {}), ...boats.filter(b => !b.own).map(b => b.name)])) {
+        const b = boats.find(x => !x.own && x.name === name);
+        let tf = race.finishes?.[name] != null ? race.finishes[name] / 1000 : null;
+        if (tf == null && b) { const l = b.pts.at(-1); if (metres([l.lon, l.lat], at) < 400) tf = l.t; }
+        if (tf == null) continue;
+        const p = b && (tf < finT ? here(own, tf) : here(b, finT));
+        rows.push({ name, tf, dt: tf - finT, m: p && metres(p, at) });
+    }
+    rows.sort((a, b) => a.tf - b.tf);
+    const h = await headline(race);
+    if (tok !== finToken) return;                          // played, sought or another race meanwhile
+    const x = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+    const kids = [x('button', { title: 'Close', textContent: '×', onclick: () => { el.hidden = true; } }), x('h3', { textContent: 'Finish · ' + clock(finT) })];
+    if (h) kids.push(x('p', {}, x('b', { textContent: h })));
+    if (rows.length) {
+        kids.push(x('table', {}, ...rows.map(r => x('tr', {}, x('td', { textContent: r.name }),
+            x('td', { className: r.dt < 0 ? 'ahead' : 'behind', textContent: (r.dt < 0 ? 'ahead ' : 'behind ') + mmss(Math.abs(r.dt)) }),
+            x('td', { textContent: r.m == null ? '' : Math.round(r.m / 10) * 10 + ' m' })))));
+        kids.push(x('small', { textContent: 'On the water, elapsed time. Metres: how far the boat behind was from the finish when the one ahead crossed (rivals with AIS only).' }));
+    }
+    el.replaceChildren(...kids); el.hidden = false;
+}
 
 // ---- readout and profile ----
 const clock = ts => new Date(ts * 1000).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit', second: '2-digit' });
@@ -718,6 +844,7 @@ function windTick(now) {
     const on = !!($('wind').checked && wx);
     wind.userData.update(dt, on ? wx.twd : null, on ? wx.tws : null, grow);
     if (own?.model) own.model.rotation.x = pitchAt(now / 1000);
+    if (fin && own?.at) finaleTick(now);
     for (const b of boats) b.model?.userData.flap?.(now / 1000, wx?.tws);   // the flags flap in real time
     if (own?.at) {                                           // the waves move in real time too
         const p = map.getPitch() * DEG, br = map.getBearing() * DEG, view = new THREE.Vector3(-Math.sin(br) * Math.sin(p), Math.cos(p), Math.cos(br) * Math.sin(p));
@@ -753,7 +880,7 @@ function drawCursor() {
     const w = cv.clientWidth, h = cv.clientHeight, x = (t - own.pts[0].t) / (own.pts.at(-1).t - own.pts[0].t || 1) * w;
     cx.strokeStyle = '#f39c12'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, h - 12); cx.stroke();
 }
-const seekFromProfile = e => { if (!own) return; const r = cv.getBoundingClientRect(); setT(own.pts[0].t + (e.clientX - r.left) / r.width * (own.pts.at(-1).t - own.pts[0].t)); };
+const seekFromProfile = e => { if (!own) return; endFinale(); const r = cv.getBoundingClientRect(); setT(own.pts[0].t + (e.clientX - r.left) / r.width * (own.pts.at(-1).t - own.pts[0].t)); };
 cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); seekFromProfile(e); });
 cv.addEventListener('pointermove', e => { if (e.buttons) seekFromProfile(e); });
 addEventListener('resize', () => own && drawProfile());

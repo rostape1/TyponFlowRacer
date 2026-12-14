@@ -714,10 +714,37 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
             add(new THREE.SphereGeometry(0.105, 10, 8), skin, [0, top + 0.13, 0], p);
             add(new THREE.SphereGeometry(0.11, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), cap, [0, top + 0.15, 0], p);
             add(new THREE.BoxGeometry(0.16, 0.015, 0.1), cap, [0, top + 0.16, -0.12], p);       // the cap's brim
+            return p;
         };
-        person(false, [-0.55, S(13.15) + 0.03, Z(13.15)], 0);                    // helmsman, aft of the wheel's windward rim
-        person(true, [-0.98, S(10.15) + TH, Z(10.15)], -Math.PI / 2 + 0.3);     // trimmers on the windward coaming by the winch,
-        person(true, [-0.98, S(10.85) + TH, Z(10.85)], -Math.PI / 2 + 0.3);     // legs into the cockpit
+        const sailing = [person(false, [-0.55, S(13.15) + 0.03, Z(13.15)], 0),   // helmsman, aft of the wheel's windward rim
+            person(true, [-0.98, S(10.15) + TH, Z(10.15)], -Math.PI / 2 + 0.3),  // trimmers on the windward coaming by the winch,
+            person(true, [-0.98, S(10.85) + TH, Z(10.85)], -Math.PI / 2 + 0.3)]; // legs into the cockpit
+        // at the finish (celebrate, below): the same three on their feet on the windward side, facing the camera,
+        // each waving one arm overhead. Hidden while racing, and left out of the AR export
+        const cheer = new THREE.Group(); cheer.visible = false; crew.add(cheer);
+        const arms = [];
+        for (const [x, zb] of [[-0.55, 13.15], [-(HB(10.2) - 0.45), 10.2], [-(HB(11.0) - 0.45), 11.0]]) {
+            const p = new THREE.Group(); p.position.set(x, S(zb) + 0.03, Z(zb)); cheer.add(p);
+            const hip = 0.86, top = hip + 0.62;
+            for (const sx of [1, -1]) rod(V(sx * 0.1, 0, 0), V(sx * 0.1, hip, 0), 0.075, legs, p);
+            add(new THREE.CapsuleGeometry(0.16, 0.34, 3, 8), jacket, [0, hip + 0.3, 0], p).scale.set(1.15, 1, 0.8);
+            add(new THREE.SphereGeometry(0.105, 10, 8), skin, [0, top + 0.13, 0], p);
+            add(new THREE.SphereGeometry(0.11, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), cap, [0, top + 0.15, 0], p);
+            add(new THREE.BoxGeometry(0.16, 0.015, 0.1), cap, [0, top + 0.16, -0.12], p);
+            rod(V(-0.21, top - 0.1, 0), V(-0.26, top - 0.62, -0.05), 0.055, jacket, p);           // one arm down
+            const arm = new THREE.Group(); arm.position.set(0.21, top - 0.08, 0); p.add(arm);     // the other waving, from the shoulder
+            rod(V(0, 0, 0), V(0.12, 0.56, 0), 0.055, jacket, arm);
+            add(new THREE.SphereGeometry(0.06, 8, 6), skin, [0.13, 0.62, 0], arm);                // the hand
+            arms.push(arm);
+        }
+        // celebrate(on, t s, camera bearing relative to the bow, °): the crew on their feet, waving at the camera
+        g.userData.celebrate = (on, t = 0, rel = 180) => {
+            cheer.visible = on; for (const p of sailing) p.visible = !on;
+            if (!on) return;
+            const yaw = -rel * Math.PI / 180 * (crew.scale.x || 1);       // the crew group is mirrored on the other tack
+            cheer.children.forEach((p, i) => { p.rotation.y = yaw; arms[i].rotation.z = -0.25 + 0.4 * Math.sin(7 * t + i * 1.9); });
+        };
+        g.userData.cheer = cheer;
         // the flag: 0.6 x 0.4 m, hoisted on the backstay 2.4 m above the deck, flying aft and to leeward. Its hoist
         // (the local -y edge) lies along the stay, which slopes aft to the transom (upright, it stood off the
         // stay at an angle: the owner's note), and it swings 0.6 rad to leeward about the stay
@@ -782,7 +809,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         poles[0].visible = up !== 1; poles[1].visible = up !== -1;
         bloop.visible = spin.visible && blooper; bloop.scale.x = Math.sign(boomDeg) || 1;   // not in AR
     };
-    g.userData.parts = { boom, jib, jibAxis: axis, spin, crew, blooper: bloop };   // for the AR export (tools/export_ar.mjs)
+    g.userData.parts = { boom, jib, jibAxis: axis, spin, crew, blooper: bloop, cheer: g.userData.cheer };   // for the AR export (tools/export_ar.mjs)
     g.rotation.order = 'YXZ';
     return g;
 }

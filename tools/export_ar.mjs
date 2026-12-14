@@ -33,10 +33,10 @@ function exportModel() {
     parts.hull.pivot = [0, 0, 0];
     parts.jib.axis = jibAxis.toArray();
     const partOf = m => { for (let o = m.parent; o; o = o.parent) for (const [k, p] of Object.entries(parts)) if (p.node === o) return k; };
-    const { blooper } = g.userData.parts;                       // the blooper is not animated in AR: left out
+    const { blooper, cheer } = g.userData.parts;                // the blooper is not animated in AR, and the cheering crew is the 3D page's finish: left out
     g.traverse(m => {
         if (!m.isMesh) return;
-        for (let o = m.parent; o; o = o.parent) if (o === blooper) return;
+        for (let o = m.parent; o; o = o.parent) if (o && (o === blooper || o === cheer)) return;
         const part = parts[partOf(m)];
         const local = new THREE.Matrix4().copy(part.node.matrixWorld).invert().multiply(m.matrixWorld);
         let geo = m.geometry.clone().applyMatrix4(local);

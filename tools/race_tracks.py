@@ -33,6 +33,7 @@ import regattas
 
 RACES_DIR = os.path.join(bp.REPO, 'static', 'races')   # <regatta>.json + index.json, read by replay's race picker
 STEP_S = 5                  # own track resolution in the file
+PRESTART_S = 180            # the 3D replay's countdown: each boat's last minutes before the gun, as 'pre'
 OWN_SMOOTH_S = 31
 CURRENT_SMOOTH_S = 300
 WIND_SMOOTH_S = 121
@@ -206,6 +207,12 @@ def attach_review(race):
     race['review'] = f"reviews/{race['id']}.md"
 
 
+def rival_finishes(R):
+    """{rival: finish, ms UTC} for every rival with a finish time in regattas.json, AIS or not: the
+    3D replay's gaps at the finish."""
+    return {n: _utc_s(R['day'], v['finish']) * 1000 for n, v in R['race'].get('rivals', {}).items() if v.get('finish')}
+
+
 def own_track(g, O, t0, t1):
     x = g.loc[t0:t1]
     raw = [score(s, abs(a), w, bp.TYPON) for s, a, w in zip(x.stw, x.twa, x.tws)]
@@ -297,6 +304,10 @@ def build(g, rid):
             continue
         own = own_track(g, O, t0, t1)
         boats = [dict(name='Typon', mmsi=OWN_MMSI, source='instruments', pts=own, inst=own_inst(g, own))]
+        # before the gun, kept apart so the race page's tracks and scores stay gun-to-finish
+        pre = own_track(g, O, t0 - PRESTART_S, t0 - 1)
+        if pre:
+            boats[0]['pre'] = dict(pts=pre, inst=own_inst(g, pre))
         print(f'{R["id"]} Typon {summary(boats[0]["pts"])}')
         for name, (mmsi, fin) in rivals.items():
             if fin:
@@ -312,6 +323,9 @@ def build(g, rid):
             pts = rival_track(g, O, A, mmsi, t0, t_fin, rr.CERTS[name.upper()])
             if pts:
                 boats.append(dict(name=name, mmsi=mmsi, source='ais', pts=pts))
+                pre = rival_track(g, O, A, mmsi, t0 - PRESTART_S, t0 - 1, rr.CERTS[name.upper()])
+                if pre:
+                    boats[-1]['pre'] = dict(pts=pre)
                 print(f'{R["id"]} {name} {summary(pts)}')
             else:
                 print(f'{R["id"]} {name}: no AIS reports in the race window')
@@ -319,6 +333,7 @@ def build(g, rid):
         fl = fleet(O, A, t0, t1, skip, names)
         print(f'{R["id"]} fleet: {len(fl)} other vessel(s) within {FLEET_RADIUS_NM:g} nm')
         race = dict(id=R['id'], label=R['label'], start=t0 * 1000, finish=t1 * 1000, boats=boats)
+        race['finishes'] = rival_finishes(R)
         # Its own file: only the crew page draws the fleet, and replay's picker loads every race at once.
         race['fleet'] = write_fleet(R['id'], fl)
         attach_review(race)
