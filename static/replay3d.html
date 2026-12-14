@@ -57,7 +57,7 @@ select,button{font:600 13px var(--mono);border:1px solid var(--line);background:
 #clock{font-weight:700}
 #note{font:11px var(--mono);color:var(--dim)}
 canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
-@media(max-width:600px){#aheadbox{font-size:10px;padding:2px 6px}#count{top:auto;bottom:8px;padding:2px 10px 3px}#count b{font-size:24px}#count span{font-size:11px}#finish{bottom:6px;max-height:58%;padding:6px 10px 8px;font-size:11px;line-height:1.35}#finish h3{font-size:12px;margin-bottom:3px}#finish p{margin-bottom:4px}#finish table{font-size:11px}#finish small{display:none}#mini{width:140px;height:140px;top:6px;right:6px}header{padding:8px 10px}.pick{margin-left:0}canvas{height:64px}.read{font-size:13px;gap:2px 14px}}
+@media(max-width:600px){.tackclock.rival{font-size:10px;padding:2px 6px}.tackclock.rival .detail{font-size:9px}#aheadbox{font-size:10px;padding:2px 6px}#count{top:auto;bottom:8px;padding:2px 10px 3px}#count b{font-size:24px}#count span{font-size:11px}#finish{bottom:6px;max-height:58%;padding:6px 10px 8px;font-size:11px;line-height:1.35}#finish h3{font-size:12px;margin-bottom:3px}#finish p{margin-bottom:4px}#finish table{font-size:11px}#finish small{display:none}#mini{width:140px;height:140px;top:6px;right:6px}header{padding:8px 10px}.pick{margin-left:0}canvas{height:64px}.read{font-size:13px;gap:2px 14px}}
 </style>
 </head>
 <body>
@@ -357,6 +357,10 @@ map.on('load', () => map.addLayer({ id: 'three', type: 'custom', renderingMode: 
         if (!renderer) return;
         const main = new THREE.Matrix4().fromArray(args.defaultProjectionData.mainMatrix);
         renderer.resetState();
+        // the viewport from the canvas as it is now: three.js keeps the size it saw when it was made, and on a
+        // phone the map resizes after that (the page settling, the address bar), so every boat was drawn into a
+        // viewport of the old height, shifted up off the water: floating above the horizon
+        renderer.setViewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
         if (envDirty) { refreshEnv(); renderer.resetState(); }
         camera.projectionMatrix = main.clone().multiply(new THREE.Matrix4().fromArray(map.transform.getMatrixForModel(bridgeAt, 0)));
         renderer.render(bridge, camera);
