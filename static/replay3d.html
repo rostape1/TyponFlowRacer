@@ -36,6 +36,9 @@ select,button{font:600 13px var(--mono);border:1px solid var(--line);background:
 #finish small{display:block;margin-top:6px;opacity:.7}
 #finish:not([hidden])~#mini{display:none}
 #finish button{position:absolute;top:4px;right:6px;background:none;border:0;color:#c8d6e5;font-size:20px;cursor:pointer}
+#aheadbox{position:absolute;left:10px;bottom:10px;z-index:2;padding:4px 10px;background:rgba(10,22,40,.78);color:#fff;font:600 12px/1.5 var(--mono);pointer-events:none}
+#aheadbox .lead{color:#ff8a80}#aheadbox .trail{color:#8ee6a8}#aheadbox small{display:block;font-weight:400;opacity:.7}
+.tackclock.rival{font-size:13px;border-left-color:#8ee6a8}.tackclock.rival.lead{border-left-color:#ff8a80}
 .tackclock.back{border-left-color:#2ecc71;background:rgba(20,110,60,.85)}
 .tackclock .detail{font-size:12px;font-weight:600;opacity:.85}
 .tackclock.slow{border-left-color:#8a96a3;color:#d5dde5}
@@ -54,7 +57,7 @@ select,button{font:600 13px var(--mono);border:1px solid var(--line);background:
 #clock{font-weight:700}
 #note{font:11px var(--mono);color:var(--dim)}
 canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
-@media(max-width:600px){#count{top:auto;bottom:8px;padding:2px 10px 3px}#count b{font-size:24px}#count span{font-size:11px}#finish{bottom:6px;max-height:58%;padding:6px 10px 8px;font-size:11px;line-height:1.35}#finish h3{font-size:12px;margin-bottom:3px}#finish p{margin-bottom:4px}#finish table{font-size:11px}#finish small{display:none}#mini{width:140px;height:140px;top:6px;right:6px}header{padding:8px 10px}.pick{margin-left:0}canvas{height:64px}.read{font-size:13px;gap:2px 14px}}
+@media(max-width:600px){#aheadbox{font-size:10px;padding:2px 6px}#count{top:auto;bottom:8px;padding:2px 10px 3px}#count b{font-size:24px}#count span{font-size:11px}#finish{bottom:6px;max-height:58%;padding:6px 10px 8px;font-size:11px;line-height:1.35}#finish h3{font-size:12px;margin-bottom:3px}#finish p{margin-bottom:4px}#finish table{font-size:11px}#finish small{display:none}#mini{width:140px;height:140px;top:6px;right:6px}header{padding:8px 10px}.pick{margin-left:0}canvas{height:64px}.read{font-size:13px;gap:2px 14px}}
 </style>
 </head>
 <body>
@@ -66,13 +69,14 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
     <a id="ar" rel="ar" hidden><img alt="" width="1" height="1" style="display:none">View in AR</a>
   </div>
 </header>
-<div id="stage"><div id="map"></div><div id="shot" hidden></div><div id="count" hidden><b></b><span></span></div><div id="finish" hidden></div><div id="mini" title="The whole race in 2D: Typon orange, rivals in their kite colours"></div></div>
+<div id="stage"><div id="map"></div><div id="shot" hidden></div><div id="count" hidden><b></b><span></span></div><div id="finish" hidden></div><div id="aheadbox" hidden></div><div id="mini" title="The whole race in 2D: Typon orange, rivals in their kite colours"></div></div>
 <section class="panel">
   <div class="ctl">
     <button id="play" disabled>▶ Play</button>
     <input type="range" id="seek" min="0" max="1" step="1" value="0" disabled aria-label="Time">
     <label>Speed <select id="speed"><option>1</option><option>5</option><option>10</option><option selected>30</option><option>60</option><option>120</option></select>×</label>
     <label title="The true wind, as arrows drifting downwind around Typon, coloured by strength: pale blue in light air, navy around 13 kn, red from 20 kn"><input type="checkbox" id="wind" checked> Wind <span id="windkey" aria-hidden="true"><b></b><small>0</small><small>21+ kn</small></span></label>
+    <label title="Upwind and downwind: how far each rival is ahead or behind Typon along the wind, which is where she would cross it if she tacked or gybed now (both boats at the same speed)"><input type="checkbox" id="ahead" checked> Who's ahead</label>
     <label title="A 2D overview of the race in the top right corner"><input type="checkbox" id="minion" checked> 2D map</label>
     <label>View <select id="view"><option value="director">Director</option><option value="chase" selected>Chase</option><option value="side">Side</option><option value="top">Above</option><option value="free">Free</option></select></label>
   </div>
@@ -380,6 +384,7 @@ async function useRace(regatta, race) {
     pause(); await ready;
     if (map.getLayer('tracks')) map.removeLayer('tracks');
     if (map.getSource('tracks')) map.removeSource('tracks');
+    for (const b of boats) b.tag?.remove();
     endFinale(); curRace = race; gunT = race.start / 1000; startGeom = finishGeom = null;
     boats = prepareRace(withPre(race), regatta.fields).filter(b => b.pts.length);
     sunLights.splice(1);                                   // keep the bridge's; the boats' are made below
@@ -656,7 +661,7 @@ function setT(tt) {
     if (me) { placeSun(t, me.lat, me.lon); placeSky(t); }
     if (me) { const [x, z] = eastSouth(own.pts[0].lat, own.pts[0].lon, me.lat, me.lon); for (const r of [ribbons, startRibbon, finishRibbon]) if (r) { r.position.set(-x, 0, -z); r.userData.setHalf(mpp); } }
     map.triggerRepaint();
-    $('seek').value = t; readout(me); drawCursor(); miniBoats(); tackClock(me); countdown(me);
+    $('seek').value = t; readout(me); drawCursor(); miniBoats(); tackClock(me); countdown(me); whoAhead(me);
 }
 // ---- the tack clock: beside Typon, what each tack or gybe cost. Its time is to back up to speed: from when
 // her heading leaves the old course to when she is back to 95% of her speed going in (manoeuvres() in
@@ -735,6 +740,41 @@ function pause() { playing = false; $('play').textContent = '▶ Play'; }
 $('play').onclick = () => playing ? pause() : play();
 $('seek').oninput = e => { endFinale(); setT(Number(e.target.value)); };
 document.addEventListener('keydown', e => { if (e.code === 'Space' && own && !['SELECT', 'INPUT'].includes(e.target.tagName)) { e.preventDefault(); playing ? pause() : play(); } });
+
+// ---- who's ahead: upwind or downwind, under each rival with AIS within 2 km, how far it is ahead of or
+// behind Typon along the wind (her TWD): the metres up the course between them. Two boats on opposite tacks at
+// the same speed keep that difference until they meet, so it is how far ahead or behind she would cross it
+// if she tacked (or gybed) now; and in time, that distance at her VMG now. Off on reaches, where it means
+// nothing, and in the finale ----
+function whoAhead(me) {
+    const mode = me?.p?.mode, on = $('ahead').checked && !fin && (mode === 'u' || mode === 'd') && me.twd != null;
+    const vmg = on && me.p.spd && me.p.twa != null ? Math.abs(me.p.spd * 0.5144 * Math.cos(me.p.twa * DEG)) : null;
+    const rows = [];
+    for (const b of boats) {
+        if (b.own) continue;
+        const [e, so] = on && b.at ? eastSouth(me.lat, me.lon, b.at[1], b.at[0]) : [0, 0];
+        const show = on && b.at && Math.hypot(e, so) < 2000;
+        if (!show) { if (b.tag) b.tag.getElement().hidden = true; continue; }
+        if (!b.tag) {
+            const el = document.createElement('div'); el.className = 'tackclock rival';
+            b.tag = new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, 20], opacityWhenCovered: '1' }).setLngLat(b.at).addTo(map);
+        }
+        // metres up the wind (down it on a run) from Typon to the rival: + = the rival is ahead
+        const w = me.twd * DEG, up = e * Math.sin(w) - so * Math.cos(w), du = mode === 'u' ? up : -up;
+        const el = b.tag.getElement(); el.hidden = false; b.tag.setLngLat(b.at);
+        el.classList.toggle('lead', du > 0);
+        const a = document.createElement('div'), d = document.createElement('div'); d.className = 'detail';
+        a.textContent = b.name + ' ' + Math.round(Math.abs(du)) + ' m ' + (du > 0 ? 'ahead' : 'behind');   // textContent: P19
+        d.textContent = (vmg > 0.3 ? '≈ ' + mmss(Math.abs(du) / vmg) + ' · ' : '') + (mode === 'u' ? 'tack now: cross ' : 'gybe now: cross ') + (du > 0 ? 'behind' : 'ahead');
+        el.replaceChildren(a, d);
+        rows.push([du, b.name + ' ' + Math.round(Math.abs(du)) + ' m ' + (du > 0 ? 'ahead' : 'behind') + (vmg > 0.3 ? ' · ' + mmss(Math.abs(du) / vmg) : '')]);
+    }
+    // the same in a corner, as the rivals are often off the screen
+    const box = $('aheadbox'); box.hidden = !rows.length;
+    if (rows.length) box.replaceChildren(Object.assign(document.createElement('small'), { textContent: mode === 'u' ? 'up the wind, if we tacked now' : 'down the wind, if we gybed now' }),
+        ...rows.sort((x, y) => y[0] - x[0]).map(([du, txt]) => Object.assign(document.createElement('div'), { className: du > 0 ? 'lead' : 'trail', textContent: txt })));
+}
+$('ahead').onchange = () => own && setT(t);
 
 // ---- the start: from 15 s before the gun (when the race file has the minutes before it), the seconds to
 // go, her distance to the estimated line and her speed; at the gun, her speed there, for 6 s. The line runs

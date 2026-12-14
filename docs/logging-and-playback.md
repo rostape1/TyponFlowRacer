@@ -425,6 +425,12 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   a box at the top shows the seconds to the gun, her distance square to the line in metres and her speed; at
   the gun, "GUN" and her speed there, for 6 s. Race files built before 2026-12-14 have no `pre`, so they open
   at the gun with "GUN" alone, until rebuilt on the Mac.
+- **Who's ahead** (checkbox, on by default): upwind and downwind only (Typon's mode `u` or `d`), for each
+  rival with AIS within 2 km, the metres between them along the wind (Typon's TWD): up it on a beat, down it
+  on a run. Two boats on opposite tacks at the same speed keep that difference until they meet, so it is how
+  far ahead or behind she would cross if she tacked (or gybed) now; the time is that distance at her VMG now.
+  Under each rival and, as rivals are often off the screen, in a box at the bottom left. It assumes equal
+  speeds and a steady wind, and ignores the laylines and the marks: a guide, not a tactician.
 - **The finish line** (estimated too): 250 m, square to Typon's course over her last 30 s, through where she
   was at the race's finish time (her track can stop short of it, by a minute in R4: carried on at her last
   speed).
@@ -620,8 +626,8 @@ Agreed with the owner (2026-12), roughly in order; none started unless marked.
     (Done, above; needs the race files rebuilt with the minutes before the gun: `race_tracks.py`, **on the Mac**.)
   - *Slow motion:* a label on screen whenever the director slows playback (done: a yellow "slow motion ¼×"
     line under the shot's name).
-  - *Who is ahead:* by the wind, not the distance: if Typon tacked now, would she cross ahead of or
-    behind each rival, and by how much.
+  - *Who is ahead* (done, below): by the wind, not the distance: if Typon tacked now, would she cross
+    ahead of or behind each rival, and by how much.
   - *Roundings:* keep the reaching marks among the director's moments.
 - **Bigger steps, not planned:** a native iPhone app (RealityKit) for AR at the browser's quality;
   Unreal or Unity for film-quality renders of a race to video.
