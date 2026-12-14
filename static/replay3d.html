@@ -30,7 +30,7 @@ body.full{grid-template-rows:1fr}body.full>header,body.full>.panel{display:none}
 #count b{display:block;font-size:34px;line-height:1.1;letter-spacing:.04em}
 #count span{font-size:13px;font-weight:600;opacity:.9}
 #count.gun{border-bottom-color:#2ecc71}
-#finish{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:3;width:min(560px,calc(100% - 20px));max-height:calc(100% - 28px);overflow:auto;box-sizing:border-box;padding:10px 14px 12px;background:rgba(10,22,40,.88);border-left:3px solid #f39c12;color:#e8eef5;font:13px/1.45 system-ui,sans-serif}
+#finish{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);z-index:3;width:min(560px,calc(100% - 20px));max-height:calc(100% - 28px);overflow:auto;box-sizing:border-box;padding:10px 14px 12px;background:rgba(10,22,40,.88);border-left:3px solid #f39c12;color:#e8eef5;font:13px/1.45 system-ui,sans-serif}
 #finish h3{margin:0 0 6px;font:700 15px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:#fff}
 #finish p{margin:0 0 8px}
 #finish table{border-collapse:collapse;font:12px var(--mono)}
@@ -60,7 +60,7 @@ body.full{grid-template-rows:1fr}body.full>header,body.full>.panel{display:none}
 #clock{font-weight:700}
 #note{font:11px var(--mono);color:var(--dim)}
 canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
-@media(max-width:600px){.tackclock.rival{font-size:10px;padding:2px 6px}.tackclock.rival .detail{font-size:9px}#aheadbox{font-size:10px;padding:2px 6px}#count{top:auto;bottom:8px;padding:2px 10px 3px}#count b{font-size:24px}#count span{font-size:11px}#finish{bottom:6px;max-height:58%;padding:6px 10px 8px;font-size:11px;line-height:1.35}#finish h3{font-size:12px;margin-bottom:3px}#finish p{margin-bottom:4px}#finish table{font-size:11px}#finish small{display:none}#mini{width:140px;height:140px;top:6px;right:6px}header{padding:8px 10px}.pick{margin-left:0}canvas{height:64px}.read{font-size:13px;gap:2px 14px}}
+@media(max-width:600px){.tackclock.rival{font-size:10px;padding:2px 6px}.tackclock.rival .detail{font-size:9px}#aheadbox{font-size:10px;padding:2px 6px}#count{top:auto;bottom:8px;padding:2px 10px 3px}#count b{font-size:24px}#count span{font-size:11px}#finish{bottom:50px;max-height:calc(50% - 50px);padding:6px 10px 8px;font-size:11px;line-height:1.35}#finish h3{font-size:12px;margin-bottom:3px}#finish p{margin-bottom:4px}#finish table{font-size:11px}#finish small{display:none}#mini{width:140px;height:140px;top:6px;right:6px}header{padding:8px 10px}.pick{margin-left:0}canvas{height:64px}.read{font-size:13px;gap:2px 14px}}
 </style>
 </head>
 <body>
@@ -562,7 +562,7 @@ function offset(ll, brg, dist) {
 const cam = { ang: 155, elev: 14, dist: 70 };   // chase sits a little off the quarter: dead astern the sails are edge-on
 const follow = () => ['chase', 'side'].includes($('view').value);
 function aim(hdg, ll) {
-    if (fin) return;                                       // the finale has the camera (windTick)
+    if (fin?.director) return;                             // the finale has the camera (windTick)
     const v = $('view').value;
     if (v === 'free') return;
     if (v === 'top') { map.jumpTo({ center: ll, zoom: 15.5, pitch: 0, bearing: 0 }); return; }
@@ -817,25 +817,29 @@ function countdown(me) {
         + (v == null ? '' : ' · ' + v.toFixed(1) + ' kn');
 }
 
-// ---- the finish: when playback reaches the end, the summary card; in the Director view the camera first
-// swings round over 4 s so the city is behind her and closes in, and the crew stand up and wave at it ----
+// ---- the finish: when playback reaches the end, the summary card, and the crew stand up and wave at the
+// camera (every view). In the Director view the camera first swings round over 4 s so the city is behind her
+// and closes in ----
 const CITY = [-122.3999, 37.7946];                       // downtown San Francisco
 let fin = null, finToken = 0;
 function finale() {
     if (!own?.at || !finishGeom) return;
     const tok = ++finToken, director = $('view').value === 'director';
-    if (director) {
-        const s = stateAt(own.pts, t, 10, RaceTracks.GAP_BREAK_S);
-        fin = { since: performance.now(), b0: (map.getBearing() + 180) % 360, b1: brgTo(CITY, own.at), hdg: s?.hdg || 0 };
-        $('shot').replaceChildren('Finish');
-    }
+    // the crew wave in every view; only the Director moves the camera
+    const s = stateAt(own.pts, t, 10, RaceTracks.GAP_BREAK_S);
+    fin = { director, since: performance.now(), b0: (map.getBearing() + 180) % 360, b1: brgTo(CITY, own.at), hdg: s?.hdg || 0 };
+    if (director) $('shot').replaceChildren('Finish');
+    setT(t);                                               // who's ahead off for the finale
     setTimeout(() => { if (tok === finToken) finishCard(); }, director ? 2500 : 0);
 }
 function finaleTick(now) {
-    const k = Math.min(1, (now - fin.since) / 4000), e = k < 0.5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2;
-    const brg = fin.b0 + (((fin.b1 - fin.b0) % 360 + 540) % 360 - 180) * e;
-    shoot(own.at, brg, 14 - 8 * e, 80 - 50 * e);
-    setT(t);                                               // the boats' size follows the new zoom
+    let brg = (map.getBearing() + 180) % 360;              // where the camera is, seen from her
+    if (fin.director) {
+        const k = Math.min(1, (now - fin.since) / 4000), e = k < 0.5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2;
+        brg = fin.b0 + (((fin.b1 - fin.b0) % 360 + 540) % 360 - 180) * e;
+        shoot(own.at, brg, 14 - 8 * e, 80 - 50 * e);
+        setT(t);                                           // the boats' size follows the new zoom
+    }
     own.model.userData.celebrate?.(true, now / 1000, brg - fin.hdg);
 }
 function endFinale() {

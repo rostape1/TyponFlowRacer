@@ -443,9 +443,9 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   `race.finishes` (the rivals' finish times in `regattas.json`, written by `race_tracks.py`; for a rival with
   AIS and no time given, the end of its track if that is within 400 m of our finish), and for rivals with
   AIS, metres: how far the boat behind was from our finish point when the one ahead crossed (a straight
-  line, so rough). In the Director view the camera first swings over 4 s so the city (downtown) is behind
-  her, low and close, and the crew stand on the windward side and wave at it (`celebrate()` in
-  `sailboat3d.js`; left out of the AR export). Play, seek, a new race or another view ends it.
+  line, so rough). In every view the crew stand on the windward side and wave at the camera (`celebrate()`
+  in `sailboat3d.js`; left out of the AR export); in the Director view the camera first swings over 4 s so
+  the city (downtown) is behind her, low and close. Play, seek, a new race or another view ends it.
 - **The tack clock:** beside Typon, what each tack or gybe cost. Its time is to back up to speed: from when her
   heading leaves the old course by 10° to when she is back to 95% of her speed going in (BBS 2026 medians: 48
   to 68 s), with her speed going in and the lowest it got (up to 20 s after she is round, as it bottoms out
