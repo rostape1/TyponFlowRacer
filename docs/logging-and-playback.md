@@ -460,8 +460,9 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   30 s either way, with a turn of at least 50° (tack) or 30° (gybe), interpolating between the 5 s points:
   good to a second or two (the recovery to 5 s). Gybes are undercounted: downwind she sails nearly flat, and
   the side comes from the heel.
-- **Haze:** low cloud brings it in close, but it lifts between noon and 1 pm local time, so the city shows
-  in the afternoon (the owner's choice; the Bay's morning fog has usually burnt off by then).
+- **Haze:** always thin, out at the horizon, whatever the low cloud (the owner's choice, Dec 2026: drawn in
+  close it hid the bridge, and with it where on the course the boats are). It used to come in close under
+  low cloud and lift between noon and 1 pm.
 - **On the water,** a boat's shadow is lighter than on deck and fades out from about 16 m (x the zoom scale)
   to the edge of its catcher, so a long low-sun sail shadow thins away; the shadow edge is softened (PCF
   radius 3). The bow wave is a band of foam along the hull fading outboard and aft. Boats are cut at the
@@ -496,7 +497,7 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   and the hills' shading, and goes weaker and warmer when low. Looking into it, the sails are backlit.
 - **The weather of the day**: hourly cloud cover and low cloud from Open-Meteo's history
   (`archive-api.open-meteo.com`, about 25 km cells), fetched when a race loads. Cloud greys the sky and dims the
-  sun; low cloud (the Bay's fog) brings the haze in close. Not the forecast downloader (`data-loader.js` has
+  sun; the low cloud is in the note only (the haze stays thin, above). Not the forecast downloader (`data-loader.js` has
   only the next 49 h), and not cached by `sw.js` (its Open-Meteo rule is the exact host `api.open-meteo.com`).
   If the fetch fails the sky is clear and the note says so.
 - Online only: MapLibre and three.js come from cdnjs and are not in `sw.js`'s `ASSETS`.
