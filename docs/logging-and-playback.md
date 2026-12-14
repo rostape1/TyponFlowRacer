@@ -425,6 +425,10 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   a box at the top shows the seconds to the gun, her distance square to the line in metres and her speed; at
   the gun, "GUN" and her speed there, for 6 s. Race files built before 2026-12-14 have no `pre`, so they open
   at the gun with "GUN" alone, until rebuilt on the Mac.
+- **Full screen** (⛶, bottom right of the view): the 3D view alone, with a play button over it. The page
+  hides its own header and controls (an iPhone has no full-screen API for a page) and asks the browser for
+  full screen where it has one. The map is resized after; the three.js layer sets its viewport from the
+  drawing buffer every frame, as a resize it missed drew every boat shifted up off its track (on phones).
 - **Who's ahead** (checkbox, on by default): upwind and downwind only (Typon's mode `u` or `d`), for each
   rival with AIS within 2 km, the metres between them along the wind (Typon's TWD): up it on a beat, down it
   on a run. Two boats on opposite tacks at the same speed keep that difference until they meet, so it is how
