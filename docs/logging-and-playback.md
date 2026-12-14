@@ -420,8 +420,10 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   committee-boat end (starboard, looking upwind), labelled as estimates. The replay opens at the gun. The race
   files begin there too, so the boats are seen crossing, not lining up: showing the pre-start would need
   `tools/race_tracks.py` to keep a few minutes before the gun, rebuilt on the Mac where the logs are.
-- **The tack clock:** beside Typon, how long each tack or gybe takes: counting while she turns, then the total
-  with a tick, held for 20 s of the race or 4 s on screen (at 30x a tack is over in half a second).
+- **The tack clock:** beside Typon, how long each tack or gybe takes, with her speed through the water: counting
+  while she turns, with her speed now and what she has lost since it began; then the total with a tick, her
+  speed going in and the lowest it got (up to 20 s after she is round, as it bottoms out late; BBS 2026 median
+  loss 1.1 to 2.1 kn a tack), held for 20 s of the race or 4 s on screen (at 30x a tack is over in half a second).
   `manoeuvres()` in `sailboat3d.js` finds them where the wind changes sides (her heel flips) and stays changed
   30 s either way, with a turn of at least 50° (tack) or 30° (gybe). A tack starts when her heading leaves the
   old course by 10° and ends within 10° of the new one, interpolated between the 5 s points: good to a second

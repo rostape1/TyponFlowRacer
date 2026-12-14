@@ -71,7 +71,7 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
 // page is static and works on GitHub Pages. Layout and cameras follow the BOE flight tracker's replay3d.html.
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js';
 import { makeRival, loadRivalModel, rivalModelFor } from './js/rival3d.js';
-import { makeSailboat, surface, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, raceMoments, roundings, manoeuvres } from './js/sailboat3d.js';
+import { makeSailboat, surface, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, raceMoments, roundings, manoeuvres, speedAt } from './js/sailboat3d.js';
 import { makeGoldenGate, GOLDEN_GATE } from './js/landmarks3d.js';
 import { makeWind, WIND_COLOURS } from './js/wind3d.js';
 import { makeSea, makeWake, makeTrackRibbons } from './js/sea3d.js';
@@ -603,8 +603,9 @@ function setT(tt) {
     map.triggerRepaint();
     $('seek').value = t; readout(me); drawCursor(); miniBoats(); tackClock(me);
 }
-// ---- the tack clock: beside Typon, the time a tack or gybe has taken so far while she turns, then its total,
-// held for 20 s of the race or 4 s on the screen, whichever is longer (at 30x a tack is over in half a second)
+// ---- the tack clock: beside Typon, the time a tack or gybe has taken so far while she turns, with her speed and
+// what she has lost since it began; then its total, and her speed going in and at its lowest. Held for 20 s of
+// the race or 4 s on the screen, whichever is longer (at 30x a tack is over in half a second).
 let turnsTimed = [], clockShown = null;
 const clockEl = document.createElement('div'); clockEl.className = 'tackclock'; clockEl.hidden = true;
 // not dimmed as if behind the hills: the boat is at sea level, which MapLibre's terrain test can count as covered
@@ -617,8 +618,12 @@ function tackClock(me) {
     clockEl.hidden = !s || !me;
     if (clockEl.hidden) return;
     clock3d.setLngLat([me.lon, me.lat]);
-    const secs = Math.min(t, s.t1) - s.t0;
-    clockEl.textContent = s.kind + ' ' + secs.toFixed(t < s.t1 ? 1 : 0) + ' s' + (t < s.t1 ? '' : ' ✓');   // textContent: P19
+    const secs = Math.min(t, s.t1) - s.t0, kn = v => v == null ? '–' : v.toFixed(1);
+    if (t < s.t1) {
+        const v = speedAt(own.pts, t), drop = v != null && s.v0 != null ? v - s.v0 : null;
+        clockEl.textContent = s.kind + ' ' + secs.toFixed(1) + ' s · ' + kn(v) + ' kn' + (drop != null ? ' (' + (drop < 0 ? '−' : '+') + Math.abs(drop).toFixed(1) + ')' : '');   // textContent: P19
+    } else clockEl.textContent = s.kind + ' ' + secs.toFixed(0) + ' s ✓ · ' + kn(s.v0) + ' → ' + kn(s.vmin) + ' kn'
+        + (s.v0 != null && s.vmin != null ? ' (−' + Math.max(0, s.v0 - s.vmin).toFixed(1) + ')' : '');
 }
 // metres east and south of a point, near enough over a race course
 const eastSouth = (lat0, lon0, lat, lon) => [(lon - lon0) * DEG * 6371000 * Math.cos(lat0 * DEG), -(lat - lat0) * DEG * 6371000];

@@ -824,7 +824,8 @@ export function roundings(pts, start, end) {
     }
     return out;
 }
-// Typon's tacks and gybes, timed: [{ kind: 'Tack' | 'Gybe', t0, t1 }]. One is where the wind changes sides
+// Typon's tacks and gybes, timed: [{ kind: 'Tack' | 'Gybe', t0, t1, v0, vmin }], v0 her speed through the
+// water as she starts to turn and vmin the lowest it gets, up to 20 s after she is round (it bottoms out late). One is where the wind changes sides
 // (her heel flips; TWD comes from it, prepareRace) and stays changed 30 s either way, with her heading 30 s
 // after at least 50° (a tack) or 30° (a gybe) from 30 s before. It starts when her heading leaves the old
 // course by 10° and ends when it is within 10° of the new one, interpolated between the 5 s points, so a
@@ -847,9 +848,17 @@ export function manoeuvres(pts, start, end) {
         let t0 = tc, t1 = tc;
         for (let tt = tc; tt >= tc - 30; tt -= 0.5) { const q = at(tt); if (q && Math.abs(wrap(q.hdg - pre.hdg)) <= 10) { t0 = tt; break; } }
         for (let tt = tc; tt <= tc + 30; tt += 0.5) { const q = at(tt); if (q && Math.abs(wrap(q.hdg - post.hdg)) <= 10) { t1 = tt; break; } }
-        if (t1 > t0) out.push({ kind, t0, t1 });
+        if (t1 <= t0) continue;
+        const v0 = speedAt(pts, t0), after = pts.filter(p => p.t >= t0 && p.t <= t1 + 20 && p.spd != null).map(p => p.spd);
+        out.push({ kind, t0, t1, v0, vmin: after.length ? Math.min(...after) : null });
     }
     return out;
+}
+// her speed through the water at a moment, between the points (knots), or null
+export function speedAt(pts, tt) {
+    const i = idxAt(pts, tt), a = pts[i], b = pts[i + 1] ?? a;
+    if (a.spd == null || b.spd == null || Math.abs(a.t - tt) > 10 && Math.abs(b.t - tt) > 10) return null;
+    return a.spd + (b.spd - a.spd) * Math.max(0, Math.min(1, (tt - a.t) / (b.t - a.t || 1)));
 }
 export function raceMoments(pts, start, end) {
     return [[start - 60, start + 240, 'Start'],
