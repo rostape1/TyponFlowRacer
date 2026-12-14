@@ -568,8 +568,25 @@ function aim(hdg, ll) {
     const v = $('view').value;
     if (v === 'free') return;
     if (v === 'top') { map.jumpTo({ center: ll, zoom: 15.5, pitch: 0, bearing: 0 }); return; }
+    hdg = steadyHdg(hdg);
     if (v === 'director') { direct(hdg, ll); return; }
     shoot(ll, hdg + cam.ang, cam.elev, cam.dist);
+}
+// the heading the following cameras steer by: her heading averaged over 16 s of the race (a circular mean,
+// every 2 s), then eased in over about a second of real time. Her own heading wanders a few degrees either way
+// all the time, and the camera swung with every wobble; now it keeps a steady line and comes round through a
+// tack smoothly, a little behind her. Paused or scrubbing, it goes straight to the average.
+let camHdg = null, camWall = 0;
+function steadyHdg(raw) {
+    let x = 0, y = 0;
+    for (let k = -8; k <= 8; k += 2) {
+        const s = stateAt(own.pts, t + k, 10, RaceTracks.GAP_BREAK_S), h = (s?.hdg ?? raw) * DEG;
+        x += Math.sin(h); y += Math.cos(h);
+    }
+    const goal = Math.atan2(x, y) / DEG, now = performance.now(), dt = Math.min(1, (now - camWall) / 1000); camWall = now;
+    if (camHdg == null || !playing) camHdg = goal;
+    else camHdg += (((goal - camHdg) % 360 + 540) % 360 - 180) * (1 - Math.exp(-dt / 0.8));
+    return camHdg;
 }
 // the camera dist metres from target, looking at it from bearing brg (from the target) and elev degrees up
 function shoot(target, brg, elev, dist) {
