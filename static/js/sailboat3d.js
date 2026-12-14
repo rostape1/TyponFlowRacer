@@ -181,9 +181,12 @@ const FINISH = {
     metal: { roughness: 0.32, metalness: 1 },                              // spars, rails, winches
     cloth: { roughness: 0.82 }, wood: { roughness: 0.8 }, matte: { roughness: 0.92 },
     satin: { roughness: 0.5 }, glass: { roughness: 0.06 },
+    // the navy stripes and lettering: paint as well, but with little of the sky in them. With the topside's
+    // sheen a pale sky washed them out to grey on a phone (the owner's note): they must read navy
+    stripe: { roughness: 0.7, specularIntensity: 0.15, envMapIntensity: 0.25 },
 };
 export function surface(THREE, color, finish = 'satin', { opacity = 1, map = null, vertexColors = false } = {}) {
-    const f = FINISH[finish] || FINISH.satin, P = f.clearcoat ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
+    const f = FINISH[finish] || FINISH.satin, P = f.clearcoat || f.specularIntensity != null ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
     const m = new P({ color, side: THREE.DoubleSide, transparent: opacity < 1, opacity, map, vertexColors, metalness: 0, ...f });
     m.userData.finish = finish;
     return m;
@@ -209,7 +212,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     };
     // finish: what the surface is: its PBR look here (surface()), and the AR export's materials
     const M = (c, finish, o = 1) => surface(THREE, c, finish, { opacity: o });
-    const hullM = M(hull, 'gloss'), stripeM = M(stripe, 'gloss'), deckM = M(0xa39a8a, 'wood'), teakM = M(0x8f8371, 'wood'), dark = M(0x26303d, 'satin'),
+    const hullM = M(hull, 'gloss'), stripeM = M(stripe, 'stripe'), deckM = M(0xa39a8a, 'wood'), teakM = M(0x8f8371, 'wood'), dark = M(0x26303d, 'satin'),
         bottomM = M(0x161c2a, 'matte'), steel = M(0xb8c0c8, 'metal'), spar = M(0xc9ced3, 'metal'), sailM = M(0xf7f4ea, 'cloth', 0.93);
     const markM = marks == null ? null : M(marks, 'cloth');
     const teak = teakTexture(THREE);
@@ -550,7 +553,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         g.add(new THREE.Mesh(geo, m));
     };
     if (markM) sideName('TYPON', markM);
-    if (label) sideName(label.toUpperCase(), M(stripe, 'gloss'));   // in the stripe's colour: white on a dark hull
+    if (label) sideName(label.toUpperCase(), M(stripe, 'stripe'));   // in the stripe's colour: white on a dark hull
 
     // genoa: overlapping, its clew well aft of the mast and low by the rail; pivots about the forestay itself,
     // so its luff stays on the stay as it swings. Cambered (deepest a third back, deeper low down), so its foot

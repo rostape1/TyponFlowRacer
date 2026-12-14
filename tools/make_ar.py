@@ -120,12 +120,13 @@ def two_sided(pts, nrm, idx):
 # Surface finishes, named by the model (sailboat3d.js, landmarks3d.js: material.userData.finish):
 # UsdPreviewSurface roughness, metallic and clearcoat, which AR Quick Look lights with the room around it.
 FINISH = {
-    "gloss": dict(roughness=0.25, clearcoat=1.0, clearcoatRoughness=0.08),   # topside paint, stripes
+    "gloss": dict(roughness=0.25, clearcoat=1.0, clearcoatRoughness=0.08),   # topside paint
     "metal": dict(roughness=0.3, metallic=1.0),                               # aluminium spars, rails
     "cloth": dict(roughness=0.9),                                              # sails, kites
     "wood": dict(roughness=0.85),                                              # teak
     "matte": dict(roughness=0.9),                                              # antifouling, concrete
     "satin": dict(roughness=0.5),
+    "stripe": dict(roughness=0.6),                                            # navy stripes, lettering
 }
 
 
