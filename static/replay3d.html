@@ -22,6 +22,7 @@ select,button{font:600 13px var(--mono);border:1px solid var(--line);background:
 #mini{position:absolute;top:10px;right:10px;width:240px;height:240px;border:1px solid var(--line);border-radius:6px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.45);background:#0d1d33}
 #mini .maplibregl-ctrl-attrib{display:none}
 #shot{position:fixed;left:56px;top:62px;padding:4px 10px;border-left:3px solid #f39c12;background:rgba(10,22,40,.72);color:#fff;font:600 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;pointer-events:none}
+.tackclock.back{border-left-color:#2ecc71;background:rgba(20,110,60,.85)}
 .tackclock{font:700 15px var(--mono);color:#fff;background:rgba(10,22,40,.75);border-left:3px solid #f39c12;padding:3px 8px;white-space:nowrap;pointer-events:none;letter-spacing:.04em}
 .marklabel{font:600 11px system-ui,sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000;white-space:nowrap;pointer-events:none}
 .panel{border-top:1px solid var(--line);padding:8px 14px 10px;display:grid;gap:6px}
@@ -604,15 +605,16 @@ function setT(tt) {
     $('seek').value = t; readout(me); drawCursor(); miniBoats(); tackClock(me);
 }
 // ---- the tack clock: beside Typon, the time a tack or gybe has taken so far while she turns, with her speed and
-// what she has lost since it began; then its total, and her speed going in and at its lowest. Held for 20 s of
-// the race or 4 s on the screen, whichever is longer (at 30x a tack is over in half a second).
+// what she has lost since it began; then its total, and her speed going in and at its lowest, while she speeds
+// up again; and green once she is back to about her old speed (95%), with how long that took from the start of
+// the turn. Held for 20 s of the race or 4 s on the screen, whichever is longer (at 30x a tack is half a second).
 let turnsTimed = [], clockShown = null;
 const clockEl = document.createElement('div'); clockEl.className = 'tackclock'; clockEl.hidden = true;
 // not dimmed as if behind the hills: the boat is at sea level, which MapLibre's terrain test can count as covered
 const clock3d = new maplibregl.Marker({ element: clockEl, anchor: 'left', offset: [60, -70], opacityWhenCovered: '1' }).setLngLat([0, 0]).addTo(map);
 function tackClock(me) {
     const now = performance.now();
-    const m = turnsTimed.find(x => t >= x.t0 && t <= x.t1 + 20);
+    const m = turnsTimed.find(x => t >= x.t0 && t <= (x.tback ?? x.t1) + 20);
     if (m) clockShown = { m, until: now + 4000 };
     const s = m || (clockShown && now < clockShown.until && t >= clockShown.m.t0 ? clockShown.m : null);
     clockEl.hidden = !s || !me;
@@ -622,8 +624,10 @@ function tackClock(me) {
     if (t < s.t1) {
         const v = speedAt(own.pts, t), drop = v != null && s.v0 != null ? v - s.v0 : null;
         clockEl.textContent = s.kind + ' ' + secs.toFixed(1) + ' s · ' + kn(v) + ' kn' + (drop != null ? ' (' + (drop < 0 ? '−' : '+') + Math.abs(drop).toFixed(1) + ')' : '');   // textContent: P19
-    } else clockEl.textContent = s.kind + ' ' + secs.toFixed(0) + ' s ✓ · ' + kn(s.v0) + ' → ' + kn(s.vmin) + ' kn'
+    } else if (s.tback == null || t < s.tback) clockEl.textContent = s.kind + ' ' + secs.toFixed(0) + ' s ✓ · ' + kn(s.v0) + ' → ' + kn(s.vmin) + ' kn'
         + (s.v0 != null && s.vmin != null ? ' (−' + Math.max(0, s.v0 - s.vmin).toFixed(1) + ')' : '');
+    else clockEl.textContent = s.kind + ' ' + secs.toFixed(0) + ' s · back to ' + kn(speedAt(own.pts, s.tback)) + ' kn in ' + (s.tback - s.t0).toFixed(0) + ' s';
+    clockEl.classList.toggle('back', s.tback != null && t >= s.tback);
 }
 // metres east and south of a point, near enough over a race course
 const eastSouth = (lat0, lon0, lat, lon) => [(lon - lon0) * DEG * 6371000 * Math.cos(lat0 * DEG), -(lat - lat0) * DEG * 6371000];

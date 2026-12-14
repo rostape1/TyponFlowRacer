@@ -423,7 +423,9 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
 - **The tack clock:** beside Typon, how long each tack or gybe takes, with her speed through the water: counting
   while she turns, with her speed now and what she has lost since it began; then the total with a tick, her
   speed going in and the lowest it got (up to 20 s after she is round, as it bottoms out late; BBS 2026 median
-  loss 1.1 to 2.1 kn a tack), held for 20 s of the race or 4 s on screen (at 30x a tack is over in half a second).
+  loss 1.1 to 2.1 kn a tack); and green once she is back to 95% of her speed going in, with the time from the
+  start of the turn (BBS 2026 medians: 48 to 68 s; a tack she never recovers from within 2 min, say into a
+  lull, has no green), held for 20 s of the race or 4 s on screen (at 30x a tack is over in half a second).
   `manoeuvres()` in `sailboat3d.js` finds them where the wind changes sides (her heel flips) and stays changed
   30 s either way, with a turn of at least 50° (tack) or 30° (gybe). A tack starts when her heading leaves the
   old course by 10° and ends within 10° of the new one, interpolated between the 5 s points: good to a second
