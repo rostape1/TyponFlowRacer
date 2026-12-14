@@ -647,7 +647,9 @@ ignored. Everything but the positions is estimated, and the page's note says so:
   in April) are not allowed for.
 
 The first: Sat 25 April 2026, 18 boats in two starts (09:50 and 09:55), out the Gate to about 122.69° W and
-back.
+back. The second: the Lightship race, Sat 19 April 2025 (`trk-2025-04-19`, download `trdl_T56b202ec736d0a.txt`),
+19 boats in four starts (09:45 to 10:00, Typon's at 09:50), out to the Lightship at about 122.70° W and back,
+104 tacks and gybes for the wind. A boat's class in brackets after its name (`LUCKY DUCK (J/90)`) is dropped.
 
 **Where the downloads come from:** Jibeset (jibeset.net), which runs the YRA's race tracking. Its GPS share
 page, `https://www.jibeset.net/gpssharework.php?A0=YRA&A1=<event>&A2=<share>&A3=<key>`, offers the track

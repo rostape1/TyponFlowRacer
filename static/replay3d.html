@@ -815,7 +815,7 @@ function whoAheadTracked(me) {
     for (const b of boats) {
         if (b.own) continue;
         const r = on && b.at && Math.hypot(...eastSouth(me.lat, me.lon, b.at[1], b.at[0]));
-        const k = r < 3000 ? alongTrack(b.at) : null;
+        const k = on && b.at && r < 3000 ? alongTrack(b.at) : null;   // r is false or null without them (null < 3000 is true)
         if (k) found.push({ b, r, dt: k.t - t, dm: k.m - mNow });
     }
     // a tag on the four nearest boats; in the box the six closest in time, and how many are ahead and behind

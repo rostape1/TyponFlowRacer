@@ -10,6 +10,12 @@
    "name": "Sat 25 Apr 2026",
    "file": "trk-2026-04-25.json",
    "source": "tracker"
+  },
+  {
+   "id": "trk-2025-04-19",
+   "name": "Lightship, Sat 19 Apr 2025",
+   "file": "trk-2025-04-19.json",
+   "source": "tracker"
   }
  ]
 }
