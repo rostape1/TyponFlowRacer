@@ -61,7 +61,7 @@ body.full{grid-template-rows:1fr}body.full>header,body.full>.panel{display:none}
 #clock{font-weight:700}
 #note{font:11px var(--mono);color:var(--dim)}
 canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
-@media(max-width:600px){#tackclock{left:10px;top:auto;bottom:40px;transform:none;font-size:11px;padding:2px 6px}#tackclock .detail{font-size:10px}.tackclock.rival{font-size:10px;padding:2px 6px}.tackclock.rival .detail{font-size:9px}#aheadbox{font-size:10px;padding:2px 6px}#count{top:auto;bottom:8px;padding:2px 10px 3px}#count b{font-size:24px}#count span{font-size:11px}#finish{bottom:50px;max-height:calc(50% - 50px);padding:6px 10px 8px;font-size:11px;line-height:1.35}#finish h3{font-size:12px;margin-bottom:3px}#finish p{margin-bottom:4px}#finish table{font-size:11px}#finish small{display:none}#mini{width:140px;height:140px;top:6px;right:6px}header{padding:8px 10px}.pick{margin-left:0}canvas{height:64px}.read{font-size:13px;gap:2px 14px}}
+@media(max-width:600px){#tackclock{left:10px;top:auto;bottom:36px;transform:none;font-size:9px;padding:2px 5px;letter-spacing:.02em}#tackclock .detail{font-size:8px}.tackclock.rival{font-size:10px;padding:2px 6px}.tackclock.rival .detail{font-size:9px}#aheadbox{font-size:10px;padding:2px 6px}#count{top:auto;bottom:8px;padding:2px 10px 3px}#count b{font-size:24px}#count span{font-size:11px}#finish{bottom:50px;max-height:calc(50% - 50px);padding:6px 10px 8px;font-size:11px;line-height:1.35}#finish h3{font-size:12px;margin-bottom:3px}#finish p{margin-bottom:4px}#finish table{font-size:11px}#finish small{display:none}#mini{width:140px;height:140px;top:6px;right:6px}header{padding:8px 10px}.pick{margin-left:0}canvas{height:64px}.read{font-size:13px;gap:2px 14px}}
 </style>
 </head>
 <body>
@@ -81,6 +81,7 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
     <label>Speed <select id="speed"><option>1</option><option>5</option><option>10</option><option selected>30</option><option>60</option><option>120</option></select>×</label>
     <label title="The true wind, as arrows drifting downwind around Typon, coloured by strength: pale blue in light air, navy around 13 kn, red from 20 kn"><input type="checkbox" id="wind" checked> Wind <span id="windkey" aria-hidden="true"><b></b><small>0</small><small>21+ kn</small></span></label>
     <label title="Upwind and downwind: how far each rival is ahead or behind Typon along the wind, which is where she would cross it if she tacked or gybed now (both boats at the same speed)"><input type="checkbox" id="ahead" checked> Who's ahead</label>
+    <label title="Each tack and gybe: how long to get back to speed, the speed lost, and roughly how many boat lengths it cost"><input type="checkbox" id="tacks" checked> Tack stats</label>
     <label title="A 2D overview of the race in the top right corner"><input type="checkbox" id="minion" checked> 2D map</label>
     <label>View <select id="view"><option value="director">Director</option><option value="chase" selected>Chase</option><option value="side">Side</option><option value="top">Above</option><option value="free">Free</option></select></label>
   </div>
@@ -695,7 +696,7 @@ function tackClock(me) {
     const m = turnsTimed.find(x => t >= x.t0 && t <= (x.tback ?? x.t1) + 20);
     if (m && clockShown?.m !== m) clockShown = { m, until: now + 5000 };
     const s = playing && !live ? (clockShown && now < clockShown.until && t >= clockShown.m.t0 ? clockShown.m : null) : m;
-    clockEl.hidden = !s || !me;
+    clockEl.hidden = !s || !me || !$('tacks').checked;
     if (clockEl.hidden) return;
     const back = s.tback != null && t >= s.tback;
     if (live && !back && t < (s.tback ?? s.t1 + 20)) {                    // live: the clock running, her speed now
@@ -794,7 +795,7 @@ function whoAhead(me) {
     const box = $('aheadbox'); box.hidden = !rows.length;
     if (rows.length) box.replaceChildren(...rows.sort((x, y) => y[0] - x[0]).map(([du, txt]) => Object.assign(document.createElement('div'), { className: du > 0 ? 'lead' : 'trail', textContent: txt })));
 }
-$('ahead').onchange = () => own && setT(t);
+$('ahead').onchange = $('tacks').onchange = () => own && setT(t);
 
 // ---- the start: from 15 s before the gun (when the race file has the minutes before it), the seconds to
 // go, her distance to the estimated line and her speed; at the gun, her speed there, for 6 s. The line runs
