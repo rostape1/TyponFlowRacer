@@ -423,7 +423,10 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
 - **The tack clock:** beside Typon, what each tack or gybe cost. Its time is to back up to speed: from when her
   heading leaves the old course by 10° to when she is back to 95% of her speed going in (BBS 2026 medians: 48
   to 68 s), with her speed going in and the lowest it got (up to 20 s after she is round, as it bottoms out
-  late; median loss 1.1 to 2.1 kn a tack) and the turn itself (10 to 15 s). At review speed (over 4x) a tack is
+  late; median loss 1.1 to 2.1 kn a tack), roughly how many boat lengths it cost (her speed short of her speed
+going in, added up until she is back, over her 14.58 m: a rough count, speed through the water and not VMG;
+BBS 2026 medians 1.6 to 2.7 lengths) and the turn itself (10 to 15 s). Two lines, under the boat (beside her
+it hid behind the minimap on a phone). At review speed (over 4x) a tack is
   over in a blink, so the result alone shows as she starts to turn and stays 5 s on screen: green if she got
   back to speed within 2 min, grey if not (a lull, or a slower new tack). At 4x and slower it plays out live,
   the time running and her speed now. Paused, the result shows from the turn to 20 s after.

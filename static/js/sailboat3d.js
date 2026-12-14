@@ -826,7 +826,10 @@ export function roundings(pts, start, end) {
 }
 // Typon's tacks and gybes, timed: [{ kind: 'Tack' | 'Gybe', t0, t1, v0, vmin, tback }], v0 her speed through
 // the water as she starts to turn, vmin the lowest it gets up to 20 s after she is round (it bottoms out late),
-// and tback when she is back to 95% of v0 after that low (null if not within 2 min of the start of the turn). One is where the wind changes sides
+// and tback when she is back to 95% of v0 after that low (null if not within 2 min of the start of the turn).
+// lost: the distance she fell behind herself, in metres: her speed short of v0, added up from the start of
+// the turn until she is back (or 2 min). Speed through the water, not VMG: it leaves out the angle she sails
+// at, so it is a rough count, which the page gives in boat lengths. One is where the wind changes sides
 // (her heel flips; TWD comes from it, prepareRace) and stays changed 30 s either way, with her heading 30 s
 // after at least 50° (a tack) or 30° (a gybe) from 30 s before. It starts when her heading leaves the old
 // course by 10° and ends when it is within 10° of the new one, interpolated between the 5 s points, so a
@@ -853,7 +856,9 @@ export function manoeuvres(pts, start, end) {
         const v0 = speedAt(pts, t0), after = pts.filter(p => p.t >= t0 && p.t <= t1 + 20 && p.spd != null);
         const low = after.reduce((m, p) => !m || p.spd < m.spd ? p : m, null);
         const back = v0 != null && low ? pts.find(p => p.t >= Math.max(low.t, t1) && p.t <= t0 + 120 && p.spd != null && p.spd >= 0.95 * v0) : null;
-        out.push({ kind, t0, t1, v0, vmin: low ? low.spd : null, tback: back ? back.t : null });
+        let lost = null;
+        if (v0 != null) { lost = 0; for (let tt = t0; tt < (back ? back.t : t0 + 120); tt += 1) { const v = speedAt(pts, tt + 0.5); if (v != null) lost += (v0 - v) * 0.5144; } }
+        out.push({ kind, t0, t1, v0, vmin: low ? low.spd : null, tback: back ? back.t : null, lost });
     }
     return out;
 }
