@@ -231,7 +231,7 @@ def build_hull(Ln, col):
     NT, NB = 18, 18                                 # points down the topsides, and round the bilge
     P = NT + 1 + NB
     knots = sorted({k for name in ('HB', 'S', 'KB') for k, _ in Ln.j[name] if 0 < k < Ln.ZC})
-    zbs = sorted(set([Ln.ZC * i / 240 for i in range(241)] + knots))
+    zbs = sorted(set([Ln.ZC * i / 180 for i in range(181)] + knots))
 
     def ring(zb):
         s, kb = Ln.S(zb), Ln.KB(zb)
@@ -532,14 +532,14 @@ class Kit:
         self.col.objects.link(ob)
         return self._put(node, ob, mat, smooth)
 
-    def box(self, node, c, size, mat, bevel=0.01, yaw=0.0, pitch=0.0, roll=0.0):
+    def box(self, node, c, size, mat, bevel=0.01, yaw=0.0, pitch=0.0, roll=0.0, seg=2):
         """A rounded box centred on c (Blender point), size (x across, y up, length along the boat) in metres."""
         bm = bmesh.new()
         bmesh.ops.create_cube(bm, size=1.0)
         sx, sy, sl = size
         bmesh.ops.scale(bm, vec=(sx, sl, sy), verts=bm.verts)
         if bevel:
-            bmesh.ops.bevel(bm, geom=bm.edges[:], offset=min(bevel, 0.45 * min(size)), segments=2, profile=0.5, affect='EDGES')
+            bmesh.ops.bevel(bm, geom=bm.edges[:], offset=min(bevel, 0.45 * min(size)), segments=seg, profile=0.5, affect='EDGES')
         M = Matrix.Translation(c) @ Euler((pitch, roll, yaw), 'XYZ').to_matrix().to_4x4()
         bmesh.ops.transform(bm, matrix=M, verts=bm.verts)
         return self._from_bm(node, bm, mat, smooth=False)
@@ -753,10 +753,14 @@ def build_body(Ln, col):
         for zb, x, r in W['deck']:
             winch(P(sx * x, S(zb), zb), (0, 0, 1), r)
         # rope clutches on the white top between the forward winches and the primary, a turning block forward of them
-        for k in range(4):
-            zb = 9.25 + 0.11 * k
+        for k in range(3):
+            zb = 9.05 + 0.1 * k
             K.box('fittings', P(sx * (TW(zb) + CI(zb)) / 2, S(zb) + TH + 0.06, zb), (0.06, 0.07, 0.1), 'dark', bevel=0.012)
         K.box('fittings', P(sx * (TW(8.7) + 0.12), S(8.7) + 0.035, 8.7), (0.08, 0.06, 0.12), 'dark', bevel=0.015)
+        # teak cleats, 7 a side on the white tops and the trunk's teak top, set at a slant (the 47/043 plan, the owner)
+        for zb, x in [(12.25, 0.87), (10.67, 0.93), (9.65, 1.04), (9.46, 0.89), (7.6, 0.9), (6.73, 0.8), (6.47, 0.72)]:
+            y = S(zb) + (H(zb) if zb <= T0 else TH + 0.02)
+            K.box('fittings', P(sx * x, y + 0.025, zb), (0.035, 0.05, 0.22), 'teak', bevel=0.012, yaw=sx * 0.3, seg=1)
     mside, mh = W['mast']
     winch(P(mside * 0.12, S(j['MAST_ZB']) + H(j['MAST_ZB']) + mh, j['MAST_ZB']), (mside, 0, 0), 0.06)
 

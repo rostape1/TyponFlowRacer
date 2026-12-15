@@ -557,7 +557,7 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   traced off the 47/043 deck plan, the owner's marks). 17 winches (8 a side: six on the white top, the primary the third from forward, two on the side
   deck by the doghouse; one more on the mast, starboard; positions from the 2021 photo from the backstay, the owner
   circled them), clutches, turning blocks,
-  hatches with blue perspex, the dorade box, deck plates, windlass, two cleats, two genoa tracks a side, toerail,
+  hatches with blue perspex, the dorade box, deck plates, windlass, two stainless cleats forward and 7 teak cleats a side, two genoa tracks a side, toerail,
   stanchions, lifelines, pulpits with nav lights, the pushpit (along the deck edge and round the stern) with the Lifesling, the vents, the transom ladder, the helm, the traveller
   track; mast, spreaders and standing rigging; and the two stowed poles, each its own node. Contact shadows are
   baked into its vertex colours (ambient occlusion); the sun, its shadows and the sky stay live.
