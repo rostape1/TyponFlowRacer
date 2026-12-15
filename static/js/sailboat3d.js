@@ -864,15 +864,16 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         geo.computeVertexNormals();
         const tex = markM && panelTexture(THREE, 'kite', typonKite, kite[0], kite[1]);   // Typon's panels, smooth in the browser
         spin.add(new THREE.Mesh(geo, tex ? surface(THREE, 0xffffff, 'cloth', { map: tex }) : surface(THREE, 0xffffff, 'cloth', { vertexColors: true })));
-        const from = new THREE.Vector3(0, DECK + 1.5, 0), to = new THREE.Vector3(...at(0, 0)), dir = to.clone().sub(from);
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, dir.length(), 6), dark);
+        const from = new THREE.Vector3(0, DECK + 1.5, 0), to = new THREE.Vector3(...at(0, 0)), dir = to.clone().sub(from), len = dir.length();
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, len, 6), dark);
         pole.position.copy(from).addScaledVector(dir, 0.5);
         pole.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
         spin.add(pole);
         g.userData.spinClew = V(...at(1, 0));                     // the clew, in the kite's frame (its sheet: setSpinSheet)
         // the pole's ends: on the mast (in the boat's frame) and at the tack (in the kite's); setSails re-aims it each
         // time, so it stays on the mast when the kite is shifted to windward for the blooper (the owner)
-        g.userData.spinPole = { pole, len: dir.length(), mast: V(0, DECK + 1.5, MAST_Z), tack: to.clone() };
+        // len: the pole's length, taken before dir.normalize() above (after it, dir.length() is 1: setSails then drew the pole 46 m long)
+        g.userData.spinPole = { pole, len, mast: V(0, DECK + 1.5, MAST_Z), tack: to.clone() };
         if (markM) {                                           // her sail number and the eagle on the white band
             // quads in metres ([y up from the foot, z across]) laid on the kite: the number front and back (the
             // back one a little lower, as on the sail), read from ahead and from astern; the eagle on the front.
@@ -1056,12 +1057,12 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
             spin.rotation.y = (spinLead - (blooper ? side * 12 : 0)) * DEG;   // with the blooper up, pulled to windward on its pole
             spin.position.x = blooper ? -side * 2.5 : 0;
             setSpinSheet(side);
-            {   // the pole, from the mast to the tack, in the kite's frame
+            {   // the pole, from the mast toward the tack, in the kite's frame. Aimed, never stretched: it keeps its
+                // own length (with the blooper up the tack is ~1.9 m beyond its end; stretched, it was 8.7 m)
                 const sp = g.userData.spinPole; spin.updateMatrix();
-                const a = sp.mast.clone().applyMatrix4(spin.matrix.clone().invert()), d = sp.tack.clone().sub(a), len = d.length();
-                sp.pole.position.copy(a).addScaledVector(d, 0.5);
-                sp.pole.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize());
-                sp.pole.scale.set(1, len / sp.len, 1);
+                const a = sp.mast.clone().applyMatrix4(spin.matrix.clone().invert()), d = sp.tack.clone().sub(a).normalize();
+                sp.pole.position.copy(a).addScaledVector(d, sp.len / 2);
+                sp.pole.quaternion.setFromUnitVectors(V(0, 1, 0), d);
             }
         }
         const up = spin.visible ? -(Math.sign(spinLead) || Math.sign(boomDeg) || 1) : 0;   // the windward pole is in use
