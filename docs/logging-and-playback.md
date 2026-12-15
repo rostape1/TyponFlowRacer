@@ -561,7 +561,8 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   stanchions, lifelines, pulpits with nav lights, the pushpit (along the deck edge and round the stern) with the Lifesling, the vents, the transom ladder, the helm, the traveller
   track; mast, spreaders and standing rigging; and the two stowed poles, each its own node. Contact shadows are
   baked into its vertex colours (ambient occlusion); the sun, its shadows and the sky stay live.
-  The code still draws every moving part (boom and main, genoa, sheets and cars, kite and its pole, blooper,
+  The code still draws every moving part (boom and main, genoa, sheets and cars, kite with its pole and its sheet
+  to a block on the leeward quarter and the aft coaming winch, blooper,
   mainsheet car and tackle, crew, flag, telltales): `makeSailboat({ body })` hangs them on the body.
   - **How it is built.** `tools/build_boat.py` in Blender 5.3 (`blender -b --python-exit-code 1 -P tools/build_boat.py`;
     without `--python-exit-code 1` Blender exits 0 even when the script fails; `--stage hull` for the hull alone) reads the tables in `TYPON_LINES` (`sailboat3d.js`) as JSON through
