@@ -86,6 +86,25 @@ final class ReplayCoreTests: XCTestCase {
         XCTAssertTrue(p.spinVisible && !p.jibVisible && !p.crewMirror && p.name0Visible)
     }
 
+    func testFirstFixZoomSunFollow() throws {
+        let fx = try fixture("lightship"), r = fx.race.replay, board = fx.race.board
+        let first = try XCTUnwrap(r.firstFix)
+        XCTAssertGreaterThanOrEqual(first, r.t0)
+        XCTAssertNotNil(r.boats.compactMap { $0.state(at: first, t0: r.t0) }.first)   // someone is on the water
+        XCTAssertNil(r.boats.compactMap { $0.state(at: first - 3, t0: r.t0) }.first)  // and nobody a moment before
+        // the boats shrink toward true size as the board zooms in, and never below it
+        XCTAssertEqual(BoatPose.boatScale(board, zoom: 1), board.boatScale)
+        XCTAssertLessThan(BoatPose.boatScale(board, zoom: 16), board.boatScale)
+        XCTAssertEqual(BoatPose.boatScale(board, zoom: 1e6), board.metres)
+        // the sun at noon in the south, at sunset in the west
+        let noon = toSun(azimuth: 180, elevation: 50), west = toSun(azimuth: 270, elevation: 0)
+        XCTAssertGreaterThan(noon.z, 0); XCTAssertGreaterThan(noon.y, 0)
+        XCTAssertEqual(west.x, -1, accuracy: 1e-9)
+        var f = Follow()
+        f.move(toward: 1, 0, seconds: 0.5, snapBeyond: 10); XCTAssertGreaterThan(f.x, 0.9); XCTAssertLessThan(f.x, 1)
+        f.move(toward: 50, 0, seconds: 0.01, snapBeyond: 10); XCTAssertEqual(f.x, 50)
+    }
+
     func testClock() {
         var c = ReplayClock(start: 0, end: 100, speed: 10)
         c.advance(by: 1); XCTAssertEqual(c.t, 0)                         // paused: still

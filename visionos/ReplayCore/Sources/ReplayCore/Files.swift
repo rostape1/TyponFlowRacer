@@ -58,6 +58,8 @@ public struct RaceFile: Codable, Sendable {
     public let board: Board
     public let boats: [BoatLook]
     public let replay: Replay
+    /// the sun at the middle of the race, [azimuth clockwise from north, elevation], degrees (make_vision.py sun)
+    public let sun: [Double]?
 }
 
 /// A boat's model and colours (CSS hex), as the 3D page draws it.
@@ -100,6 +102,10 @@ public struct Replay: Codable, Sendable {
     public let t0: Double
     public let t1: Double
     public let boats: [Track]
+
+    /// The first moment any boat is on the water (the replay starts a minute before the gun, often before
+    /// the first fix): where the app opens the race, so it does not open on an empty board.
+    public var firstFix: Double? { boats.compactMap { $0.firstFix(t0: t0) }.min() }
 }
 
 /// One boat's frames, every dt seconds from the replay's t0; nil where it is not on the water.
@@ -110,6 +116,9 @@ public struct Track: Codable, Sendable {
     public let wind: [Wind?]?
 
     enum CodingKeys: String, CodingKey { case dt, frames, wind }
+
+    /// The time of this boat's first frame on the water.
+    public func firstFix(t0: Double) -> Double? { frames.firstIndex { $0 != nil }.map { t0 + Double($0) * dt } }
 
     public init(dt: Double, frames: [Frame?], wind: [Wind?]? = nil) {
         self.dt = dt; self.frames = frames; self.wind = wind

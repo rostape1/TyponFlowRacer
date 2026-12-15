@@ -89,10 +89,26 @@ to port.
 The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the files must be published
 (`tools/publish.sh`) before it shows anything.
 
+## Looks: follow, sun, textures
+
+- **Opens at the first fix.** The replay starts a minute before the gun, often before any boat has a position;
+  the app opens at `Replay.firstFix`, so the board is not empty until you press play.
+- **Follow Typon** (the View menu: whole race, 4×, 16×, 64×). The board is drawn that much larger around
+  Typon and eased after her (`Follow`), and the volume crops the rest. The boats are drawn bigger than life on
+  the whole board so they show at all (`boat_scale`); zoomed in that shrinks with the square root of the zoom,
+  never below true size (`BoatPose.boatScale`), so at 64× they are about twice life size against the water.
+- **The sun** where it stood at the middle of the race (`sun` in `<race>.json`: azimuth and elevation from
+  NOAA's low-precision formulas in `make_vision.py`), a directional light with shadows; none after dark.
+- **Textures** on the models (not in the AR files, which stay smaller): teak planking with caulked seams on
+  wood, and sailcloth with panel seams and a laminate scrim on the sails, each a greyscale tile drawn by
+  `make_vision.py` (no images in git) plus a normal map, tinted with the mesh's colour through
+  `UsdUVTexture`'s `scale`, and mapped by a flat projection in the part's frame. The app tints a textured kite
+  rather than replacing its material. Bump `DETAIL_REV` when a tile changes, so the models are written again.
+
 ## Known gaps and next
 
-- Not yet compiled: expect a first round of fixes on the Mac (API details of RealityKit's USD loading:
-  that each mesh prim keeps its name as the entity's name, and negative scale for mirroring).
+- Compiled and run in the simulator (Dec 2026). Not yet checked there: the sun's light and shadows, the
+  textures (that RealityKit honours `UsdUVTexture`'s scale as the tint), Follow Typon.
 - No wind arrows, tracks, marks, who's ahead or finish card yet; no labels on the boats.
 - Phase 2: full immersive, life-size, in Typon's cockpit or at the committee boat. Phase 3: a water shader
   (Reality Composer Pro shader graph) with waves and foam, spray and wakes as particles, sound.

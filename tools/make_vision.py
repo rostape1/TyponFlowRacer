@@ -27,7 +27,9 @@ import hashlib, json, math, os, sys, tempfile, shutil
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_ar as AR
-from pxr import Usd, UsdGeom, UsdUtils, Gf
+import numpy as np
+from PIL import Image
+from pxr import Usd, UsdGeom, UsdUtils, UsdShade, Sdf, Gf
 
 VERSION = 1          # bump when the files' layout changes; the app checks it
 
@@ -49,13 +51,135 @@ def package(st, path, out):
     AR.fix_zip_times(out)
 
 
-def write_meshes(st, looks, path, meshes, roles=None, finish="satin"):
+def write_meshes(st, looks, path, meshes, roles=None, finish="satin", part=None, work=None):
     for i, (key, g) in enumerate(meshes.items()):
         pts = [tuple(g["pos"][q:q + 3]) for q in range(0, len(g["pos"]), 3)]
         nrm = [tuple(g["nrm"][q:q + 3]) for q in range(0, len(g["nrm"]), 3)]
         name = "%s_%d" % ((roles or {}).get(key, "m"), i)
-        AR.mesh(st, "%s/%s" % (path, name), *AR.two_sided(pts, nrm, g["idx"]),
-                AR.material(st, looks, color=key, finish=g.get("finish", finish)))
+        f = g.get("finish", finish)
+        kind = DETAIL_OF.get((part, f)) if work else None
+        p2, n2, i2 = AR.two_sided(pts, nrm, g["idx"])
+        if kind:
+            AR.mesh(st, "%s/%s" % (path, name), p2, n2, i2, detailed(st, looks, work, key, f, kind), uvs=[DETAIL[kind]["uv"](p) for p in p2])
+        else:
+            AR.mesh(st, "%s/%s" % (path, name), p2, n2, i2, AR.material(st, looks, color=key, finish=f))
+
+
+# ---- surface detail on the models: teak planking and sailcloth, each a greyscale tile (tinted with the
+# mesh's own colour through UsdUVTexture's scale) and a normal map, mapped by a flat projection in the part's
+# frame (x starboard, y up, z aft, metres). Drawn here, not shipped as images: a few lines, no binary in git.
+def _wood(n=512, planks=8, seed=1):
+    rnd = np.random.default_rng(seed)
+    u = np.arange(n)[None, :].repeat(n, 0); v = np.arange(n)[:, None].repeat(n, 1)
+    w = n // planks
+    plank = u // w
+    base = 0.82 + 0.06 * rnd.standard_normal(planks)[plank]
+    # grain: streaks along the plank (v), waving a little
+    phase = rnd.uniform(0, 6.3, planks)[plank]
+    grain = 0.05 * np.sin((u % w) * 0.9 + 3 * np.sin(v * 0.02 + phase)) + 0.03 * rnd.standard_normal((n, n)) * 0.5
+    alb = np.clip(base + grain, 0, 1)
+    seam = (u % w) < 3
+    butt = ((v + (plank * 97) % n) % n) < 2                         # a butt joint now and then along each plank
+    alb[seam] = 0.12; alb[butt & ~seam] = 0.45
+    height = np.where(seam, 0.0, 1.0) - 0.4 * butt
+    return alb, height
+
+
+def _cloth(n=512, seed=2):
+    rnd = np.random.default_rng(seed)
+    u = np.arange(n)[None, :].repeat(n, 0); v = np.arange(n)[:, None].repeat(n, 1)
+    alb = 0.95 + 0.01 * rnd.standard_normal((n, n))
+    scrim = (((u + v) % 32) < 1) | (((u - v) % 32) < 1)             # the laminate's diagonal scrim
+    alb[scrim] -= 0.05
+    seam = (v % (n // 2)) < 4                                        # a panel seam every half metre
+    alb[seam] -= 0.08
+    height = 0.2 * scrim + 1.0 * seam
+    return np.clip(alb, 0, 1), height
+
+
+DETAIL = {
+    "teak": dict(draw=_wood, metres=0.48, uv=lambda p: (p[0] / 0.48, p[2] / 0.48), bump=3.0),
+    "sail": dict(draw=_cloth, metres=1.0, uv=lambda p: ((p[2] + p[0]) / 1.0, p[1] / 1.0), bump=1.5),
+}
+DETAIL_REV = 1       # bump when the tiles or their mapping change, so the models are written again
+DETAIL_OF = {("hull", "wood"): "teak", ("boom", "cloth"): "sail", ("jib", "cloth"): "sail", ("spin", "cloth"): "sail"}
+
+
+def _detail_files(work, kind):
+    """Writes <kind>.png (greyscale) and <kind>_n.png (normal map) into the stage's folder, once."""
+    a, n = os.path.join(work, kind + ".png"), os.path.join(work, kind + "_n.png")
+    if not os.path.exists(a):
+        d = DETAIL[kind]
+        alb, h = d["draw"]()
+        Image.fromarray((alb * 255).astype(np.uint8), "L").save(a, optimize=True)
+        gy, gx = np.gradient(h * d["bump"] / 8)
+        nz = 1 / np.sqrt(gx * gx + gy * gy + 1)
+        rgb = np.stack([-gx * nz, gy * nz, nz], -1) * 0.5 + 0.5      # tangent space, +y up the texture
+        Image.fromarray((rgb * 255).astype(np.uint8), "RGB").save(n, optimize=True)
+    return kind + ".png", kind + "_n.png", MEAN[kind]
+
+
+MEAN = {"teak": 0.8, "sail": 0.946}                                   # about the tiles' average brightness
+
+
+def detailed(st, cache, work, color, finish, kind):
+    """A UsdPreviewSurface with the finish's roughness, the colour times the detail tile, and its normal map."""
+    key = ("detail", kind, color, finish)
+    if key in cache:
+        return cache[key]
+    albedo, normal, mean = _detail_files(work, kind)
+    path = "/Root/Looks/D%d" % len(cache)
+    mat = UsdShade.Material.Define(st, path)
+    sh = UsdShade.Shader.Define(st, path + "/PBR")
+    sh.CreateIdAttr("UsdPreviewSurface")
+    for k, v in {"roughness": 0.6, "metallic": 0.0, **AR.FINISH[finish]}.items():
+        sh.CreateInput(k, Sdf.ValueTypeNames.Float).Set(v)
+    reader = UsdShade.Shader.Define(st, path + "/st")
+    reader.CreateIdAttr("UsdPrimvarReader_float2")
+    reader.CreateInput("varname", Sdf.ValueTypeNames.String).Set("st")
+    reader.CreateOutput("result", Sdf.ValueTypeNames.Float2)
+    def tex(name, file, raw):
+        tx = UsdShade.Shader.Define(st, path + "/" + name)
+        tx.CreateIdAttr("UsdUVTexture")
+        tx.CreateInput("file", Sdf.ValueTypeNames.Asset).Set(file)
+        tx.CreateInput("st", Sdf.ValueTypeNames.Float2).ConnectToSource(reader.ConnectableAPI(), "result")
+        for w in ("wrapS", "wrapT"):
+            tx.CreateInput(w, Sdf.ValueTypeNames.Token).Set("repeat")
+        if raw:
+            tx.CreateInput("sourceColorSpace", Sdf.ValueTypeNames.Token).Set("raw")
+        return tx
+    rgb = [int(color[j:j + 2], 16) / 255 / mean for j in (1, 3, 5)]
+    ta = tex("albedo", albedo, False)
+    ta.CreateInput("scale", Sdf.ValueTypeNames.Float4).Set(Gf.Vec4f(*rgb, 1))
+    ta.CreateOutput("rgb", Sdf.ValueTypeNames.Float3)
+    sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).ConnectToSource(ta.ConnectableAPI(), "rgb")
+    tn = tex("normal", normal, True)
+    tn.CreateInput("scale", Sdf.ValueTypeNames.Float4).Set(Gf.Vec4f(2, 2, 2, 1))
+    tn.CreateInput("bias", Sdf.ValueTypeNames.Float4).Set(Gf.Vec4f(-1, -1, -1, 0))
+    tn.CreateOutput("rgb", Sdf.ValueTypeNames.Float3)
+    sh.CreateInput("normal", Sdf.ValueTypeNames.Normal3f).ConnectToSource(tn.ConnectableAPI(), "rgb")
+    sh.CreateOutput("surface", Sdf.ValueTypeNames.Token)
+    mat.CreateSurfaceOutput().ConnectToSource(sh.ConnectableAPI(), "surface")
+    cache[key] = mat
+    return mat
+
+
+def sun(lat, lon, t):
+    """The sun's [azimuth, elevation], degrees (azimuth clockwise from north), at a place and a unix time:
+    NOAA's low-precision formulas (within a degree or so, plenty for lighting the race's diorama)."""
+    d = t / 86400 + 2440587.5 - 2451545.0                              # days since J2000
+    g = math.radians((357.529 + 0.98560028 * d) % 360)                 # mean anomaly
+    q = (280.459 + 0.98564736 * d) % 360                               # mean longitude
+    L = math.radians(q + 1.915 * math.sin(g) + 0.020 * math.sin(2 * g))
+    e = math.radians(23.439 - 0.00000036 * d)
+    ra = math.atan2(math.cos(e) * math.sin(L), math.cos(L))
+    dec = math.asin(math.sin(e) * math.sin(L))
+    gmst = (18.697374558 + 24.06570982441908 * d) % 24
+    ha = math.radians((gmst * 15 + lon) % 360) - ra                     # hour angle
+    la = math.radians(lat)
+    el = math.asin(math.sin(la) * math.sin(dec) + math.cos(la) * math.cos(dec) * math.cos(ha))
+    az = math.atan2(-math.sin(ha), math.tan(dec) * math.cos(la) - math.sin(la) * math.cos(ha))
+    return [round(math.degrees(az) % 360, 1), round(math.degrees(el), 1)]
 
 
 def write_model(model, out):
@@ -68,7 +192,7 @@ def write_model(model, out):
     for name, part in model["parts"].items():
         x = UsdGeom.Xform.Define(st, "/Root/" + name)
         x.AddTranslateOp().Set(Gf.Vec3d(*part["pivot"]))
-        write_meshes(st, looks, "/Root/" + name, part["meshes"], roles)
+        write_meshes(st, looks, "/Root/" + name, part["meshes"], roles, part=name, work=work)
     package(st, path, out)
     shutil.rmtree(work, ignore_errors=True)
     return {"pivots": {k: p["pivot"] for k, p in model["parts"].items()}, "jibAxis": model["parts"]["jib"]["axis"],
@@ -111,7 +235,7 @@ def main(src, out_dir, offline=False, relief=True):
     os.makedirs(os.path.join(out_dir, "models"), exist_ok=True)
     # each 3D file is written only when what it is made of changed (its key), so an unchanged one is not
     # committed again; the keys are also what the app's cached copies are checked against
-    mkey, mpath = digest([data["models"], VERSION]), os.path.join(out_dir, "models.json")
+    mkey, mpath = digest([data["models"], VERSION, DETAIL_REV]), os.path.join(out_dir, "models.json")
     have = json.load(open(mpath)) if os.path.exists(mpath) else {}
     if have.get("key") == mkey and all(os.path.exists(os.path.join(out_dir, "models", k + ".usdz")) for k in data["models"]):
         print("models unchanged")
@@ -140,8 +264,10 @@ def main(src, out_dir, offline=False, relief=True):
             write_extras(race, extras)
         boats = [{"name": b["name"], "own": b["own"], "model": b["model"], "hull": b["hull"], "stripe": b["stripe"],
                   "kite": b["kite"], "marks": b["marks"]} for b in race["boats"]]
+        lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * proj["cy"])))); lon = proj["cx"] * 360 - 180
         doc = {"version": VERSION, "id": rid, "label": race["label"], "day": race["day"], "span": race["span"],
-               "board": proj, "boats": boats, "replay": race["replay"]}
+               "board": proj, "boats": boats, "replay": race["replay"],
+               "sun": sun(lat, lon, (race["replay"]["t0"] + race["replay"]["t1"]) / 2)}
         with open(board[1], "w") as f:
             json.dump(doc, f, separators=(",", ":"))
         index.append({"id": rid, "label": race["label"], "day": race["day"], "start": race["replay"]["t0"] + 60,

@@ -24,12 +24,15 @@ public struct BoatPose: Sendable, Equatable {
     /// the name on a rival's main: name0 reads right with the boom to starboard, name1 to port
     public var name0Visible: Bool
 
-    public init(frame f: Frame, model: BoatModel, board: Board) {
+    /// zoom: how many times the board is drawn larger (Follow Typon). The boats are drawn bigger than life on the
+    /// whole board (boatScale) so they show at all; zoomed in, that shrinks with the square root of the zoom, never
+    /// below true size, so a close-up keeps them in proportion to the water around them.
+    public init(frame f: Frame, model: BoatModel, board: Board, zoom: Double = 1) {
         let deg = Double.pi / 180, p = board.point(lat: f.lat, lon: f.lon)
         x = p.x; z = p.z
         yaw = -f.hdg * deg
         roll = -f.heel * deg
-        scale = board.boatScale
+        scale = Self.boatScale(board, zoom: zoom)
         boom = f.boom * deg
         boomMirror = model.boomMirror && f.boom < 0
         jib = f.jib * deg
@@ -45,6 +48,32 @@ public struct BoatPose: Sendable, Equatable {
         }
         crewMirror = f.boom < 0
         name0Visible = f.boom >= 0
+    }
+}
+
+extension BoatPose {
+    /// The boats' scale on the board at a zoom: board metres per model metre.
+    public static func boatScale(_ board: Board, zoom: Double) -> Double {
+        max(board.metres, board.boatScale / max(1, zoom).squareRoot())
+    }
+}
+
+/// Which way the sun shines on the board: a unit vector toward the sun, x east, y up, z south.
+public func toSun(azimuth: Double, elevation: Double) -> (x: Double, y: Double, z: Double) {
+    let a = azimuth * .pi / 180, e = elevation * .pi / 180
+    return (sin(a) * cos(e), sin(e), -cos(a) * cos(e))
+}
+
+/// Follow Typon: the point of the board kept at the volume's centre, eased toward the boat so a jump in the
+/// track (or a seek) glides rather than snaps.
+public struct Follow: Sendable, Equatable {
+    public var x = 0.0, z = 0.0
+    public init() {}
+    /// Eases toward (tx, tz) over real seconds: most of the way in about half a second; snaps on a long jump.
+    public mutating func move(toward tx: Double, _ tz: Double, seconds: Double, snapBeyond: Double) {
+        if hypot(tx - x, tz - z) > snapBeyond { x = tx; z = tz; return }
+        let k = 1 - exp(-seconds * 6)
+        x += (tx - x) * k; z += (tz - z) * k
     }
 }
 

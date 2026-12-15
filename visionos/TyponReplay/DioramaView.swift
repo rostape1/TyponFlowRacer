@@ -66,6 +66,8 @@ struct ControlsView: View {
     let scene: RaceScene
     @Binding var clock: ReplayClock
     private static let speeds: [Double] = [10, 30, 60, 120, 300]
+    /// the whole board, or Follow Typon at a zoom
+    private static let zooms: [Double] = [1, 4, 16, 64]
     private static let time: DateFormatter = {
         let f = DateFormatter()
         f.timeZone = TimeZone(identifier: "America/Los_Angeles")      // the race's local time, as the page
@@ -84,9 +86,13 @@ struct ControlsView: View {
                 }
                 Text(Self.time.string(from: Date(timeIntervalSince1970: clock.t))).monospacedDigit().frame(width: 120)
                 Slider(value: Binding(get: { clock.fraction }, set: { scene.seek(fraction: $0); clock = scene.clock }))
-                    .frame(width: 420)
+                    .frame(width: 360)
                 Picker("Speed", selection: Binding(get: { clock.speed }, set: { scene.setSpeed($0); clock = scene.clock })) {
                     ForEach(Self.speeds, id: \.self) { Text("\(Int($0))×").tag($0) }
+                }
+                .pickerStyle(.menu)
+                Picker("View", selection: Binding(get: { scene.zoom }, set: { scene.setZoom($0); clock = scene.clock })) {
+                    ForEach(Self.zooms, id: \.self) { Text($0 == 1 ? "Whole race" : "Follow Typon \(Int($0))×").tag($0) }
                 }
                 .pickerStyle(.menu)
             }

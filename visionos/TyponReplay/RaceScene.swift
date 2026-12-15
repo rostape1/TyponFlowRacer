@@ -13,6 +13,10 @@ final class RaceScene {
     let race: RaceFile
     private(set) var clock: ReplayClock
     private var rigs: [Rig] = []
+    /// Follow Typon: how many times larger the board is drawn, centred on her (1: the whole board)
+    private(set) var zoom: Double = 1
+    private var follow = Follow()
+    private var ownAt: (x: Double, z: Double)?
 
     private struct Rig {
         let boat: Entity
@@ -20,11 +24,13 @@ final class RaceScene {
         let track: Track
         let boom: Entity?, jib: Entity?, spin: Entity?, crew: Entity?
         let names: [Entity]
+        let own: Bool
     }
 
     private init(race: RaceFile) {
         self.race = race
         clock = ReplayClock(start: race.replay.t0, end: race.replay.t1, speed: 30)
+        if let first = race.replay.firstFix { clock.seek(to: first) }   // not on an empty board
     }
 
     static func load(_ entry: RaceIndex.Entry, store: ReplayStore) async throws -> RaceScene {
@@ -59,17 +65,22 @@ final class RaceScene {
             shadows(boat)
             scene.root.addChild(boat)
             scene.rigs.append(Rig(boat: boat, model: model, track: race.replay.boats[i], boom: boom, jib: boat.findEntity(named: "jib"),
-                                  spin: boat.findEntity(named: "spin"), crew: boat.findEntity(named: "crew"), names: names))
+                                  spin: boat.findEntity(named: "spin"), crew: boat.findEntity(named: "crew"), names: names, own: look.own))
         }
+        scene.addSun()
         scene.apply()
         return scene
     }
 
     // ---- the clock ----
-    func tick(_ seconds: Double) { guard clock.playing else { return }; clock.advance(by: seconds); apply() }
+    func tick(_ seconds: Double) {
+        if clock.playing { clock.advance(by: seconds); apply() }
+        placeBoard(seconds: seconds)
+    }
     func play() { clock.play() }
     func pause() { clock.pause() }
-    func seek(fraction: Double) { clock.seek(to: clock.start + fraction * (clock.end - clock.start)); apply() }
+    func seek(fraction: Double) { clock.seek(to: clock.start + fraction * (clock.end - clock.start)); apply(); placeBoard(seconds: nil) }
+    func setZoom(_ z: Double) { zoom = z; apply(); placeBoard(seconds: nil) }
     func setSpeed(_ s: Double) { clock.speed = s }
 
     /// Every boat and its parts at the clock's time.
@@ -78,7 +89,8 @@ final class RaceScene {
         for r in rigs {
             guard let f = r.track.state(at: t, t0: race.replay.t0) else { r.boat.isEnabled = false; continue }
             r.boat.isEnabled = true
-            let p = BoatPose(frame: f, model: r.model, board: race.board)
+            let p = BoatPose(frame: f, model: r.model, board: race.board, zoom: zoom)
+            if r.own { ownAt = (p.x, p.z) }
             r.boat.transform = Transform(scale: SIMD3(repeating: Float(p.scale)),
                                          rotation: simd_quatf(angle: Float(p.yaw), axis: [0, 1, 0]) * simd_quatf(angle: Float(p.roll), axis: [0, 0, 1]),
                                          translation: [Float(p.x), 0, Float(p.z)])
@@ -91,6 +103,31 @@ final class RaceScene {
             r.crew?.scale = [p.crewMirror ? -1 : 1, 1, 1]
             if r.names.count == 2 { r.names[0].isEnabled = p.name0Visible; r.names[1].isEnabled = !p.name0Visible }
         }
+    }
+
+    /// Zoomed in, the board drawn larger with Typon at the volume's centre (the volume crops the rest); eased
+    /// after her as the clock runs, straight there after a seek or a change of zoom (seconds nil).
+    private func placeBoard(seconds: Double?) {
+        if let o = ownAt {
+            if let seconds { follow.move(toward: o.x, o.z, seconds: seconds, snapBeyond: 0.05) }
+            else { follow = Follow(); follow.move(toward: o.x, o.z, seconds: 0, snapBeyond: 0) }
+        }
+        let z = Float(zoom)
+        root.scale = [z, z, z]
+        root.position = zoom > 1 ? [-Float(follow.x) * z, 0, -Float(follow.z) * z] : .zero
+    }
+
+    /// The sun where it stood at the middle of the race (make_vision.py), lighting the sails and casting
+    /// their shadows on the water; none at night.
+    private func addSun() {
+        guard let sun = race.sun, sun.count == 2, sun[1] > 0 else { return }
+        let d = toSun(azimuth: sun[0], elevation: sun[1])
+        let light = Entity()
+        light.name = "sun"
+        light.components.set(DirectionalLightComponent(color: .white, intensity: 2000))
+        light.components.set(DirectionalLightComponent.Shadow(maximumDistance: 2, depthBias: 1))
+        light.look(at: .zero, from: SIMD3<Float>(Float(d.x), Float(d.y), Float(d.z)), relativeTo: nil)
+        root.addChild(light)
     }
 
     /// A part at its pivot, turned, and mirrored left-right (scale x -1) when asked.
@@ -117,7 +154,14 @@ final class RaceScene {
             default: break
             }
             if let colour {
-                mc.materials = mc.materials.map { _ in material(colour, finish) }
+                // a textured surface (the sailcloth on a kite) keeps its texture, tinted; a plain one is replaced
+                mc.materials = mc.materials.map { old -> any Material in
+                    if var m = old as? PhysicallyBasedMaterial, m.baseColor.texture != nil {
+                        m.baseColor.tint = UIColor(hex: colour)
+                        return m
+                    }
+                    return material(colour, finish)
+                }
                 e.components.set(mc)
             }
         }
