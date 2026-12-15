@@ -47,6 +47,14 @@ public struct BoatModel: Codable, Sendable {
     public let asymKite: Bool
     /// overall length, metres
     public let loa: Double
+    /// Typon's genoa sheet: the clew in the jib's frame, then its lead to starboard (car, turning block,
+    /// primary winch) in the boat's frame; mirrored to port. Nil for the rivals.
+    public let sheet: Sheet?
+
+    public struct Sheet: Codable, Sendable {
+        public let clew: [Double]
+        public let lead: [[Double]]
+    }
 }
 
 public struct RaceFile: Codable, Sendable {

@@ -826,11 +826,12 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const sheetGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12), 3));
     const sheet = new THREE.Line(sheetGeo, new THREE.LineBasicMaterial({ color: 0x26303d }));
     sheet.frustumCulled = false; g.add(sheet);
+    // the sheet's lead to starboard after the clew: the car, the turning block, the primary winch (mirrored to port)
+    const sheetLead = [[GX(LEAD), S(LEAD) + 0.09, Z(LEAD)], [TBX, AN.sheet_block_stbd[1], Z(TBZ)], AN.primary_winch_stbd];
     const setSheet = side => {                              // after the genoa has swung: its clew, in the hull's frame
         jib.updateMatrix();
         const c = clew.clone().applyMatrix4(jib.matrix);
-        sheetGeo.attributes.position.array.set([...c.toArray(), side * GX(LEAD), S(LEAD) + 0.09, Z(LEAD),
-            side * TBX, AN.sheet_block_stbd[1], Z(TBZ), side * AN.primary_winch_stbd[0], AN.primary_winch_stbd[1], AN.primary_winch_stbd[2]]);
+        sheetGeo.attributes.position.array.set([...c.toArray(), ...sheetLead.flatMap(([x, y, z]) => [side * x, y, z])]);
         sheetGeo.attributes.position.needsUpdate = true;
     };
 
@@ -950,6 +951,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     // wheel to windward, two trimmers sitting on the windward coaming by the genoa winch;
     // the regatta's green Rolex flag on the backstay, flying to leeward. Built for the sails to starboard; setSails mirrors the group on the other tack.
     const crew = new THREE.Group(); g.add(crew);
+    let people;                                               // the helm and two trimmers, for the AR export
     {
         const jacket = M(0x8a929c, 'cloth'), legs = M(0x1d2230, 'cloth'), skin = M(0xc99a78, 'matte'), cap = M(0x2b3340, 'cloth');
         // one person, facing local -z, feet (standing) or seat (sitting) at the origin
@@ -970,6 +972,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         const sailing = [person(false, AN.crew_helm, 0),                       // helmsman, aft of the wheel's windward rim
             person(true, AN.crew_trim_fwd, -Math.PI / 2 + 0.3),               // trimmers on the windward coaming by the winch,
             person(true, AN.crew_trim_aft, -Math.PI / 2 + 0.3)];              // legs into the cockpit
+        people = sailing;
         // at the finish (celebrate, below): the same three on their feet on the windward side, facing the camera,
         // each waving one arm overhead. Hidden while racing, and left out of the AR export
         const cheer = new THREE.Group(); cheer.visible = false; crew.add(cheer);
@@ -1069,7 +1072,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         poles[0].visible = up !== 1; poles[1].visible = up !== -1;
         bloop.visible = spin.visible && blooper; bloop.scale.x = Math.sign(boomDeg) || 1;   // not in AR
     };
-    g.userData.parts = { boom, jib, jibAxis: axis, spin, crew, blooper: bloop, cheer: g.userData.cheer, mainsheet };   // for the AR export (tools/export_ar.mjs)
+    g.userData.parts = { boom, jib, jibAxis: axis, clew, sheetLead, people, spin, crew, blooper: bloop, cheer: g.userData.cheer, mainsheet };   // for the AR export (tools/export_ar.mjs)
     if (body) fixed.traverse(o => o.geometry?.dispose());     // the code's own fixed parts, not drawn
     g.rotation.order = 'YXZ';
     return g;

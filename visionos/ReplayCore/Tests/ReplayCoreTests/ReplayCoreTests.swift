@@ -75,7 +75,7 @@ final class ReplayCoreTests: XCTestCase {
         // north is -z, east is +x
         XCTAssertLessThan(board.point(lat: 37.9, lon: -122.5).z, mid.z)
         XCTAssertGreaterThan(board.point(lat: 37.8, lon: -122.4).x, mid.x)
-        let model = BoatModel(pivots: [:], jibAxis: [0, 1, 0], boomMirror: true, asymKite: true, loa: 10.5)
+        let model = BoatModel(pivots: [:], jibAxis: [0, 1, 0], boomMirror: true, asymKite: true, loa: 10.5, sheet: nil)
         var f = Frame(lat: 37.8, lon: -122.5, hdg: 90, heel: 15, boom: -20, jib: -12, spin: nil)
         var p = BoatPose(frame: f, model: model, board: board)
         XCTAssertEqual(p.yaw, -.pi / 2, accuracy: 1e-9)
@@ -174,5 +174,21 @@ final class ReplayCoreTests: XCTestCase {
         c.advance(by: 10); XCTAssertEqual(c.t, 100); XCTAssertFalse(c.playing)
         c.play(); XCTAssertEqual(c.t, 0)                                   // from the start again
         c.seek(to: -5); XCTAssertEqual(c.t, 0)
+    }
+}
+
+final class CrewTests: XCTestCase {
+    func testTacking() {
+        let fr: [Frame?] = [(350.0, 3.0), (350, 3), (10, -3), (30, -3), (30, -3)].map { Frame(lat: 0, lon: 0, hdg: $0.0, heel: 0, boom: $0.1, jib: $0.1, spin: nil) }
+        let tr = Track(dt: 2, frames: fr, wind: nil)
+        XCTAssertEqual(tr.smoothState(at: 104, t0: 100)!.hdg, 10, accuracy: 1e-9)       // through each frame
+        let mid = tr.smoothState(at: 103, t0: 100)!.hdg
+        XCTAssert(mid > 355 || mid < 5, "\(mid)")                                       // across north, not round the long way
+        let c = tr.boomCross(near: 104, t0: 100)!
+        XCTAssertEqual(c.t, 103, accuracy: 1e-9); XCTAssertEqual(c.side, -1)
+        XCTAssertEqual(crewCrossing(at: 90, boom: 3, cross: c, delay: 0).side, 1)          // still on the old side
+        XCTAssertEqual(crewCrossing(at: 103, boom: 0, cross: c, delay: 0).lift, 1, accuracy: 1e-9)
+        XCTAssertEqual(crewCrossing(at: 110, boom: -3, cross: c, delay: 0).side, -1)
+        XCTAssertTrue(sheeting(jib: 5, rate: 3).grinding); XCTAssertEqual(sheeting(jib: 20, rate: 0).sag, 0)
     }
 }

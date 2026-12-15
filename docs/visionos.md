@@ -136,10 +136,20 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   frames; a tracker race with no pitch log gets a swell sized by the wind. All on real time, so the boats
   move when paused. Immersed, white foam (particles) trails from each stern.
 
+- **Turns and tacks** (`Crew.swift`, tested on Linux): the boats sail a smooth curve through the 2 s frames
+  (Catmull-Rom on position, heading, heel, boom and jib), so the bow swings through a tack without a jerk
+  at each frame. Typon's helm and two trimmers are parts of their own (`export_ar.mjs` splits them out;
+  `make_ar.py` nests them back in the crew group, so AR is unchanged) and go across the cockpit as the boom
+  crosses, up off the seat on the way: the trimmer for the new sheet first, the other half a second after the
+  boom. Onboard only the helm is hidden (you are the helm). Her genoa sheets are drawn from the page's points
+  (`sheet` in `models.json`: the clew, then car, turning block, primary winch): the working sheet slackens as
+  the genoa crosses (released), the lazy one sags to the other side, and the winch handle on the new side turns
+  while the jib angle is opening back up (sheeted in). Both from the logged jib angle, nothing else.
+
 ## Known gaps and next
 
 - Compiled and run in the simulator (Dec 2026). Not yet checked there: the sun's light and shadows, the
   textures (that RealityKit honours `UsdUVTexture`'s scale as the tint), Follow Typon.
-- No wind arrows, tracks, marks, who's ahead or finish card yet; no labels on the boats.
+- No marks, who's ahead or finish card yet; no labels on the boats. The rivals' crews still flip across in one step.
 - Phase 2: full immersive, life-size, in Typon's cockpit or at the committee boat. Phase 3: a water shader
   (Reality Composer Pro shader graph) with waves and foam, spray and wakes as particles, sound.

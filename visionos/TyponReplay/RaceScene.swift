@@ -35,6 +35,8 @@ final class RaceScene {
     private var sea: ModelEntity?
     private var seaMaterial: PhysicallyBasedMaterial?
     private var seaTime: Double = 0
+    private var lastTick: Double = 0
+    private var winchTurn: Float = 0
     private let tracks = Entity()
 
     private struct Rig {
@@ -45,6 +47,11 @@ final class RaceScene {
         let names: [Entity]
         let own: Bool
         let wake: Entity?
+        /// Typon's helm and trimmers, each with its rest pivot and when it goes across in a tack
+        var people: [(e: Entity, pivot: SIMD3<Float>, delay: Double)] = []
+        /// Typon's genoa sheets (the working one, the lazy one) and a winch handle a side (starboard, port)
+        var sheets: [Entity] = []
+        var handles: [Entity] = []
     }
 
     private init(race: RaceFile, playback: Playback?) {
@@ -102,8 +109,19 @@ final class RaceScene {
             wake.isEnabled = false
             boat.addChild(wake)
             scene.root.addChild(boat)
-            scene.rigs.append(Rig(boat: boat, model: model, track: race.replay.boats[i], boom: boom, jib: boat.findEntity(named: "jib"),
-                                  spin: boat.findEntity(named: "spin"), crew: boat.findEntity(named: "crew"), names: names, own: look.own, wake: wake))
+            let jib = boat.findEntity(named: "jib")
+            var rig = Rig(boat: boat, model: model, track: race.replay.boats[i], boom: boom, jib: jib,
+                          spin: boat.findEntity(named: "spin"), crew: boat.findEntity(named: "crew"), names: names, own: look.own, wake: wake)
+            // the trimmer tailing the new sheet goes across first, then the other; the helm with the boom
+            for (name, delay) in [("trimFwd", -0.8), ("trimAft", 0.5), ("helm", 0.0)] {
+                if let e = boat.findEntity(named: name), let p = model.pivots[name] { rig.people.append((e, SIMD3(Float(p[0]), Float(p[1]), Float(p[2])), delay)) }
+            }
+            if model.sheet != nil, let frame = jib?.parent {
+                rig.sheets = (0..<2).map { _ in Self.line(segments: 6) }
+                rig.handles = (0..<2).map { _ in Self.winchHandle() }
+                for e in rig.sheets + rig.handles { frame.addChild(e) }
+            }
+            scene.rigs.append(rig)
         }
         scene.addSun()
         scene.addSea()
@@ -119,6 +137,7 @@ final class RaceScene {
     func tick(_ seconds: Double) {
         playback.tick()
         seaTime += seconds
+        lastTick = seconds
         apply()                                                // the boats ride the waves even when paused
         placeBoard(seconds: seconds)
         if zoom > 1, let sea, var m = seaMaterial {               // the waves drift
@@ -176,7 +195,7 @@ final class RaceScene {
         let t = clock.t
         let wind = race.boats.firstIndex(where: { $0.own }).flatMap { $0 < race.replay.boats.count ? race.replay.boats[$0].wind(at: t, t0: race.replay.t0)?.tws : nil }
         for (k, r) in rigs.enumerated() {
-            guard let f = r.track.state(at: t, t0: race.replay.t0) else { r.boat.isEnabled = false; continue }
+            guard let f = r.track.smoothState(at: t, t0: race.replay.t0) else { r.boat.isEnabled = false; continue }
             r.boat.isEnabled = true
             let p = BoatPose(frame: f, model: r.model, board: race.board, zoom: zoom)
             if r.own { ownAt = (p.x, p.z); ownHdg = f.hdg }
@@ -198,10 +217,72 @@ final class RaceScene {
             place(r.spin, at: r.model.pivots["spin"], turn: simd_quatf(angle: Float(p.spin), axis: [0, 1, 0]), mirror: p.spinSide < 0)
             r.spin?.isEnabled = p.spinVisible
             r.crew?.scale = [p.crewMirror ? -1 : 1, 1, 1]
-            if r.own { r.crew?.isEnabled = stance != .onboard }       // you are her helm
+            if !r.people.isEmpty { crossTack(r, f, t: t) }
+            if !r.sheets.isEmpty { trimSheets(r, f, t: t, visible: p.jibVisible) }
             if r.names.count == 2 { r.names[0].isEnabled = p.name0Visible; r.names[1].isEnabled = !p.name0Visible }
         }
         placeArrows(t: t)
+    }
+
+    /// Typon's crew in a tack: each goes across the cockpit when the boom does, up off the seat on the way.
+    /// Onboard you are her helm, so the helm is hidden and you see the trimmers work.
+    private func crossTack(_ r: Rig, _ f: Frame, t: Double) {
+        let cross = r.track.boomCross(near: t, t0: race.replay.t0)
+        for (e, pivot, delay) in r.people {
+            let c = crewCrossing(at: t, boom: f.boom, cross: cross, delay: delay)
+            e.transform = Transform(scale: [c.side < 0 ? -1 : 1, 1, 1], rotation: simd_quatf(),
+                                    translation: [pivot.x * Float(c.side), pivot.y + 0.35 * Float(c.lift), pivot.z])
+        }
+        if r.own, let helm = r.people.first(where: { $0.e.name == "helm" })?.e { helm.isEnabled = stance != .onboard }
+    }
+
+    /// Typon's genoa sheets: the working one from the clew through its car and turning block to the primary
+    /// winch, slack as the genoa crosses in a tack; the lazy one sagging to the other side. The winch handle
+    /// on the working side turns while the genoa is being sheeted in.
+    private func trimSheets(_ r: Rig, _ f: Frame, t: Double, visible: Bool) {
+        guard let sh = r.model.sheet, let jib = r.jib, sh.clew.count == 3, sh.lead.count == 3 else { return }
+        for e in r.sheets + r.handles { e.isEnabled = visible }
+        guard visible else { return }
+        let c4 = jib.transform.matrix * SIMD4<Float>(Float(sh.clew[0]), Float(sh.clew[1]), Float(sh.clew[2]), 1)
+        let clew = SIMD3(c4.x, c4.y, c4.z), side: Float = f.jib < 0 ? -1 : 1
+        let after = r.track.smoothState(at: t + 0.5, t0: race.replay.t0)?.jib, before = r.track.smoothState(at: t - 0.5, t0: race.replay.t0)?.jib
+        let rate = after.flatMap { a in before.map { abs(a) - abs($0) } } ?? 0
+        let work = sheeting(jib: f.jib, rate: rate)
+        func lead(_ s: Float) -> [SIMD3<Float>] { sh.lead.map { SIMD3(s * Float($0[0]), Float($0[1]), Float($0[2])) } }
+        func sagging(_ to: [SIMD3<Float>], _ sag: Float) -> [SIMD3<Float>] {
+            (0..<4).map { k in let u = Float(k) / 4; return clew + (to[0] - clew) * u - SIMD3(0, 4 * sag * u * (1 - u), 0) } + to
+        }
+        Self.draw(r.sheets[0], through: sagging(lead(side), Float(work.sag)))
+        Self.draw(r.sheets[1], through: sagging(lead(-side), 0.7))
+        if work.grinding { winchTurn += Float(lastTick) * 7 }
+        for (k, h) in r.handles.enumerated() {
+            let s: Float = k == 0 ? 1 : -1, w = lead(s)[2]
+            h.isEnabled = s == side
+            h.transform = Transform(rotation: simd_quatf(angle: winchTurn * s, axis: [0, 1, 0]), translation: w + SIMD3(0, 0.1, 0))
+        }
+    }
+
+    private static let rope = SimpleMaterial(color: UIColor(red: 0.15, green: 0.19, blue: 0.24, alpha: 1), roughness: 0.8, isMetallic: false)
+    private static func line(segments n: Int) -> Entity {
+        let e = Entity(), mesh = MeshResource.generateBox(size: [0.014, 1, 0.014])
+        for _ in 0..<n { e.addChild(ModelEntity(mesh: mesh, materials: [rope])) }
+        return e
+    }
+    /// A line through the points, one stretched box a segment.
+    private static func draw(_ e: Entity, through pts: [SIMD3<Float>]) {
+        for (i, seg) in e.children.enumerated() {
+            guard i + 1 < pts.count, length(pts[i + 1] - pts[i]) > 1e-4 else { seg.isEnabled = false; continue }
+            let a = pts[i], b = pts[i + 1], len = length(b - a)
+            seg.isEnabled = true
+            seg.transform = Transform(scale: [1, len, 1], rotation: simd_quatf(from: [0, 1, 0], to: (b - a) / len), translation: (a + b) / 2)
+        }
+    }
+    private static func winchHandle() -> Entity {
+        let m = SimpleMaterial(color: .lightGray, roughness: 0.3, isMetallic: true), e = Entity()
+        let arm = ModelEntity(mesh: .generateBox(size: [0.25, 0.02, 0.02]), materials: [m]); arm.position = [0.12, 0, 0]
+        let grip = ModelEntity(mesh: .generateBox(size: [0.025, 0.1, 0.025]), materials: [m]); grip.position = [0.24, 0.05, 0]
+        e.addChild(arm); e.addChild(grip)
+        return e
     }
 
     /// Where the board goes. In the diorama: the whole board at the volume's centre, or zoomed in with Typon

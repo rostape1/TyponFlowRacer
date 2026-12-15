@@ -78,12 +78,15 @@ const keys = () => ({ loa: SB.LOA, hullKey: hex(HULL), stripeKey: hex(STRIPE), k
 function exportModel() {                                     // Typon: the Swan, her body from Blender as on the page
     const g = SB.makeSailboat(THREE, { hull: HULL, stripe: STRIPE, kite: KITE, marks: MARKS, body: TY.makeTyponBody(THREE, typonScene) });
     g.userData.setSails(0, 0, 0);
-    const { boom, jib, jibAxis, spin, crew, blooper, cheer, mainsheet } = g.userData.parts;
+    const { boom, jib, jibAxis, clew, sheetLead, people, spin, crew, blooper, cheer, mainsheet } = g.userData.parts;
     // the blooper is not animated in AR, the cheering crew is the 3D page's finish, and the mainsheet's car
-    // and tackle follow the boom: left out
-    const parts = exportParts(g, { hull: g, boom, jib, spin, crew }, [blooper, cheer, mainsheet]);
+    // and tackle follow the boom: left out. The helm and trimmers are parts of their own (the Vision app
+    // moves them across in a tack), the flag stays in crew.
+    const [helm, trimFwd, trimAft] = people;
+    const parts = exportParts(g, { hull: g, boom, jib, spin, crew, helm, trimFwd, trimAft }, [blooper, cheer, mainsheet]);
     parts.jib.axis = jibAxis.toArray();
-    return { ...keys(), ownKeys: Object.values(SB.KITE_MARKS).map(hex), parts };
+    // the genoa sheet, drawn by the app: the clew in the jib's frame, then its lead to starboard
+    return { ...keys(), ownKeys: Object.values(SB.KITE_MARKS).map(hex), parts, sheet: { clew: clew.toArray(), lead: sheetLead } };
 }
 function exportRivalModel(key) {                             // the rivals' J/105 and generic boat, nameless
     const g = RV.makeRival(THREE, RIVAL_PARTS[key], key, { name: '', hull: HULL, stripe: STRIPE, kite: KITE });

@@ -5,7 +5,7 @@ static/races/vision/ on the website, where the app downloads them:
     python3 tools/make_vision.py ar.json static/races/vision [--no-map] [--no-relief]
 
   models/<swan|generic|j105>.usdz  the boats in their rest pose (as the AR dioramas), each moving part an Xform
-                                   at its pivot: boom, jib, spin, crew (Typon). A mesh the app recolours per
+                                   at its pivot: boom, jib, spin, crew, and Typon's helm, trimFwd, trimAft. A mesh the app recolours per
                                    boat is named for its role: hull_*, stripe_*, kite0_*, kite1_*, marks_*
                                    (Typon's sail marks), own_* (her kite's number and eagle); the rest keep
                                    their own colours (m*).
@@ -196,7 +196,8 @@ def write_model(model, out):
     package(st, path, out)
     shutil.rmtree(work, ignore_errors=True)
     return {"pivots": {k: p["pivot"] for k, p in model["parts"].items()}, "jibAxis": model["parts"]["jib"]["axis"],
-            "boomMirror": bool(model.get("boomMirror")), "asymKite": bool(model.get("asymKite")), "loa": model["loa"]}
+            "boomMirror": bool(model.get("boomMirror")), "asymKite": bool(model.get("asymKite")), "loa": model["loa"],
+            "sheet": model.get("sheet")}
 
 
 def write_extras(race, out):

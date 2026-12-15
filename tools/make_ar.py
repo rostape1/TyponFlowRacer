@@ -279,6 +279,9 @@ def add_wind(stage, looks, path, wind, own, keys, data, P):
             ar["s"].Set(Gf.Vec3f(max(1e-4, length * ar["k"] * env)), k)
 
 
+PEOPLE = ("helm", "trimFwd", "trimAft")     # export_ar.mjs: parts of their own for the Vision app
+
+
 def add_boat(stage, looks, path, boat, model, frames, P, scale):
     """One boat: an Xform keyframed for position, heading, heel and visibility, holding the model's
     parts, of which the boom, jib, spinnaker and crew are keyframed too."""
@@ -287,8 +290,13 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
     color = {model["hullKey"]: boat["hull"], model["stripeKey"]: boat["stripe"], **dict(zip(model["kiteKeys"], boat["kite"])), model["markKey"]: boat["marks"]}
     ops = {}
     for name, part in model["parts"].items():
-        x = UsdGeom.Xform.Define(stage, "%s/%s" % (path, name))
-        x.AddTranslateOp().Set(Gf.Vec3d(*part["pivot"]))
+        if name in PEOPLE:                            # Typon's helm and trimmers ride in her crew group, mirrored with it
+            c = model["parts"]["crew"]["pivot"]
+            x = UsdGeom.Xform.Define(stage, "%s/crew/%s" % (path, name))
+            x.AddTranslateOp().Set(Gf.Vec3d(*[a - b for a, b in zip(part["pivot"], c)]))
+        else:
+            x = UsdGeom.Xform.Define(stage, "%s/%s" % (path, name))
+            x.AddTranslateOp().Set(Gf.Vec3d(*part["pivot"]))
         if name == "boom":
             ops["boom"] = x.AddRotateYOp()
             if model.get("boomMirror"): ops["boom_s"] = x.AddScaleOp()   # a rival's main, its belly to leeward
@@ -300,7 +308,7 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
                 continue                              # sail marks, and her kite's number and eagle, are Typon's alone
             pts = [tuple(g["pos"][j:j + 3]) for j in range(0, len(g["pos"]), 3)]
             nrm = [tuple(g["nrm"][j:j + 3]) for j in range(0, len(g["nrm"]), 3)]
-            mesh(stage, "%s/%s/m%d" % (path, name, i), *two_sided(pts, nrm, g["idx"]), material(stage, looks, color=color.get(key, key), finish=g.get("finish", "satin")))
+            mesh(stage, "%s/m%d" % (x.GetPath(), i), *two_sided(pts, nrm, g["idx"]), material(stage, looks, color=color.get(key, key), finish=g.get("finish", "satin")))
     # a rival's name on its main, white, as on the page: one copy that reads right with the boom to starboard,
     # one with it to port (the main is mirrored to leeward), each shown on its own tack
     names = []
