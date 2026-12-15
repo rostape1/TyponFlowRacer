@@ -31,6 +31,7 @@ struct DioramaView: View {
             guard let holder = content.entities.first(where: { $0.name == "holder" }) else { return }
             if let scene, scene.root.parent == nil { holder.addChild(scene.root) }
             holder.orientation = simd_quatf(angle: turn, axis: [0, 1, 0])
+            holder.isEnabled = !store.immersiveOpen             // immersed, only its controls stay: the board would float in the sea
         }
         .gesture(DragGesture(minimumDistance: 4).targetedToAnyEntity()     // the board is the input target
             .onChanged { v in turn = turnAtStart + Float(v.translation.width) / 300 }

@@ -129,7 +129,7 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   (zoom = 1 / board metres per metre), turned after her heading, with you at her helm (5.9 m aft of the mast,
   her crew hidden) or 30 m behind her with your eyes 8 m over the water. A sky dome 20 km round you pales to
   haze at the horizon; the sun casts shadows within 80 m. The diorama's controls drive it: both views share
-  one clock (`Playback`), which moves on by real time once a frame whoever ticks it.
+  one clock (`Playback`), which moves on by real time once a frame whoever ticks it. Immersed, the diorama's board is hidden; its controls and instruments stay.
 
 - **Riding the waves**: Typon pitches as she logged it (`pitch` in `<race>.json`, the 3D page's pitchAt, matched to
   12 places in a test), heeling as logged; the rivals ride the same sea out of step, heeling from their own
