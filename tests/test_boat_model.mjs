@@ -164,6 +164,34 @@ section('static/models/typon.glb: the Blender hull (tools/build_boat.py)');
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+section('typon3d.js: loading the model fails loudly, so the page can fall back to the code-built boat');
+{
+  const src = read('static/js/typon3d.js');
+  const rvUrl = 'data:text/javascript;base64,' + Buffer.from(read('static/js/rival3d.js').replace("from './sailboat3d.js'", `from '${sbUrl}'`)).toString('base64');
+  const T3 = await import('data:text/javascript;base64,' + Buffer.from(src.replace("from './sailboat3d.js'", `from '${sbUrl}'`).replace("from './rival3d.js'", `from '${rvUrl}'`)).toString('base64'));
+  const realFetch = globalThis.fetch;
+  const rejects = async (label, fetchImpl, want) => {
+    globalThis.fetch = fetchImpl;
+    try { await T3.loadTyponBody(); ok(label, false, 'resolved'); }
+    catch (e) { ok(label, want.test(e.message), `message: ${e.message}`); }
+    finally { globalThis.fetch = realFetch; }
+  };
+  await rejects('HTTP 404 rejects, naming typon.glb', async () => ({ ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) }), /typon\.glb.*404/);
+  const good = glbFile('static/models/typon.glb');
+  await rejects('a truncated file rejects, naming typon.glb', async () => ({ ok: true, status: 200, arrayBuffer: async () => good.slice(0, 1000) }), /typon\.glb/);
+  await rejects('a network error rejects, naming typon.glb', async () => { throw new TypeError('Failed to fetch'); }, /typon\.glb/);
+  globalThis.fetch = async () => ({ ok: true, status: 200, arrayBuffer: async () => good });
+  try {
+    const sc = await T3.loadTyponBody();
+    eq('the hull stage holds exactly hull, keel, rudder, propeller, stripes', [...new Set(sc.parts.map((p) => p.node))].sort().join(), 'hull,keel,propeller,rudder,stripes');
+    ok('every material in it is one the page maps', sc.parts.every((p) => p.material in T3.TYPON_MATERIALS), [...new Set(sc.parts.map((p) => p.material))].join());
+  } catch (e) { ok('the real file loads', false, e.message); }
+  finally { globalThis.fetch = realFetch; }
+  ok('sailboat3d.js: makeSailboat takes hullModel', /hullModel\s*=\s*null/.test(read('static/js/sailboat3d.js')));
+  ok('replay3d.html falls back with one "typon model:" warning', /loadTyponBody\(\)\.catch\(e => \(console\.warn\('typon model:'/.test(read('static/replay3d.html')));
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 console.log();
 console.log(failed ? `${failed} failed` : 'all passed');
 if (failed) process.exit(1);

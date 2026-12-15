@@ -280,8 +280,12 @@ export function typonAnchors(lines = TYPON_LINES) {
 }
 
 // label: a rival's name, drawn on both sides of the hull and in white on a black main (the page passes it;
-// the AR export does not, so its boats are unchanged)
-export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.stripe, kite = OWN_STYLE.kite, marks = null, label = null } = {}) {
+// the AR export does not, so its boats are unchanged).
+// hullModel: Typon's hull from Blender (makeTyponBody in typon3d.js, the hull stage of static/models/typon.glb).
+// With it, the boat skips its own hull, keel, rudder, paint and lettering and adds that group in their place; the
+// deck, fittings, rig and moving parts are built as always. It fits by construction: build_boat.py builds the
+// hull from the same TYPON_LINES. Without it (rivals, the page's fallback, the AR export), nothing changes.
+export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.stripe, kite = OWN_STYLE.kite, marks = null, label = null, hullModel = null } = {}) {
     const DEG = Math.PI / 180;
     const g = new THREE.Group();
     // telltales: strips of yarn on a sail, streaming aft from `at` along `dir` (unit, aft along the sail),
@@ -345,7 +349,8 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         if (m.map) geo.setAttribute('uv', new THREE.Float32BufferAttribute(p.flatMap((_, i) => i % 3 === 1 ? [] : [p[i]]), 2));   // the teak: (x, z) in metres, seen from above
         const o = new THREE.Mesh(geo, m); parent.add(o); return o;
     };
-    for (const sx of [1, -1]) {                                  // each side: topsides white, below AF antifouling
+    if (hullModel) g.add(hullModel);
+    else for (const sx of [1, -1]) {                             // each side: topsides white, below AF antifouling
         const pos = [], top = [], bot = [];
         rings.forEach(r => r.forEach(([x, y, z]) => pos.push(sx * x, y, z)));
         for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < P - 1; k++) {
@@ -358,7 +363,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         const J = 6, I = 10, p = [], ix = [];
         for (let j = 0; j <= J; j++) { const y = sT - (sT - TIP[1]) * j / J, w = trW(y); for (let i = 0; i <= I; i++) { const x = -w + 2 * w * i / I; p.push(x, y, Z(trZ(x, y))); } }
         for (let j = 0; j < J; j++) for (let i = 0; i < I; i++) { const a = j * (I + 1) + i, b = a + I + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
-        mesh(p, ix, hullM);
+        if (!hullModel) mesh(p, ix, hullM);
         // the deck, open over the cockpit's footwell (FW: stations FW0..FW1, FWH either side of the centre line):
         // four points a station, the edge, the footwell's side (on the centre line elsewhere), and the other two
         const d = [], di = [], hw = i => (i >= FW0 && i <= FW1 ? FWH : 0);
@@ -390,12 +395,13 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         for (let i = 0; i < n - 1; i++) { const a = 4 * i, b = a + 4; ix.push(a, b, a + 1, a + 1, b, b + 1, a + 2, a + 3, b + 2, a + 3, b + 3, b + 2); }
         mesh(p, ix, m);
     };
-    band(() => -0.02, () => AF, bottomM);                    // antifouling up to just above the waterline
-    for (const [b0, b1] of LN.paint.boot) band(() => b0, () => b1, stripeM);   // the double navy boot stripe
+    const paint = !hullModel;                                // the Blender hull carries its own paint
+    if (paint) band(() => -0.02, () => AF, bottomM);         // antifouling up to just above the waterline
+    if (paint) for (const [b0, b1] of LN.paint.boot) band(() => b0, () => b1, stripeM);   // the double navy boot stripe
     // cove stripe: one thin line, ending forward in the Swan's mark (from a photo of Typon's bow): a gap, a
     // short dash, a gap, and a long arrowhead pointing forward, twice the line's depth at its aft end
     const COVE_MID = (LN.paint.cove[0] + LN.paint.cove[1]) / 2;
-    band(s => s - LN.paint.cove[1], s => s - LN.paint.cove[0], stripeM, 1.012, LN.paint.arrow[4]);
+    if (paint) band(s => s - LN.paint.cove[1], s => s - LN.paint.cove[0], stripeM, 1.012, LN.paint.arrow[4]);
     const strip = (zb0, zb1, halfAt, n = 16) => {             // on the topsides, centred on the cove line, both sides
         const p = [], ix = [];
         for (let i = 0; i <= n; i++) {
@@ -406,8 +412,8 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         mesh(p, ix, stripeM);
     };
     const [A0, A1, D0, D1] = LN.paint.arrow;
-    strip(A0, A1, t => 0.05 * (t < 0.75 ? t / 0.75 : (1 - t) / 0.25));   // the arrowhead: a point forward, a short one aft
-    strip(D0, D1, () => 0.015, 2);                                     // the dash
+    if (paint) strip(A0, A1, t => 0.05 * (t < 0.75 ? t / 0.75 : (1 - t) / 0.25));   // the arrowhead: a point forward, a short one aft
+    if (paint) strip(D0, D1, () => 0.015, 2);                                     // the dash
     band(s => s - 0.04, s => s + 0.06, steel, 1.0);         // aluminium toerail
 
     const add = (geo, m, [x, y, z], parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o; };
@@ -527,7 +533,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         for (let k = 1; k < n - 2; k++) ix.push(n, n + k + 1, n + k);   // the tip, closed
         mesh(p, ix, bottomM);
     };
-    for (const f of [LN.keel, LN.rudder]) foil(f.root, f.tip, f.y0, f.y1, f.th0, f.th1);
+    if (!hullModel) for (const f of [LN.keel, LN.rudder]) foil(f.root, f.tip, f.y0, f.y1, f.th0, f.th1);
 
     // pulpits, bow and stern
     const bT = half(1) * 0.85, zT = zAt(1), H = 0.65;
@@ -676,7 +682,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         ], boom);
     }
 
-    if (markM) {                                              // her name on the transom, read from astern
+    if (markM && !hullModel) {                                // her name on the transom, read from astern
         const p = [];                                         // laid on the curved face, a little proud of it
         for (const q of lettering('TYPON', 0.2, 0.032, 0, 0, 1))
             for (const [y, x] of [q[0], q[1], q[2], q[2], q[1], q[3]]) { const yy = 0.8 + y; p.push(x, yy, Z(trZ(x, yy)) + 0.015); }
@@ -700,7 +706,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         geo.computeVertexNormals();
         g.add(new THREE.Mesh(geo, m));
     };
-    if (markM) sideName('TYPON', markM, LN.paint.name.zb, LN.paint.name.h, LN.paint.name.top + LN.paint.name.h);
+    if (markM && !hullModel) sideName('TYPON', markM, LN.paint.name.zb, LN.paint.name.h, LN.paint.name.top + LN.paint.name.h);
     if (label) sideName(label.toUpperCase(), M(stripe, 'stripe'));   // in the stripe's colour: white on a dark hull
 
     // genoa: overlapping, its clew well aft of the mast and low by the rail; pivots about the forestay itself,

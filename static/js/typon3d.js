@@ -1,0 +1,58 @@
+/**
+ * Typon's body from Blender (static/models/typon.glb, built by tools/build_boat.py from the tables in
+ * sailboat3d.js). Milestone 1: the hull stage only (hull, keel and skeg, rudder, propeller, and the stripes and
+ * lettering on them); makeSailboat({ hullModel }) puts today's code-built deck, fittings, rig and moving parts on top.
+ *
+ * The model's frame is makeSailboat's: metres, x to starboard, y up from the waterline, the bow toward -z.
+ * If the file fails to load, loadTyponBody rejects and the page draws the code-built boat (the boat's look
+ * is not navigation data, so that fallback is fine; it logs one warning).
+ */
+import { parseGlbScene } from './rival3d.js';
+import { surface, OWN_STYLE } from './sailboat3d.js';
+
+const URL_ = 'models/typon.glb';
+
+// material name in the .glb -> [colour, finish] as makeSailboat draws the same surface (its PBR look: surface())
+export const TYPON_MATERIALS = {
+    gelcoat_white: [OWN_STYLE.hull, 'gloss'], navy: [OWN_STYLE.stripe, 'stripe'], antifouling: [0x161c2a, 'matte'],
+    teak: [0x8f8371, 'wood'], stainless: [0xb8c0c8, 'metal'], aluminium: [0xc9ced3, 'metal'],
+    dark: [0x26303d, 'satin'], glass: [0x1b2430, 'glass'],
+};
+
+// fetch and parse the model; rejects with a message naming the file on an HTTP error, a network error or a bad file
+export async function loadTyponBody() {
+    let buf;
+    try {
+        const r = await fetch(URL_);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        buf = await r.arrayBuffer();
+    } catch (e) { throw new Error(`${URL_}: ${e.message}`); }
+    try {
+        const sc = parseGlbScene(buf);
+        if (!sc.parts.length) throw new Error('no meshes');
+        return sc;
+    } catch (e) { throw new Error(`${URL_}: cannot read it (${e.message})`); }
+}
+
+// the loaded scene as a THREE.Group: a child group per node (group.userData.nodes[name]), a mesh per part
+export function makeTyponBody(THREE, scene) {
+    const g = new THREE.Group(), nodes = {}, mats = {};
+    const material = (name, vertexColors) => mats[name + vertexColors] ??= (() => {
+        const [c, finish] = TYPON_MATERIALS[name] || [0xff00ff, 'satin'];     // magenta: a material nobody mapped
+        const m = surface(THREE, c, finish, { vertexColors });
+        if (name === 'navy') { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; }   // the stripes lie just proud of the hull
+        return m;
+    })();
+    for (const p of scene.parts) {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(p.pos, 3));
+        geo.setIndex(new THREE.BufferAttribute(p.idx, 1));
+        if (p.nrm) geo.setAttribute('normal', new THREE.BufferAttribute(p.nrm, 3)); else geo.computeVertexNormals();
+        if (p.col) geo.setAttribute('color', new THREE.BufferAttribute(p.col, 3));
+        const node = nodes[p.node] ??= (() => { const n = new THREE.Group(); n.name = p.node; g.add(n); return n; })();
+        node.add(new THREE.Mesh(geo, material(p.material, !!p.col)));
+    }
+    g.userData.nodes = nodes;
+    g.userData.anchors = scene.anchors;
+    return g;
+}
