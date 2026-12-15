@@ -15,7 +15,6 @@ final class RaceScene {
     let playback: Playback
     var clock: ReplayClock { playback.clock }
     private var rigs: [Rig] = []
-    private var appliedAt: Double?
     /// which way the board is turned (the View buttons); immersed, always behind Typon (chase)
     private(set) var heading: Heading = .windUp
     private var turn = AngleFilter(seconds: 2)
@@ -45,6 +44,7 @@ final class RaceScene {
         let boom: Entity?, jib: Entity?, spin: Entity?, crew: Entity?
         let names: [Entity]
         let own: Bool
+        let wake: Entity?
     }
 
     private init(race: RaceFile, playback: Playback?) {
@@ -96,9 +96,14 @@ final class RaceScene {
             }
             let names = (0..<2).compactMap { boom?.findEntity(named: "name\($0)") }
             shadows(boat)
+            let wake = Entity()                                          // foam from her stern, immersed only
+            wake.position = [0, 0.05, Float(model.loa / 2)]
+            wake.components.set(Self.wake())
+            wake.isEnabled = false
+            boat.addChild(wake)
             scene.root.addChild(boat)
             scene.rigs.append(Rig(boat: boat, model: model, track: race.replay.boats[i], boom: boom, jib: boat.findEntity(named: "jib"),
-                                  spin: boat.findEntity(named: "spin"), crew: boat.findEntity(named: "crew"), names: names, own: look.own))
+                                  spin: boat.findEntity(named: "spin"), crew: boat.findEntity(named: "crew"), names: names, own: look.own, wake: wake))
         }
         scene.addSun()
         scene.addSea()
@@ -113,10 +118,10 @@ final class RaceScene {
     // ---- the clock ----
     func tick(_ seconds: Double) {
         playback.tick()
-        if appliedAt != clock.t { apply() }                    // moved here or by the other view
+        seaTime += seconds
+        apply()                                                // the boats ride the waves even when paused
         placeBoard(seconds: seconds)
         if zoom > 1, let sea, var m = seaMaterial {               // the waves drift
-            seaTime += seconds
             m.textureCoordinateTransform.offset = [Float(seaTime * 0.03), Float(seaTime * 0.017)]
             seaMaterial = m
             sea.model?.materials = [m]
@@ -169,15 +174,21 @@ final class RaceScene {
     /// Every boat and its parts at the clock's time.
     func apply() {
         let t = clock.t
-        appliedAt = t
-        for r in rigs {
+        let wind = race.boats.firstIndex(where: { $0.own }).flatMap { $0 < race.replay.boats.count ? race.replay.boats[$0].wind(at: t, t0: race.replay.t0)?.tws : nil }
+        for (k, r) in rigs.enumerated() {
             guard let f = r.track.state(at: t, t0: race.replay.t0) else { r.boat.isEnabled = false; continue }
             r.boat.isEnabled = true
             let p = BoatPose(frame: f, model: r.model, board: race.board, zoom: zoom)
             if r.own { ownAt = (p.x, p.z); ownHdg = f.hdg }
+            // riding the waves: pitch, a little roll and heave, more in more wind, each boat out of step
+            let swell = min(max((wind ?? 10) / 20, 0.2), 1.2), ph = seaTime * 1.4 + Double(k) * 1.7
+            let pitch = 2.5 * swell * sin(ph) * .pi / 180, rock = 1.2 * swell * sin(ph * 0.7 + 1) * .pi / 180
+            let heave = 0.25 * swell * sin(ph + 0.8) * p.scale                // metres, in board units
             r.boat.transform = Transform(scale: SIMD3(repeating: Float(p.scale)),
-                                         rotation: simd_quatf(angle: Float(p.yaw), axis: [0, 1, 0]) * simd_quatf(angle: Float(p.roll), axis: [0, 0, 1]),
-                                         translation: [Float(p.x), Float(zoom > 1 ? seaLevel : 0), Float(p.z)])
+                                         rotation: simd_quatf(angle: Float(p.yaw), axis: [0, 1, 0]) * simd_quatf(angle: Float(p.roll + rock), axis: [0, 0, 1])
+                                            * simd_quatf(angle: Float(pitch), axis: [1, 0, 0]),
+                                         translation: [Float(p.x), Float((zoom > 1 ? seaLevel : 0) + heave), Float(p.z)])
+            r.wake?.isEnabled = stance != nil
             place(r.boom, at: r.model.pivots["boom"], turn: simd_quatf(angle: Float(p.boom), axis: [0, 1, 0]), mirror: p.boomMirror)
             let axis = r.model.jibAxis.count == 3 ? normalize(SIMD3<Float>(Float(r.model.jibAxis[0]), Float(r.model.jibAxis[1]), Float(r.model.jibAxis[2]))) : SIMD3<Float>(0, 1, 0)
             place(r.jib, at: r.model.pivots["jib"], turn: simd_quatf(angle: Float(p.jib), axis: axis), mirror: p.jibMirror)
@@ -344,6 +355,21 @@ final class RaceScene {
         fill.components.set(DirectionalLightComponent(color: .white, intensity: 500))
         fill.look(at: .zero, from: [0.2, 1, 0.3], relativeTo: nil)
         root.addChild(fill)
+    }
+
+    /// White foam left on the water behind a boat (the particles stay where they are born as she sails on).
+    private static func wake() -> ParticleEmitterComponent {
+        var p = ParticleEmitterComponent()
+        p.emitterShape = .box
+        p.emitterShapeSize = [1.6, 0.05, 0.6]
+        p.speed = 0.2
+        p.particlesInheritTransform = false
+        p.mainEmitter.birthRate = 300
+        p.mainEmitter.lifeSpan = 8
+        p.mainEmitter.size = 0.4
+        p.mainEmitter.color = .constant(.single(.white))
+        p.mainEmitter.opacityCurve = .linearFadeOut
+        return p
     }
 
     /// A part at its pivot, turned, and mirrored left-right (scale x -1) when asked.

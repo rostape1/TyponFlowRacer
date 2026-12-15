@@ -131,6 +131,9 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   haze at the horizon; the sun casts shadows within 80 m. The diorama's controls drive it: both views share
   one clock (`Playback`), which moves on by real time once a frame whoever ticks it.
 
+- **Riding the waves**: every boat pitches (2.5°), rocks (1.2°) and heaves (0.25 m) on real time, more in
+  more wind, each out of step with the others; immersed, white foam (particles) trails from each stern.
+
 ## Known gaps and next
 
 - Compiled and run in the simulator (Dec 2026). Not yet checked there: the sun's light and shadows, the
