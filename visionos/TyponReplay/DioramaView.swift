@@ -65,6 +65,7 @@ struct DioramaView: View {
 struct ControlsView: View {
     let scene: RaceScene
     @Binding var clock: ReplayClock
+    @State private var zoom: Double = 1          // the view the buttons show as chosen
     private static let speeds: [Double] = [10, 30, 60, 120, 300]
     /// the whole board, or Follow Typon at a zoom
     private static let zooms: [Double] = [1, 4, 16, 64]
@@ -91,10 +92,17 @@ struct ControlsView: View {
                     ForEach(Self.speeds, id: \.self) { Text("\(Int($0))×").tag($0) }
                 }
                 .pickerStyle(.menu)
-                Picker("View", selection: Binding(get: { scene.zoom }, set: { scene.setZoom($0); clock = scene.clock })) {
-                    ForEach(Self.zooms, id: \.self) { Text($0 == 1 ? "Whole race" : "Follow Typon \(Int($0))×").tag($0) }
+            }
+            // the whole board, or Follow Typon: buttons, as a menu's choice did not reach the scene
+            HStack(spacing: 10) {
+                ForEach(Self.zooms, id: \.self) { z in
+                    Button(z == 1 ? "Whole race" : "Follow Typon \(Int(z))×") {
+                        scene.setZoom(z)
+                        zoom = z
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(zoom == z ? Color.accentColor : nil)
                 }
-                .pickerStyle(.menu)
             }
         }
     }
