@@ -18,6 +18,9 @@ const SB = await import(sbUrl);
 const RV = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/rival3d.js').replace("from './sailboat3d.js'", "from '" + sbUrl + "'")).toString('base64'));
 const glb = f => { const b = fs.readFileSync(new URL('static/models/' + f, root)); return RV.parseGlb(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 const RIVAL_PARTS = { generic: glb('sailboat.glb'), j105: glb('j105.glb') };
+// Typon's body from Blender (static/models/typon.glb), built as the page builds it (static/js/typon3d.js)
+const TY = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/typon3d.js').replace("from './rival3d.js'", "from 'data:text/javascript;base64," + Buffer.from(read('static/js/rival3d.js').replace("from './sailboat3d.js'", "from '" + sbUrl + "'")).toString('base64') + "'").replace("from './sailboat3d.js'", "from '" + sbUrl + "'")).toString('base64'));
+const typonScene = (b => RV.parseGlbScene(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)))(fs.readFileSync(new URL('static/models/typon.glb', root)));
 const RaceTracks = vm.runInNewContext(read('static/js/race-tracks.js') + ';RaceTracks');
 const WIND = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/wind3d.js')).toString('base64'));
 const LM = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/landmarks3d.js')).toString('base64'));
@@ -46,6 +49,7 @@ function exportParts(g, nodes, skip = []) {
     return parts;
 }
 // one mesh into a part's meshes (by colour), in the boat's frame less the pivot
+const SHARED = new WeakMap();                                 // each output mesh's corners written so far
 function addMesh(meshes, m, pivot) {
     {
         const local = new THREE.Matrix4().makeTranslation(...pivot.map(v => -v)).multiply(m.matrixWorld);
@@ -55,18 +59,24 @@ function addMesh(meshes, m, pivot) {
             const p = geo.attributes.position.array;
             for (let i = 0; i < p.length; i += 9) for (let k = 0; k < 3; k++) [p[i + 3 + k], p[i + 6 + k]] = [p[i + 6 + k], p[i + 3 + k]];
         }
-        geo.computeVertexNormals();
+        if (!geo.attributes.normal) geo.computeVertexNormals();   // a model's own normals keep its smooth shading
         const pos = geo.attributes.position.array, nrm = geo.attributes.normal.array, col = geo.attributes.color?.array;
         for (let v = 0; v < pos.length / 3; v += 3) {             // one triangle at a time, grouped by colour
-            const c = col ? new THREE.Color(col[v * 3], col[v * 3 + 1], col[v * 3 + 2]) : m.material.color;
+            const c = col ? new THREE.Color(col[v * 3], col[v * 3 + 1], col[v * 3 + 2]).multiply(m.material.color) : m.material.color;   // as three.js draws vertex colours
             const key = '#' + c.getHexString(), o = meshes[key] || (meshes[key] = { pos: [], nrm: [], idx: [], opacity: m.material.opacity, finish: m.material.userData.finish || 'satin' });
-            for (let k = 0; k < 3; k++) { o.idx.push(o.pos.length / 3); o.pos.push(...pos.slice((v + k) * 3, (v + k) * 3 + 3)); o.nrm.push(...nrm.slice((v + k) * 3, (v + k) * 3 + 3)); }
+            const seen = SHARED.get(o) || SHARED.set(o, new Map()).get(o);    // a corner shared by triangles is written once
+            for (let k = 0; k < 3; k++) {
+                const p = pos.slice((v + k) * 3, (v + k) * 3 + 3), n = nrm.slice((v + k) * 3, (v + k) * 3 + 3), id = [...p, ...n].map(x => x.toFixed(5)).join();
+                let i = seen.get(id);
+                if (i === undefined) { i = o.pos.length / 3; seen.set(id, i); o.pos.push(...p); o.nrm.push(...n); }
+                o.idx.push(i);
+            }
         }
     }
 }
 const keys = () => ({ loa: SB.LOA, hullKey: hex(HULL), stripeKey: hex(STRIPE), kiteKeys: KITE.map(hex), markKey: hex(MARKS) });
-function exportModel() {                                     // Typon: the Swan
-    const g = SB.makeSailboat(THREE, { hull: HULL, stripe: STRIPE, kite: KITE, marks: MARKS });
+function exportModel() {                                     // Typon: the Swan, her body from Blender as on the page
+    const g = SB.makeSailboat(THREE, { hull: HULL, stripe: STRIPE, kite: KITE, marks: MARKS, body: TY.makeTyponBody(THREE, typonScene) });
     g.userData.setSails(0, 0, 0);
     const { boom, jib, jibAxis, spin, crew, blooper, cheer, mainsheet } = g.userData.parts;
     // the blooper is not animated in AR, the cheering crew is the 3D page's finish, and the mainsheet's car

@@ -668,6 +668,11 @@ matte: a roughness map (`rough.png`) marks the chart's water colour as smooth.
   entry with 1 Jan 2000, in place, keeping the 64-byte alignment; now an unchanged race writes the same bytes
   and git commits nothing for it. A real change (the boat model, a race) still adds a new copy of each file
   it touches.
+- **Typon in AR is the Blender model** (`typon.glb`, as on the page, Dec 2026): about 82k triangles against
+  9k for the code-built hull, so each diorama grew ~2 MB (BBS R5 7.0 → 9.3 MB without the chart). To keep
+  that down the export writes a corner shared by several triangles once (indexed meshes) and keeps the
+  model's own normals, so the hull stays smooth. Vertex colours are multiplied by the material colour, as
+  three.js draws them; without that the teak, the stripes and the name came out white.
 
 #### Races from a race tracker (`tools/tracker_race.py`)
 

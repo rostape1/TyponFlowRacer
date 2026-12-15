@@ -12,6 +12,7 @@ on:
       - 'static/races/*.json'
       - 'static/js/sailboat3d.js'
       - 'static/js/rival3d.js'
+      - 'static/js/typon3d.js'
       - 'static/models/**'
       - 'static/js/landmarks3d.js'
       - 'static/js/wind3d.js'

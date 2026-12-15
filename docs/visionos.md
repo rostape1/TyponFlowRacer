@@ -26,6 +26,9 @@ static/races/*.json ──► tools/export_ar.mjs ──► ar.json ──► to
   dioramas animate. Meshes that take a boat's colours are named for their role (`hull_*`, `stripe_*`,
   `kite0_*`, `kite1_*`, `marks_*`, `own_*`); the app repaints them. Each rival's crew and the name on its main
   come from `<race>.extras.usdz`, built by `rival3d.js`, so the hash that picks crew colours lives only there.
+  Typon is the page's Typon: her body is `static/models/typon.glb` (the Blender model, loaded by
+  `export_ar.mjs` through `typon3d.js`'s `makeTyponBody`), her moving parts from `sailboat3d.js`. The body
+  carries its own paint (teak, navy stripes, name), so only her sails take role names.
 - **The board is the AR diorama's,** without the boats (`make_ar.build(..., boats=False)`), plus its
   projection (`board` in `<race>.json`): x east, z south of its centre, metres; boats at `boat_scale`.
 - **The website hosts the files** (`static/races/vision/`, published with the site), so a new race needs no
