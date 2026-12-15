@@ -11,7 +11,13 @@ import vm from 'vm';
 const root = new URL('..', import.meta.url);
 const read = p => fs.readFileSync(new URL(p, root), 'utf8');
 // static/ has no package.json, so import the browser module from its source rather than its path
-const SB = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/sailboat3d.js')).toString('base64'));
+const sbUrl = 'data:text/javascript;base64,' + Buffer.from(read('static/js/sailboat3d.js')).toString('base64');
+const SB = await import(sbUrl);
+// the rivals' models (static/js/rival3d.js, static/models/*.glb), as on the page; its import of sailboat3d.js
+// pointed at the same module
+const RV = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/rival3d.js').replace("from './sailboat3d.js'", "from '" + sbUrl + "'")).toString('base64'));
+const glb = f => { const b = fs.readFileSync(new URL('static/models/' + f, root)); return RV.parseGlb(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+const RIVAL_PARTS = { generic: glb('sailboat.glb'), j105: glb('j105.glb') };
 const RaceTracks = vm.runInNewContext(read('static/js/race-tracks.js') + ';RaceTracks');
 const WIND = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/wind3d.js')).toString('base64'));
 const LM = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/landmarks3d.js')).toString('base64'));
@@ -22,35 +28,81 @@ const HULL = 0x010203, STRIPE = 0x040506, KITE = [0x070809, 0x0a0b0c], MARKS = 0
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 const clock = s => new Date(s * 1000).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
 
-// ---- the model, split into the parts that move ----
-function exportModel() {
-    const g = SB.makeSailboat(THREE, { hull: HULL, stripe: STRIPE, kite: KITE, marks: MARKS });
-    g.userData.setSails(0, 0, 0);
+// ---- the models, split into the parts that move ----
+// Each part's meshes are written in the boat's own frame, moved so the part's pivot is the origin; make_ar.py
+// puts them back at the pivot and turns them there. All in the rest pose: sails amidships, kite set.
+function exportParts(g, nodes, skip = []) {
     g.rotation.set(0, 0, 0); g.updateMatrixWorld(true);
-    const { boom, jib, jibAxis, spin, crew } = g.userData.parts;
-    const parts = { hull: { node: g }, boom: { node: boom }, jib: { node: jib }, spin: { node: spin }, crew: { node: crew } };
-    for (const p of Object.values(parts)) { p.pivot = p.node.position.toArray(); p.meshes = {}; }
-    parts.hull.pivot = [0, 0, 0];
-    parts.jib.axis = jibAxis.toArray();
-    const partOf = m => { for (let o = m.parent; o; o = o.parent) for (const [k, p] of Object.entries(parts)) if (p.node === o) return k; };
-    const { blooper, cheer, mainsheet } = g.userData.parts;     // the blooper is not animated in AR, the cheering crew is the 3D page's finish, and the mainsheet's car and tackle follow the boom: left out
+    const parts = {};
+    for (const [k, node] of Object.entries(nodes)) parts[k] = { node, pivot: k === 'hull' ? [0, 0, 0] : node.getWorldPosition(new THREE.Vector3()).toArray(), meshes: {} };
+    const partOf = m => { for (let o = m.parent; o; o = o.parent) for (const [k, p] of Object.entries(parts)) if (p.node === o) return k; return 'hull'; };
     g.traverse(m => {
-        if (!m.isMesh) return;
-        for (let o = m.parent; o; o = o.parent) if (o && (o === blooper || o === cheer || o === mainsheet)) return;
+        if (!m.isMesh || !m.geometry.attributes.position?.count) return;
+        for (let o = m.parent; o; o = o.parent) if (skip.includes(o)) return;
         const part = parts[partOf(m)];
-        const local = new THREE.Matrix4().copy(part.node.matrixWorld).invert().multiply(m.matrixWorld);
+        addMesh(part.meshes, m, part.pivot);
+    });
+    for (const p of Object.values(parts)) delete p.node;
+    return parts;
+}
+// one mesh into a part's meshes (by colour), in the boat's frame less the pivot
+function addMesh(meshes, m, pivot) {
+    {
+        const local = new THREE.Matrix4().makeTranslation(...pivot.map(v => -v)).multiply(m.matrixWorld);
         let geo = m.geometry.clone().applyMatrix4(local);
         if (geo.index) geo = geo.toNonIndexed();
+        if (local.determinant() < 0) {                            // a mirrored part: put the faces' winding back
+            const p = geo.attributes.position.array;
+            for (let i = 0; i < p.length; i += 9) for (let k = 0; k < 3; k++) [p[i + 3 + k], p[i + 6 + k]] = [p[i + 6 + k], p[i + 3 + k]];
+        }
         geo.computeVertexNormals();
         const pos = geo.attributes.position.array, nrm = geo.attributes.normal.array, col = geo.attributes.color?.array;
         for (let v = 0; v < pos.length / 3; v += 3) {             // one triangle at a time, grouped by colour
             const c = col ? new THREE.Color(col[v * 3], col[v * 3 + 1], col[v * 3 + 2]) : m.material.color;
-            const key = '#' + c.getHexString(), o = part.meshes[key] || (part.meshes[key] = { pos: [], nrm: [], idx: [], opacity: m.material.opacity, finish: m.material.userData.finish || 'satin' });
+            const key = '#' + c.getHexString(), o = meshes[key] || (meshes[key] = { pos: [], nrm: [], idx: [], opacity: m.material.opacity, finish: m.material.userData.finish || 'satin' });
             for (let k = 0; k < 3; k++) { o.idx.push(o.pos.length / 3); o.pos.push(...pos.slice((v + k) * 3, (v + k) * 3 + 3)); o.nrm.push(...nrm.slice((v + k) * 3, (v + k) * 3 + 3)); }
         }
-    });
-    for (const p of Object.values(parts)) delete p.node;
-    return { loa: SB.LOA, hullKey: hex(HULL), stripeKey: hex(STRIPE), kiteKeys: KITE.map(hex), markKey: hex(MARKS), ownKeys: Object.values(SB.KITE_MARKS).map(hex), parts };
+    }
+}
+const keys = () => ({ loa: SB.LOA, hullKey: hex(HULL), stripeKey: hex(STRIPE), kiteKeys: KITE.map(hex), markKey: hex(MARKS) });
+function exportModel() {                                     // Typon: the Swan
+    const g = SB.makeSailboat(THREE, { hull: HULL, stripe: STRIPE, kite: KITE, marks: MARKS });
+    g.userData.setSails(0, 0, 0);
+    const { boom, jib, jibAxis, spin, crew, blooper, cheer, mainsheet } = g.userData.parts;
+    // the blooper is not animated in AR, the cheering crew is the 3D page's finish, and the mainsheet's car
+    // and tackle follow the boom: left out
+    const parts = exportParts(g, { hull: g, boom, jib, spin, crew }, [blooper, cheer, mainsheet]);
+    parts.jib.axis = jibAxis.toArray();
+    return { ...keys(), ownKeys: Object.values(SB.KITE_MARKS).map(hex), parts };
+}
+function exportRivalModel(key) {                             // the rivals' J/105 and generic boat, nameless
+    const g = RV.makeRival(THREE, RIVAL_PARTS[key], key, { name: '', hull: HULL, stripe: STRIPE, kite: KITE });
+    const P = g.userData.parts;
+    g.userData.setSails(0, 0, P.asymKite ? 20 : 0);           // the J/105's kite at rest at a lead of 20
+    g.updateMatrixWorld(true);
+    const parts = exportParts(g, { hull: g, boom: P.boom, jib: P.jib, spin: P.spin }, [P.crew]);   // each boat's crew: crewOf
+    parts.jib.axis = P.jibAxis.clone().transformDirection(P.jibFrame.matrixWorld).toArray();
+    return { ...keys(), boomMirror: P.boomMirror, asymKite: P.asymKite, parts };
+}
+// a rival's name on its main, in white, as on the page: [reads right with the boom to starboard, to port],
+// each in the boom's frame (its pivot the origin), as the model's main is
+function mainName(key, name) {
+    const g = RV.makeRival(THREE, RIVAL_PARTS[key], key, { name, hull: HULL, stripe: STRIPE, kite: KITE });
+    const P = g.userData.parts;
+    g.userData.setSails(0, 0, P.asymKite ? 20 : 0); g.updateMatrixWorld(true);
+    const pivot = P.boom.getWorldPosition(new THREE.Vector3()).toArray();
+    return [P.mainText[1], P.mainText[0]].map(grp => { const meshes = {}; grp.traverse(m => m.isMesh && m.geometry.attributes.position?.count && addMesh(meshes, m, pivot)); return meshes; });
+}
+
+// a rival's crew (a helm and two or three sitting, their jackets and caps by the boat's name), built to port,
+// in the crew group's frame (the boat's origin), mirrored to windward in AR as on the page
+function crewOf(key, name) {
+    const g = RV.makeRival(THREE, RIVAL_PARTS[key], key, { name, hull: HULL, stripe: STRIPE, kite: KITE });
+    const P = g.userData.parts;
+    g.userData.setSails(1, 1, null); g.updateMatrixWorld(true);   // to starboard: the crew as built
+    const meshes = {}, pivot = P.crew.getWorldPosition(new THREE.Vector3()).toArray();
+    P.crew.traverse(m => m.isMesh && m.geometry.attributes.position?.count && addMesh(meshes, m, pivot));
+    return meshes;
 }
 
 // ---- the clock: slow motion through the start, each bear-away and round-up (upwind becoming
@@ -86,7 +138,8 @@ function exportRace(reg, race) {
     if (!own) return null;
     const start = race.start / 1000, end = race.finish / 1000, time = highlightClock(own, start, end);
     let r = 0;
-    const out = boats.map(b => ({ name: b.name, own: b.own,
+    const out = boats.map(b => ({ name: b.name, own: b.own, model: b.own ? 'swan' : RV.rivalModelFor(b.name),
+        ...(b.own ? {} : { mainName: mainName(RV.rivalModelFor(b.name), b.name), crew: crewOf(RV.rivalModelFor(b.name), b.name) }),
         ...(st => ({ colour: st.name, hull: hex(st.hull), stripe: hex(st.stripe), kite: st.kite.map(hex), marks: st.marks == null ? null : hex(st.marks) }))(SB.styleFor(b.own, b.own ? 0 : r++)),
         frames: [] }));
     const wind = [];                                 // the true wind at Typon, [twd, tws], for the wind arrows
@@ -132,5 +185,7 @@ for (const g of index.regattas) {
     const reg = JSON.parse(read('static/races/' + g.file));
     for (const race of reg.races) { const r = exportRace(reg, race); if (r) races.push(r); }
 }
-process.stdout.write(JSON.stringify({ seconds: SECONDS, fps: FPS, step: STEP, model: exportModel(),
+const swan = exportModel();
+process.stdout.write(JSON.stringify({ seconds: SECONDS, fps: FPS, step: STEP, model: swan,
+    models: { swan, generic: exportRivalModel('generic'), j105: exportRivalModel('j105') },
     windColours: WIND.WIND_COLOURS.map(([k, c]) => [k, hex(c)]), bridge: exportBridge(), races }));

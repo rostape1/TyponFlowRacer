@@ -44,12 +44,12 @@ def parse(path, tz):
     epoch = lambda d, t: int(dt.datetime.fromisoformat(f'{d}T{t}').replace(tzinfo=z).timestamp())
     boats = []
     for chunk in open(path).read().split('// Start of track ')[1:]:
-        head = re.match(r'(\S+) ([^\n/]+?)\s*//', chunk)
+        head = re.match(r'(\S+) (.+?)\s*//', chunk)   # a name can hold one slash: LUCKY DUCK (J/90)
         mmsi = re.search(r'_(\d{9})\s*//', chunk)
         fin = re.search(r'Z_FINH_Start:_(\S+?)_(\d\d:\d\d:\d\d)_\d+_Finish:_(\S+?)_(\d\d:\d\d:\d\d)_\d+', chunk)
         fixes = re.findall(r'(\d{4}-\d\d-\d\d)_(\d\d:\d\d:\d\d)_(-?\d+\.\d{6})_(-?\d+\.\d{6})', chunk)
         pts = sorted({epoch(d, t): (float(la), float(lo)) for d, t, la, lo in fixes}.items())
-        name = ' '.join(w if re.fullmatch(r'[IVX]+', w) else w.capitalize() for w in head.group(2).split())
+        name = ' '.join(w if re.fullmatch(r'[IVX]+', w) else w.capitalize() for w in re.sub(r'\s*\(.*?\)', '', head.group(2)).split())   # class in brackets dropped
         boats.append(dict(sail=head.group(1), name=name, mmsi=int(mmsi.group(1)) if mmsi else None,
                           start=epoch(fin.group(1), fin.group(2)) if fin else None,
                           finish=epoch(fin.group(3), fin.group(4)) if fin else None,

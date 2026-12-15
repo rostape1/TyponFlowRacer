@@ -157,7 +157,7 @@ const map = new maplibregl.Map({ container: 'map', canvasContextAttributes: { an
             { id: 'shade', type: 'hillshade', source: 'shade', paint: { 'hillshade-exaggeration': 0.35, 'hillshade-illumination-anchor': 'map' } },
             ...ON_TOP],
         terrain: { source: 'dem', exaggeration: 1 },
-        sky: { 'sky-color': '#6fa8ee', 'horizon-color': '#e6eefa', 'fog-color': '#eef3fa', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.7, 'fog-ground-blend': 0.7 } } });
+        sky: { 'sky-color': '#6fa8ee', 'horizon-color': '#e6eefa', 'fog-color': '#eef3fa', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.3, 'fog-ground-blend': 0.99 } } });
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-left');
 const ready = new Promise(r => map.on('load', r));
 // the attribution starts folded to its (i) button: open, it covered a sixth of the view on a phone
@@ -227,17 +227,15 @@ function seriesAt(arr, sec) {
 }
 const cloudAt = sec => seriesAt(clouds?.all, sec), lowAt = sec => seriesAt(clouds?.low, sec);
 let skyWas = null;
-// The haze lifts after noon, local time, over the hour to 1 pm, so the city shows (the owner's choice: the
-// Bay's morning fog usually burns off by then, and the view is the point). Low cloud stops bringing it in close too.
-const localHour = sec => { const p = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
-    .formatToParts(new Date(sec * 1000)); const v = k => +p.find(x => x.type === k).value; return v('hour') + v('minute') / 60; };
+// The haze stays thin, out at the horizon, whatever the low cloud (the owner's choice, Dec 2026: with the
+// Bay's fog drawn in close the bridge vanished, and with it any sense of where on the course the boats are).
+// Cloud only greys the sky.
 function placeSky(sec) {
-    const lift = Math.max(0, Math.min(1, localHour(sec) - 12));
-    const c = cloudAt(sec), lo = lowAt(sec) * (1 - lift), key = Math.round(c * 20) + ',' + Math.round(lo * 20) + ',' + Math.round(lift * 10);
+    const c = cloudAt(sec), key = Math.round(c * 20);
     if (key === skyWas) return; skyWas = key;
     const mix = (a, b) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), c).getHexString();
     map.setSky({ 'sky-color': mix(SKY_CLEAR[0], SKY_GREY[0]), 'horizon-color': mix(SKY_CLEAR[1], SKY_GREY[1]), 'fog-color': mix(SKY_CLEAR[2], SKY_GREY[2]),
-        'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.7 + 0.25 * lo - 0.4 * lift, 'fog-ground-blend': 0.7 - 0.45 * lo + 0.29 * lift });
+        'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.3, 'fog-ground-blend': 0.99 });
 }
 async function loadWeather(race, lat, lon) {
     clouds = null; skyWas = null;
@@ -819,7 +817,7 @@ function whoAheadTracked(me) {
     for (const b of boats) {
         if (b.own) continue;
         const r = on && b.at && Math.hypot(...eastSouth(me.lat, me.lon, b.at[1], b.at[0]));
-        const k = r < 3000 ? alongTrack(b.at) : null;
+        const k = on && b.at && r < 3000 ? alongTrack(b.at) : null;   // r is false or null without them (null < 3000 is true)
         if (k) found.push({ b, r, dt: k.t - t, dm: k.m - mNow });
     }
     // a tag on the four nearest boats; in the box the six closest in time, and how many are ahead and behind

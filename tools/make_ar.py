@@ -127,6 +127,7 @@ FINISH = {
     "matte": dict(roughness=0.9),                                              # antifouling, concrete
     "satin": dict(roughness=0.5),
     "stripe": dict(roughness=0.6),                                            # navy stripes, lettering
+    "glass": dict(roughness=0.06),                                            # the rivals' windows
 }
 
 
@@ -288,7 +289,9 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
     for name, part in model["parts"].items():
         x = UsdGeom.Xform.Define(stage, "%s/%s" % (path, name))
         x.AddTranslateOp().Set(Gf.Vec3d(*part["pivot"]))
-        if name == "boom": ops["boom"] = x.AddRotateYOp()
+        if name == "boom":
+            ops["boom"] = x.AddRotateYOp()
+            if model.get("boomMirror"): ops["boom_s"] = x.AddScaleOp()   # a rival's main, its belly to leeward
         if name == "jib": ops["jib"], ops["jib_s"] = x.AddOrientOp(), x.AddScaleOp()
         if name == "spin": ops["spin"], ops["spin_s"] = x.AddRotateYOp(), x.AddScaleOp()
         if name == "crew": ops["crew"] = x.AddScaleOp()   # mirrored to keep the crew to windward
@@ -298,6 +301,24 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
             pts = [tuple(g["pos"][j:j + 3]) for j in range(0, len(g["pos"]), 3)]
             nrm = [tuple(g["nrm"][j:j + 3]) for j in range(0, len(g["nrm"]), 3)]
             mesh(stage, "%s/%s/m%d" % (path, name, i), *two_sided(pts, nrm, g["idx"]), material(stage, looks, color=color.get(key, key), finish=g.get("finish", "satin")))
+    # a rival's name on its main, white, as on the page: one copy that reads right with the boom to starboard,
+    # one with it to port (the main is mirrored to leeward), each shown on its own tack
+    names = []
+    for j, meshes in enumerate(boat.get("mainName") or []):
+        nx = UsdGeom.Xform.Define(stage, "%s/boom/name%d" % (path, j))
+        names.append(nx.AddScaleOp())
+        for i, (key, g) in enumerate(meshes.items()):
+            pts = [tuple(g["pos"][q:q + 3]) for q in range(0, len(g["pos"]), 3)]
+            nrm = [tuple(g["nrm"][q:q + 3]) for q in range(0, len(g["nrm"]), 3)]
+            mesh(stage, "%s/boom/name%d/m%d" % (path, j, i), *two_sided(pts, nrm, g["idx"]), material(stage, looks, color=key, finish=g.get("finish", "cloth")))
+    # a rival's crew, its own colours, mirrored to windward like Typon's
+    if boat.get("crew"):
+        cx = UsdGeom.Xform.Define(stage, "%s/crew" % path)
+        ops["crew"] = cx.AddScaleOp()
+        for i, (key, g) in enumerate(boat["crew"].items()):
+            pts = [tuple(g["pos"][q:q + 3]) for q in range(0, len(g["pos"]), 3)]
+            nrm = [tuple(g["nrm"][q:q + 3]) for q in range(0, len(g["nrm"]), 3)]
+            mesh(stage, "%s/crew/m%d" % (path, i), *two_sided(pts, nrm, g["idx"]), material(stage, looks, color=key, finish=g.get("finish", "cloth")))
     ax = Gf.Vec3f(*model["parts"]["jib"]["axis"])
     tiny = Gf.Vec3f(1e-4, 1e-4, 1e-4)
     prev_yaw, last = None, None
@@ -324,8 +345,15 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
         a = jib * DEG / 2
         ops["jib"].Set(Gf.Quatf(math.cos(a), ax * math.sin(a)), k)
         ops["jib_s"].Set(Gf.Vec3f(-1 if jib < 0 else 1, 1, 1) if spin is None else tiny, k)   # mirrored: the belly to leeward
-        ops["spin"].Set(spin or 0.0, k)
-        ops["spin_s"].Set(tiny if spin is None else Gf.Vec3f(1 if spin > 0 else -1, 1, 1), k)
+        if "boom_s" in ops:
+            ops["boom_s"].Set(Gf.Vec3f(-1 if boom < 0 else 1, 1, 1), k)
+        for j, op in enumerate(names):
+            op.Set(Gf.Vec3f(1, 1, 1) if (boom >= 0) == (j == 0) else tiny, k)
+        side = 1 if (spin or 0) > 0 else -1
+        # the J/105's asymmetric kite turns half its lead past 20 deg on its sprit (rival3d.js), mirrored by side
+        turn = side * (abs(spin) - 20) * 0.5 if model.get("asymKite") and spin is not None else (spin or 0.0)
+        ops["spin"].Set(turn, k)
+        ops["spin_s"].Set(tiny if spin is None else Gf.Vec3f(side, 1, 1), k)
         if "crew" in ops:
             ops["crew"].Set(Gf.Vec3f(-1 if boom < 0 else 1, 1, 1), k)
 
@@ -407,7 +435,9 @@ def build(data, race, out, offline=False, relief=True):
         mesh(stage, "/Root/GoldenGate/m%d" % i, pts, nrm, g["idx"], material(stage, looks, color=key, finish=g.get("finish", "satin")))
     keys = range(0, end + 1, data["step"])
     for i, b in enumerate(race["boats"]):
-        add_boat(stage, looks, "/Root/Boat%d" % i, b, data["model"], list(zip(keys, b["frames"])), P, BOAT_M / data["model"]["loa"])
+        # Typon the Swan, the rivals the page's J/105 or generic boat (export_ar.mjs), all at true relative size
+        model = data.get("models", {}).get(b.get("model"), data["model"])
+        add_boat(stage, looks, "/Root/Boat%d" % i, b, model, list(zip(keys, b["frames"])), P, BOAT_M / data["model"]["loa"])
     own = next(b for b in race["boats"] if b["own"])
     add_wind(stage, looks, "/Root/Wind", race["wind"], own["frames"], list(keys), data, P)
     stage.GetRootLayer().Save()

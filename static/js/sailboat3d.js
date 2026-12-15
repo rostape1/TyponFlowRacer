@@ -29,6 +29,17 @@ export const RIVAL_STYLES = [
     { hull: 0xf4f6f9, stripe: 0xb22222, kite: [0x27ae60, 0x27ae60], name: 'white hull, green kite' },
     { hull: 0x1c1c1e, stripe: 0xffffff, kite: [0xe67e22, 0xe67e22], name: 'black hull, orange kite' },
     { hull: 0xa82424, stripe: 0xffffff, kite: [0x5dade2, 0x5dade2], name: 'red hull, light blue kite' },
+    // a bigger fleet (a race tracker's): mostly white, with a few more dark blue, black and red
+    { hull: 0xf4f6f9, stripe: 0x1b2a4a, kite: [0x8e44ad, 0x8e44ad], name: 'white hull, purple kite' },
+    { hull: 0xf4f6f9, stripe: 0x1c1c1e, kite: [0xe74c3c, 0xe74c3c], name: 'white hull, red kite' },
+    { hull: 0x1b2a4a, stripe: 0xffffff, kite: [0xecf0f1, 0xecf0f1], name: 'dark blue hull, white kite' },
+    { hull: 0xf4f6f9, stripe: 0x2471a3, kite: [0xf1c40f, 0xf1c40f], name: 'white hull, yellow kite' },
+    { hull: 0xf4f6f9, stripe: 0xb22222, kite: [0x1abc9c, 0x1abc9c], name: 'white hull, teal kite' },
+    { hull: 0xa82424, stripe: 0xffffff, kite: [0xecf0f1, 0xecf0f1], name: 'red hull, white kite' },
+    { hull: 0xf4f6f9, stripe: 0x1b2a4a, kite: [0xe67e22, 0xe67e22], name: 'white hull, orange kite' },
+    { hull: 0x1c1c1e, stripe: 0xffffff, kite: [0xf1c40f, 0xf1c40f], name: 'black hull, yellow kite' },
+    { hull: 0xf4f6f9, stripe: 0x1c1c1e, kite: [0x5dade2, 0x5dade2], name: 'white hull, light blue kite' },
+    { hull: 0xf4f6f9, stripe: 0xb22222, kite: [0x27ae60, 0x27ae60], name: 'white hull, green kite' },
 ];
 // 5x7 pixel letters for the sail marks: only the characters used
 const FONT = {

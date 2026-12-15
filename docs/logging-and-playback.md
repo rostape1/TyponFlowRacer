@@ -460,8 +460,9 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   30 s either way, with a turn of at least 50° (tack) or 30° (gybe), interpolating between the 5 s points:
   good to a second or two (the recovery to 5 s). Gybes are undercounted: downwind she sails nearly flat, and
   the side comes from the heel.
-- **Haze:** low cloud brings it in close, but it lifts between noon and 1 pm local time, so the city shows
-  in the afternoon (the owner's choice; the Bay's morning fog has usually burnt off by then).
+- **Haze:** always thin, out at the horizon, whatever the low cloud (the owner's choice, Dec 2026: drawn in
+  close it hid the bridge, and with it where on the course the boats are). It used to come in close under
+  low cloud and lift between noon and 1 pm.
 - **On the water,** a boat's shadow is lighter than on deck and fades out from about 16 m (x the zoom scale)
   to the edge of its catcher, so a long low-sun sail shadow thins away; the shadow edge is softened (PCF
   radius 3). The bow wave is a band of foam along the hull fading outboard and aft. Boats are cut at the
@@ -496,7 +497,7 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   and the hills' shading, and goes weaker and warmer when low. Looking into it, the sails are backlit.
 - **The weather of the day**: hourly cloud cover and low cloud from Open-Meteo's history
   (`archive-api.open-meteo.com`, about 25 km cells), fetched when a race loads. Cloud greys the sky and dims the
-  sun; low cloud (the Bay's fog) brings the haze in close. Not the forecast downloader (`data-loader.js` has
+  sun; the low cloud is in the note only (the haze stays thin, above). Not the forecast downloader (`data-loader.js` has
   only the next 49 h), and not cached by `sw.js` (its Open-Meteo rule is the exact host `api.open-meteo.com`).
   If the fetch fails the sky is clear and the note says so.
 - Online only: MapLibre and three.js come from cdnjs and are not in `sw.js`'s `ASSETS`.
@@ -525,7 +526,19 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   reader in `rival3d.js` (`parseGlb`) loads them, so there is no loader library. Each part gets a role (hull,
   stripe, main, boom, jib, kite) that takes the rival's colours and the replay's trim. A black main carries the
   boat's name in white (one word a line, sized to the chord), and the name is amidships on both sides in the
-  stripe colour. If a model fails to load, that rival falls back to the Swan. AR still builds rivals from the Swan.
+  stripe colour. If a model fails to load, that rival falls back to the Swan. A boat not in `RIVAL_MODEL` (the
+  tracker races' fleets) gets the J/105 or the generic model from a hash of its name (`rivalModelFor`), so
+  only Typon is a Swan 47. `RIVAL_STYLES` has 14 schemes, mostly white hulls, with some dark blue, black and red;
+  the first four are the BBS rivals' and stay first. The AR export uses the same models, colours and names
+  (`userData.parts` in `rival3d.js`): each boat's main carries its name, one mesh per tack, shown so it reads
+  the right way from the leeward side. The tracker diorama was 7.9 MB with Swan rivals; a local build of it
+  with the new models, no chart and no relief, came to 12.1 MB without the names and 13.9 MB with them.
+  **Crew on the rivals** (Dec 2026): a helm standing aft and two or three sitting on the windward seat, facing
+  in, the same figures as Typon's; jackets and caps in red, yellow, grey or black (`CREW_COLOURS`), a mix per
+  boat by its name. The places are each model's measured cockpit (`MODELS[key].crew`: sole and seat heights),
+  scaled with the boat; the people are true size. Mirrored to windward with the boom. In AR each rival carries
+  its own crew meshes (`crewOf` in `export_ar.mjs`): about 2 MB more on a tracker diorama (about 16 MB).
+  Typon's crew is unchanged (the owner's choice).
 - **Course marks**: `static/races/marks-<regatta>.json` holds the regatta's marks (code, name, position,
   colour), copied by hand from the RegattaLog course viewer embedded on the regatta's courses page. A race
   shows only the marks it rounded: Typon passed within 200 m and turned at least 45° (bearing 90 s before vs
@@ -678,7 +691,9 @@ ignored. Everything but the positions is estimated, and the page's note says so:
   in April) are not allowed for.
 
 The first: Sat 25 April 2026, 18 boats in two starts (09:50 and 09:55), out the Gate to about 122.69° W and
-back.
+back. The second: the Lightship race, Sat 19 April 2025 (`trk-2025-04-19`, download `trdl_T56b202ec736d0a.txt`),
+19 boats in four starts (09:45 to 10:00, Typon's at 09:50), out to the Lightship at about 122.70° W and back,
+104 tacks and gybes for the wind. A boat's class in brackets after its name (`LUCKY DUCK (J/90)`) is dropped.
 
 **Where the downloads come from:** Jibeset (jibeset.net), which runs the YRA's race tracking. Its GPS share
 page, `https://www.jibeset.net/gpssharework.php?A0=YRA&A1=<event>&A2=<share>&A3=<key>`, offers the track
