@@ -38,6 +38,7 @@ struct ImmersiveView: View {
         guard let id = store.currentRaceID, let entry = store.races.first(where: { $0.id == id }) else { return }
         do {
             let s = try await RaceScene.load(entry, store: store, playback: store.playback, stance: store.stance)
+            await Self.lightWithSky(s.root)
             scene = s; ticker.scene = s
         } catch {
             self.error = error.localizedDescription
@@ -56,21 +57,40 @@ struct ImmersiveView: View {
         return e
     }
 
-    /// The sky from top to bottom, the same both ways from the horizon in the middle, so it reads the same
-    /// whichever way the sphere's texture runs.
-    private static func skyImage() -> CGImage? {
-        let h = 256
-        var px = [UInt8](repeating: 255, count: h * 4)
+    /// Everything lit by this sky rather than the system's default room: the water reflects it (bluer
+    /// overhead, pale toward the horizon) and the boats take its colour in their shade. The sun stays the
+    /// directional light.
+    private static func lightWithSky(_ root: Entity) async {
+        guard let img = skyImage(width: 64, sea: true), let env = try? await EnvironmentResource(equirectangular: img) else { return }
+        let light = Entity()
+        light.components.set(ImageBasedLightComponent(source: .single(env), intensityExponent: 0))
+        root.addChild(light)
+        func receive(_ e: Entity) {
+            if e.components.has(ModelComponent.self) { e.components.set(ImageBasedLightReceiverComponent(imageBasedLight: light)) }
+            for c in e.children { receive(c) }
+        }
+        receive(root)
+    }
+
+    /// The sky from top to bottom. For the dome, the same both ways from the horizon in the middle, so it reads
+    /// the same whichever way the sphere's texture runs; for the light (sea: true, equirectangular, 2:1), the
+    /// sea's dark blue below the horizon.
+    private static func skyImage(width w: Int = 1, sea: Bool = false) -> CGImage? {
+        let h = sea ? w / 2 : 256
+        var px = [UInt8](repeating: 255, count: w * h * 4)
         for y in 0..<h {
             let d = abs(Double(y) / Double(h - 1) - 0.5) * 2     // 0 at the horizon, 1 at the poles
             let k = pow(d, 0.45)
             let top: (Double, Double, Double) = (0.25, 0.48, 0.80), haze: (Double, Double, Double) = (0.85, 0.89, 0.93)
-            px[y * 4] = UInt8((haze.0 + (top.0 - haze.0) * k) * 255)
-            px[y * 4 + 1] = UInt8((haze.1 + (top.1 - haze.1) * k) * 255)
-            px[y * 4 + 2] = UInt8((haze.2 + (top.2 - haze.2) * k) * 255)
+            var c = (haze.0 + (top.0 - haze.0) * k, haze.1 + (top.1 - haze.1) * k, haze.2 + (top.2 - haze.2) * k)
+            if sea && Double(y) > Double(h - 1) / 2 { c = (0.06, 0.16, 0.22) }
+            for x in 0..<w {
+                let i = (y * w + x) * 4
+                px[i] = UInt8(c.0 * 255); px[i + 1] = UInt8(c.1 * 255); px[i + 2] = UInt8(c.2 * 255)
+            }
         }
         guard let provider = CGDataProvider(data: Data(px) as CFData) else { return nil }
-        return CGImage(width: 1, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 4,
+        return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4,
                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
                        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }

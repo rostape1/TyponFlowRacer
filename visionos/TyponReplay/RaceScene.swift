@@ -176,6 +176,7 @@ final class RaceScene {
         zoom = z
         sea?.isEnabled = z > 1
         sea?.position = [0, Float(seaLevel), 0]
+        sizeWaves()
         buildTracks()
         apply(); placeBoard(seconds: nil)
     }
@@ -360,13 +361,23 @@ final class RaceScene {
         if let img = Self.waveNormals(size: 256), let tex = try? TextureResource.generate(from: img, options: .init(semantic: .normal)) {
             m.normal = .init(texture: .init(tex))
         }
-        let tile = 40 * b.metres
-        m.textureCoordinateTransform = .init(scale: [Float(2 * b.half[0] / tile), Float(2 * b.half[1] / tile)])
         let e = ModelEntity(mesh: .generatePlane(width: Float(2 * b.half[0]), depth: Float(2 * b.half[1])), materials: [m])
         e.name = "sea"
         e.isEnabled = false
         sea = e; seaMaterial = m
         root.addChild(e)
+    }
+
+    /// The waves' size follows the view, so they read as waves at any zoom rather than as fine noise: immersed,
+    /// one tile of the pattern is 40 m of sea; in the diorama about an eighth of the water the volume shows
+    /// (the volume is about a metre across), never less than 40 m.
+    private func sizeWaves() {
+        guard let sea, var m = seaMaterial else { return }
+        let b = race.board
+        let tile = (stance != nil ? 40 : max(40, 0.125 / zoom / b.metres)) * b.metres      // board units
+        m.textureCoordinateTransform.scale = [Float(2 * b.half[0] / tile), Float(2 * b.half[1] / tile)]
+        seaMaterial = m
+        sea.model?.materials = [m]
     }
 
     /// A tileable normal map of a few crossing wave trains (whole numbers of waves across the tile, so its
