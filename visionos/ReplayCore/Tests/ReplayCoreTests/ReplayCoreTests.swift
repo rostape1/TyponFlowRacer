@@ -158,6 +158,15 @@ final class ReplayCoreTests: XCTestCase {
         XCTAssertTrue(kn > 2 && kn < 14, "\(kn)")
     }
 
+    func testPitchMatchesThePage() throws {
+        // the page's pitchAt on the same rows (node, replay3d.html's formula): P20
+        let rows: [[Double]] = [[1000, 0.6, 2.8], [1030, 0.9, 3.1]]
+        XCTAssertEqual(try XCTUnwrap(pitch(at: 1010, sec: 12.3, rows: rows)), 0.005988143790803732, accuracy: 1e-12)
+        XCTAssertEqual(try XCTUnwrap(pitch(at: 1020, sec: 5.0, rows: rows)), -0.013228776123459629, accuracy: 1e-12)
+        XCTAssertEqual(try XCTUnwrap(pitch(at: 2000, sec: 0, rows: rows)), 0.009861280744632727, accuracy: 1e-12)
+        XCTAssertNil(pitch(at: 0, sec: 0, rows: nil))
+    }
+
     func testClock() {
         var c = ReplayClock(start: 0, end: 100, speed: 10)
         c.advance(by: 1); XCTAssertEqual(c.t, 0)                         // paused: still

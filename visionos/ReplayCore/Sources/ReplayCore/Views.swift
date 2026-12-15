@@ -72,3 +72,16 @@ public func arrowShape(width: Double = 0.18, head: Double = 0.35) -> (points: [[
                            [-hw, -0.5 + head], [hw, -0.5 + head], [0, -0.5]]          // head
     return (pts, [0, 1, 3, 3, 1, 2, 4, 5, 6])
 }
+
+/// A boat's pitch now, radians, as the 3D page's pitchAt (replay3d.html): two swells on real time `sec`, so it
+/// reads the same at any playback speed, sized and timed from the logged pitch at race time t (rows: [t,
+/// spread degrees, period s] every 30 s). The std of sin + 0.6 sin is 0.825 of its amplitude. Rivals ride the
+/// same sea a little out of step (a later `sec`). nil without rows.
+public func pitch(at t: Double, sec: Double, rows: [[Double]]?) -> Double? {
+    guard let rows, let first = rows.first, first.count >= 3 else { return nil }
+    let i = max(0, min(rows.count - 1, Int(((t - first[0]) / 30).rounded())))
+    let r = rows[i]
+    guard r.count >= 3, r[2] > 0 else { return nil }
+    let w = 2 * .pi / r[2]
+    return r[1] / 0.825 * (sin(w * sec) + 0.6 * sin(w / 1.37 * sec + 2.1)) * .pi / 180
+}

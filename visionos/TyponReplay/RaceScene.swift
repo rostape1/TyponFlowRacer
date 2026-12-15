@@ -180,12 +180,14 @@ final class RaceScene {
             r.boat.isEnabled = true
             let p = BoatPose(frame: f, model: r.model, board: race.board, zoom: zoom)
             if r.own { ownAt = (p.x, p.z); ownHdg = f.hdg }
-            // riding the waves: pitch, a little roll and heave, more in more wind, each boat out of step
-            let swell = min(max((wind ?? 10) / 20, 0.2), 1.2), ph = seaTime * 1.4 + Double(k) * 1.7
-            let pitch = 2.5 * swell * sin(ph) * .pi / 180, rock = 1.2 * swell * sin(ph * 0.7 + 1) * .pi / 180
-            let heave = 0.25 * swell * sin(ph + 0.8) * p.scale                // metres, in board units
+            // riding the waves: Typon's logged pitch (as the 3D page), the rivals on the same sea out of step;
+            // with no log (a tracker race), a swell sized by the wind. Heel is each boat's own, from the frames.
+            let sec = seaTime + (r.own ? 0 : Double(k) * 1.7)
+            let swell = min(max((wind ?? 10) / 20, 0.2), 1.2)
+            let pitch = ReplayCore.pitch(at: t, sec: sec, rows: race.pitch) ?? 2.0 * swell * sin(sec * 2.1) * .pi / 180
+            let heave = 0.15 * swell * sin(sec * 2.1 + 0.8) * p.scale        // metres, in board units
             r.boat.transform = Transform(scale: SIMD3(repeating: Float(p.scale)),
-                                         rotation: simd_quatf(angle: Float(p.yaw), axis: [0, 1, 0]) * simd_quatf(angle: Float(p.roll + rock), axis: [0, 0, 1])
+                                         rotation: simd_quatf(angle: Float(p.yaw), axis: [0, 1, 0]) * simd_quatf(angle: Float(p.roll), axis: [0, 0, 1])
                                             * simd_quatf(angle: Float(pitch), axis: [1, 0, 0]),
                                          translation: [Float(p.x), Float((zoom > 1 ? seaLevel : 0) + heave), Float(p.z)])
             r.wake?.isEnabled = stance != nil

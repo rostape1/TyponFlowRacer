@@ -64,6 +64,8 @@ public struct RaceFile: Codable, Sendable {
     public let segments: [Segment]?
     /// the start, each bear-away and round-up, the finish
     public let highlights: [Highlight]?
+    /// Typon's logged pitching, [t, spread degrees, encounter period s] every 30 s; nil where not logged
+    public let pitch: [[Double]]?
 }
 
 /// A moment worth jumping to.

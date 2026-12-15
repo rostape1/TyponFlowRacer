@@ -167,6 +167,7 @@ function exportRace(reg, race) {
     const segments = boats.flatMap(b => RaceTracks.segments(b.raw).map(s => ({ rgb: rgb(s.color), own: b.own, pts: s.latlngs })));
     return { id: race.id, label: race.label, day: new Date(start * 1000).toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' }),
         span: clock(start) + ' to ' + clock(end), highlights: time.highlights.map((h, i) => ({ ...h, pos: pos[i] })),
+        pitch: race.pitch || null,                    // Typon's logged pitching, [t, spread °, period s] every 30 s
         boats: out, wind, segments, scale: { red: RaceTracks.RED_PCT, green: RaceTracks.GREEN_PCT },
         replay: replayOf(boats, start, end) };
 }

@@ -131,8 +131,10 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   haze at the horizon; the sun casts shadows within 80 m. The diorama's controls drive it: both views share
   one clock (`Playback`), which moves on by real time once a frame whoever ticks it.
 
-- **Riding the waves**: every boat pitches (2.5°), rocks (1.2°) and heaves (0.25 m) on real time, more in
-  more wind, each out of step with the others; immersed, white foam (particles) trails from each stern.
+- **Riding the waves**: Typon pitches as she logged it (`pitch` in `<race>.json`, the 3D page's pitchAt, matched to
+  12 places in a test), heeling as logged; the rivals ride the same sea out of step, heeling from their own
+  frames; a tracker race with no pitch log gets a swell sized by the wind. All on real time, so the boats
+  move when paused. Immersed, white foam (particles) trails from each stern.
 
 ## Known gaps and next
 
