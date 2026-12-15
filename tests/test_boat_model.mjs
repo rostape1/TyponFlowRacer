@@ -163,7 +163,7 @@ section('static/models/typon.glb: the Blender hull (tools/build_boat.py)');
     near1('the bow at -z, as in the model frame', hull.lo[2], -SB.LOA / 2);
 
     // the body: where the code hangs the moving parts. A table edit without a rebuild of typon.glb fails here,
-    // before the crew float on the page (rebuild: blender -b -P tools/build_boat.py)
+    // before the crew float on the page (rebuild: blender -b --python-exit-code 1 -P tools/build_boat.py)
     const want = SB.typonAnchors();
     for (const n of SB.ANCHOR_NAMES) near(`anchor ${n} in typon.glb, within 1 cm of typonAnchors()`, sc.anchors[n] && sc.anchors[n].map((v) => +v.toFixed(4)), want[n], 0.01);
     for (const n of ['pole_stowed_port', 'pole_stowed_stbd']) ok(`node ${n}`, names.has(n));
@@ -172,7 +172,7 @@ section('static/models/typon.glb: the Blender hull (tools/build_boat.py)');
     const glb = readFileSync(join(ROOT, file)), jl = glb.readUInt32LE(12), gj = JSON.parse(glb.subarray(20, 20 + jl).toString());
     const built = gj.scenes?.[gj.scene || 0]?.extras?.typon_lines_sha1;
     const now = createHash('sha1').update(execFileSync('node', ['tools/boat_lines.mjs'], { cwd: ROOT })).digest('hex');
-    eq('typon.glb was built from the current TYPON_LINES (else: blender -b -P tools/build_boat.py)', built, now);
+    eq('typon.glb was built from the current TYPON_LINES (else: blender -b --python-exit-code 1 -P tools/build_boat.py)', built, now);
     const bytes = readFileSync(join(ROOT, file)).length, tris = sc.parts.reduce((t, p) => t + p.idx.length / 3, 0);
     ok(`typon.glb ≤ 3 MB (${(bytes / 1e6).toFixed(2)} MB)`, bytes <= 3e6);
     ok(`≤ 150 000 triangles (${tris})`, tris <= 150000);

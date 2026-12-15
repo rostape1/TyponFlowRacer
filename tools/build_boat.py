@@ -1,6 +1,8 @@
 """Typon's body, built in Blender from the tables in static/js/sailboat3d.js, written as static/models/typon.glb.
 
-    blender -b -P tools/build_boat.py -- [--stage hull|body] [--renders DIR] [--no-glb]
+    blender -b --python-exit-code 1 -P tools/build_boat.py -- [--stage hull|body] [--renders DIR] [--no-glb]
+
+(--python-exit-code 1: without it Blender exits 0 even when this script fails, and a broken build looks fine.)
 
 Blender 5.3.x, run headless. The hull tables have one copy, TYPON_LINES in sailboat3d.js: this script runs
 `node tools/boat_lines.mjs` and reads them from its JSON, and holds no copy of any table value. It ports only the
@@ -627,10 +629,12 @@ def build_body(Ln, col):
     j, K = Ln.j, Kit(Ln, col)
     P = K.P
     S, HB, TW, Z = Ln.S, Ln.HB, Ln.TW, Ln.Z
-    TH, T0, T1, DH, BD = j['TH'], j['T0'], j['T1'], j['DH'], j['BD']
+    TH, TF, T0, T1, DH, BD = j['TH'], j['TF'], j['T0'], j['T1'], j['DH'], j['BD']
     NS = 40
     zf0, zf1 = Ln.ZC * j['FW0'] / NS, Ln.ZC * j['FW1'] / NS        # the footwell, stations FW0..FW1
-    FWH, FWD = 0.45, 0.45                                          # its half-width and depth (as makeSailboat)
+    FWH, FWD, CT = j['cockpit']['FWH'], j['cockpit']['FWD'], j['cockpit']['top']   # footwell half-width and depth, the white top's width
+    H = lambda zb: TH * max(0.0, min(1.0, (zb - TF) / (T0 - TF)))  # the trunk's height: 0 at its forward tip, TH at the doghouse (as linesFns)
+    top_at = lambda x, zb: S(zb) + (H(zb) if TF <= zb <= T0 and abs(x) <= TW(zb) else 0.0)   # what a fitting forward of the doghouse stands on
     A = Ln.anchors
     lin = lambda a, b, n: [a + (b - a) * i / n for i in range(n + 1)]
 
@@ -662,53 +666,56 @@ def build_body(Ln, col):
         K.grid('fittings', [[P(sx * (HB(z) + 0.004), S(z) - 0.04, z), P(sx * (HB(z) + 0.004), S(z) + 0.06, z),
                              P(sx * (HB(z) - 0.022), S(z) + 0.06, z), P(sx * (HB(z) - 0.022), S(z), z)] for z in zs], 'aluminium', smooth=False, closed=True)
 
-    # -- the trunk: a wall TW out from the centre line, TH high, its outer face white with two navy bands; in the
-    # cockpit its top is the coaming (12 cm wide), the doghouse roof forward of DH --
-    zs = lin(T0, T1, 64)
+    # -- the trunk: a wall TW out from the centre line, its outer face white with two navy bands. Forward of the
+    # doghouse it slopes down to the deck at TF, its top teak (the mast and two hatches stand on it); aft of the
+    # doghouse its top is the coamings' white top, CT wide and crowned, the winches on it (photos, 2019 and 2021) --
+    zs = lin(TF, T1, 120)
     BANDS = [(0.0, 'gelcoat_white'), (0.05, 'navy'), (0.11, 'gelcoat_white'), (0.17, 'navy'), (0.28, 'gelcoat_white'), (TH, None)]
     for sx in (1, -1):
         for (h0, m), (h1, _) in zip(BANDS, BANDS[1:]):
-            K.grid('deck', [[P(sx * (TW(z) + 0.003 * (m == 'navy')), S(z) + h0, z), P(sx * (TW(z) + 0.003 * (m == 'navy')), S(z) + h1, z)] for z in zs], m, out=(sx, 0, 0))
-        inner = lambda z: max(0.0, TW(z) - 0.12)
-        zc = lin(DH, T1, 48)
-        K.grid('deck', [[P(sx * TW(z), S(z) + TH, z), P(sx * inner(z), S(z) + TH, z)] for z in zc], 'gelcoat_white')      # the coaming top
+            K.grid('deck', [[P(sx * (TW(z) + 0.003 * (m == 'navy')), S(z) + min(h0, H(z)), z), P(sx * (TW(z) + 0.003 * (m == 'navy')), S(z) + min(h1, H(z)), z)] for z in zs], m, out=(sx, 0, 0))
+        inner = lambda z: max(0.0, TW(z) - CT)
+        zc = lin(DH, T1, 64)
+        crown = lambda u: 0.035 * math.sin(math.pi * u) ** 0.6            # u 0 at the outer edge, 1 at the inner
+        K.grid('deck', [[P(sx * (TW(z) + (inner(z) - TW(z)) * u), S(z) + TH + crown(u), z) for u in lin(0, 1, 8)] for z in zc], 'gelcoat_white')   # the white top
         K.grid('deck', [[P(sx * inner(z), S(z) + TH, z), P(sx * inner(z), S(z) + 0.02, z)] for z in zc], 'gelcoat_white', out=(-sx, 0, 0))  # its inner face
         # the long ports, in the upper navy band, dark glass a little proud
         for a, b in [(8.55, 9.05), (9.45, 9.85), (10.15, 10.6)]:
             K.grid('deck', [[P(sx * (TW(z) + 0.008), S(z) + 0.185, z), P(sx * (TW(z) + 0.008), S(z) + 0.265, z)] for z in lin(a, b, 6)], 'glass', out=(sx, 0, 0))
-    # the doghouse: front, roof (a little camber), and its after end over the bridge deck
-    K.grid('deck', [[P(x, S(T0), T0) for x in lin(-TW(T0), TW(T0), 8)], [P(x, S(T0) + TH, T0) for x in lin(-TW(T0), TW(T0), 8)]], 'gelcoat_white', out=(0, 1, 0))
-    K.grid('deck', [[P(TW(z) * u, S(z) + TH + 0.03 * (1 - u * u), z) for u in lin(-1, 1, 12)] for z in lin(T0, DH, 12)], 'gelcoat_white')
+    zt = lin(TF, T0 - 0.3, 36)                                            # the sloping top: teak, its last 30 cm white
+    K.grid('deck', [[P(x, S(z) + H(z), z) for x in lin(-TW(z), TW(z), 10)] for z in zt], 'teak')
+    K.grid('deck', [[P(x, S(z) + H(z), z) for x in lin(-TW(z), TW(z), 10)] for z in lin(T0 - 0.3, T0, 4)], 'gelcoat_white')
+    # the doghouse: its roof (a little camber, growing from the slope's top), and its after end over the bridge deck
+    K.grid('deck', [[P(TW(z) * u, S(z) + TH + 0.03 * (1 - u * u) * min(1.0, (z - T0) / 0.3), z) for u in lin(-1, 1, 12)] for z in lin(T0, DH, 12)], 'gelcoat_white')
     K.grid('deck', [[P(x, S(DH) + BD, DH) for x in lin(-TW(DH), TW(DH), 8)], [P(x, S(DH) + TH, DH) for x in lin(-TW(DH), TW(DH), 8)]], 'gelcoat_white', out=(0, -1, 0))
-    # the companionway on the roof, between the two cowl vents; its sliding hatch teak in a white frame
-    K.box('deck', P(0, S(8.0) + TH + 0.06, 8.0), (0.7, 0.06, 0.8), 'gelcoat_white', bevel=0.02)
-    K.box('deck', P(0, S(8.0) + TH + 0.092, 8.05), (0.56, 0.012, 0.6), 'teak', bevel=0.004)
+    # the companionway between the two cowl vents: open, dark, flush in the roof (the owner)
+    K.box('deck', P(0, S(8.0) + TH + 0.031, 8.0), (0.6, 0.01, 0.7), 'dark', bevel=0.003)
     # the doghouse cowls: white vent boxes on the roof, a cowl on each; on the starboard box an instrument display
     for sx in (1, -1):
         y = S(8.0) + TH
-        K.box('deck', P(sx * 0.6, y + 0.1, 8.0), (0.32, 0.2, 0.36), 'gelcoat_white', bevel=0.03)
-        cowl('deck', P(sx * 0.6, y + 0.19, 8.06))
-    K.box('fittings', P(0.6, S(8.0) + TH + 0.11, 8.0 + 0.185), (0.18, 0.12, 0.012), 'glass', bevel=0.004)
+        K.box('deck', P(sx * 0.55, y + 0.1, 8.0), (0.32, 0.2, 0.36), 'gelcoat_white', bevel=0.03)
+        cowl('deck', P(sx * 0.55, y + 0.19, 8.06))
+    K.box('fittings', P(0.55, S(8.0) + TH + 0.11, 8.0 + 0.185), (0.18, 0.12, 0.012), 'glass', bevel=0.004)
 
     # -- the cockpit: the raised teak bridge deck (the traveller on it), the benches, the footwell with its grating,
     # the helm platform and the curved coaming round it --
     def flat(z0, z1, inset, lift, mat, n=10, x0=0.0):
         return [[P(sgn * max(x0, TW(z) - inset), S(z) + lift, z) for sgn in (-1, 1)] for z in lin(z0, z1, n)]
-    K.grid('deck', flat(DH, zf0, 0.12, BD, 'teak'), 'teak')
-    K.grid('deck', [[P(x, S(zf0) + 0.03, zf0) for x in (-(TW(zf0) - 0.12), TW(zf0) - 0.12)], [P(x, S(zf0) + BD, zf0) for x in (-(TW(zf0) - 0.12), TW(zf0) - 0.12)]], 'gelcoat_white', out=(0, -1, 0))   # the step down
+    K.grid('deck', flat(DH, zf0, CT, BD, 'teak'), 'teak')
+    K.grid('deck', [[P(x, S(zf0) + 0.03, zf0) for x in (-(TW(zf0) - CT), TW(zf0) - CT)], [P(x, S(zf0) + BD, zf0) for x in (-(TW(zf0) - CT), TW(zf0) - CT)]], 'gelcoat_white', out=(0, -1, 0))   # the step down
     for sx in (1, -1):
-        K.grid('deck', [[P(sx * FWH, S(z) + 0.03, z), P(sx * (TW(z) - 0.12), S(z) + 0.03, z)] for z in lin(zf0, zf1, 12)], 'teak')    # a bench
+        K.grid('deck', [[P(sx * FWH, S(z) + 0.03, z), P(sx * (TW(z) - CT), S(z) + 0.03, z)] for z in lin(zf0, zf1, 12)], 'teak')    # a bench
         K.grid('deck', [[P(sx * FWH, S(z) + 0.03, z), P(sx * FWH, S(z) - FWD, z)] for z in lin(zf0, zf1, 12)], 'gelcoat_white', out=(-sx, 0, 0))   # footwell side
     for z, o in ((zf0, (0, -1, 0)), (zf1, (0, 1, 0))):
         K.grid('deck', [[P(x, S(z) + 0.03, z) for x in (-FWH, FWH)], [P(x, S(z) - FWD, z) for x in (-FWH, FWH)]], 'gelcoat_white', out=o)
     K.grid('deck', [[P(x, S(z) - FWD, z) for x in (-FWH, FWH)] for z in lin(zf0, zf1, 12)], 'teak_sole')
-    for k in range(9):                                                 # the grating: teak slats over the sole
-        x = -FWH + 0.05 + k * (2 * FWH - 0.1) / 8
+    for k in range(6):                                                 # the grating: teak slats over the sole
+        x = -FWH + 0.05 + k * (2 * FWH - 0.1) / 5
         K.box('deck', P(x, S((zf0 + zf1) / 2) - FWD + 0.02, (zf0 + zf1) / 2), (0.05, 0.025, zf1 - zf0 - 0.06), 'teak', bevel=0.006, pitch=math.atan2(S(zf1) - S(zf0), zf1 - zf0))
     K.box('deck', P(-FWH + 0.005, S(11.6) - 0.2, 11.6), (0.02, 0.22, 0.14), 'dark', bevel=0.005)          # the winch-handle pocket
     K.box('fittings', P(FWH - 0.004, S(11.0) - 0.12, 11.0), (0.012, 0.14, 0.2), 'glass', bevel=0.004)    # a display, starboard
-    K.box('fittings', P(TW(11.0) - 0.125, S(11.0) + 0.2, 11.0), (0.012, 0.11, 0.15), 'glass', bevel=0.004)  # one in the cockpit side
-    K.grid('deck', flat(zf1, T1 - 0.1, 0.12, 0.03, 'teak', n=8), 'teak')                                 # the helm platform
+    K.box('fittings', P(TW(11.0) - CT - 0.005, S(11.0) + 0.2, 11.0), (0.012, 0.11, 0.15), 'glass', bevel=0.004)  # one in the cockpit side
+    K.grid('deck', flat(zf1, T1 - 0.1, CT, 0.03, 'teak', n=8), 'teak')                                 # the helm platform
 
     # the back entrance, just aft of the traveller: a hatch in a raised white surround
     K.box('deck', P(0, S(10.5) + BD + 0.05, 10.5), (0.78, 0.1, 0.62), 'gelcoat_white', bevel=0.025)
@@ -720,7 +727,8 @@ def build_body(Ln, col):
     for sx in (1, -1):
         K.box('fittings', P(sx * TRX, TRY - 0.01, TRZ), (0.06, 0.06, 0.09), 'dark', bevel=0.01)
 
-    # -- winches, 8 a side: the coaming row from the primary aft, one on deck aft of the mast, one on the mast --
+    # -- winches (TYPON_LINES.winches): 8 a side, six on the white top and two on the side deck by the doghouse;
+    # one on the mast, starboard --
     W = j['winches']
 
     def winch(c, up, r):
@@ -731,16 +739,17 @@ def build_body(Ln, col):
         K.cyl('fittings', c + up * 0.15, c + up * 0.19, r, 'dark', seg=20)
         K.cyl('fittings', c + up * 0.19, c + up * 0.22, r * 0.55, 'stainless', r2=r * 0.4, seg=16)
     for sx in (1, -1):
-        for i, zb in enumerate(W['row']):
-            x = min(j['sheet']['winch'][0], TW(zb) - 0.06)
-            winch(P(sx * x, S(zb) + TH, zb), (0, 0, 1), 0.13 if i == 0 else 0.1)
-        winch(P(sx * W['deck'][1], S(W['deck'][0]), W['deck'][0]), (0, 0, 1), 0.08)
-        winch(P(sx * 0.12, S(j['MAST_ZB']) + W['mast'], j['MAST_ZB']), (sx, 0, 0), 0.06)
-        # rope clutches on the front of each coaming, a turning block forward of them on the deck
+        for zb, x, r in W['top']:
+            winch(P(sx * x, S(zb) + TH + (0.03 if zb > DH else 0.03), zb), (0, 0, 1), r)
+        for zb, x, r in W['deck']:
+            winch(P(sx * x, S(zb), zb), (0, 0, 1), r)
+        # rope clutches on the white top between the forward winches and the primary, a turning block forward of them
         for k in range(4):
-            zb = 9.0 + 0.12 * k
-            K.box('fittings', P(sx * (TW(zb) - 0.06), S(zb) + TH + 0.035, zb), (0.06, 0.07, 0.1), 'dark', bevel=0.012)
+            zb = 9.25 + 0.11 * k
+            K.box('fittings', P(sx * (TW(zb) - CT / 2), S(zb) + TH + 0.06, zb), (0.06, 0.07, 0.1), 'dark', bevel=0.012)
         K.box('fittings', P(sx * (TW(8.7) + 0.12), S(8.7) + 0.035, 8.7), (0.08, 0.06, 0.12), 'dark', bevel=0.015)
+    mside, mh = W['mast']
+    winch(P(mside * 0.12, S(j['MAST_ZB']) + H(j['MAST_ZB']) + mh, j['MAST_ZB']), (mside, 0, 0), 0.06)
 
     # -- the genoa tracks (the cars are the page's) and the sheet's turning blocks, at their anchors --
     sh = j['sheet']
@@ -758,51 +767,58 @@ def build_body(Ln, col):
     K.cyl('fittings', P(-0.12, S(0.6) + 0.11, 0.6), P(0.12, S(0.6) + 0.11, 0.6), 0.075, 'stainless', seg=16)     # gypsy and drum
     K.box('fittings', P(0, S(0.6) + 0.07, 0.62), (0.16, 0.1, 0.24), 'dark', bevel=0.03)
 
-    def hatch(zb, length, width):
-        y = S(zb)
+    def hatch(zb, length, width, dome=0.0):
+        """A hatch: blue perspex in a white frame, on whatever it stands on; dome: its lid curved across, that high."""
+        y = top_at(0, zb)
         K.box('deck', P(0, y + 0.03, zb), (width + 0.1, 0.06, length + 0.1), 'gelcoat_white', bevel=0.02)
-        K.box('fittings', P(0, y + 0.062, zb), (width - 0.02, 0.01, length - 0.02), 'perspex', bevel=0.004)
+        if not dome:
+            K.box('fittings', P(0, y + 0.062, zb), (width - 0.02, 0.01, length - 0.02), 'perspex', bevel=0.004)
+            return
+        lid = [[P(-width / 2 + width * u, y + 0.062 + dome * math.sin(math.pi * u), zb + d) for u in lin(0, 1, 12)] for d in lin(-length / 2, length / 2, 4)]
+        K.grid('fittings', lid, 'perspex')
     K.box('deck', P(0, S(1.75) + 0.012, 1.75), (0.5, 0.025, 0.55), 'gelcoat_white', bevel=0.01)       # the anchor locker lid
-    hatch(4.15, 0.85, 0.85)
+    hatch(4.15, 0.85, 0.85, dome=0.07)                                  # the big forward hatch, its lid domed (photo, 2019)
     hatch(5.8, 0.45, 0.45)
     hatch(6.95, 0.55, 0.55)
     zd = 5.02                                                               # the dorade box on the centre line
-    K.box('deck', P(0, S(zd) + 0.11, zd), (0.42, 0.22, 0.5), 'gelcoat_white', bevel=0.03)
-    cowl('deck', P(0, S(zd) + 0.22, zd + 0.12), h=0.15, r=0.065)
-    K.tube('fittings', [P(-0.26, S(zd), zd - 0.28), P(-0.26, S(zd) + 0.3, zd - 0.28), P(-0.26, S(zd) + 0.3, zd + 0.28), P(-0.26, S(zd), zd + 0.28)], 0.012, 'stainless', res=2)
-    K.tube('fittings', [P(0.26, S(zd), zd - 0.28), P(0.26, S(zd) + 0.3, zd - 0.28), P(0.26, S(zd) + 0.3, zd + 0.28), P(0.26, S(zd), zd + 0.28)], 0.012, 'stainless', res=2)
-    for x, zb in [(0.0, 2.6), (0.35, 3.3), (-0.35, 3.3), (0.0, 7.55), (0.55, 6.2), (-0.55, 6.2)]:
-        K.cyl('fittings', P(x, S(zb), zb), P(x, S(zb) + 0.008, zb), 0.06, 'stainless', seg=16)
+    yd = top_at(0, zd)                                                      # on the trunk's slope
+    K.box('deck', P(0, yd + 0.11, zd), (0.42, 0.22, 0.5), 'gelcoat_white', bevel=0.03)
+    cowl('deck', P(0, yd + 0.22, zd + 0.12), h=0.15, r=0.065)
+    for gx in (-0.26, 0.26):
+        K.tube('fittings', [P(gx, yd, zd - 0.28), P(gx, yd + 0.3, zd - 0.28), P(gx, yd + 0.3, zd + 0.28), P(gx, yd, zd + 0.28)], 0.012, 'stainless', res=2)
+    for x, zb in [(0.0, 2.6), (0.35, 3.3), (-0.35, 3.3), (0.0, 7.55), (0.4, 6.2), (-0.4, 6.2)]:
+        y = top_at(x, zb) + (0.03 if zb > T0 else 0.0)
+        K.cyl('fittings', P(x, y, zb), P(x, y + 0.008, zb), 0.06, 'stainless', seg=16)
     # turning blocks round the mast foot (the halyards lead aft to the clutches)
     for x, dz in [(0.16, 0.2), (-0.16, 0.2), (0.26, 0.05), (-0.26, 0.05)]:
-        K.box('fittings', P(x, S(j['MAST_ZB']) + 0.04, j['MAST_ZB'] + dz), (0.07, 0.08, 0.07), 'dark', bevel=0.02)
+        K.box('fittings', P(x, top_at(x, j['MAST_ZB'] + dz) + 0.04, j['MAST_ZB'] + dz), (0.07, 0.08, 0.07), 'dark', bevel=0.02)
 
     # -- pulpits, stanchions and lifelines, nav lights; the pushpit with the Lifesling and a white box --
-    H = 0.65
+    HP = 0.65
     zT = Ln.ZC
     bT = Ln.hT * 0.85
     sB, bB, zB = S(0.1 * Ln.ZC), HB(0.1 * Ln.ZC) * 0.85, 0.1 * Ln.ZC
     s02, z02 = S(0.02 * Ln.ZC), 0.02 * Ln.ZC
-    K.tube('fittings', [P(-bB, sB, zB), P(-bB, sB + H, zB), P(0, s02 + H, z02), P(bB, sB + H, zB), P(bB, sB, zB)], 0.016, 'stainless', res=2)
+    K.tube('fittings', [P(-bB, sB, zB), P(-bB, sB + HP, zB), P(0, s02 + HP, z02), P(bB, sB + HP, zB), P(bB, sB, zB)], 0.016, 'stainless', res=2)
     for sx in (1, -1):
-        at = P(0, s02 + H, z02).lerp(P(sx * bB, sB + H, zB), 0.45)
+        at = P(0, s02 + HP, z02).lerp(P(sx * bB, sB + HP, zB), 0.45)
         K.box('fittings', at + Vector((0, 0, 0.02)), (0.16, 0.12, 0.14), 'stainless', bevel=0.03)
         K.box('fittings', at + Vector((sx * 0.03, 0.075, 0)), (0.1, 0.06, 0.02), 'green_lens' if sx > 0 else 'red_lens', bevel=0.005)
-    K.tube('fittings', [P(-bT, Ln.sT, zT - 1.3), P(-bT, Ln.sT + H, zT - 1.3), P(-bT, Ln.sT + H, zT - 0.15), P(bT, Ln.sT + H, zT - 0.15),
-                        P(bT, Ln.sT + H, zT - 1.3), P(bT, Ln.sT, zT - 1.3)], 0.016, 'stainless', res=2)
+    K.tube('fittings', [P(-bT, Ln.sT, zT - 1.3), P(-bT, Ln.sT + HP, zT - 1.3), P(-bT, Ln.sT + HP, zT - 0.15), P(bT, Ln.sT + HP, zT - 0.15),
+                        P(bT, Ln.sT + HP, zT - 1.3), P(bT, Ln.sT, zT - 1.3)], 0.016, 'stainless', res=2)
     for sx in (1, -1):
-        K.cyl('fittings', P(sx * bT, Ln.sT, zT - 0.15), P(sx * bT, Ln.sT + H, zT - 0.15), 0.016, 'stainless')
-        K.cyl('fittings', P(sx * bT, Ln.sT + H / 2, zT - 1.3), P(sx * bT, Ln.sT + H / 2, zT - 0.15), 0.012, 'stainless')
-    K.box('fittings', P(-bT - 0.02, Ln.sT + H - 0.05, zT - 0.75), (0.16, 0.5, 0.36), 'gelcoat_white', bevel=0.04)    # the Lifesling, port
-    K.box('fittings', P(bT - 0.06, Ln.sT + H - 0.12, zT - 0.95), (0.22, 0.24, 0.3), 'gelcoat_white', bevel=0.02)     # the white box, starboard
+        K.cyl('fittings', P(sx * bT, Ln.sT, zT - 0.15), P(sx * bT, Ln.sT + HP, zT - 0.15), 0.016, 'stainless')
+        K.cyl('fittings', P(sx * bT, Ln.sT + HP / 2, zT - 1.3), P(sx * bT, Ln.sT + HP / 2, zT - 0.15), 0.012, 'stainless')
+    K.box('fittings', P(-bT - 0.02, Ln.sT + HP - 0.05, zT - 0.75), (0.16, 0.5, 0.36), 'gelcoat_white', bevel=0.04)    # the Lifesling, port
+    K.box('fittings', P(bT - 0.06, Ln.sT + HP - 0.12, zT - 0.95), (0.22, 0.24, 0.3), 'gelcoat_white', bevel=0.02)     # the white box, starboard
     ST = [2.6, 4.6, 6.6, 8.6, 10.6]
     for sx in (1, -1):
         for zb in ST:
             base = P(sx * (HB(zb) - 0.08), S(zb), zb)
-            K.cyl('fittings', base, base + Vector((0, 0, H)), 0.014, 'stainless', seg=10)
+            K.cyl('fittings', base, base + Vector((0, 0, HP)), 0.014, 'stainless', seg=10)
             K.cyl('fittings', base, base + Vector((0, 0, 0.04)), 0.035, 'stainless', seg=12)
         for f in (1, 0.5):
-            K.tube('fittings', [P(sx * bB, sB + H * f, zB)] + [P(sx * (HB(zb) - 0.08), S(zb) + H * f, zb) for zb in ST] + [P(sx * bT, Ln.sT + H * f, zT - 1.3)], 0.005, 'stainless')
+            K.tube('fittings', [P(sx * bB, sB + HP * f, zB)] + [P(sx * (HB(zb) - 0.08), S(zb) + HP * f, zb) for zb in ST] + [P(sx * bT, Ln.sT + HP * f, zT - 1.3)], 0.005, 'stainless')
 
     # -- aft: the mushroom vent, the stainless chimney on the starboard quarter, the transom ladder --
     K.ball('fittings', P(-0.55, S(13.3) + 0.04, 13.3), 0.08, 'gelcoat_white', scale=(1, 1, 0.45), half=True, seg=16)
@@ -835,11 +851,12 @@ def build_body(Ln, col):
     mz = A['mast_foot'][2]                                         # model z
     Pm = lambda x, y, dz=0.0: Vector(B(x, y, mz + dz))
     bm = bmesh.new()                                               # the mast: an oval section, tapering aloft
-    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=20, radius1=1.0, radius2=0.62, depth=TOP - S(MZ) + 0.1)
+    MB = top_at(0, MZ)                                             # the mast's foot, on the trunk's slope
+    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=20, radius1=1.0, radius2=0.62, depth=TOP - MB + 0.1)
     for v in bm.verts:
         v.co.x *= 0.085
         v.co.y *= 0.13
-    bmesh.ops.translate(bm, vec=Pm(0, (TOP + S(MZ) - 0.1) / 2), verts=bm.verts)
+    bmesh.ops.translate(bm, vec=Pm(0, (TOP + MB - 0.1) / 2), verts=bm.verts)
     K._from_bm('rig', bm, 'aluminium')
     spr = [(DECK + 0.36 * (TOP - DECK), 1.25), (DECK + 0.68 * (TOP - DECK), 0.8)]
     for y, w in spr:
@@ -1008,6 +1025,7 @@ def render_views(Ln, outdir, stage):
         ('travel_lift_bow_quarter', B(5.0, -1.4, -24.0), B(0, -0.2, -1.0), None, 40, (600, 800)),
         # on deck (body stage): from the mast looking aft, and from the bow looking aft, standing
         ('deck_from_mast_aft', B(0.35, Ln.S(6.3) + 1.7, Ln.Z(6.3)), B(0, Ln.S(12.0) + 0.2, Ln.Z(12.0)), None, 22, (800, 600)),
+        ('cockpit_from_backstay', B(0.15, Ln.sT + 2.0, Ln.Z(13.75)), B(0, Ln.S(9.0) + 0.1, Ln.Z(9.0)), None, 15, (600, 800)),
         ('deck_from_bow_aft', B(0.45, Ln.S(0.4) + 1.6, Ln.Z(0.4)), B(0, Ln.S(7.0) + 0.3, Ln.Z(7.0)), None, 24, (800, 600)),
     ]
     out = []

@@ -47,8 +47,10 @@ and the result is checked by rendered images. The script is the source; the `.bl
 - Drawings: Nautor general arrangement 47/013 (the hull before Typon) and a profile and deck drawing of
   47/043 (a later hull). Use the drawings for shape and position. Where a drawing and a photo of Typon
   disagree on a fitting, the photo wins.
-- **16 winches**, 8 a side: 6 in a row along the coaming and the side deck from the primary aft, one on the
-  mast (halyard), one on the deck aft of the mast. The code model has 4 a side.
+- **17 winches** (owner, corrected 2026-12-14 from the photo from the backstay, 2021): 8 a side, six on the white
+  top of the coamings (the primary the third from forward) and two on the side deck by the doghouse; and one on the
+  mast, starboard. The coamings' top is a wide, crowned white surface, and forward of the doghouse the trunk's top
+  slopes down to the deck (teak), with the mast and two hatches on it. The companionway is open and flush.
 - **Two spinnaker poles**, one stowed on each side deck by the toerail. The windward one leaves the deck when
   the kite is up (`setSails` already does this).
 - Name: TYPON with a logo on the transom, and small TYPON letters on each side, mid-topsides. The code model

@@ -551,16 +551,19 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
 - **Typon's body from Blender** (2026-12, `docs/superpowers/plans/2026-12-14-blender-typon.md`). On this page
   Typon's hull, deck and everything fixed come from `static/models/typon.glb`: the hull with its keel, skeg,
   rudder, propeller, stripes and lettering; the teak deck, the trunk with its navy bands and long ports, the
-  doghouse, bridge deck, benches, footwell and helm platform; 16 winches (8 a side: six in a row along the
-  coaming top from the primary aft, one on the deck aft of the mast, one on the mast), clutches, turning blocks,
+  doghouse, bridge deck, benches, footwell and helm platform; forward of the doghouse the trunk's top slopes down
+  to the deck at 4.4 m, teak, with the mast, the dorade box and two hatches on it; aft of it the coamings' top is a
+  wide white crown. 17 winches (8 a side: six on the white top, the primary the third from forward, two on the side
+  deck by the doghouse; one more on the mast, starboard; positions from the 2021 photo from the backstay, the owner
+  circled them), clutches, turning blocks,
   hatches with blue perspex, the dorade box, deck plates, windlass, genoa tracks, toerail, stanchions, lifelines,
   pulpits with nav lights, the pushpit with the Lifesling, the vents, the transom ladder, the helm, the traveller
   track; mast, spreaders and standing rigging; and the two stowed poles, each its own node. Contact shadows are
   baked into its vertex colours (ambient occlusion); the sun, its shadows and the sky stay live.
   The code still draws every moving part (boom and main, genoa, sheets and cars, kite and its pole, blooper,
   mainsheet car and tackle, crew, flag, telltales): `makeSailboat({ body })` hangs them on the body.
-  - **How it is built.** `tools/build_boat.py` in Blender 5.3 (`blender -b -P tools/build_boat.py`; `--stage
-    hull` for the hull alone) reads the tables in `TYPON_LINES` (`sailboat3d.js`) as JSON through
+  - **How it is built.** `tools/build_boat.py` in Blender 5.3 (`blender -b --python-exit-code 1 -P tools/build_boat.py`;
+    without `--python-exit-code 1` Blender exits 0 even when the script fails; `--stage hull` for the hull alone) reads the tables in `TYPON_LINES` (`sailboat3d.js`) as JSON through
     `tools/boat_lines.mjs`. The tables have one copy, so the Blender body and the code-built boat follow the
     same lines. The body carries an empty node at each of the 15 attachment points (`ANCHOR_NAMES`,
     `typonAnchors()`), where the code hangs the moving parts.

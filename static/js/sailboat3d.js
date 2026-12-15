@@ -207,8 +207,9 @@ export function surface(THREE, color, finish = 'satin', { opacity = 1, map = nul
 // section, scaled to its own beam and depth): firm topsides, then a V into the keel. Forward it blends
 // (FWD) into a plain V (NX, a superellipse exponent), as the bow sections there are.
 //   TIP, TOPC: the transom, from the deck corners (ZC) to its tip [zb, height], its top centre at TOPC.
-//   TW, TH, T0, T1, DH, BD: the trunk's half-width by zb, its height, its ends, the doghouse's aft end, the
-// bridge deck's height. FW0, FW1: the cockpit footwell's stations (of NS = 40 along ZC).
+//   TW, TH, TF, T0, T1, DH, BD: the trunk's half-width by zb, its height, its forward tip (forward of the doghouse
+// its top slopes down to the deck there: teak, the mast and two hatches on it), the doghouse's front (where the
+// trunk reaches TH) and the trunk's aft end, the doghouse's aft end, the bridge deck's height. FW0, FW1: the cockpit footwell's stations (of NS = 40 along ZC).
 //   MAST_ZB, BAS, MASTHEAD: the mast's station, and the gooseneck and masthead above the deck (ORC cert:
 // BAS 1.55 + P 16.97 + ~0.5). TRZ: the mainsheet traveller's station. TRN: the transom's superellipse exponent.
 // MID amidships and aft is measured off the S&S construction plan (design 2201), its section at station 6
@@ -225,9 +226,12 @@ export const TYPON_LINES = {
         [9.6, -0.85], [10.7, -0.72], [11.3, -0.55], [12.4, -0.3], [13.0, -0.1], [13.56, 0.08]],
     MID: [[0, 1], [0.2, 1], [0.3, 0.986], [0.4, 0.945], [0.5, 0.897], [0.6, 0.803], [0.7, 0.664], [0.79, 0.493], [0.85, 0.375], [0.9, 0.26], [0.95, 0.146], [1, 0]],
     NX: [[0, 1.3], [3, 1.5]], FWD: [[2.5, 0], [5.5, 1]],
-    TW: [[7.3, 0.42], [7.45, 0.6], [8.2, 0.72], [9.1, 0.88], [10.0, 1.02], [11.1, 1.1], [12.5, 0.98], [13.2, 0.8], [13.6, 0.35], [13.7, 0.05]],
+    TW: [[4.4, 0.5], [5.5, 0.56], [6.5, 0.62], [7.3, 0.66], [8.2, 0.74], [9.1, 0.88], [10.0, 1.02], [11.1, 1.1], [12.5, 0.98], [13.2, 0.8], [13.6, 0.35], [13.7, 0.05]],
     TIP: [LOA, 0.39], TOPC: 14.02, TRN: 3,
-    TH: 0.36, T0: 7.3, T1: 13.7, DH: 8.5, BD: 0.2,
+    TH: 0.36, TF: 4.4, T0: 7.3, T1: 13.7, DH: 8.5, BD: 0.2,
+    // the cockpit (photo from the backstay, 2021): the footwell's half-width and depth, and the white top of the
+    // coamings, `top` wide inside the trunk's edge, the winches on it
+    cockpit: { FWH: 0.27, FWD: 0.45, top: 0.4 },
     FW0: 32, FW1: 38,
     MAST_ZB: 6.45, BAS: 1.55, MASTHEAD: 19.0, TRZ: 10.06,
     // keel and rudder: NACA foils, root chord [lead, trail] at height y0 (inside the hull), tip chord at y1, thickness th0 -> th1
@@ -238,16 +242,19 @@ export const TYPON_LINES = {
     rudder: { root: [12.3, 13.54], tip: [12.8, 13.54], y0: 0.1, y1: -1.64, th0: 0.16, th1: 0.09 },
     // the genoa sheet's lead: the car on its track (LEAD), the turning block (TBZ, TBX out from the trunk),
     // and the primary winch it ends on ([x, zb], lift above the trunk top)
-    sheet: { LEAD: 9.5, TBZ: 11.5, TBX: 0.16, winch: [1.02, 10.3], lift: 0.15, GT0: 7.9, GT1: 10.9, GX: 0.2 },
-    // the winches, 8 a side (the owner, and a photo of the starboard row): six in a row along the coaming top from
-    // the primary (sheet.winch) aft, at these stations; one on the deck aft of the mast ([zb, x]); one on the mast
-    winches: { row: [10.3, 10.75, 11.2, 11.65, 12.1, 12.55], deck: [7.4, 0.75], mast: 0.9 },
+    sheet: { LEAD: 9.5, TBZ: 11.5, TBX: 0.16, winch: [0.85, 10.1], lift: 0.15, GT0: 7.9, GT1: 10.9, GX: 0.2 },
+    // the winches, 8 a side, from the photo from the backstay (2021; the owner circled them) and the 47/043 deck
+    // plan, each [zb, x out from the centre line, drum radius]: six on the white top (the first on the doghouse roof's
+    // aft corner, the third the primary, sheet.winch), two on the side deck by the doghouse; and one on the mast,
+    // starboard only ([side, height above the trunk top there])
+    winches: { top: [[8.3, 0.62, 0.08], [8.9, 0.67, 0.1], [10.1, 0.85, 0.13], [10.8, 0.9, 0.11], [11.7, 0.87, 0.11], [12.4, 0.81, 0.09]],
+        deck: [[7.2, 0.84, 0.08], [7.6, 0.87, 0.08]], mast: [1, 0.9] },
     // the paint: the antifouling up to af (she floats a few inches below its top), the double navy boot stripe
     // [from, to] above the waterline, the cove stripe [top, bottom] below the sheer, ending forward in the Swan's
     // arrow (COVE_ARROW); her small name on each side: centred at zb, its top `top` below the sheer, h tall
     paint: { af: 0.08, boot: [[0.08, 0.13], [0.155, 0.2]], cove: [0.22, 0.25], arrow: COVE_ARROW, name: { zb: 5.6, top: 0.29, h: 0.09 } },
     // the crew, port side (to windward with the sails to starboard): [x, zb]
-    crew: { helm: [-0.55, 13.15], trimFwd: [-0.98, 10.975], trimAft: [-0.98, 11.875] },     // the trimmers between winches
+    crew: { helm: [-0.55, 13.15], trimFwd: [-0.88, 10.45], trimAft: [-0.9, 11.25] },     // the trimmers between winches
 };
 const table = t => zb => {
     if (zb <= t[0][0]) return t[0][1];
@@ -259,7 +266,9 @@ export function linesFns(lines) {
     const L = lines.LOA, ZC = lines.ZC, Z = zb => zb - L / 2;
     const HB = table(lines.HB), S = table(lines.S), KB = table(lines.KB), MID = table(lines.MID), NX = table(lines.NX), FWD = table(lines.FWD), TW = table(lines.TW);
     const sheer = u => S(u * ZC), half = u => HB(u * ZC), zAt = u => Z(u * ZC);
-    return { HB, S, KB, MID, NX, FWD, TW, Z, sheer, half, zAt };
+    // the trunk's height above the deck: 0 at its forward tip TF, sloping up to TH at the doghouse's front T0
+    const H = zb => lines.TH * Math.max(0, Math.min(1, (zb - lines.TF) / (lines.T0 - lines.TF)));
+    return { HB, S, KB, MID, NX, FWD, TW, Z, sheer, half, zAt, H };
 }
 // where the code hangs the moving parts on the body; the Blender body carries an empty node at each
 export const ANCHOR_NAMES = ['mast_foot', 'gooseneck', 'masthead', 'forestay_tack', 'forestay_head', 'traveller_port', 'traveller_stbd',
@@ -317,7 +326,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
 
     // the hull, from TYPON_LINES (its comment says what each table is)
     const LN = TYPON_LINES, AN = typonAnchors(LN), L = LN.LOA, ZC = LN.ZC;    // ZC: the deck's aft corners
-    const { HB, S, KB, MID, NX, FWD, TW, Z, sheer, half, zAt } = linesFns(LN);
+    const { HB, S, KB, MID, NX, FWD, TW, Z, sheer, half, zAt, H: TRH } = linesFns(LN);
     const shape = (zb, t) => { const n = NX(zb), v = Math.pow(1 - Math.pow(t, n), 1 / n), f = FWD(zb); return (1 - f) * v + f * MID(t); };
     const width = (zb, y) => {                                   // half-width at height y
         const s = S(zb), kb = KB(zb);
@@ -338,7 +347,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     // aft past the mainsheet traveller to the back entrance, where it steps down to the benches and the footwell. The footwell runs between the teak benches to the wheel pedestal, which stands in its after end;
     // aft of it the helmsman's platform at deck level. Stations FW0..FW1 of the deck (10.85 to 12.9 m from the
     // stem), 0.9 m wide and 0.45 m deep, a teak grating on its sole
-    const { FW0, FW1 } = LN, FWH = 0.45, FWD_ = 0.45;
+    const { FW0, FW1 } = LN, { FWH, FWD: FWD_, top: CT } = LN.cockpit;
     const ring = zb => {
         const s = S(zb), kb = KB(zb), ya = Math.max(kb, AF), out = [];
         if (s - kb < 1e-3) return Array.from({ length: P }, () => [0, s, Z(zb)]);
@@ -438,18 +447,22 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     // companionway in its roof between two cowl vents (no sprayhood when racing),
     // then the cockpit, the winches on its coamings, the wheel and binnacle aft. The trunk's sides are white with
     // two navy bands, the ports in the upper one, and two cowl vents stand on the doghouse (from a photo of Typon)
-    const { TH, T0, T1, DH, BD } = LN;       // DH: the doghouse's aft end (short: the bridge deck is long enough to lie on); BD: the bridge deck's height above the deck
+    const { TH, TF, T0, T1, DH, BD } = LN;       // DH: the doghouse's aft end (short: the bridge deck is long enough to lie on); BD: the bridge deck's height above the deck
     {
-        const n = 32, w = [], wi = [];
-        for (let i = 0; i <= n; i++) { const zb = T0 + (T1 - T0) * i / n, x = TW(zb), y = S(zb); w.push(-x, y, Z(zb), -x, y + TH, Z(zb), x, y, Z(zb), x, y + TH, Z(zb)); }
+        const n = 48, w = [], wi = [], zAlong = i => TF + (T1 - TF) * i / n;
+        for (let i = 0; i <= n; i++) { const zb = zAlong(i), x = TW(zb), y = S(zb), h = TRH(zb); w.push(-x, y, Z(zb), -x, y + h, Z(zb), x, y, Z(zb), x, y + h, Z(zb)); }
         for (let i = 0; i < n; i++) { const a = 4 * i, b = a + 4; wi.push(a, b, a + 1, a + 1, b, b + 1, a + 2, a + 3, b + 2, a + 3, b + 3, b + 2); }
-        mesh(w, wi, hullM);                                        // the trunk's sides
-        const xf = TW(T0), yf = S(T0);                              // and the doghouse's blunt front
-        mesh([-xf, yf, Z(T0), xf, yf, Z(T0), -xf, yf + TH, Z(T0), xf, yf + TH, Z(T0)], [0, 2, 1, 1, 2, 3], hullM);
-        for (const [b0, b1] of [[0.05, 0.11], [0.17, 0.28]]) {     // their navy bands, a little proud
+        mesh(w, wi, hullM);                                        // the trunk's sides, sloping down forward of the doghouse
+        for (const [b0, b1] of [[0.05, 0.11], [0.17, 0.28]]) {     // their navy bands, a little proud, running out with the slope
             const p = [];
-            for (let i = 0; i <= n; i++) { const zb = T0 + (T1 - T0) * i / n, x = TW(zb) + 0.006, y = S(zb); p.push(-x, y + b0, Z(zb), -x, y + b1, Z(zb), x, y + b0, Z(zb), x, y + b1, Z(zb)); }
+            for (let i = 0; i <= n; i++) { const zb = zAlong(i), x = TW(zb) + 0.006, y = S(zb), h = TRH(zb); p.push(-x, y + Math.min(b0, h), Z(zb), -x, y + Math.min(b1, h), Z(zb), x, y + Math.min(b0, h), Z(zb), x, y + Math.min(b1, h), Z(zb)); }
             mesh(p, wi, stripeM);
+        }
+        {   // the trunk's sloping top forward of the doghouse: teak
+            const p = [], ix = [], k = 16;
+            for (let i = 0; i <= k; i++) { const zb = TF + (T0 - TF) * i / k, x = TW(zb), y = S(zb) + TRH(zb); p.push(-x, y, Z(zb), x, y, Z(zb)); }
+            for (let i = 0; i < k; i++) { const a = 2 * i; ix.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+            mesh(p, ix, deckM);
         }
         const strip = (z0, z1, inset, lift, m, k = 8) => {          // a flat strip inside the outline, lift above the deck
             const p = [], ix = [];
@@ -460,14 +473,20 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         strip(T0, DH, 0, TH, hullM);                                // the doghouse roof
         // teak inside the coamings: the raised bridge deck, the benches either side of the footwell, the helm platform
         const zf0 = ZC * FW0 / NS, zf1 = ZC * FW1 / NS;
-        strip(DH, zf0, 0.12, BD, teakM, 6); strip(zf1, T1 - 0.1, 0.12, 0.03, teakM, 6);
+        strip(DH, zf0, CT, BD, teakM, 6); strip(zf1, T1 - 0.1, CT, 0.03, teakM, 6);
+        for (const sx of [1, -1]) {                                 // the coamings' white top, CT wide, with its inner face
+            const p = [], ix = [], k = 24;
+            for (let i = 0; i <= k; i++) { const zb = DH + (T1 - DH) * i / k, x = TW(zb), y = S(zb) + TH; p.push(sx * x, y, Z(zb), sx * Math.max(0, x - CT), y, Z(zb), sx * Math.max(0, x - CT), S(zb) + 0.02, Z(zb)); }
+            for (let i = 0; i < k; i++) { const a = 3 * i; ix.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5); }
+            mesh(p, ix, hullM);
+        }
         {   // the step down from the bridge deck, white, across the cockpit
-            const x = TW(zf0) - 0.12, y = S(zf0), z = Z(zf0);
+            const x = TW(zf0) - CT, y = S(zf0), z = Z(zf0);
             mesh([-x, y + 0.03, z, x, y + 0.03, z, -x, y + BD, z, x, y + BD, z], [0, 1, 2, 2, 1, 3], hullM);
         }
         for (const sx of [1, -1]) {
             const p = [], ix = [], k = 12;
-            for (let i = 0; i <= k; i++) { const zb = zf0 + (zf1 - zf0) * i / k, y = S(zb) + 0.03; p.push(sx * FWH, y, Z(zb), sx * (TW(zb) - 0.12), y, Z(zb)); }
+            for (let i = 0; i <= k; i++) { const zb = zf0 + (zf1 - zf0) * i / k, y = S(zb) + 0.03; p.push(sx * FWH, y, Z(zb), sx * (TW(zb) - CT), y, Z(zb)); }
             for (let i = 0; i < k; i++) { const a = 2 * i; ix.push(...(sx > 0 ? [a, a + 2, a + 1, a + 1, a + 2, a + 3] : [a, a + 1, a + 2, a + 1, a + 3, a + 2])); }
             mesh(p, ix, teakM);
         }
@@ -490,7 +509,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         }
         const xd = TW(DH), yd = S(DH);                              // the doghouse's after end
         mesh([-xd, yd, Z(DH), xd, yd, Z(DH), -xd, yd + TH, Z(DH), xd, yd + TH, Z(DH)], [0, 1, 2, 2, 1, 3], hullM);
-        add(new THREE.BoxGeometry(0.6, 0.05, 0.7), dark, [0, S(8.0) + TH + 0.03, Z(8.0)]);   // the companionway (the front entrance), on the roof between the cowl vents
+        add(new THREE.BoxGeometry(0.6, 0.01, 0.7), dark, [0, S(8.0) + TH + 0.006, Z(8.0)]);   // the companionway (the front entrance), open and flush in the roof between the cowl vents
         const quad = (a, b, y0, y1, off, m, sx) => {             // a flat panel on the trunk's side, zb a..b
             const pa = [sx * (TW(a) + off), S(a) + y0, Z(a)], pb = [sx * (TW(b) + off), S(b) + y0, Z(b)];
             mesh([...pa, ...pb, pa[0], S(a) + y1, pa[2], pb[0], S(b) + y1, pb[2]], [0, 1, 2, 2, 1, 3], m);
@@ -510,16 +529,15 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         // step (the front entrance is the companionway on the doghouse roof; the deck aft of it is plain teak)
         add(new THREE.BoxGeometry(0.78, 0.1, 0.62), hullM, [0, S(10.5) + BD + 0.05, Z(10.5)]);
         add(new THREE.BoxGeometry(0.58, 0.02, 0.44), M(0x24357a, 'gloss'), [0, S(10.5) + BD + 0.101, Z(10.5)]);   // blue perspex
-        hatch(6.95, 0.55, 0.55);                                    // between the mast and the doghouse
-        hatch(5.8, 0.45, 0.45); hatch(4.15, 0.85, 0.85); hatch(1.75, 0.5, 0.45);   // foredeck and anchor locker
-        // the winches, 8 a side (TYPON_LINES.winches): the row on the coaming top (x as the primary's, held 6 cm
-        // inside the trunk's edge as it narrows aft), one on the deck aft of the mast, one on the mast
-        const W = LN.winches, wx = zb => Math.min(LN.sheet.winch[0], TW(zb) - 0.06);
+        hatch(6.95, 0.55, 0.55, S(6.95) + TRH(6.95));               // between the mast and the doghouse, on the trunk's slope
+        hatch(5.8, 0.45, 0.45, S(5.8) + TRH(5.8)); hatch(4.15, 0.85, 0.85); hatch(1.75, 0.5, 0.45);   // foredeck and anchor locker
+        // the winches (TYPON_LINES.winches): 8 a side, six on the white top and two on the side deck, and one on the mast
+        const W = LN.winches;
         for (const sx of [1, -1]) {
-            W.row.forEach((zb, i) => add(new THREE.CylinderGeometry(i ? 0.08 : 0.1, i ? 0.1 : 0.13, 0.2, 10), steel, [sx * wx(zb), S(zb) + TH + 0.1, Z(zb)]));
-            add(new THREE.CylinderGeometry(0.07, 0.09, 0.16, 10), steel, [sx * W.deck[1], S(W.deck[0]) + 0.08, Z(W.deck[0])]);
-            add(new THREE.CylinderGeometry(0.06, 0.07, 0.14, 10), steel, [sx * 0.17, S(LN.MAST_ZB) + W.mast, Z(LN.MAST_ZB)]).rotation.z = sx * Math.PI / 2;
+            for (const [zb, x, r] of W.top) add(new THREE.CylinderGeometry(r * 0.75, r, 0.2, 10), steel, [sx * x, S(zb) + TH + 0.1, Z(zb)]);
+            for (const [zb, x, r] of W.deck) add(new THREE.CylinderGeometry(r * 0.8, r, 0.16, 10), steel, [sx * x, S(zb) + 0.08, Z(zb)]);
         }
+        add(new THREE.CylinderGeometry(0.06, 0.07, 0.14, 10), steel, [W.mast[0] * 0.17, S(LN.MAST_ZB) + TRH(LN.MAST_ZB) + W.mast[1], Z(LN.MAST_ZB)]).rotation.z = W.mast[0] * Math.PI / 2;
         // the wheel pedestal, white, standing on the footwell's sole at its after end, the compass on top
         add(new THREE.CylinderGeometry(0.1, 0.14, 1.1, 10), hullM, [0, S(12.7) - FWD_ + 0.55, Z(12.7)]);
         // the compass, from a photo of Typon's helm: a stainless can on the pedestal, its black dome on top

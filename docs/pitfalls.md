@@ -936,7 +936,8 @@ cannot rebuild for you.
 
 Rules:
 
-- **After any edit to `TYPON_LINES`, run `blender -b -P tools/build_boat.py` and commit `typon.glb` with it.**
+- **After any edit to `TYPON_LINES`, run `blender -b --python-exit-code 1 -P tools/build_boat.py` and commit `typon.glb`
+  with it.** Without `--python-exit-code 1` Blender exits 0 even when the script fails.
 - Mutation-checked: `BAS` 1.55 -> 1.60 without a rebuild fails the fingerprint and `anchor gooseneck`;
   `sheet.GX` 0.2 -> 0.4 (the genoa track, no anchor) fails the fingerprint. The anchor check alone missed that
   one, and edits to `LEAD`, the winch row and `KB` (found in review, 2026-12-14).
