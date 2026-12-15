@@ -46,6 +46,7 @@ def package(st, path, out):
     st.GetRootLayer().Save()
     if not UsdUtils.CreateNewARKitUsdzPackage(path, os.path.abspath(out)):
         raise RuntimeError("could not package " + out)
+    AR.fix_zip_times(out)
 
 
 def write_meshes(st, looks, path, meshes, roles=None, finish="satin"):

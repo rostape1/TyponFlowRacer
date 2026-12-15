@@ -11,7 +11,7 @@ the BOE flight tracker's scripts/make_ar.py.
   --no-map: flat water instead of the OpenStreetMap chart; --no-relief: a flat board. For testing only.
 Needs: pip install usd-core pillow. Built by .github/workflows/ar.yml.
 """
-import io, json, math, os, random, shutil, sys, tempfile, urllib.request
+import io, json, math, os, random, shutil, struct, sys, tempfile, urllib.request
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, UsdUtils, Vt
 
@@ -358,6 +358,22 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
             ops["crew"].Set(Gf.Vec3f(-1 if boom < 0 else 1, 1, 1), k)
 
 
+def fix_zip_times(path):
+    """Stamp every entry of a .usdz (a zip) with the same time (1 Jan 2000), in place, so a rebuild with
+    nothing changed writes the very same bytes and git sees no change. USD's zip writer stamps the time of
+    writing, which made every AR build commit all the dioramas again, ~100 MB of history each time. Only
+    the 4 time bytes of each header change: the 64-byte alignment AR Quick Look needs is kept."""
+    DOS = (0, (2000 - 1980) << 9 | 1 << 5 | 1)          # time 00:00:00, date 2000-01-01
+    with open(path, "r+b") as f:
+        data = bytearray(f.read())
+        for sig, at in ((b"PK\x03\x04", 10), (b"PK\x01\x02", 12)):   # local headers, central directory
+            i = data.find(sig)
+            while i >= 0:
+                struct.pack_into("<HH", data, i + at, *DOS)
+                i = data.find(sig, i + 4)
+        f.seek(0); f.write(data)
+
+
 def build(data, race, out, offline=False, relief=True, boats=True):
     """One race's diorama as a .usdz. With boats=False the board alone (chart, relief, edge, bridge), for the
     Vision Pro app (tools/make_vision.py), which places the boats itself; returns how lat/lon maps onto it."""
@@ -448,6 +464,7 @@ def build(data, race, out, offline=False, relief=True, boats=True):
     shutil.rmtree(work, ignore_errors=True)
     if not ok:
         raise RuntimeError("could not package " + out)
+    fix_zip_times(out)
     print("%s: chart zoom %d, %d boats, %.0f KB" % (out, zoom, len(race["boats"]) if boats else 0, os.path.getsize(out) / 1e3))
     # board x = (merc x - cx) * scale east, z = (merc y - cy) * scale south (merc as above), y up; boats at
     # boat_scale (BOAT_M over Typon's length, every boat at true relative size); the bridge vh times taller

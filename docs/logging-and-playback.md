@@ -662,6 +662,12 @@ matte: a roughness map (`rough.png`) marks the chart's water colour as smooth.
 - `make_ar.py --no-map` draws flat water instead of the chart, `--no-relief` a flat board. They're for
   testing where those hosts can't be reached, and never for a file that ships.
 - About 2.5–3.5 MB a race. A race removed from the race files loses its diorama on the next build.
+- **Byte-identical rebuilds.** USD's zip writer stamps each entry with the time of writing, so every build
+  committed every diorama again even when nothing in it had changed: 26 builds left about 236 MB of old copies
+  in the history by Dec 2026. `fix_zip_times` in `make_ar.py` (also used by `make_vision.py`) stamps every
+  entry with 1 Jan 2000, in place, keeping the 64-byte alignment; now an unchanged race writes the same bytes
+  and git commits nothing for it. A real change (the boat model, a race) still adds a new copy of each file
+  it touches.
 
 #### Races from a race tracker (`tools/tracker_race.py`)
 
