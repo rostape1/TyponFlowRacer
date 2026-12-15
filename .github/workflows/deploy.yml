@@ -56,6 +56,9 @@ jobs:
       - name: Run Helm tab tests (rules + Python parity)
         run: node tests/test_helm.mjs
 
+      - name: Run boat model tests (hull tables, attachment points, typon.glb)
+        run: node tests/test_boat_model.mjs
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
