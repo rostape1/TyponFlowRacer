@@ -45,6 +45,12 @@ struct DioramaView: View {
         .ornament(attachmentAnchor: .scene(.bottomFront)) {
             if let scene { ControlsView(scene: scene, clock: $shown).padding().glassBackgroundEffect() }
         }
+        .ornament(attachmentAnchor: .scene(.trailing)) {
+            if let scene {
+                InstrumentsView(scene: scene, clock: shown) { t in scene.seek(to: t); shown = scene.clock }
+                    .padding().glassBackgroundEffect()
+            }
+        }
         .task(id: raceID) { await load() }
     }
 
@@ -55,17 +61,22 @@ struct DioramaView: View {
         do {
             let s = try await RaceScene.load(entry, store: store)
             scene = s; ticker.scene = s; shown = s.clock
+            store.currentRaceID = raceID; store.playback = s.playback     // the immersive view joins this clock
         } catch {
             self.error = "Could not load \(entry.label): \(error.localizedDescription)"
         }
     }
 }
 
-/// Play and pause, where in the race, and how fast.
+/// Play and pause, where in the race, how fast; how the board is shown; the race's moments; immersed.
 struct ControlsView: View {
     let scene: RaceScene
     @Binding var clock: ReplayClock
-    @State private var zoom: Double = 1          // the view the buttons show as chosen
+    @Environment(ReplayStore.self) private var store
+    @Environment(\.openImmersiveSpace) private var openImmersiveSpace
+    @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
+    @State private var zoom: Double = 1               // the view the buttons show as chosen
+    @State private var heading: Heading = .windUp
     private static let speeds: [Double] = [10, 30, 60, 120, 300]
     /// the whole board, or Follow Typon at a zoom
     private static let zooms: [Double] = [1, 4, 16, 64]
@@ -77,7 +88,7 @@ struct ControlsView: View {
     }()
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 10) {
             Text(scene.race.label).font(.headline)
             HStack(spacing: 16) {
                 Button {
@@ -93,18 +104,52 @@ struct ControlsView: View {
                 }
                 .pickerStyle(.menu)
             }
-            // the whole board, or Follow Typon: buttons, as a menu's choice did not reach the scene
-            HStack(spacing: 10) {
+            // menus' choices did not reach the scene in the simulator: buttons throughout
+            HStack(spacing: 8) {
                 ForEach(Self.zooms, id: \.self) { z in
-                    Button(z == 1 ? "Whole race" : "Follow Typon \(Int(z))×") {
-                        scene.setZoom(z)
-                        zoom = z
+                    choice(z == 1 ? "Whole race" : "Follow \(Int(z))×", on: zoom == z) {
+                        scene.setZoom(z); zoom = z
+                        if z == 1 && heading == .chase { heading = .windUp; scene.setHeading(.windUp) }
                     }
-                    .buttonStyle(.bordered)
-                    .tint(zoom == z ? Color.accentColor : nil)
+                }
+                Divider().frame(height: 28)
+                choice("North up", on: heading == .north) { scene.setHeading(.north); heading = .north }
+                choice("Wind up", on: heading == .windUp) { scene.setHeading(.windUp); heading = .windUp }
+                choice("Chase", on: heading == .chase) {
+                    scene.setHeading(.chase); heading = .chase
+                    if zoom == 1 { zoom = 16 }                          // chase follows her
+                }
+            }
+            HStack(spacing: 8) {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(scene.race.highlights ?? [], id: \.self) { h in
+                            Button(h.label) { scene.seek(to: h.t - 30); clock = scene.clock }     // a little before it
+                                .buttonStyle(.bordered)
+                        }
+                    }
+                }
+                .frame(maxWidth: 520)
+                Divider().frame(height: 28)
+                choice("Onboard", on: store.immersiveOpen && store.stance == .onboard) { Task { await immerse(.onboard) } }
+                choice("Behind", on: store.immersiveOpen && store.stance == .behind) { Task { await immerse(.behind) } }
+                if store.immersiveOpen {
+                    Button("Leave") { Task { await dismissImmersiveSpace() } }.buttonStyle(.bordered)
                 }
             }
         }
+    }
+
+    private func choice(_ title: String, on: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.bordered)
+            .tint(on ? Color.accentColor : nil)
+    }
+
+    /// Into the immersive view, or, already in it, to the other stance.
+    private func immerse(_ s: Stance) async {
+        store.stance = s
+        if !store.immersiveOpen { _ = await openImmersiveSpace(id: "aboard") }
     }
 }
 

@@ -62,6 +62,15 @@ public struct RaceFile: Codable, Sendable {
     public let sun: [Double]?
     /// the tracks, coloured by % of ORC (as painted on the chart), for the ribbons drawn when zoomed in
     public let segments: [Segment]?
+    /// the start, each bear-away and round-up, the finish
+    public let highlights: [Highlight]?
+}
+
+/// A moment worth jumping to.
+public struct Highlight: Codable, Sendable, Hashable {
+    public let label: String
+    /// Unix seconds
+    public let t: Double
 }
 
 /// A stretch of one boat's track in one colour.

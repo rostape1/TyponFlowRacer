@@ -269,7 +269,9 @@ def main(src, out_dir, offline=False, relief=True):
                "board": proj, "boats": boats, "replay": race["replay"],
                "sun": sun(lat, lon, (race["replay"]["t0"] + race["replay"]["t1"]) / 2),
                # the tracks, coloured by % of ORC as on the chart: drawn as ribbons over the water when zoomed in
-               "segments": [{"rgb": g["rgb"], "own": g["own"], "pts": g["pts"]} for g in race["segments"]]}
+               "segments": [{"rgb": g["rgb"], "own": g["own"], "pts": g["pts"]} for g in race["segments"]],
+               # the start, each bear-away and round-up, the finish: the jump buttons (the 3D page's slow motion)
+               "highlights": [{"label": h["label"], "t": h["mid"]} for h in race["highlights"]]}
         with open(board[1], "w") as f:
             json.dump(doc, f, separators=(",", ":"))
         index.append({"id": rid, "label": race["label"], "day": race["day"], "start": race["replay"]["t0"] + 60,

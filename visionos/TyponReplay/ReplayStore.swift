@@ -12,6 +12,11 @@ final class ReplayStore {
     var models: ModelsFile?
     var error: String?
     var loading = false
+    /// the race showing, its clock (shared by the diorama and the immersive view), and where you stand immersed
+    var currentRaceID: String?
+    var playback: Playback?
+    var stance: Stance = .onboard
+    var immersiveOpen = false
 
     private let cache: URL = {
         let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("vision", isDirectory: true)

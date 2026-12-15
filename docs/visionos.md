@@ -110,6 +110,27 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   `UsdUVTexture`'s `scale`, and mapped by a flat projection in the part's frame. The app tints a textured kite
   rather than replacing its material. Bump `DETAIL_REV` when a tile changes, so the models are written again.
 
+## Views, panel and the immersive mode
+
+- **Which way the board turns** (ReplayCore `Heading`, `boardPlacement`): North up; Wind up (the default),
+  the race's mean wind (`Track.meanWind`, from Typon's track) blowing from the far side, so upwind legs sail
+  away from you; Chase, Typon's bow away from you, her heading eased (`AngleFilter`, about 2 s) so a tack
+  turns the board rather than jumping it. Chase follows her, so it zooms in from the whole board. A board that
+  swings round fast is uncomfortable in a headset; Wind up moves nothing but the boats.
+- **Highlights**: the start, each bear-away and round-up and the finish (`highlights` in `<race>.json`,
+  the same moments the 3D page slows down for); a button jumps to 30 s before each.
+- **Instruments** (the panel beside the diorama): Typon's speed over the ground (`Track.knots`, from the
+  frames either side), heel, the true wind's angle and speed, and her speed through the race as a chart; tap
+  it to go to that moment. Who's ahead is not there yet: the 3D page works it out in its own script, and it
+  belongs in the export (`replayOf`) rather than a Swift copy (`P20`).
+- **Wind arrows**: eight on the water round Typon, blowing the way the true wind at her blows, longer in
+  more wind.
+- **Immersed** (`ImmersiveView`, an ImmersiveSpace, full or progressive): the same scene at true size
+  (zoom = 1 / board metres per metre), turned after her heading, with you at her helm (5.9 m aft of the mast,
+  her crew hidden) or 30 m behind her with your eyes 8 m over the water. A sky dome 20 km round you pales to
+  haze at the horizon; the sun casts shadows within 80 m. The diorama's controls drive it: both views share
+  one clock (`Playback`), which moves on by real time once a frame whoever ticks it.
+
 ## Known gaps and next
 
 - Compiled and run in the simulator (Dec 2026). Not yet checked there: the sun's light and shadows, the

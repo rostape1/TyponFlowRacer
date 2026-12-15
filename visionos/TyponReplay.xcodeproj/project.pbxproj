@@ -8,10 +8,13 @@
 
 /* Begin PBXBuildFile section */
 		349D49706336150659EB1214 /* ReplayStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F17CB8D274EC848F878998A /* ReplayStore.swift */; };
+		3CA2499F0D68F4119D432BBE /* InstrumentsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E5EA93375AA02F736572F09 /* InstrumentsView.swift */; };
+		40263254B3E5081AEB3EE9FA /* Playback.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C603FAFB677EA4E7288D1C /* Playback.swift */; };
 		61D6E91F315D281D82C09A82 /* RaceListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01758CD55C644CF5AB0956E4 /* RaceListView.swift */; };
 		A40001B9BDDD808C5EC4B403 /* RaceScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0314F763982CD9035570DD7A /* RaceScene.swift */; };
 		A4AACBD6A44F593F166497C4 /* TyponReplayApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15EF064474EE75CF00F9920B /* TyponReplayApp.swift */; };
 		B77E24112E73984BF9C4316C /* ReplayCore in Frameworks */ = {isa = PBXBuildFile; productRef = D2FD917F7966A506815357B6 /* ReplayCore */; };
+		C9DFF2251DB758D5101EC23E /* ImmersiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B0B3ECE98072386A32F27AD /* ImmersiveView.swift */; };
 		F859249DBC1BBAFBE427ED5F /* DioramaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21E5E9B8C0413E45DA0669DF /* DioramaView.swift */; };
 /* End PBXBuildFile section */
 
@@ -23,6 +26,9 @@
 		1A32C44F112D301B34100C2E /* ReplayCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ReplayCore; path = ReplayCore; sourceTree = SOURCE_ROOT; };
 		21E5E9B8C0413E45DA0669DF /* DioramaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DioramaView.swift; sourceTree = "<group>"; };
 		4D1659496C82C83062378296 /* TyponReplay.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TyponReplay.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6E5EA93375AA02F736572F09 /* InstrumentsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstrumentsView.swift; sourceTree = "<group>"; };
+		9B0B3ECE98072386A32F27AD /* ImmersiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImmersiveView.swift; sourceTree = "<group>"; };
+		A0C603FAFB677EA4E7288D1C /* Playback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Playback.swift; sourceTree = "<group>"; };
 		AE433E87F174673A0F1B8E87 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -51,7 +57,10 @@
 			isa = PBXGroup;
 			children = (
 				21E5E9B8C0413E45DA0669DF /* DioramaView.swift */,
+				9B0B3ECE98072386A32F27AD /* ImmersiveView.swift */,
 				AE433E87F174673A0F1B8E87 /* Info.plist */,
+				6E5EA93375AA02F736572F09 /* InstrumentsView.swift */,
+				A0C603FAFB677EA4E7288D1C /* Playback.swift */,
 				01758CD55C644CF5AB0956E4 /* RaceListView.swift */,
 				0314F763982CD9035570DD7A /* RaceScene.swift */,
 				0F17CB8D274EC848F878998A /* ReplayStore.swift */,
@@ -141,6 +150,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				F859249DBC1BBAFBE427ED5F /* DioramaView.swift in Sources */,
+				C9DFF2251DB758D5101EC23E /* ImmersiveView.swift in Sources */,
+				3CA2499F0D68F4119D432BBE /* InstrumentsView.swift in Sources */,
+				40263254B3E5081AEB3EE9FA /* Playback.swift in Sources */,
 				61D6E91F315D281D82C09A82 /* RaceListView.swift in Sources */,
 				A40001B9BDDD808C5EC4B403 /* RaceScene.swift in Sources */,
 				349D49706336150659EB1214 /* ReplayStore.swift in Sources */,

@@ -5,6 +5,7 @@ import SwiftUI
 @main
 struct TyponReplayApp: App {
     @State private var store = ReplayStore()
+    @State private var immersion: any ImmersionStyle = FullImmersionStyle.full
 
     var body: some Scene {
         WindowGroup(id: "races") {
@@ -19,5 +20,12 @@ struct TyponReplayApp: App {
         }
         .windowStyle(.volumetric)
         .defaultSize(width: 1.0, height: 0.6, depth: 1.0, in: .meters)
+
+        // the race at true size round you, at Typon's helm or behind her (ImmersiveView)
+        ImmersiveSpace(id: "aboard") {
+            ImmersiveView()
+                .environment(store)
+        }
+        .immersionStyle(selection: $immersion, in: FullImmersionStyle.full, ProgressiveImmersionStyle.progressive)
     }
 }

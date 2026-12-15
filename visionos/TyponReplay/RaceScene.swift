@@ -11,8 +11,23 @@ import ReplayCore
 final class RaceScene {
     let root = Entity()
     let race: RaceFile
-    private(set) var clock: ReplayClock
+    /// the clock, shared with the other view of the same race (the diorama and the immersive view)
+    let playback: Playback
+    var clock: ReplayClock { playback.clock }
     private var rigs: [Rig] = []
+    private var appliedAt: Double?
+    /// which way the board is turned (the View buttons); immersed, always behind Typon (chase)
+    private(set) var heading: Heading = .windUp
+    private var turn = AngleFilter(seconds: 2)
+    private var ownHdg: Double?
+    /// the race's mean wind, from Typon's track: Wind up turns it to blow from the far side
+    let meanWind: Double?
+    /// immersed: at her helm or behind her, the board at true size around you; nil in the diorama
+    private(set) var stance: Stance?
+    private var sunLight: Entity?
+    private let arrows = Entity()
+    /// Typon's speed every 10 s through the race, for the profile chart
+    let profile: [ProfilePoint]
     /// Follow Typon: how many times larger the board is drawn, centred on her (1: the whole board)
     private(set) var zoom: Double = 1
     private var follow = Follow()
@@ -32,16 +47,29 @@ final class RaceScene {
         let own: Bool
     }
 
-    private init(race: RaceFile) {
+    private init(race: RaceFile, playback: Playback?) {
         self.race = race
-        clock = ReplayClock(start: race.replay.t0, end: race.replay.t1, speed: 30)
-        if let first = race.replay.firstFix { clock.seek(to: first) }   // not on an empty board
+        if let playback {
+            self.playback = playback
+        } else {
+            var clock = ReplayClock(start: race.replay.t0, end: race.replay.t1, speed: 30)
+            if let first = race.replay.firstFix { clock.seek(to: first) }   // not on an empty board
+            self.playback = Playback(clock)
+        }
+        let own = race.boats.firstIndex { $0.own }.flatMap { $0 < race.replay.boats.count ? race.replay.boats[$0] : nil }
+        meanWind = own?.meanWind
+        profile = own.map { tr in
+            stride(from: race.replay.t0, through: race.replay.t1, by: 10).compactMap { t in
+                tr.knots(at: t, t0: race.replay.t0).map { ProfilePoint(t: t, knots: $0) }
+            }
+        } ?? []
     }
 
-    static func load(_ entry: RaceIndex.Entry, store: ReplayStore) async throws -> RaceScene {
+    /// One view of a race: the diorama (stance nil) or immersed (a stance), on a clock of its own or shared.
+    static func load(_ entry: RaceIndex.Entry, store: ReplayStore, playback: Playback? = nil, stance: Stance? = nil) async throws -> RaceScene {
         guard let models = store.models else { throw URLError(.cannotLoadFromNetwork) }
         let race = try await store.race(entry.id)
-        let scene = RaceScene(race: race)
+        let scene = RaceScene(race: race, playback: playback)
         let board = try await Entity(contentsOf: store.file(entry.id + ".board.usdz", key: entry.boardKey))
         // a box over the board for the drag that turns it (a volume's gestures need an input target)
         let b = race.board, depth = Float(b.half[1] + b.south)
@@ -75,13 +103,17 @@ final class RaceScene {
         scene.addSun()
         scene.addSea()
         scene.root.addChild(scene.tracks)
+        scene.addArrows()
+        if let stance { scene.setStance(stance) }
         scene.apply()
+        scene.placeBoard(seconds: nil)
         return scene
     }
 
     // ---- the clock ----
     func tick(_ seconds: Double) {
-        if clock.playing { clock.advance(by: seconds); apply() }
+        playback.tick()
+        if appliedAt != clock.t { apply() }                    // moved here or by the other view
         placeBoard(seconds: seconds)
         if zoom > 1, let sea, var m = seaMaterial {               // the waves drift
             seaTime += seconds
@@ -90,9 +122,29 @@ final class RaceScene {
             sea.model?.materials = [m]
         }
     }
-    func play() { clock.play() }
-    func pause() { clock.pause() }
-    func seek(fraction: Double) { clock.seek(to: clock.start + fraction * (clock.end - clock.start)); apply(); placeBoard(seconds: nil) }
+    func play() { playback.clock.play() }
+    func pause() { playback.clock.pause() }
+    func seek(fraction: Double) { seek(to: clock.start + fraction * (clock.end - clock.start)) }
+    func seek(to t: Double) { playback.clock.seek(to: t); apply(); placeBoard(seconds: nil) }
+    func setSpeed(_ s: Double) { playback.clock.speed = s }
+
+    /// North up, Wind up, or Chase (which follows Typon, so it zooms in if the whole board was showing).
+    func setHeading(_ h: Heading) {
+        heading = h
+        if h == .chase && zoom == 1 { setZoom(16) } else { placeBoard(seconds: nil) }
+    }
+
+    /// Immersed at true size, at her helm or behind her; nil back to the diorama's own zoom.
+    func setStance(_ s: Stance?) {
+        stance = s
+        if s != nil { setZoom(1 / race.board.metres) }
+        if var sh = sunLight?.components[DirectionalLightComponent.Shadow.self] {
+            sh.maximumDistance = s != nil ? 80 : 2             // metres from you that shadows are drawn
+            sunLight?.components.set(sh)
+        }
+        apply(); placeBoard(seconds: nil)
+    }
+
     func setZoom(_ z: Double) {
         zoom = z
         sea?.isEnabled = z > 1
@@ -104,16 +156,25 @@ final class RaceScene {
     /// The sea surface's height on the board: a metre and a half over the chart's water (under the land, which
     /// rises through it), or enough that the two never flicker through each other in the volume.
     private var seaLevel: Double { max(1.5 * race.board.metres, 0.0006 / zoom) }
-    func setSpeed(_ s: Double) { clock.speed = s }
+
+    /// Typon's numbers at t: speed over the ground, heel, the true wind's angle and speed.
+    func instruments(at t: Double) -> Instruments? {
+        guard let i = race.boats.firstIndex(where: { $0.own }), i < race.replay.boats.count else { return nil }
+        let tr = race.replay.boats[i], t0 = race.replay.t0
+        guard let f = tr.state(at: t, t0: t0) else { return nil }
+        let w = tr.wind(at: t, t0: t0)
+        return Instruments(knots: tr.knots(at: t, t0: t0), heel: f.heel, twa: w.map { wrap180($0.twd - f.hdg) }, tws: w?.tws)
+    }
 
     /// Every boat and its parts at the clock's time.
     func apply() {
         let t = clock.t
+        appliedAt = t
         for r in rigs {
             guard let f = r.track.state(at: t, t0: race.replay.t0) else { r.boat.isEnabled = false; continue }
             r.boat.isEnabled = true
             let p = BoatPose(frame: f, model: r.model, board: race.board, zoom: zoom)
-            if r.own { ownAt = (p.x, p.z) }
+            if r.own { ownAt = (p.x, p.z); ownHdg = f.hdg }
             r.boat.transform = Transform(scale: SIMD3(repeating: Float(p.scale)),
                                          rotation: simd_quatf(angle: Float(p.yaw), axis: [0, 1, 0]) * simd_quatf(angle: Float(p.roll), axis: [0, 0, 1]),
                                          translation: [Float(p.x), Float(zoom > 1 ? seaLevel : 0), Float(p.z)])
@@ -124,20 +185,72 @@ final class RaceScene {
             place(r.spin, at: r.model.pivots["spin"], turn: simd_quatf(angle: Float(p.spin), axis: [0, 1, 0]), mirror: p.spinSide < 0)
             r.spin?.isEnabled = p.spinVisible
             r.crew?.scale = [p.crewMirror ? -1 : 1, 1, 1]
+            if r.own { r.crew?.isEnabled = stance != .onboard }       // you are her helm
             if r.names.count == 2 { r.names[0].isEnabled = p.name0Visible; r.names[1].isEnabled = !p.name0Visible }
         }
+        placeArrows(t: t)
     }
 
-    /// Zoomed in, the board drawn larger with Typon at the volume's centre (the volume crops the rest); eased
-    /// after her as the clock runs, straight there after a seek or a change of zoom (seconds nil).
-    private func placeBoard(seconds: Double?) {
+    /// Where the board goes. In the diorama: the whole board at the volume's centre, or zoomed in with Typon
+    /// there (eased after her; the volume crops the rest), turned North up, Wind up or after her heading.
+    /// Immersed: at true size, turned after her heading, with you at her helm or 30 m behind her and 8 m up.
+    /// A seek or a change of view (seconds nil) goes straight there.
+    func placeBoard(seconds: Double?) {
         if let o = ownAt {
-            if let seconds { follow.move(toward: o.x, o.z, seconds: seconds, snapBeyond: 0.05) }
-            else { follow = Follow(); follow.move(toward: o.x, o.z, seconds: 0, snapBeyond: 0) }
+            if stance != nil || seconds == nil { follow = Follow(); follow.move(toward: o.x, o.z, seconds: 0, snapBeyond: 0) }
+            else if let seconds { follow.move(toward: o.x, o.z, seconds: seconds, snapBeyond: 0.05) }
         }
-        let z = Float(zoom)
-        root.scale = [z, z, z]
-        root.position = zoom > 1 ? [-Float(follow.x) * z, 0, -Float(follow.z) * z] : .zero
+        let h: Heading = stance != nil ? .chase : heading
+        let target: Double
+        switch h {
+        case .north: target = 0
+        case .windUp: target = meanWind ?? 0
+        case .chase: target = ownHdg ?? meanWind ?? 0
+        }
+        if let seconds, h == .chase { turn.move(toward: target, by: seconds) } else { turn.snap(to: target) }
+        let a = turn.value ?? 0
+        let focus: (x: Double, z: Double) = zoom > 1 ? (follow.x, follow.z) : (0, 0)
+        let sea = seaLevel * zoom                                     // the sea's height in the view, metres
+        let anchor: (x: Double, y: Double, z: Double)
+        switch stance {
+        case .onboard: anchor = (0, -(sea + 0.9), -5.9)              // her helm (5.9 m aft of the mast, on deck) at your feet
+        case .behind: anchor = (0, -(sea + 6.4), -30)                // your eyes 8 m over the water, her 30 m ahead
+        case nil: anchor = (0, 0, 0)
+        }
+        let p = boardPlacement(focus: focus, zoom: zoom, turn: a, anchor: anchor)
+        root.scale = SIMD3(repeating: Float(zoom))
+        root.orientation = simd_quatf(angle: Float(a * .pi / 180), axis: [0, 1, 0])
+        root.position = [Float(p.x), Float(p.y), Float(p.z)]
+    }
+
+    /// Eight arrows on the water round Typon, blowing the way the true wind at her blows, longer in more wind.
+    private func addArrows() {
+        let shape = arrowShape()
+        var d = MeshDescriptor(name: "arrow")
+        d.positions = MeshBuffers.Positions(shape.points.map { SIMD3<Float>(Float($0[0]), 0, Float($0[1])) })
+        d.primitives = .triangles(shape.triangles)
+        guard let mesh = try? MeshResource.generate(from: [d]) else { return }
+        var m = UnlitMaterial(color: .white)
+        m.blending = .transparent(opacity: 0.8)
+        for _ in 0..<8 { arrows.addChild(ModelEntity(mesh: mesh, materials: [m])) }
+        arrows.isEnabled = false
+        root.addChild(arrows)
+    }
+
+    private func placeArrows(t: Double) {
+        guard let o = ownAt, let i = race.boats.firstIndex(where: { $0.own }), i < race.replay.boats.count,
+              let w = race.replay.boats[i].wind(at: t, t0: race.replay.t0) else { arrows.isEnabled = false; return }
+        arrows.isEnabled = true
+        // the ring's radius in the view: 40 m immersed, 12 cm zoomed in, 5 cm on the whole board
+        let r = (stance != nil ? 40 : zoom > 1 ? 0.12 : 0.05) / zoom
+        let len = r * 0.45 * min(max(w.tws / 12, 0.5), 1.6)
+        let y = seaLevel + max(0.3 * race.board.metres, 0.0008 / zoom)
+        let yaw = simd_quatf(angle: Float(-(w.twd + 180) * .pi / 180), axis: [0, 1, 0])   // the way it blows
+        for (k, a) in arrows.children.enumerated() {
+            let ang = Double(k) * .pi / 4
+            a.transform = Transform(scale: SIMD3(repeating: Float(len)), rotation: yaw,
+                                    translation: [Float(o.x + r * cos(ang)), Float(y), Float(o.z + r * sin(ang))])
+        }
     }
 
     /// The sea: deep blue-green, glossy so the sun glints on it, with waves from a normal map tiled every 40 m.
@@ -222,9 +335,15 @@ final class RaceScene {
         let light = Entity()
         light.name = "sun"
         light.components.set(DirectionalLightComponent(color: .white, intensity: 2000))
-        light.components.set(DirectionalLightComponent.Shadow(maximumDistance: 2, depthBias: 1))
+        light.components.set(DirectionalLightComponent.Shadow(maximumDistance: stance != nil ? 80 : 2, depthBias: 1))
         light.look(at: .zero, from: SIMD3<Float>(Float(d.x), Float(d.y), Float(d.z)), relativeTo: nil)
         root.addChild(light)
+        sunLight = light
+        // the sky's light from above, softer, no shadow: the side away from the sun is not black
+        let fill = Entity()
+        fill.components.set(DirectionalLightComponent(color: .white, intensity: 500))
+        fill.look(at: .zero, from: [0.2, 1, 0.3], relativeTo: nil)
+        root.addChild(fill)
     }
 
     /// A part at its pivot, turned, and mirrored left-right (scale x -1) when asked.
@@ -294,4 +413,20 @@ extension UIColor {
         let v = UInt32(hex.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) ?? 0x808080
         self.init(red: CGFloat((v >> 16) & 0xff) / 255, green: CGFloat((v >> 8) & 0xff) / 255, blue: CGFloat(v & 0xff) / 255, alpha: 1)
     }
+}
+
+/// Typon's numbers at a moment (the instrument panel).
+struct Instruments {
+    var knots: Double?
+    var heel: Double
+    var twa: Double?
+    var tws: Double?
+}
+
+/// One point of the speed profile.
+struct ProfilePoint: Identifiable {
+    let t: Double
+    let knots: Double
+    var id: Double { t }
+    var date: Date { Date(timeIntervalSince1970: t) }
 }

@@ -120,6 +120,44 @@ final class ReplayCoreTests: XCTestCase {
         XCTAssertTrue(ribbon([(0, 0)], width: 1).points.isEmpty)
     }
 
+    func testViews() throws {
+        XCTAssertEqual(try XCTUnwrap(circularMean([350, 10])), 0, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(circularMean([80, 100])), 90, accuracy: 1e-9)
+        XCTAssertNil(circularMean([]))
+        // a boat on heading c, turned by turnToAway(c), points away from you (-z)
+        for c in [0.0, 45, 90, 200, 315] {
+            let yaw = -c * .pi / 180, a = turnToAway(c) * .pi / 180
+            let bow = (x: -sin(yaw), z: -cos(yaw))                           // (0,0,-1) turned by yaw about +y
+            let x = bow.x * cos(a) + bow.z * sin(a), z = -bow.x * sin(a) + bow.z * cos(a)
+            XCTAssertEqual(x, 0, accuracy: 1e-9); XCTAssertEqual(z, -1, accuracy: 1e-9)
+        }
+        // the focus lands on the anchor, whatever the turn and zoom
+        let p = boardPlacement(focus: (0.1, -0.2), zoom: 50, turn: 37, anchor: (0, -2.5, -4))
+        let a = 37 * Double.pi / 180, fx = 0.1 * 50, fz = -0.2 * 50
+        XCTAssertEqual(p.x + fx * cos(a) + fz * sin(a), 0, accuracy: 1e-9)
+        XCTAssertEqual(p.z - fx * sin(a) + fz * cos(a), -4, accuracy: 1e-9)
+        XCTAssertEqual(p.y, -2.5)
+        // the filter goes the short way round and gets most of the way in its time
+        var f = AngleFilter(seconds: 2)
+        f.move(toward: 350, by: 0.1); XCTAssertEqual(f.value, 350)
+        f.move(toward: 20, by: 2)
+        let v = try XCTUnwrap(f.value)
+        XCTAssertTrue(v > 15 && v < 20, "\(v)")
+        // the arrow's triangles face up
+        let ar = arrowShape()
+        for t in stride(from: 0, to: ar.triangles.count, by: 3) {
+            let a = ar.points[Int(ar.triangles[t])], b = ar.points[Int(ar.triangles[t + 1])], c = ar.points[Int(ar.triangles[t + 2])]
+            XCTAssertGreaterThan((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]), 0)
+        }
+        // Typon's speed and the race's mean wind from the fixture
+        let fx2 = try fixture("bbs-r5"), r = fx2.race.replay
+        let own = try XCTUnwrap(fx2.race.boats.firstIndex { $0.own })
+        let wind = try XCTUnwrap(r.boats[own].meanWind)
+        XCTAssertTrue(wind > 180 && wind < 300, "\(wind)")                  // the Bay's westerly
+        let kn = try XCTUnwrap(r.boats[own].knots(at: (r.t0 + r.t1) / 2, t0: r.t0))
+        XCTAssertTrue(kn > 2 && kn < 14, "\(kn)")
+    }
+
     func testClock() {
         var c = ReplayClock(start: 0, end: 100, speed: 10)
         c.advance(by: 1); XCTAssertEqual(c.t, 0)                         // paused: still
