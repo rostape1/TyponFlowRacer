@@ -162,10 +162,8 @@ final class RaceScene {
     func setStance(_ s: Stance?) {
         stance = s
         if s != nil { setZoom(1 / race.board.metres) }
-        if var sh = sunLight?.components[DirectionalLightComponent.Shadow.self] {
-            sh.maximumDistance = s != nil ? 80 : 2             // metres from you that shadows are drawn
-            sunLight?.components.set(sh)
-        }
+        // metres from you that shadows are drawn (the initializer, as addSun: visionOS has no setter for it)
+        sunLight?.components.set(DirectionalLightComponent.Shadow(maximumDistance: s != nil ? 80 : 2, depthBias: 1))
         apply(); placeBoard(seconds: nil)
     }
 
