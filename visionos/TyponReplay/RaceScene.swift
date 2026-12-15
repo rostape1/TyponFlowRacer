@@ -162,8 +162,8 @@ final class RaceScene {
     func setStance(_ s: Stance?) {
         stance = s
         if s != nil { setZoom(1 / race.board.metres) }
-        // metres from you that shadows are drawn (the initializer, as addSun: visionOS has no setter for it)
-        sunLight?.components.set(DirectionalLightComponent.Shadow(maximumDistance: s != nil ? 80 : 2, depthBias: 1))
+        // metres from you that shadows are drawn (visionOS: shadowProjection, not maximumDistance)
+        sunLight?.components.set(DirectionalLightComponent.Shadow(shadowProjection: .automatic(maximumDistance: s != nil ? 80 : 2), depthBias: 1))
         apply(); placeBoard(seconds: nil)
     }
 
@@ -427,7 +427,7 @@ final class RaceScene {
         let light = Entity()
         light.name = "sun"
         light.components.set(DirectionalLightComponent(color: .white, intensity: 2000))
-        light.components.set(DirectionalLightComponent.Shadow(maximumDistance: stance != nil ? 80 : 2, depthBias: 1))
+        light.components.set(DirectionalLightComponent.Shadow(shadowProjection: .automatic(maximumDistance: stance != nil ? 80 : 2), depthBias: 1))
         light.look(at: .zero, from: SIMD3<Float>(Float(d.x), Float(d.y), Float(d.z)), relativeTo: nil)
         root.addChild(light)
         sunLight = light
