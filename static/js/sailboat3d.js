@@ -250,6 +250,9 @@ export const TYPON_LINES = {
     // `front`, sweeping aft to meet the trunk's edge at `full`; forward of it the trunk's top is teak.
     // pushpit: where the stern pulpit starts, running aft along the deck edge and round the stern, outside the cockpit
     roof: { front: 7.36, full: 8.95 }, pushpit: 11.4,
+    // the spinnaker's sheet (the owner): from the kite's clew to a turning block on the leeward quarter ([zb, inset
+    // from the deck edge]), then forward to the coaming-top winch at `winch` (a station of winches.top)
+    spinSheet: { block: [13.2, 0.14], winch: 11.7 },
     cockpit: { FWH: 0.27, FWD: 0.45, CI: [[8.5, 0.66], [9.3, 0.77], [12.4, 0.77], [12.85, 0.72], [13.2, 0.6], [13.45, 0.3], [13.55, 0]] },
     FW0: 32, FW1: 38,
     MAST_ZB: 6.45, BAS: 1.55, MASTHEAD: 19.0, TRZ: 10.06,
@@ -687,7 +690,8 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     // boom + main as one group pivoting on the mast; the main has a little roach
     const boom = new THREE.Group(); boom.position.set(0, GOOSE, MAST_Z); g.add(boom);
     const BOOM = 5.4, MH = TOP - GOOSE - 0.4;
-    const bm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, BOOM), spar); bm.position.z = BOOM / 2; boom.add(bm);
+    // a rounded section, deeper than wide (the owner: not a square box)
+    const bm = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, BOOM, 16).rotateX(Math.PI / 2).scale(0.07, 0.095, 1), spar); bm.position.z = BOOM / 2; boom.add(bm);
     const leech = f => (BOOM - 0.1) * (1 - f) + 0.6 * Math.sin(Math.PI * f) + 0.05;   // leech z at height fraction f
     // the mainsheet traveller (from photos of Typon): a track across the bridge deck, just forward of the
     // back entrance, its car under the boom; the mainsheet a three-part tackle from
@@ -854,6 +858,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         pole.position.copy(from).addScaledVector(dir, 0.5);
         pole.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
         spin.add(pole);
+        g.userData.spinClew = V(...at(1, 0));                     // the clew, in the kite's frame (its sheet: setSpinSheet)
         if (markM) {                                           // her sail number and the eagle on the white band
             // quads in metres ([y up from the foot, z across]) laid on the kite: the number front and back (the
             // back one a little lower, as on the sail), read from ahead and from astern; the eagle on the front.
@@ -880,6 +885,18 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
             onKite([], eagleM, 0.12, THREE.ShapeUtils.triangulateShape(eagle, []).flat().map(k => [0.455 * K + EAGLE[k][1] * ES, -EAGLE[k][0] * ES]));
         }
     }
+    // the spinnaker's sheet: clew -> the turning block on the leeward quarter -> forward to the winch (TYPON_LINES.spinSheet)
+    const SS = LN.spinSheet, ssBlock = sx => V(sx * (HB(SS.block[0]) - SS.block[1]), S(SS.block[0]) + 0.06, Z(SS.block[0]));
+    const ssWinch = LN.winches.top.find(([zb]) => zb === SS.winch), ssGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
+    const spinSheet = new THREE.Line(ssGeo, new THREE.LineBasicMaterial({ color: 0x26303d })); spinSheet.frustumCulled = false; spinSheet.visible = false; g.add(spinSheet);
+    for (const sx of [1, -1]) add(new THREE.BoxGeometry(0.1, 0.07, 0.16), dark, ssBlock(sx).toArray(), fixed);   // the turning blocks
+    const setSpinSheet = side => {
+        spin.updateMatrix();
+        const c = g.userData.spinClew.clone().applyMatrix4(spin.matrix), sx = Math.sign(c.x) || side, b = ssBlock(sx);   // the block on the clew's side
+        ssGeo.attributes.position.array.set([...c.toArray(), ...b.toArray(), sx * ssWinch[1], S(SS.winch) + TH + 0.15, Z(SS.winch)]);
+        ssGeo.attributes.position.needsUpdate = true;
+    };
+
     // the blooper (Typon only, dead downwind): a light sail tacked at the stem and flown to leeward outside
     // the main, its head eased off the masthead, red and white bands (from a race photo of her). Built to
     // starboard; setSails mirrors it with the boom.
@@ -1018,11 +1035,13 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         spin.visible = spinLead != null;
         jib.visible = !spin.visible;                                  // the jib is down under the kite
         sheet.visible = jib.visible;
+        spinSheet.visible = spin.visible;
         if (spin.visible) {
             const side = Math.sign(spinLead) || Math.sign(boomDeg) || 1;
             spin.scale.x = side; kiteMarks.scale.x = side;
             spin.rotation.y = (spinLead - (blooper ? side * 12 : 0)) * DEG;   // with the blooper up, pulled to windward on its pole
             spin.position.x = blooper ? -side * 2.5 : 0;
+            setSpinSheet(side);
         }
         const up = spin.visible ? -(Math.sign(spinLead) || Math.sign(boomDeg) || 1) : 0;   // the windward pole is in use
         poles[0].visible = up !== 1; poles[1].visible = up !== -1;

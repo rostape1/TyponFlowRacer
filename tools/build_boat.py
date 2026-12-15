@@ -777,6 +777,13 @@ def build_body(Ln, col):
         K.box('fittings', c, (0.1, 0.07, 0.18), 'dark', bevel=0.02)
         K.cyl('fittings', c + Vector((0.05 * -sx, 0, 0)), c + Vector((0.06 * sx, 0, 0)), 0.045, 'stainless', seg=16)
 
+    # the spinnaker sheet's turning blocks on each quarter (TYPON_LINES.spinSheet; the sheet itself is the page's)
+    ssz, ssi = j['spinSheet']['block']
+    for sx in (1, -1):
+        c = P(sx * (HB(ssz) - ssi), S(ssz) + 0.035, ssz)
+        K.box('fittings', c, (0.1, 0.07, 0.16), 'dark', bevel=0.02)
+        K.cyl('fittings', c + Vector((-0.06, 0, 0.0)), c + Vector((0.06, 0, 0.0)), 0.04, 'stainless', seg=14)
+
     # -- the foredeck, from the bow: windlass on a teak pad, the anchor locker, the big hatch, the dorade box with its
     # cowl and guard, the small hatch forward of the mast, the hatch aft of it; flush stainless deck plates --
     K.box('deck', P(0, S(0.6) + 0.015, 0.6), (0.36, 0.03, 0.5), 'teak', bevel=0.01)
