@@ -105,6 +105,21 @@ final class ReplayCoreTests: XCTestCase {
         f.move(toward: 50, 0, seconds: 0.01, snapBeyond: 10); XCTAssertEqual(f.x, 50)
     }
 
+    func testRibbon() {
+        let r = ribbon([(0, 0), (1, 0), (1, 1)], width: 0.2)
+        XCTAssertEqual(r.points.count, 6); XCTAssertEqual(r.triangles.count, 12)
+        // along +x the left side (seen from above, x east, z south) is +z... the two sides are width apart
+        XCTAssertEqual(hypot(r.points[0][0] - r.points[1][0], r.points[0][1] - r.points[1][1]), 0.2, accuracy: 1e-9)
+        XCTAssertEqual(r.points[0][0], 0, accuracy: 1e-9)
+        // every triangle faces up (+y): counter-clockwise seen from above is clockwise in x-z with z south
+        for t in stride(from: 0, to: r.triangles.count, by: 3) {
+            let a = r.points[Int(r.triangles[t])], b = r.points[Int(r.triangles[t + 1])], c = r.points[Int(r.triangles[t + 2])]
+            let crossY = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1])   // (b-a) x (c-a), its y
+            XCTAssertGreaterThan(crossY, 0, "triangle \(t / 3) faces down")
+        }
+        XCTAssertTrue(ribbon([(0, 0)], width: 1).points.isEmpty)
+    }
+
     func testClock() {
         var c = ReplayClock(start: 0, end: 100, speed: 10)
         c.advance(by: 1); XCTAssertEqual(c.t, 0)                         // paused: still

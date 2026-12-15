@@ -97,6 +97,11 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   Typon and eased after her (`Follow`), and the volume crops the rest. The boats are drawn bigger than life on
   the whole board so they show at all (`boat_scale`); zoomed in that shrinks with the square root of the zoom,
   never below true size (`BoatPose.boatScale`), so at 64× they are about twice life size against the water.
+- **Zoomed in, a sea and ribbons.** The chart's picture turns to coarse blocks past about 4×, so zoomed in a
+  sea surface covers it (deep blue-green, glossy, a tiled wave normal map drifting, drawn in code) a metre and
+  a half over the chart's water, under the land, which rises through it; the boats float on it. The tracks are
+  drawn on it as ribbons (`ribbon` in ReplayCore) from `segments` in `<race>.json`, coloured by % of ORC as
+  on the chart: Typon's 5 m wide, the rivals' 3 m, never under 1.5 mm in the volume.
 - **The sun** where it stood at the middle of the race (`sun` in `<race>.json`: azimuth and elevation from
   NOAA's low-precision formulas in `make_vision.py`), a directional light with shadows; none after dark.
 - **Textures** on the models (not in the AR files, which stay smaller): teak planking with caulked seams on

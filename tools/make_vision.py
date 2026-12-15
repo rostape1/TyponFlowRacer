@@ -267,7 +267,9 @@ def main(src, out_dir, offline=False, relief=True):
         lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * proj["cy"])))); lon = proj["cx"] * 360 - 180
         doc = {"version": VERSION, "id": rid, "label": race["label"], "day": race["day"], "span": race["span"],
                "board": proj, "boats": boats, "replay": race["replay"],
-               "sun": sun(lat, lon, (race["replay"]["t0"] + race["replay"]["t1"]) / 2)}
+               "sun": sun(lat, lon, (race["replay"]["t0"] + race["replay"]["t1"]) / 2),
+               # the tracks, coloured by % of ORC as on the chart: drawn as ribbons over the water when zoomed in
+               "segments": [{"rgb": g["rgb"], "own": g["own"], "pts": g["pts"]} for g in race["segments"]]}
         with open(board[1], "w") as f:
             json.dump(doc, f, separators=(",", ":"))
         index.append({"id": rid, "label": race["label"], "day": race["day"], "start": race["replay"]["t0"] + 60,

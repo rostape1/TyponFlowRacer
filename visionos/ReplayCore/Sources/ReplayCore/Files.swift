@@ -60,6 +60,16 @@ public struct RaceFile: Codable, Sendable {
     public let replay: Replay
     /// the sun at the middle of the race, [azimuth clockwise from north, elevation], degrees (make_vision.py sun)
     public let sun: [Double]?
+    /// the tracks, coloured by % of ORC (as painted on the chart), for the ribbons drawn when zoomed in
+    public let segments: [Segment]?
+}
+
+/// A stretch of one boat's track in one colour.
+public struct Segment: Codable, Sendable {
+    public let rgb: [Int]
+    public let own: Bool
+    /// [lat, lon] pairs
+    public let pts: [[Double]]
 }
 
 /// A boat's model and colours (CSS hex), as the 3D page draws it.

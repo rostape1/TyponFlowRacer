@@ -17,6 +17,11 @@ final class RaceScene {
     private(set) var zoom: Double = 1
     private var follow = Follow()
     private var ownAt: (x: Double, z: Double)?
+    /// zoomed in, the chart's picture is too coarse: a sea surface over it and the tracks as ribbons instead
+    private var sea: ModelEntity?
+    private var seaMaterial: PhysicallyBasedMaterial?
+    private var seaTime: Double = 0
+    private let tracks = Entity()
 
     private struct Rig {
         let boat: Entity
@@ -68,6 +73,8 @@ final class RaceScene {
                                   spin: boat.findEntity(named: "spin"), crew: boat.findEntity(named: "crew"), names: names, own: look.own))
         }
         scene.addSun()
+        scene.addSea()
+        scene.root.addChild(scene.tracks)
         scene.apply()
         return scene
     }
@@ -76,11 +83,27 @@ final class RaceScene {
     func tick(_ seconds: Double) {
         if clock.playing { clock.advance(by: seconds); apply() }
         placeBoard(seconds: seconds)
+        if zoom > 1, let sea, var m = seaMaterial {               // the waves drift
+            seaTime += seconds
+            m.textureCoordinateTransform.offset = [Float(seaTime * 0.03), Float(seaTime * 0.017)]
+            seaMaterial = m
+            sea.model?.materials = [m]
+        }
     }
     func play() { clock.play() }
     func pause() { clock.pause() }
     func seek(fraction: Double) { clock.seek(to: clock.start + fraction * (clock.end - clock.start)); apply(); placeBoard(seconds: nil) }
-    func setZoom(_ z: Double) { zoom = z; apply(); placeBoard(seconds: nil) }
+    func setZoom(_ z: Double) {
+        zoom = z
+        sea?.isEnabled = z > 1
+        sea?.position = [0, Float(seaLevel), 0]
+        buildTracks()
+        apply(); placeBoard(seconds: nil)
+    }
+
+    /// The sea surface's height on the board: a metre and a half over the chart's water (under the land, which
+    /// rises through it), or enough that the two never flicker through each other in the volume.
+    private var seaLevel: Double { max(1.5 * race.board.metres, 0.0006 / zoom) }
     func setSpeed(_ s: Double) { clock.speed = s }
 
     /// Every boat and its parts at the clock's time.
@@ -93,7 +116,7 @@ final class RaceScene {
             if r.own { ownAt = (p.x, p.z) }
             r.boat.transform = Transform(scale: SIMD3(repeating: Float(p.scale)),
                                          rotation: simd_quatf(angle: Float(p.yaw), axis: [0, 1, 0]) * simd_quatf(angle: Float(p.roll), axis: [0, 0, 1]),
-                                         translation: [Float(p.x), 0, Float(p.z)])
+                                         translation: [Float(p.x), Float(zoom > 1 ? seaLevel : 0), Float(p.z)])
             place(r.boom, at: r.model.pivots["boom"], turn: simd_quatf(angle: Float(p.boom), axis: [0, 1, 0]), mirror: p.boomMirror)
             let axis = r.model.jibAxis.count == 3 ? normalize(SIMD3<Float>(Float(r.model.jibAxis[0]), Float(r.model.jibAxis[1]), Float(r.model.jibAxis[2]))) : SIMD3<Float>(0, 1, 0)
             place(r.jib, at: r.model.pivots["jib"], turn: simd_quatf(angle: Float(p.jib), axis: axis), mirror: p.jibMirror)
@@ -115,6 +138,80 @@ final class RaceScene {
         let z = Float(zoom)
         root.scale = [z, z, z]
         root.position = zoom > 1 ? [-Float(follow.x) * z, 0, -Float(follow.z) * z] : .zero
+    }
+
+    /// The sea: deep blue-green, glossy so the sun glints on it, with waves from a normal map tiled every 40 m.
+    private func addSea() {
+        let b = race.board
+        var m = PhysicallyBasedMaterial()
+        m.baseColor = .init(tint: UIColor(red: 0.10, green: 0.27, blue: 0.34, alpha: 1))
+        m.roughness = 0.12
+        m.metallic = 0.0
+        if let img = Self.waveNormals(size: 256), let tex = try? TextureResource.generate(from: img, options: .init(semantic: .normal)) {
+            m.normal = .init(texture: .init(tex))
+        }
+        let tile = 40 * b.metres
+        m.textureCoordinateTransform = .init(scale: [Float(2 * b.half[0] / tile), Float(2 * b.half[1] / tile)])
+        let e = ModelEntity(mesh: .generatePlane(width: Float(2 * b.half[0]), depth: Float(2 * b.half[1])), materials: [m])
+        e.name = "sea"
+        e.isEnabled = false
+        sea = e; seaMaterial = m
+        root.addChild(e)
+    }
+
+    /// A tileable normal map of a few crossing wave trains (whole numbers of waves across the tile, so its
+    /// edges meet).
+    private static func waveNormals(size n: Int) -> CGImage? {
+        let waves: [(Double, Double, Double, Double)] = [(3, 1, 0.5, 0.3), (2, -3, 0.35, 1.7), (5, 2, 0.2, 2.9),
+                                                         (-4, 5, 0.15, 0.8), (7, -2, 0.1, 4.1), (1, 6, 0.12, 5.3)]
+        var px = [UInt8](repeating: 255, count: n * n * 4)
+        for y in 0..<n {
+            for x in 0..<n {
+                let u = Double(x) / Double(n), v = Double(y) / Double(n)
+                var gx = 0.0, gy = 0.0
+                for (kx, ky, a, ph) in waves {
+                    let c = a * 2 * .pi * cos(2 * .pi * (kx * u + ky * v) + ph)
+                    gx += c * kx; gy += c * ky
+                }
+                var nx = -gx * 0.02, ny = -gy * 0.02, nz = 1.0
+                let l = (nx * nx + ny * ny + nz * nz).squareRoot()
+                nx /= l; ny /= l; nz /= l
+                let i = (y * n + x) * 4
+                px[i] = UInt8((nx * 0.5 + 0.5) * 255); px[i + 1] = UInt8((ny * 0.5 + 0.5) * 255); px[i + 2] = UInt8((nz * 0.5 + 0.5) * 255)
+            }
+        }
+        guard let provider = CGDataProvider(data: Data(px) as CFData) else { return nil }
+        return CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4,
+                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }
+
+    /// Zoomed in, every boat's track as a ribbon on the sea, coloured by % of ORC as on the chart: Typon's 5 m
+    /// wide and the rivals' 3 m, never thinner than a millimetre and a half in the volume.
+    private func buildTracks() {
+        for c in Array(tracks.children) { c.removeFromParent() }
+        guard zoom > 1, let segs = race.segments else { return }
+        let b = race.board, minW = 0.0015 / zoom
+        var groups: [String: (rgb: [Int], pts: [SIMD3<Float>], idx: [UInt32])] = [:]
+        for s in segs where s.rgb.count == 3 {
+            let line = s.pts.filter { $0.count == 2 }.map { b.point(lat: $0[0], lon: $0[1]) }
+            let r = ribbon(line, width: max((s.own ? 5.0 : 3.0) * b.metres, minW))
+            if r.triangles.isEmpty { continue }
+            let key = s.rgb.map(String.init).joined(separator: ",") + (s.own ? "o" : "")
+            var g = groups[key] ?? (rgb: s.rgb, pts: [], idx: [])
+            let base = UInt32(g.pts.count), y = Float(seaLevel + (s.own ? 0.0006 : 0.0004) / zoom)   // Typon's on top
+            g.pts += r.points.map { SIMD3<Float>(Float($0[0]), y, Float($0[1])) }
+            g.idx += r.triangles.map { $0 + base }
+            groups[key] = g
+        }
+        for g in groups.values {
+            var d = MeshDescriptor(name: "track")
+            d.positions = MeshBuffers.Positions(g.pts)
+            d.primitives = .triangles(g.idx)
+            guard let mesh = try? MeshResource.generate(from: [d]) else { continue }
+            let colour = UIColor(red: CGFloat(g.rgb[0]) / 255, green: CGFloat(g.rgb[1]) / 255, blue: CGFloat(g.rgb[2]) / 255, alpha: 1)
+            tracks.addChild(ModelEntity(mesh: mesh, materials: [UnlitMaterial(color: colour)]))
+        }
     }
 
     /// The sun where it stood at the middle of the race (make_vision.py), lighting the sails and casting

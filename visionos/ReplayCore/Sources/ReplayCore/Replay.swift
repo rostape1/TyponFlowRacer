@@ -72,3 +72,25 @@ extension Board {
         return ((m.x - cx) * scale, (m.y - cy) * scale)
     }
 }
+
+/// A flat ribbon along a line on the board (x east, z south), width wide: two points a side per point of the
+/// line, offset along the line's normal there (the mean of the two neighbouring stretches), and two triangles
+/// a stretch, facing up. Positions are [x, z] pairs; y is the caller's.
+public func ribbon(_ line: [(x: Double, z: Double)], width: Double) -> (points: [[Double]], triangles: [UInt32]) {
+    guard line.count >= 2 else { return ([], []) }
+    var pts: [[Double]] = [], tri: [UInt32] = []
+    for i in line.indices {
+        let a = line[max(i - 1, 0)], b = line[min(i + 1, line.count - 1)]
+        var dx = b.x - a.x, dz = b.z - a.z
+        let l = hypot(dx, dz)
+        if l > 0 { dx /= l; dz /= l } else { dx = 1; dz = 0 }
+        let h = width / 2, p = line[i]
+        pts.append([p.x - dz * h, p.z + dx * h])           // left of the way it goes
+        pts.append([p.x + dz * h, p.z - dx * h])           // right
+        if i > 0 {
+            let k = UInt32(2 * i)
+            tri += [k - 2, k, k - 1, k - 1, k, k + 1]          // counter-clockwise seen from above
+        }
+    }
+    return (pts, tri)
+}
