@@ -1,0 +1,97 @@
+import Foundation
+import XCTest
+@testable import ReplayCore
+
+final class ReplayCoreTests: XCTestCase {
+    struct Expected: Decodable {
+        let boat: Int; let t, lat, lon, hdg, heel, boom, jib: Double; let spin: Double?
+    }
+    struct Fixture: Decodable { let race: RaceFile; let expected: [Expected] }
+
+    func fixture(_ name: String) throws -> Fixture {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures"))
+        return try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
+    }
+
+    // The app's boats against the 3D page's own stateAt between the exported frames (make_fixture.mjs): the
+    // frames are 2 s apart for Typon and 5 s for rivals, so a little error is expected; a big one means the
+    // export or the interpolation drifted (P20). An angle can still be far off now and then: where the page's
+    // track steps (a nearly stopped boat swinging round between two fixes), the frames ease through it; at
+    // most 1% of the samples may. The worst case is printed for the record.
+    func parity(_ name: String, metres: Double, degrees: Double) throws {
+        let fx = try fixture(name), r = fx.race.replay
+        var worstM = 0.0, worstDeg = 0.0, spinMismatch = 0, missing = 0, offAngle = 0
+        for e in fx.expected {
+            guard let s = r.boats[e.boat].state(at: e.t, t0: r.t0) else { missing += 1; continue }
+            let m = hypot((s.lat - e.lat) * 111_320, (s.lon - e.lon) * 111_320 * cos(e.lat * .pi / 180))
+            worstM = max(worstM, m)
+            let deg = max(abs(wrap180(s.hdg - e.hdg)), abs(s.heel - e.heel), abs(s.boom - e.boom), abs(s.jib - e.jib))
+            worstDeg = max(worstDeg, deg)
+            if deg >= degrees { offAngle += 1 }
+            if (s.spin == nil) != (e.spin == nil) { spinMismatch += 1 }
+        }
+        print("\(name): \(fx.expected.count) samples, worst \(String(format: "%.1f", worstM)) m and \(String(format: "%.1f", worstDeg))° (\(offAngle) past \(Int(degrees))°), kite up/down differs \(spinMismatch), missing \(missing)")
+        XCTAssertGreaterThan(fx.expected.count, 50)
+        XCTAssertLessThan(worstM, metres)
+        XCTAssertLessThanOrEqual(offAngle, fx.expected.count / 100)
+        XCTAssertLessThanOrEqual(spinMismatch, fx.expected.count / 50)
+        XCTAssertLessThanOrEqual(missing, fx.expected.count / 50)
+    }
+
+    func testParityLoggedRace() throws { try parity("bbs-r5", metres: 3, degrees: 6) }
+    func testParityTrackerRace() throws { try parity("lightship", metres: 8, degrees: 6) }
+
+    func testAngles() {
+        XCTAssertEqual(wrap180(190), -170, accuracy: 1e-9)
+        XCTAssertEqual(wrap180(-190), 170, accuracy: 1e-9)
+        XCTAssertEqual(angLerp(350, 10, 0.5), 0, accuracy: 1e-9)        // through north, not round by south
+        XCTAssertEqual(angLerp(10, 350, 0.25), 5, accuracy: 1e-9)
+    }
+
+    func testMissingFrames() {
+        let a = Frame(lat: 37.8, lon: -122.4, hdg: 0, heel: 0, boom: 10, jib: 10, spin: nil)
+        let tr = Track(dt: 10, frames: [a, nil, a])
+        XCTAssertNotNil(tr.state(at: 104, t0: 100))                       // nearer the frame it has
+        XCTAssertNil(tr.state(at: 106, t0: 100))                          // past half way into the gap
+        XCTAssertNil(tr.state(at: 99, t0: 100))                           // before the track
+        XCTAssertNil(tr.state(at: 121, t0: 100))                          // after it
+        XCTAssertEqual(tr.state(at: 120, t0: 100), a)                     // its last frame exactly
+    }
+
+    func testKiteOnlyEasedOnOneSide() {
+        let a = Frame(lat: 0, lon: 0, hdg: 0, heel: 0, boom: 0, jib: 0, spin: 30)
+        var b = a; b.spin = -30
+        XCTAssertEqual(a.interpolated(to: b, 0.4).spin, 30)              // a gybe: no kite through the middle
+        XCTAssertEqual(a.interpolated(to: b, 0.6).spin, -30)
+        var c = a; c.spin = 50
+        XCTAssertEqual(a.interpolated(to: c, 0.5).spin!, 40, accuracy: 1e-9)
+    }
+
+    func testBoardAndPose() throws {
+        let fx = try fixture("lightship"), board = fx.race.board
+        // the board's centre is (cx, cy) in Mercator
+        let mid = board.point(lat: 37.8, lon: -122.5)
+        XCTAssertLessThan(abs(mid.x), board.half[0] * 2)
+        // north is -z, east is +x
+        XCTAssertLessThan(board.point(lat: 37.9, lon: -122.5).z, mid.z)
+        XCTAssertGreaterThan(board.point(lat: 37.8, lon: -122.4).x, mid.x)
+        let model = BoatModel(pivots: [:], jibAxis: [0, 1, 0], boomMirror: true, asymKite: true, loa: 10.5)
+        var f = Frame(lat: 37.8, lon: -122.5, hdg: 90, heel: 15, boom: -20, jib: -12, spin: nil)
+        var p = BoatPose(frame: f, model: model, board: board)
+        XCTAssertEqual(p.yaw, -.pi / 2, accuracy: 1e-9)
+        XCTAssertTrue(p.boomMirror && p.jibMirror && p.jibVisible && !p.spinVisible && p.crewMirror && !p.name0Visible)
+        f.spin = 60; f.boom = 30
+        p = BoatPose(frame: f, model: model, board: board)
+        XCTAssertEqual(p.spin, 20 * .pi / 180, accuracy: 1e-9)          // (60 - 20) / 2 on the J/105's sprit
+        XCTAssertTrue(p.spinVisible && !p.jibVisible && !p.crewMirror && p.name0Visible)
+    }
+
+    func testClock() {
+        var c = ReplayClock(start: 0, end: 100, speed: 10)
+        c.advance(by: 1); XCTAssertEqual(c.t, 0)                         // paused: still
+        c.play(); c.advance(by: 4); XCTAssertEqual(c.t, 40)
+        c.advance(by: 10); XCTAssertEqual(c.t, 100); XCTAssertFalse(c.playing)
+        c.play(); XCTAssertEqual(c.t, 0)                                   // from the start again
+        c.seek(to: -5); XCTAssertEqual(c.t, 0)
+    }
+}

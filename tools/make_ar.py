@@ -358,7 +358,9 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
             ops["crew"].Set(Gf.Vec3f(-1 if boom < 0 else 1, 1, 1), k)
 
 
-def build(data, race, out, offline=False, relief=True):
+def build(data, race, out, offline=False, relief=True, boats=True):
+    """One race's diorama as a .usdz. With boats=False the board alone (chart, relief, edge, bridge), for the
+    Vision Pro app (tools/make_vision.py), which places the boats itself; returns how lat/lon maps onto it."""
     frames_all = [f for b in race["boats"] for f in b["frames"] if f]
     xs, ys = zip(*[merc(f[0], f[1]) for f in frames_all] + [merc(*e) for e in data["bridge"]["ends"]])   # the bridge is always on the board
     pad = 0.1 * max(max(xs) - min(xs), max(ys) - min(ys))
@@ -434,26 +436,32 @@ def build(data, race, out, offline=False, relief=True):
         nrm = [tuple(g["nrm"][j:j + 3]) for j in range(0, len(g["nrm"]), 3)]
         mesh(stage, "/Root/GoldenGate/m%d" % i, pts, nrm, g["idx"], material(stage, looks, color=key, finish=g.get("finish", "satin")))
     keys = range(0, end + 1, data["step"])
-    for i, b in enumerate(race["boats"]):
+    for i, b in enumerate(race["boats"] if boats else []):
         # Typon the Swan, the rivals the page's J/105 or generic boat (export_ar.mjs), all at true relative size
         model = data.get("models", {}).get(b.get("model"), data["model"])
         add_boat(stage, looks, "/Root/Boat%d" % i, b, model, list(zip(keys, b["frames"])), P, BOAT_M / data["model"]["loa"])
     own = next(b for b in race["boats"] if b["own"])
-    add_wind(stage, looks, "/Root/Wind", race["wind"], own["frames"], list(keys), data, P)
+    if boats:
+        add_wind(stage, looks, "/Root/Wind", race["wind"], own["frames"], list(keys), data, P)
     stage.GetRootLayer().Save()
     ok = UsdUtils.CreateNewARKitUsdzPackage(usdc, os.path.abspath(out))
     shutil.rmtree(work, ignore_errors=True)
     if not ok:
         raise RuntimeError("could not package " + out)
-    print("%s: chart zoom %d, %d boats, %.0f KB" % (out, zoom, len(race["boats"]), os.path.getsize(out) / 1e3))
+    print("%s: chart zoom %d, %d boats, %.0f KB" % (out, zoom, len(race["boats"]) if boats else 0, os.path.getsize(out) / 1e3))
+    # board x = (merc x - cx) * scale east, z = (merc y - cy) * scale south (merc as above), y up; boats at
+    # boat_scale (BOAT_M over Typon's length, every boat at true relative size); the bridge vh times taller
+    proj = dict(cx=cx, cy=cy, scale=scale, half=[hw, hh], south=hs, boat_scale=BOAT_M / data["model"]["loa"],
+                metres=s, bridge_vex=vh)
     try:
         from pxr.UsdUtils.complianceChecker import ComplianceChecker
     except ImportError:
-        return
+        return proj
     checker = ComplianceChecker(arkit=True, skipARKitRootLayerCheck=False)
     checker.CheckCompliance(out)
     for msg in checker.GetErrors() + checker.GetFailedChecks():
         print("  check:", msg)
+    return proj
 
 
 def main(src, out_dir, offline=False, relief=True):

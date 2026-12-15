@@ -1,0 +1,70 @@
+import Foundation
+import Observation
+import ReplayCore
+
+/// The race files on the website (static/races/vision/, written by tools/make_vision.py on GitHub), downloaded
+/// into the app's caches. JSON is read fresh each time; a 3D file is kept until its race's board_key changes.
+@MainActor @Observable
+final class ReplayStore {
+    static let base = URL(string: "https://rostape1.github.io/TyponFlowRacer/races/vision/")!
+
+    var races: [RaceIndex.Entry] = []
+    var models: ModelsFile?
+    var error: String?
+    var loading = false
+
+    private let cache: URL = {
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("vision", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir.appendingPathComponent("models"), withIntermediateDirectories: true)
+        return dir
+    }()
+
+    func loadIndex() async {
+        loading = true
+        defer { loading = false }
+        do {
+            let index: RaceIndex = try await json("index.json")
+            guard index.version == filesVersion else {
+                error = "The race files are a newer layout (\(index.version)) than this app reads (\(filesVersion)): update the app."
+                return
+            }
+            races = index.races
+            models = try await json("models.json")
+            error = nil
+        } catch {
+            self.error = "Could not load the races: \(error.localizedDescription)"
+        }
+    }
+
+    func race(_ id: String) async throws -> RaceFile {
+        try await json(id + ".json")
+    }
+
+    /// A 3D file on disk, downloaded unless the copy there is for the same key (e.g. the race's board_key).
+    func file(_ name: String, key: String) async throws -> URL {
+        let local = cache.appendingPathComponent(name), stamp = local.appendingPathExtension("key")
+        if FileManager.default.fileExists(atPath: local.path), (try? String(contentsOf: stamp, encoding: .utf8)) == key {
+            return local
+        }
+        let (tmp, response) = try await URLSession.shared.download(from: Self.base.appendingPathComponent(name))
+        try check(response, name)
+        try? FileManager.default.removeItem(at: local)
+        try FileManager.default.moveItem(at: tmp, to: local)
+        try key.write(to: stamp, atomically: true, encoding: .utf8)
+        return local
+    }
+
+    private func json<T: Decodable>(_ name: String) async throws -> T {
+        var req = URLRequest(url: Self.base.appendingPathComponent(name))
+        req.cachePolicy = .reloadRevalidatingCacheData
+        let (data, response) = try await URLSession.shared.data(for: req)
+        try check(response, name)
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    private func check(_ response: URLResponse, _ name: String) throws {
+        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+            throw URLError(.badServerResponse, userInfo: [NSLocalizedDescriptionKey: "\(name): HTTP \(http.statusCode)"])
+        }
+    }
+}

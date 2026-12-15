@@ -157,7 +157,26 @@ function exportRace(reg, race) {
     const segments = boats.flatMap(b => RaceTracks.segments(b.raw).map(s => ({ rgb: rgb(s.color), own: b.own, pts: s.latlngs })));
     return { id: race.id, label: race.label, day: new Date(start * 1000).toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' }),
         span: clock(start) + ' to ' + clock(end), highlights: time.highlights.map((h, i) => ({ ...h, pos: pos[i] })),
-        boats: out, wind, segments, scale: { red: RaceTracks.RED_PCT, green: RaceTracks.GREEN_PCT } };
+        boats: out, wind, segments, scale: { red: RaceTracks.RED_PCT, green: RaceTracks.GREEN_PCT },
+        replay: replayOf(boats, start, end) };
+}
+
+// ---- the Vision Pro app's replay (tools/make_vision.py writes it out): every boat on an even clock in real
+// time, from a minute before the gun to half a minute after the finish, so the app only interpolates and the
+// race logic stays here. A frame: [lat, lon, hdg, heel, boom, jib, spin] (spin null with no kite), or null
+// when the boat is not on the water. Typon every 2 s with the true wind at her, [twd, tws], rivals every 5 s.
+const R1 = v => v == null ? null : Math.round(v * 10) / 10, R6 = v => Math.round(v * 1e6) / 1e6;
+function replayOf(boats, start, end) {
+    const t0 = start - 60, t1 = end + 30;
+    return { t0, t1, boats: boats.map(b => {
+        const dt = b.own ? 2 : 5, frames = [], wind = [];
+        for (let tt = t0; tt <= t1; tt += dt) {
+            const s = SB.stateAt(b.pts, tt, b.own ? 10 : 45, RaceTracks.GAP_BREAK_S);
+            frames.push(s && [R6(s.lat), R6(s.lon), R1(s.hdg || 0), R1(s.heel || 0), R1(s.boom), R1(s.jib), R1(s.spin)]);
+            if (b.own) wind.push(s && s.twd != null && s.tws != null ? [Math.round(s.twd), R1(s.tws)] : null);
+        }
+        return { dt, frames, ...(b.own ? { wind } : {}) };
+    }) };
 }
 
 const index = JSON.parse(read('static/races/index.json'));

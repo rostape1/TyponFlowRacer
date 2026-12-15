@@ -1,7 +1,8 @@
 name: Build AR race dioramas
 
 # One static/races/ar/<race>.usdz per race (tools/export_ar.mjs + tools/make_ar.py), rebuilt whenever
-# a race file or the boat model changes. Built here rather than on a laptop because the chart base needs
+# a race file or the boat model changes; and the Vision Pro app's files in static/races/vision/
+# (tools/make_vision.py, docs/visionos.md) from the same export. Built here rather than on a laptop because the chart base needs
 # the OpenStreetMap tile server. A failure here never touches the web app: it only means no new dioramas.
 on:
   workflow_dispatch:
@@ -10,11 +11,14 @@ on:
     paths:
       - 'static/races/*.json'
       - 'static/js/sailboat3d.js'
+      - 'static/js/rival3d.js'
+      - 'static/models/**'
       - 'static/js/landmarks3d.js'
       - 'static/js/wind3d.js'
       - 'static/js/race-tracks.js'
       - 'tools/export_ar.mjs'
       - 'tools/make_ar.py'
+      - 'tools/make_vision.py'
       - '.github/workflows/ar.yml'
 
 permissions:
@@ -40,10 +44,11 @@ jobs:
           node tools/export_ar.mjs > "$RUNNER_TEMP/ar.json"
           rm -rf tools/node_modules
           python3 tools/make_ar.py "$RUNNER_TEMP/ar.json" static/races/ar
+          python3 tools/make_vision.py "$RUNNER_TEMP/ar.json" static/races/vision
       - name: Commit
         id: commit
         run: |
-          git add static/races/ar
+          git add static/races/ar static/races/vision
           if git diff --cached --quiet; then echo "No change"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

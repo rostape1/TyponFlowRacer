@@ -387,6 +387,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 | `tools/tracker_race.py` | A race the Pi did not log, from a race tracker's download (positions every ~30 s): wind from Open-Meteo set by the fleet's tacks, heel and trim estimated, who's ahead along Typon's track — [docs/logging-and-playback.md](docs/logging-and-playback.md) |
 | `tools/upwind_insights.py` | Reruns the upwind follow-up analyses (leeway per heel, helm, gusts, tacks vs waves, inside/outside the Gate, best vs worst moments, port vs stbd, masthead wind asymmetry) on every regatta — [docs/polar.md](docs/polar.md) §9 |
 | `tools/sea_state.py` | Sea state from our own 20 Hz pitch (spread + encounter period), and whether it explains upwind % of ORC at the same wind, with Wowla as control — [docs/polar.md](docs/polar.md) §8 |
+| `tools/make_vision.py` + `visionos/` | **Vision Pro app** (SwiftUI + RealityKit): the race files as a diorama in a volume. The race logic stays in `export_ar.mjs` (`replayOf`); `make_vision.py` writes the models, boards and replays to `static/races/vision/`, which the app downloads. `visionos/ReplayCore` is a Foundation-only Swift package with parity tests (`swift test`, runs on Linux) — [docs/visionos.md](docs/visionos.md) |
 | `tools/export_ar.mjs` + `tools/make_ar.py` | AR race dioramas (USDZ for AR Quick Look): the Node half samples the boats with the 3D replay's own code, the Python half draws the chart and writes USD. Built by `ar.yml` — [docs/logging-and-playback.md](docs/logging-and-playback.md) |
 | `tools/publish.sh` | **Publishes the site, only on the owner's go**: waits for running deploys, moves `live` up to `main`, starts one deploy (`P47`) |
 | `tools/wait_for_deploys.sh` | Waits until no Pages deploy or AR build is running; run before pushing to main, and by `publish.sh` (`P47`) |
@@ -609,4 +610,5 @@ new topic doc gets a row in the map below.
 | **Helm tab** — the rules, corrected numbers, recalibrating after a race, limitations | [docs/helm.md](docs/helm.md) |
 | Router open work / next session notes | [docs/router-next-session.md](docs/router-next-session.md) |
 | **Pre-ship review gate** — the `smoke.sh` prepass, 2 passes, measurement-as-admission-ticket, mechanical-vs-judgment triage | [.claude/skills/pre-ship-review/SKILL.md](.claude/skills/pre-ship-review/SKILL.md) |
+| **Vision Pro app** — architecture, the files, how parts move, building on a Mac, next | [docs/visionos.md](docs/visionos.md) |
 | End-user documentation | [USER_GUIDE.md](USER_GUIDE.md) |

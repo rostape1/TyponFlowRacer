@@ -1,0 +1,156 @@
+import Foundation
+
+// The files tools/make_vision.py writes to static/races/vision/ on the website: index.json, models.json and,
+// per race, <race>.json. Field names as in that script; its docstring says what each holds.
+
+/// The layout version these types read (make_vision.py VERSION).
+public let filesVersion = 1
+
+public struct RaceIndex: Codable, Sendable {
+    public let version: Int
+    public let races: [Entry]
+
+    public struct Entry: Codable, Sendable, Identifiable, Hashable {
+        public let id: String
+        public let label: String
+        public let day: String
+        /// the gun, Unix seconds
+        public let start: Double
+        public let boats: Int
+        /// change when the race's board or extras file changes: the app's cached copies are checked against them
+        public let boardKey: String
+        public let extrasKey: String
+
+        enum CodingKeys: String, CodingKey {
+            case id, label, day, start, boats
+            case boardKey = "board_key", extrasKey = "extras_key"
+        }
+    }
+}
+
+public struct ModelsFile: Codable, Sendable {
+    public let version: Int
+    /// changes when any model changes: the app's cached copies are checked against it
+    public let key: String
+    public let models: [String: BoatModel]
+}
+
+/// One boat model (models/<key>.usdz): where its parts turn, and how its main and kite move.
+public struct BoatModel: Codable, Sendable {
+    /// part name (hull, boom, jib, spin, crew) -> its pivot in the boat's frame, metres: x starboard, y up, bow -z
+    public let pivots: [String: [Double]]
+    /// the jib's hinge (its luff), a unit vector in the boat's frame
+    public let jibAxis: [Double]
+    /// the main is mirrored to leeward (the rivals' models)
+    public let boomMirror: Bool
+    /// the J/105's asymmetric kite: turns half its lead past 20 degrees on the sprit
+    public let asymKite: Bool
+    /// overall length, metres
+    public let loa: Double
+}
+
+public struct RaceFile: Codable, Sendable {
+    public let version: Int
+    public let id: String
+    public let label: String
+    public let day: String
+    public let span: String
+    public let board: Board
+    public let boats: [BoatLook]
+    public let replay: Replay
+}
+
+/// A boat's model and colours (CSS hex), as the 3D page draws it.
+public struct BoatLook: Codable, Sendable, Hashable {
+    public let name: String
+    public let own: Bool
+    public let model: String
+    public let hull: String
+    public let stripe: String
+    public let kite: [String]
+    /// Typon's sail marks; nil for the rivals
+    public let marks: String?
+}
+
+/// How latitude and longitude map onto the race's board (make_ar.build): x east and z south of its centre, metres.
+public struct Board: Codable, Sendable {
+    public let cx: Double
+    public let cy: Double
+    public let scale: Double
+    /// half its width (east-west) and depth (north-south), metres
+    public let half: [Double]
+    /// its south edge, past the title strip
+    public let south: Double
+    /// the boats' scale on the board (every boat at true relative size)
+    public let boatScale: Double
+    /// board metres per real metre
+    public let metres: Double
+    /// how many times taller the bridge is drawn
+    public let bridgeVex: Double
+
+    enum CodingKeys: String, CodingKey {
+        case cx, cy, scale, half, south, metres
+        case boatScale = "boat_scale", bridgeVex = "bridge_vex"
+    }
+}
+
+/// Every boat on an even clock, from a minute before the gun to half a minute after the finish
+/// (tools/export_ar.mjs replayOf).
+public struct Replay: Codable, Sendable {
+    public let t0: Double
+    public let t1: Double
+    public let boats: [Track]
+}
+
+/// One boat's frames, every dt seconds from the replay's t0; nil where it is not on the water.
+public struct Track: Codable, Sendable {
+    public let dt: Double
+    public let frames: [Frame?]
+    /// the true wind at the boat (Typon only)
+    public let wind: [Wind?]?
+
+    enum CodingKeys: String, CodingKey { case dt, frames, wind }
+
+    public init(dt: Double, frames: [Frame?], wind: [Wind?]? = nil) {
+        self.dt = dt; self.frames = frames; self.wind = wind
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        dt = try c.decode(Double.self, forKey: .dt)
+        frames = try c.decode([[Double?]?].self, forKey: .frames).map { $0.flatMap(Frame.init(row:)) }
+        wind = try c.decodeIfPresent([[Double]?].self, forKey: .wind)?.map { $0.flatMap(Wind.init(row:)) }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(dt, forKey: .dt)
+        try c.encode(frames.map { $0?.row }, forKey: .frames)
+        try c.encodeIfPresent(wind?.map { $0.map { [$0.twd, $0.tws] } }, forKey: .wind)
+    }
+}
+
+/// A boat at one moment: degrees throughout. heel + = to starboard; boom and jib + = to starboard;
+/// spin = the kite's lead, signed like the boom, nil with no kite up.
+public struct Frame: Sendable, Equatable {
+    public var lat, lon, hdg, heel, boom, jib: Double
+    public var spin: Double?
+
+    public init(lat: Double, lon: Double, hdg: Double, heel: Double, boom: Double, jib: Double, spin: Double?) {
+        self.lat = lat; self.lon = lon; self.hdg = hdg; self.heel = heel; self.boom = boom; self.jib = jib; self.spin = spin
+    }
+
+    init?(row r: [Double?]) {
+        guard r.count >= 7, let lat = r[0], let lon = r[1] else { return nil }
+        self.init(lat: lat, lon: lon, hdg: r[2] ?? 0, heel: r[3] ?? 0, boom: r[4] ?? 0, jib: r[5] ?? 0, spin: r[6])
+    }
+
+    var row: [Double?] { [lat, lon, hdg, heel, boom, jib, spin] }
+}
+
+/// The true wind: from (degrees), knots.
+public struct Wind: Sendable, Equatable {
+    public var twd, tws: Double
+    public init(twd: Double, tws: Double) { self.twd = twd; self.tws = tws }
+    init?(row r: [Double]) { guard r.count >= 2 else { return nil }; self.init(twd: r[0], tws: r[1]) }
+}

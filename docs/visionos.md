@@ -1,0 +1,95 @@
+# Vision Pro race replay (`visionos/`)
+
+A native visionOS app (SwiftUI + RealityKit) that plays the race files as a diorama in a volume: the board
+(chart on the land's relief, the Golden Gate Bridge), every boat from the 3D page's own models in its own
+colours, trim, heel, crew and main names, with play, pause, scrub and speed. Started Dec 2026; the owner's
+headset is the target. **Status: phase 1, not yet built on a Mac** — the Swift package compiles and its tests
+pass on Linux; the app's RealityKit and SwiftUI code has not been compiled or run yet.
+
+## Architecture: the race logic stays in one place
+
+```
+static/races/*.json ──► tools/export_ar.mjs ──► ar.json ──► tools/make_ar.py     ──► static/races/ar/*.usdz (AR Quick Look)
+  (race files)          (the 3D page's own                 └► tools/make_vision.py ──► static/races/vision/  (this app)
+                         sailboat3d.js / rival3d.js)                                         │
+                                                                                             ▼ downloaded over HTTPS
+                                                         visionos/ReplayCore (Swift, Foundation only)
+                                                         visionos/TyponReplay (SwiftUI + RealityKit)
+```
+
+- **No race logic in Swift.** `export_ar.mjs` already samples every boat with the page's own `stateAt` and
+  trim; `replayOf` there adds an even clock in real time (Typon every 2 s with the true wind, rivals every
+  5 s). The app only interpolates between frames, the same way `stateAt` does. A second copy of `prepareRace`
+  would drift from the page: pitfall `P20`.
+- **The models are the page's.** `make_vision.py` writes the Swan, the J/105 and the generic boat as USDZ in
+  their rest pose, each moving part (boom, jib, spin, crew) an Xform at its pivot, exactly the parts the AR
+  dioramas animate. Meshes that take a boat's colours are named for their role (`hull_*`, `stripe_*`,
+  `kite0_*`, `kite1_*`, `marks_*`, `own_*`); the app repaints them. Each rival's crew and the name on its main
+  come from `<race>.extras.usdz`, built by `rival3d.js`, so the hash that picks crew colours lives only there.
+- **The board is the AR diorama's,** without the boats (`make_ar.build(..., boats=False)`), plus its
+  projection (`board` in `<race>.json`): x east, z south of its centre, metres; boats at `boat_scale`.
+- **The website hosts the files** (`static/races/vision/`, published with the site), so a new race needs no
+  app update. GitHub's AR build (`ar.yml`) writes them after `make_ar.py`. A 3D file is rewritten only when
+  what it is made of changed (`board_key`, `extras_key`, the models' `key`), so the repo doesn't fill with
+  identical copies; the app checks the same keys against its cached copies.
+
+### The files (`static/races/vision/`)
+
+| File | What |
+|---|---|
+| `index.json` | the races, newest first, each with `board_key` and `extras_key`; `version` = layout version |
+| `models.json` | per model: pivots, jib hinge axis, `boomMirror`, `asymKite`, length; `key` |
+| `models/<swan|generic|j105>.usdz` | the boat models, parts at their pivots |
+| `<race>.board.usdz` | chart + relief + edge + bridge (1–5 MB with the chart) |
+| `<race>.extras.usdz` | per rival `R<i>`: `crew`, `name0` / `name1` (0.3–3 MB) |
+| `<race>.json` | label, `board` projection, each boat's look, `replay` frames (0.1–3.3 MB; gzipped by Pages) |
+
+A frame is `[lat, lon, hdg, heel, boom, jib, spin]`, degrees, `spin` null with no kite, the frame null when
+the boat is not on the water. Bump `VERSION` in `make_vision.py` and `filesVersion` in
+`ReplayCore/Files.swift` together when the layout changes; the app refuses a newer layout and says so.
+
+### How the parts move (`BoatPose`, as `make_ar.py` `add_boat`)
+
+Boat: translate to the board point, turn `-hdg` about +y, then `-heel` about +z, scale `boat_scale`.
+Boom: `boom` about +y at its pivot, mirrored (scale x -1) with the boom to port on the rivals (`boomMirror`).
+Jib: `jib` about the model's jib axis, mirrored when `jib < 0`, hidden under the kite. Kite: its lead about
++y (the J/105's: `side * (|lead| - 20) / 2` on the sprit), mirrored by side, hidden with no kite. Crew:
+mirrored with the boom to port (to windward). Rival main names: `name0` with the boom to starboard, `name1`
+to port.
+
+## The Swift side
+
+- `visionos/ReplayCore/`: Swift package, Foundation only: the file types (`Files.swift`), interpolation and
+  the board projection (`Replay.swift`), `BoatPose` and `ReplayClock` (`Pose.swift`). Builds on Linux:
+  `swift test` there runs the tests. Tests: angles, gaps, the kite through a gybe, the poses, the clock, and
+  **parity**: the fixtures (`Tests/ReplayCoreTests/Fixtures/`, written by `make_fixture.mjs` from the vision
+  files and the race files) hold what the page's `stateAt` says between frames; the app's interpolation must
+  agree (BBS R5: within 0.8 m and 0.7°; Lightship: 2.5 m, and 1 of 1109 samples past 6°, a nearly stopped
+  boat swinging round between two fixes). Mutation-tested: dropping the angle wrap, or rounding the frame
+  index, fails them. Regenerate the fixtures when the layout changes:
+  `node visionos/ReplayCore/make_fixture.mjs <vision race.json> <regatta file> 900 > Tests/.../Fixtures/x.json`.
+- `visionos/TyponReplay/`: the app. `ReplayStore` (downloads and caches), `RaceListView` (the races),
+  `DioramaView` (the volume, 1 x 0.6 x 1 m, the board 0.22 m below its centre; drag turns it; the controls
+  in an ornament underneath), `RaceScene` (loads and paints the boats, attaches the extras, applies the
+  poses each frame from `SceneEvents.Update`).
+- `visionos/project.yml`: XcodeGen; `TyponReplay.xcodeproj` is generated from it and committed. Change the
+  yml and regenerate (`cd visionos && xcodegen`) rather than editing the project in Xcode.
+
+## Building and running (on a Mac)
+
+1. Xcode 16 or later with the visionOS platform (Xcode → Settings → Components).
+2. Open `visionos/TyponReplay.xcodeproj`, pick your team under Signing & Capabilities (bundle id
+   `com.typonflowracer.replay`, change it if taken), run on the Apple Vision Pro simulator.
+3. On the headset: a free Apple account installs it for 7 days; the paid developer programme for a year and
+   TestFlight.
+
+The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the files must be published
+(`tools/publish.sh`) before it shows anything.
+
+## Known gaps and next
+
+- Not yet compiled: expect a first round of fixes on the Mac (API details of RealityKit's USD loading:
+  that each mesh prim keeps its name as the entity's name, and negative scale for mirroring).
+- No wind arrows, tracks, marks, who's ahead or finish card yet; no labels on the boats.
+- Phase 2: full immersive, life-size, in Typon's cockpit or at the committee boat. Phase 3: a water shader
+  (Reality Composer Pro shader graph) with waves and foam, spray and wakes as particles, sound.
