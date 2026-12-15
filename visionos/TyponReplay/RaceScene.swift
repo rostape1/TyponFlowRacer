@@ -36,6 +36,7 @@ final class RaceScene {
     private var seaMaterial: PhysicallyBasedMaterial?
     private var seaTime: Double = 0
     private var lastTick: Double = 0
+    private var boardEntity: Entity?
     private var winchTurn: Float = 0
     private let tracks = Entity()
 
@@ -85,6 +86,7 @@ final class RaceScene {
             .offsetBy(translation: [0, 0.02, Float(b.south - b.half[1]) / 2])]))
         target.components.set(InputTargetComponent())
         scene.root.addChild(board)
+        scene.boardEntity = board
         scene.root.addChild(target)
         let extras = try await Entity(contentsOf: store.file(entry.id + ".extras.usdz", key: entry.extrasKey))
         var protos: [String: Entity] = [:]
@@ -162,6 +164,9 @@ final class RaceScene {
     func setStance(_ s: Stance?) {
         stance = s
         if s != nil { setZoom(1 / race.board.metres) }
+        // the diorama draws the hills and the bridge bridgeVex times taller, to read on a small board; at true
+        // size round you they stand at their real height
+        boardEntity?.scale = [1, s != nil ? Float(1 / max(race.board.bridgeVex, 1)) : 1, 1]
         // metres from you that shadows are drawn (visionOS: shadowProjection, not maximumDistance)
         sunLight?.components.set(DirectionalLightComponent.Shadow(shadowProjection: .automatic(maximumDistance: s != nil ? 80 : 2), depthBias: 1))
         apply(); placeBoard(seconds: nil)

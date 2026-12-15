@@ -23,6 +23,7 @@ static/races/vision/ on the website, where the app downloads them:
 The race logic stays in export_ar.mjs (the 3D page's own code): the app interpolates the frames and moves the
 parts as make_ar.add_boat does.
 """
+import base64
 import hashlib, json, math, os, sys, tempfile, shutil
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -182,6 +183,18 @@ def sun(lat, lon, t):
     return [round(math.degrees(az) % 360, 1), round(math.degrees(el), 1)]
 
 
+def write_panel(st, looks, path, panel, work):
+    """Typon's kite, its panels an image (export_ar.mjs panelOf) rather than a colour a triangle. Named own_*,
+    so the app leaves its colours as they are."""
+    w, h = panel["size"]
+    Image.frombytes("RGB", (w, h), base64.b64decode(panel["rgb"])).save(os.path.join(work, "kite.png"), optimize=True)
+    trip = lambda a: [tuple(a[q:q + 3]) for q in range(0, len(a), 3)]
+    pts, nrm = trip(panel["pos"]), trip(panel["nrm"])
+    uv = [tuple(panel["uv"][q:q + 2]) for q in range(0, len(panel["uv"]), 2)]
+    p2, n2, i2 = AR.two_sided(pts, nrm, list(range(len(pts))))
+    AR.mesh(st, path, p2, n2, i2, AR.material(st, looks, texture="kite.png", finish="cloth"), uvs=uv + uv)
+
+
 def write_model(model, out):
     """A boat model in its rest pose, each part an Xform at its pivot (the part's meshes are relative to it)."""
     work = tempfile.mkdtemp(prefix="vision-")
@@ -192,7 +205,11 @@ def write_model(model, out):
     for name, part in model["parts"].items():
         x = UsdGeom.Xform.Define(st, "/Root/" + name)
         x.AddTranslateOp().Set(Gf.Vec3d(*part["pivot"]))
-        write_meshes(st, looks, "/Root/" + name, part["meshes"], roles, part=name, work=work)
+        panel = part.get("panel")
+        meshes = {k: g for k, g in part["meshes"].items() if not (panel and k in model["kiteKeys"])}
+        write_meshes(st, looks, "/Root/" + name, meshes, roles, part=name, work=work)
+        if panel:
+            write_panel(st, looks, "/Root/%s/own_panels" % name, panel, work)
     package(st, path, out)
     shutil.rmtree(work, ignore_errors=True)
     return {"pivots": {k: p["pivot"] for k, p in model["parts"].items()}, "jibAxis": model["parts"]["jib"]["axis"],

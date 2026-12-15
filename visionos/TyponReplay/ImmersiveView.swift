@@ -7,6 +7,7 @@ import ReplayCore
 /// drive it: the two views share one clock (Playback).
 struct ImmersiveView: View {
     @Environment(ReplayStore.self) private var store
+    @Environment(\.openWindow) private var openWindow
     @State private var scene: RaceScene?
     @State private var ticker = Ticker()
     @State private var error: String?
@@ -30,7 +31,7 @@ struct ImmersiveView: View {
         .task(id: store.currentRaceID) { await load() }
         .onChange(of: store.stance) { _, s in scene?.setStance(s) }
         .onAppear { store.immersiveOpen = true }
-        .onDisappear { store.immersiveOpen = false }
+        .onDisappear { store.immersiveOpen = false; openWindow(id: "races") }   // the race list back (closed on the way in)
     }
 
     private func load() async {

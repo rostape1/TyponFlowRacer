@@ -78,15 +78,26 @@ const keys = () => ({ loa: SB.LOA, hullKey: hex(HULL), stripeKey: hex(STRIPE), k
 function exportModel() {                                     // Typon: the Swan, her body from Blender as on the page
     const g = SB.makeSailboat(THREE, { hull: HULL, stripe: STRIPE, kite: KITE, marks: MARKS, body: TY.makeTyponBody(THREE, typonScene) });
     g.userData.setSails(0, 0, 0);
-    const { boom, jib, jibAxis, clew, sheetLead, people, spin, crew, blooper, cheer, mainsheet } = g.userData.parts;
+    const { boom, jib, jibAxis, clew, sheetLead, people, spin, kitePanel, crew, blooper, cheer, mainsheet } = g.userData.parts;
     // the blooper is not animated in AR, the cheering crew is the 3D page's finish, and the mainsheet's car
     // and tackle follow the boom: left out. The helm and trimmers are parts of their own (the Vision app
     // moves them across in a tack), the flag stays in crew.
     const [helm, trimFwd, trimAft] = people;
     const parts = exportParts(g, { hull: g, boom, jib, spin, crew, helm, trimFwd, trimAft }, [blooper, cheer, mainsheet]);
     parts.jib.axis = jibAxis.toArray();
+    if (kitePanel) parts.spin.panel = panelOf(kitePanel, parts.spin.pivot);
     // the genoa sheet, drawn by the app: the clew in the jib's frame, then its lead to starboard
     return { ...keys(), ownKeys: Object.values(SB.KITE_MARKS).map(hex), parts, sheet: { clew: clew.toArray(), lead: sheetLead } };
+}
+// Typon's kite for the Vision app: the sail with its texture coordinates (in the kite's frame) and its panels
+// as an RGB image, base64 (SB.panelPixels, as the page draws them, in her kite's own colours), so the edges are smooth, not the AR
+// export's steps of one colour a triangle. The AR dioramas keep the per-triangle colours.
+function panelOf({ mesh, fn }, pivot, colours = SB.OWN_STYLE.kite) {   // her own red and white, not the placeholders
+    const geo = mesh.geometry.clone().applyMatrix4(new THREE.Matrix4().makeTranslation(...pivot.map(v => -v)).multiply(mesh.matrixWorld));
+    const W = 256, H = 512, rgba = SB.panelPixels(fn, colours[0], colours[1], W, H), rgb = Buffer.alloc(W * H * 3);
+    for (let i = 0; i < W * H; i++) for (let c = 0; c < 3; c++) rgb[i * 3 + c] = rgba[i * 4 + c];
+    const r = a => Array.from(a.array, v => +v.toFixed(5));
+    return { pos: r(geo.attributes.position), nrm: r(geo.attributes.normal), uv: r(geo.attributes.uv), size: [W, H], rgb: rgb.toString('base64') };
 }
 function exportRivalModel(key) {                             // the rivals' J/105 and generic boat, nameless
     const g = RV.makeRival(THREE, RIVAL_PARTS[key], key, { name: '', hull: HULL, stripe: STRIPE, kite: KITE });

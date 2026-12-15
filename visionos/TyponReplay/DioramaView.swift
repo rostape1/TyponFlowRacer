@@ -76,6 +76,7 @@ struct ControlsView: View {
     @Environment(ReplayStore.self) private var store
     @Environment(\.openImmersiveSpace) private var openImmersiveSpace
     @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
+    @Environment(\.dismissWindow) private var dismissWindow
     @State private var zoom: Double = 1               // the view the buttons show as chosen
     @State private var heading: Heading = .windUp
     private static let speeds: [Double] = [10, 30, 60, 120, 300]
@@ -150,7 +151,9 @@ struct ControlsView: View {
     /// Into the immersive view, or, already in it, to the other stance.
     private func immerse(_ s: Stance) async {
         store.stance = s
-        if !store.immersiveOpen { _ = await openImmersiveSpace(id: "aboard") }
+        if !store.immersiveOpen, case .opened = await openImmersiveSpace(id: "aboard") {
+            dismissWindow(id: "races")                         // the race list out of the way; Leave brings it back
+        }
     }
 }
 

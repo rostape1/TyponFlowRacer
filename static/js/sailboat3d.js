@@ -163,22 +163,28 @@ export const lettering = (str, h, wd, zc, yBase, dir) => {
 };
 
 // A sail's panels drawn on a canvas, anti-aliased (4x4 samples a pixel), so their edges are smooth however
-// coarse the mesh: fn(u, v) -> true for the first colour; u across 0..1, v foot (0) to head (1). Browser only,
-// like teakTexture: the AR export keeps the mesh's per-triangle colours.
+// coarse the mesh: fn(u, v) -> true for the first colour; u across 0..1, v foot (0) to head (1). The canvas is
+// browser only, like teakTexture: the AR export keeps the mesh's per-triangle colours, and the Vision app gets
+// panelPixels as an image (tools/export_ar.mjs).
 const panelTex = {};
-function panelTexture(THREE, key, fn, c1, c2) {
-    if (key in panelTex) return panelTex[key];
-    if (typeof document === 'undefined') return (panelTex[key] = null);
-    const W = 256, H = 512, N = 4, c = document.createElement('canvas'); c.width = W; c.height = H;
-    const x = c.getContext('2d'), img = x.createImageData(W, H), rgb = h => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
+export function panelPixels(fn, c1, c2, W = 256, H = 512) {     // RGBA, top row the head
+    const N = 4, data = new Uint8ClampedArray(W * H * 4), rgb = h => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
     const A = rgb(c1), B = rgb(c2);
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
         let k = 0;
         for (let sj = 0; sj < N; sj++) for (let si = 0; si < N; si++) k += fn((i + (si + 0.5) / N) / W, 1 - (j + (sj + 0.5) / N) / H) ? 1 : 0;
         const f = k / (N * N), o = (j * W + i) * 4;
-        for (let ch = 0; ch < 3; ch++) img.data[o + ch] = Math.round(A[ch] * f + B[ch] * (1 - f));
-        img.data[o + 3] = 255;
+        for (let ch = 0; ch < 3; ch++) data[o + ch] = Math.round(A[ch] * f + B[ch] * (1 - f));
+        data[o + 3] = 255;
     }
+    return data;
+}
+function panelTexture(THREE, key, fn, c1, c2) {
+    if (key in panelTex) return panelTex[key];
+    if (typeof document === 'undefined') return (panelTex[key] = null);
+    const W = 256, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'), img = x.createImageData(W, H);
+    img.data.set(panelPixels(fn, c1, c2, W, H));
     x.putImageData(img, 0, 0);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     return (panelTex[key] = t);
@@ -840,6 +846,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     // mast so the sail turns to leeward as the wind comes forward.
     const spin = new THREE.Group(); spin.position.set(0, 0, MAST_Z); spin.visible = false; g.add(spin);
     const kiteMarks = new THREE.Group(); spin.add(kiteMarks);
+    let kitePanel = null;
     {
         const W = 9.5, FOOT_Y = DECK + 2.0, FOOT_Z = -5.6, HEAD_Y = TOP - 0.5, HEAD_Z = -0.6, BELLY = 3.2, NU = markM ? 32 : 12, NV = markM ? 40 : 16;
         const at = (u, v) => {
@@ -864,7 +871,9 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
         geo.computeVertexNormals();
         const tex = markM && panelTexture(THREE, 'kite', typonKite, kite[0], kite[1]);   // Typon's panels, smooth in the browser
-        spin.add(new THREE.Mesh(geo, tex ? surface(THREE, 0xffffff, 'cloth', { map: tex }) : surface(THREE, 0xffffff, 'cloth', { vertexColors: true })));
+        const sail = new THREE.Mesh(geo, tex ? surface(THREE, 0xffffff, 'cloth', { map: tex }) : surface(THREE, 0xffffff, 'cloth', { vertexColors: true }));
+        spin.add(sail);
+        if (markM) kitePanel = { mesh: sail, fn: typonKite, colours: kite };   // for the Vision export: her panels as an image
         const from = new THREE.Vector3(0, DECK + 1.5, 0), to = new THREE.Vector3(...at(0, 0)), dir = to.clone().sub(from), len = dir.length();
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, len, 6), dark);
         pole.position.copy(from).addScaledVector(dir, 0.5);
@@ -1072,7 +1081,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         poles[0].visible = up !== 1; poles[1].visible = up !== -1;
         bloop.visible = spin.visible && blooper; bloop.scale.x = Math.sign(boomDeg) || 1;   // not in AR
     };
-    g.userData.parts = { boom, jib, jibAxis: axis, clew, sheetLead, people, spin, crew, blooper: bloop, cheer: g.userData.cheer, mainsheet };   // for the AR export (tools/export_ar.mjs)
+    g.userData.parts = { boom, jib, jibAxis: axis, clew, sheetLead, people, spin, kitePanel, crew, blooper: bloop, cheer: g.userData.cheer, mainsheet };   // for the AR export (tools/export_ar.mjs)
     if (body) fixed.traverse(o => o.geometry?.dispose());     // the code's own fixed parts, not drawn
     g.rotation.order = 'YXZ';
     return g;
