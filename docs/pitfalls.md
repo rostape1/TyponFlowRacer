@@ -922,6 +922,22 @@ The retry only recovers from a clash. Since 2026-12-13, as in the BOE flight tra
   next publish, which waits for a running AR build first.
 - **Push to `main` in batches, after `tools/wait_for_deploys.sh`**, so the AR builds don't pile up.
 
+## A table edit without a rebuild of typon.glb leaves the crew and boom off the body [P48]
+
+Enforced: `tests/test_boat_model.mjs` ("anchor ... in typon.glb, within 1 cm of typonAnchors()").
+
+Typon's body on the 3D page is a file, `static/models/typon.glb`, built by Blender (`tools/build_boat.py`) from
+`TYPON_LINES` in `sailboat3d.js`. The moving parts (boom, sheets, crew, flag) are code, placed from the same
+tables at run time by `typonAnchors()`. Edit a table and the code moves at once, but the body stays where the last
+build put it: the crew sit in the air, the boom floats off the mast, and nothing errors. CI has no Blender, so it
+cannot rebuild for you.
+
+Rules:
+
+- **After any edit to `TYPON_LINES`, run `blender -b -P tools/build_boat.py` and commit `typon.glb` with it.**
+- The test compares each empty node in the file with `typonAnchors()`. Mutation-checked when it was written:
+  `BAS` 1.55 -> 1.60 without a rebuild fails `anchor gooseneck`.
+
 ## Adding a pitfall
 
 Writeup goes here under a new `## <one-line title> [Pnn]` heading with the next unused number.

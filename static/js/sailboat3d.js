@@ -8,10 +8,11 @@
  * rotation.z is the heel (use -heel: + heel is to starboard, as logged).
  * userData.setSails(boomDeg, jibDeg, spinLead): + swings the sail out to starboard, - to port;
  * spinLead null takes the spinnaker down (and puts the jib back).
- * Typon is the 1975 Sparkman & Stephens Swan 47: 14.58 m (47'10") long, beam 4.19 m, draft 2.33 m;
- * masthead 19.0 m and boom 1.55 m above the sheer (Typon's ORC certificate: BAS, P). The hull outline, the keel, the rudder and the mast's
- * place are measured off the published sail plan, inboard profile and deck plan (reference only, not in
- * the repo); the cross-sections are estimated, as no lines plan is published. The rig (masthead, two
+ * Typon is a Sparkman & Stephens Swan 47, hull 47/014, built February 1976: 14.58 m (47'10") long, beam 4.19 m,
+ * draft 2.33 m; masthead 19.0 m and boom 1.55 m above the sheer (Typon's ORC certificate: BAS, P). The hull outline,
+ * the keel, the rudder and the mast's place are measured off the published sail plan, inboard profile and deck plan,
+ * the sections and the canoe body off the S&S construction plan (all reference only, not in the repo): TYPON_LINES.
+ * On the 3D page Typon's body comes from Blender (static/models/typon.glb, built from the same tables). The rig (masthead, two
  * spreaders, an overlapping genoa), stripes and sail marks follow photos of Typon. The trim is
  * illustrative, not measured.
  */
@@ -194,7 +195,7 @@ export function surface(THREE, color, finish = 'satin', { opacity = 1, map = nul
 
 // ---- Typon's lines: the one copy of every number the body is built from, and of every point a moving
 // part hangs on. makeSailboat builds from them, and so does the Blender body (tools/build_boat.py reads
-// them as JSON through tools/boat_lines.mjs). Edit a value here, then rebuild static/models/typon.glb.
+// them as JSON through tools/boat_lines.mjs). Edit a value here, then rebuild static/models/typon.glb (P48).
 //
 // The hull, measured off the Swan 47 drawings. zb = metres aft of the stem head; the model's z is zb - L/2.
 // A long raked stem, a canoe body about 0.9 m deep, and the IOR-era reverse transom: its top edge curves

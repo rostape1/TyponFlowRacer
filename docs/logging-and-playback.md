@@ -548,20 +548,37 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   rises to cross the water about 1.3 m forward of the transom's tip, from 11.7 m before. Typon floats
   a few inches below the top of the bottom paint (the owner). A flat, straight-on photo of the lines
   plan (or its table of offsets) would give every station. The tables are `HB`, `S`, `KB` and `MID` in `sailboat3d.js`.
-- **Typon's hull from Blender** (2026-12, milestone 1 of `docs/superpowers/plans/2026-12-14-blender-typon.md`).
-  On this page Typon's hull, keel, skeg, rudder, propeller, stripes and lettering come from
-  `static/models/typon.glb`; the deck, fittings, rig and every moving part are still the code-built ones, put
-  on top by `makeSailboat({ hullModel })`. `tools/build_boat.py` builds the file in Blender 5.3
-  (`blender -b -P tools/build_boat.py -- --stage hull`), from the tables in `TYPON_LINES` (`sailboat3d.js`),
-  which it reads as JSON through `tools/boat_lines.mjs`. The tables have one copy, so the Blender hull and the
-  code deck fit by construction. **After editing a table, rebuild `typon.glb`**, or the page shows the old hull
-  under the new deck. `js/typon3d.js` loads the file; if it fails (404, a bad file, offline), Typon is the
-  code-built boat and the console has one `typon model:` warning. Rivals and the AR files still use the
-  code-built boat. The sections and the profile were checked against the S&S construction plan (design 2201):
-  `MID` is its station 6 section, `KB` forward of the keel and the skeg ahead of the rudder are traced off its
-  profile, and the rest agreed within about 5 cm. LOA, beam and draft stay the certificate's (S&S: 47'6",
-  14'0", 7'5½"). Renders for comparison go to `~/Documents/typon-photos/renders/`. The photos and drawings
-  there are private and never go in the repo, and `build_boat.py` refuses a render folder inside it.
+- **Typon's body from Blender** (2026-12, `docs/superpowers/plans/2026-12-14-blender-typon.md`). On this page
+  Typon's hull, deck and everything fixed come from `static/models/typon.glb`: the hull with its keel, skeg,
+  rudder, propeller, stripes and lettering; the teak deck, the trunk with its navy bands and long ports, the
+  doghouse, bridge deck, benches, footwell and helm platform; 16 winches (8 a side: six in a row along the
+  coaming top from the primary aft, one on the deck aft of the mast, one on the mast), clutches, turning blocks,
+  hatches with blue perspex, the dorade box, deck plates, windlass, genoa tracks, toerail, stanchions, lifelines,
+  pulpits with nav lights, the pushpit with the Lifesling, the vents, the transom ladder, the helm, the traveller
+  track; mast, spreaders and standing rigging; and the two stowed poles, each its own node. Contact shadows are
+  baked into its vertex colours (ambient occlusion); the sun, its shadows and the sky stay live.
+  The code still draws every moving part (boom and main, genoa, sheets and cars, kite and its pole, blooper,
+  mainsheet car and tackle, crew, flag, telltales): `makeSailboat({ body })` hangs them on the body.
+  - **How it is built.** `tools/build_boat.py` in Blender 5.3 (`blender -b -P tools/build_boat.py`; `--stage
+    hull` for the hull alone) reads the tables in `TYPON_LINES` (`sailboat3d.js`) as JSON through
+    `tools/boat_lines.mjs`. The tables have one copy, so the Blender body and the code-built boat follow the
+    same lines. The body carries an empty node at each of the 15 attachment points (`ANCHOR_NAMES`,
+    `typonAnchors()`), where the code hangs the moving parts.
+  - **After editing a table, rebuild `typon.glb`** and commit it. CI has no Blender: `tests/test_boat_model.mjs`
+    checks each attachment point in the file against `typonAnchors()` within 1 cm, and fails if they drift
+    (`P48`).
+  - **If the file fails to load** (404, a bad file, offline), Typon is the code-built boat and the console has
+    one `typon model:` warning (`js/typon3d.js`). Rivals and the AR dioramas still use the code-built boat,
+    which has the same 16 winches but no skeg and fewer fittings.
+  - **The facts:** Swan 47 hull 47/014, built February 1976 (the builder's plaque). The sections and the
+    profile were checked against the S&S construction plan (design 2201): `MID` is its station 6 section, `KB`
+    forward of the keel and the skeg ahead of the rudder are traced off its profile, and the rest agreed within
+    about 5 cm. LOA, beam and draft stay the ORC certificate's (14.58 m, 4.19 m, 2.33 m): S&S give 47'6",
+    14'0" and 7'5½", but the certificate measures the boat as built.
+  - **Photos and drawings are private.** The references live in `~/Documents/typon-photos/` (its README
+    lists them) and never go in the repo; several are © Rolex / Sharon Green, the S&S drawings are marked
+    "do not reproduce". Renders for comparison go to `~/Documents/typon-photos/renders/`, and
+    `build_boat.py` refuses a render folder inside the repo.
 - **Deck from Nautor's general arrangement** (drawing Swan 47/013, from classicswan.org, reference only):
   a flush foredeck with its hatches, and aft one long low trunk (outline `TW`): a doghouse, then the
   cockpit with winches on its coamings, the binnacle and wheel near the stern. The cockpit, from three

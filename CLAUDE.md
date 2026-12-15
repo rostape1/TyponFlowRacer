@@ -315,6 +315,9 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 - An untracked file in `sw.js`'s `ASSETS` makes `addAll` reject and kills ALL offline caching `P43`
 - A Service Worker on localhost ran old code after edits and re-installed itself; `?sw=1` only `P45`
 
+### Touching the 3D boat model (`TYPON_LINES`, `typon.glb`)
+- A table edit without rebuilding `typon.glb` leaves the crew and boom floating off the body `P48`
+
 ---
 
 ## File Map
@@ -337,7 +340,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 | `index.html` | Single page: tab bar (Map/Charts/Radar), map, side panel, legends, timeline, modals, playback transport |
 | `hub.html` | Navigation hub at `/hub` — links every view plus live storage figures from `/api/logs` |
 | `race.html` + `js/race-player.js` + `js/review-text.js` | **Crew race page**, static (works on GitHub Pages): races played on a clock over the coloured tracks, the fleet, Typon's instrument strip, and the race review with clickable times — [docs/polar.md](docs/polar.md) §7 |
-| `replay3d.html` + `js/sailboat3d.js` + `js/rival3d.js` + `js/landmarks3d.js` + `js/wind3d.js` + `js/sea3d.js` | **3D race replay**, static: the race files in 3D (MapLibre + three.js), boats heeling and trimming (rivals from `models/*.glb`), the Golden Gate Bridge, wind arrows, sea and wakes, chase/side/above/free cameras, View in AR — [docs/logging-and-playback.md](docs/logging-and-playback.md) |
+| `replay3d.html` + `js/sailboat3d.js` + `js/typon3d.js` + `js/rival3d.js` + `js/landmarks3d.js` + `js/wind3d.js` + `js/sea3d.js` | **3D race replay**, static: the race files in 3D (MapLibre + three.js), boats heeling and trimming (Typon's body from `models/typon.glb`, the moving parts from code; rivals from `models/*.glb`), the Golden Gate Bridge, wind arrows, sea and wakes, chase/side/above/free cameras, View in AR — [docs/logging-and-playback.md](docs/logging-and-playback.md) |
 | `calibration.html` + `calibration-plan.md` | The on-water instrument calibration session (paddlewheel, compass, vane, rudder), rendered with `review-text.js`, linked from the hub |
 | `js/app.js` (~3300 lines) | Leaflet map, vessel markers, popups, CPA/TCPA, search, forecast UI, offline pre-fetch, config bootstrap, tile-layer selection |
 | `js/aisstream.js` | Browser WebSocket to AISstream.io → internal vessel format |
@@ -379,6 +382,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 | `tools/race_review.py` | Leg-by-leg race review: each leg against ORC for the leg actually sailed (beat/run/reach by rhumb line), and against AIS rivals timed between our rounding points. Reuses `build_polar.py`'s calibration — [docs/polar.md](docs/polar.md) §6 |
 | `tools/regattas.json` + `regattas.py` | **The one place races are defined**: regattas, races, results, handicaps, rivals, sailing windows; local time via zoneinfo. Every analysis tool reads it — new regatta checklist in [docs/polar.md](docs/polar.md) §10 |
 | `tools/race_tracks.py` | Writes `static/races/<regatta>.json` + `index.json` for replay's race picker and `race.html` (plus per-race `-fleet.json`, and `docs/reviews/*.md` copied to `static/reviews/`): each boat's track scored against its own ORC cert (Typon: full calibration; rivals: AIS + our wind/current), with ORC target angle/speed per point — [docs/polar.md](docs/polar.md) §7 |
+| `tools/build_boat.py` + `tools/boat_lines.mjs` | **Typon's body in Blender** (`blender -b -P tools/build_boat.py`): reads `TYPON_LINES` from `sailboat3d.js` as JSON, writes `static/models/typon.glb` (hull, deck, fittings, fixed rig, poles, attachment points, baked occlusion). Rebuild after any table edit (`P48`); renders go outside the repo — [docs/logging-and-playback.md](docs/logging-and-playback.md) |
 | `tools/tracker_race.py` | A race the Pi did not log, from a race tracker's download (positions every ~30 s): wind from Open-Meteo set by the fleet's tacks, heel and trim estimated, who's ahead along Typon's track — [docs/logging-and-playback.md](docs/logging-and-playback.md) |
 | `tools/upwind_insights.py` | Reruns the upwind follow-up analyses (leeway per heel, helm, gusts, tacks vs waves, inside/outside the Gate, best vs worst moments, port vs stbd, masthead wind asymmetry) on every regatta — [docs/polar.md](docs/polar.md) §9 |
 | `tools/sea_state.py` | Sea state from our own 20 Hz pitch (spread + encounter period), and whether it explains upwind % of ORC at the same wind, with Wowla as control — [docs/polar.md](docs/polar.md) §8 |
@@ -406,6 +410,7 @@ SQLite schema they use (`vessels`, `positions`, WAL mode) is superseded in the b
 | `tests/test_vessel_names.mjs` | The MMSI→name database: layer precedence, cleaning, persistence and its failure paths, replay learning, pasted-reference parsing, `P19`. In CI. |
 | `tests/test_log_clock.py` | The GPS-derived log clock (`P42`): checksum + fix-status rejection, two-reading adoption, rotation on a clock step, the `_noclock` marker, and the optional system-clock push. Mutation-tested with seven bugs. In CI. |
 | `tests/test_helm.mjs` | Helm tab: Python↔JS parity of the calibration chain, target angle and polar (fixture from `build_polar.py --write-js`, `P20`), every rule and boundary, the engine (fail-visible states, banner hold, tack/reach detection, replay seek), heel sign on a real log line. Mutation-tested. In CI. |
+| `tests/test_boat_model.mjs` | Typon's 3D model: `TYPON_LINES` and `typonAnchors()`, `boat_lines.mjs`, `parseGlbScene` (nested transforms, vertex colours, empty nodes; the rival models golden), and `typon.glb` against the tables: size, beam, draft, nodes, budgets, every attachment point within 1 cm (`P48`), the load failing loudly. Mutation-checked. In CI. |
 | `tests/test_route.mjs` | End-to-end route runs against live SFBOFS + Open-Meteo. Prints ETA/distance/avg/ratio per variant, ~13s for four. **Use this instead of screenshots for router work.** Not in CI (network). |
 | `pi/test_boat_server.sh` | Curl smoke test against a running Pi: proxy byte-parity, local fallback, SSRF rejection, `X-Cache` MISS→HIT, `/nmea` upgrade. Not in CI (live server). |
 
@@ -418,13 +423,14 @@ python3 tests/test_boat_server.py  # Pi proxy/cache + JS↔Python parity
 node tests/test_vessel_names.mjs   # MMSI→name database
 python3 tests/test_log_clock.py    # GPS-derived log clock
 node tests/test_helm.mjs           # Helm tab rules + Python parity
+node tests/test_boat_model.mjs     # boat tables, typon.glb, attachment points
 ```
 
-CI runs all eight in `deploy.yml`'s `test` job, plus `py_compile` on the Pi/root Python and `bash -n`
+CI runs all nine in `deploy.yml`'s `test` job, plus `py_compile` on the Pi/root Python and `bash -n`
 on the boat shell scripts.
 
-**24 of the 47 pitfalls are mechanically enforced** — a test fails if you undo the fix. Those are
-`P01` `P03` `P06` `P07` `P08` `P10` `P11` `P15` `P16` `P18` `P20` `P21` `P22` `P24` `P33` `P34` `P36` `P37` `P40` `P41` `P42` `P43` `P44` `P45`. The rest are
+**25 of the 48 pitfalls are mechanically enforced** — a test fails if you undo the fix. Those are
+`P01` `P03` `P06` `P07` `P08` `P10` `P11` `P15` `P16` `P18` `P20` `P21` `P22` `P24` `P33` `P34` `P36` `P37` `P40` `P41` `P42` `P43` `P44` `P45` `P48`. The rest are
 documentation-only: the index is the only thing standing between you and re-introducing them. If you
 fix a doc-only pitfall's code area, consider whether an assertion could move it into the enforced set.
 

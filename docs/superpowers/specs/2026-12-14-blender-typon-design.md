@@ -161,8 +161,9 @@ That is what one source means: there is no frozen second copy. So:
 ### Budgets
 
 - `typon.glb` at most 3 MB, about 150 000 triangles at most.
-- Baked lighting in one texture atlas of at most 2048 × 2048, JPEG or PNG (no KTX2, which would need another
-  loader).
+- Baked lighting (ambient occlusion) in the vertex colours (`COLOR_0`), not a texture atlas: the repo reads `.glb`
+  files with its own `parseGlb` (`rival3d.js`), which has no texture or UV support, and the page does not load
+  three's `GLTFLoader` (changed while planning, 2026-12-14).
 - No visible drop in frame rate in the replay on the owner's Mac.
 
 ### Building and checking
