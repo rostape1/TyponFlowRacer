@@ -942,6 +942,21 @@ Rules:
   `sheet.GX` 0.2 -> 0.4 (the genoa track, no anchor) fails the fingerprint. The anchor check alone missed that
   one, and edits to `LEAD`, the winch row and `KB` (found in review, 2026-12-14).
 
+## A deck edge measured point by point waved in at the quarter [P49]
+
+Enforced: `tests/test_boat_model.mjs` ("HB is one convex curve").
+
+`HB`, the deck's half-breadth, was a straight line between points measured off the drawings. Aft of the widest beam
+its slope went -0.27, then -0.20, then -0.32 per metre: one point sat 6 cm inboard of a fair curve, and seen from
+above the side bulged out, in and out again (the owner, 2026-12-14). Nothing failed; it only looked wrong.
+
+Rules:
+
+- **Keep `HB` convex: its slope may only fall from stem to stern.** After measuring new points, fit the nearest
+  convex curve to them and write it back densely (every 0.25 m, as now), rather than pasting the points in.
+- The same holds for any table drawn as a line seen from outside (`S` the sheer, `TW` the trunk), though only
+  `HB` is tested.
+
 ## Adding a pitfall
 
 Writeup goes here under a new `## <one-line title> [Pnn]` heading with the next unused number.

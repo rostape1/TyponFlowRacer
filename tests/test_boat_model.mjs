@@ -75,6 +75,11 @@ section('TYPON_LINES and typonAnchors');
     near('masthead', a.masthead, [0, F.sheer(0.4) + 19.0, F.Z(6.45)], 0.001);          // TOP = DECK + 19.0
     ok('crew on the port side', a.crew_trim_fwd[0] < 0 && a.crew_helm[0] < 0);
     ok('typonAnchors needs no THREE', !/THREE/.test(typonAnchors.toString()));
+    // P49: the deck edge is one smooth curve: HB's slope never increases from stem to stern (a wave in at the quarter).
+    // 0.01: above the noise of HB's mm rounding over 0.25 m steps, well below the old wave (+0.06)
+    const hb = TYPON_LINES.HB, sl = hb.slice(1).map(([z, m], i) => (m - hb[i][1]) / (z - hb[i][0]));
+    const bad = sl.slice(1).map((v, i) => [hb[i + 1][0], v - sl[i]]).filter(([, d]) => d > 0.01);
+    ok('HB is one convex curve: its slope never increases (P49)', bad.length === 0, `slope rises at ${bad.map(([z, d]) => `${z} m (+${d.toFixed(3)})`).join(', ')}`);
     ok('traveller ends mirror each other', a.traveller_port[0] === -a.traveller_stbd[0] && a.traveller_port[0] < 0);
     eq('LOA in the tables', TYPON_LINES.LOA, SB.LOA);
   }
