@@ -11,6 +11,7 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -46,6 +47,21 @@ section('TYPON_LINES and typonAnchors');
     ok('typonAnchors needs no THREE', !/THREE/.test(typonAnchors.toString()));
     ok('traveller ends mirror each other', a.traveller_port[0] === -a.traveller_stbd[0] && a.traveller_port[0] < 0);
     eq('LOA in the tables', TYPON_LINES.LOA, SB.LOA);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+section('tools/boat_lines.mjs: the tables as JSON for Blender');
+{
+  let j = null;
+  try { j = JSON.parse(execFileSync('node', ['tools/boat_lines.mjs'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })); }
+  catch (e) { ok('boat_lines.mjs runs and prints JSON', false, String(e.message).split('\n')[0]); }
+  if (j) {
+    eq('lines LOA', j.lines.LOA, 14.58);
+    eq('anchor count', Object.keys(j.anchors).length, 15);
+    eq('gooseneck as typonAnchors gives it', JSON.stringify(j.anchors.gooseneck), JSON.stringify(SB.typonAnchors().gooseneck));
+    eq('anchorNames', j.anchorNames.join(), SB.ANCHOR_NAMES.join());
+    eq('source', j.source, 'static/js/sailboat3d.js');
   }
 }
 
