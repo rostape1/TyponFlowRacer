@@ -260,8 +260,8 @@ export const TYPON_LINES = {
         deck: [[7.2, 0.75, 0.08], [7.6, 0.8, 0.08]], mast: [1, 0.9] },
     // the paint: the antifouling up to af (she floats a few inches below its top), the double navy boot stripe
     // [from, to] above the waterline, the cove stripe [top, bottom] below the sheer, ending forward in the Swan's
-    // arrow (COVE_ARROW); her small name on each side: centred at zb, its top `top` below the sheer, h tall
-    paint: { af: 0.08, boot: [[0.08, 0.13], [0.155, 0.2]], cove: [0.22, 0.25], arrow: COVE_ARROW, name: { zb: 5.6, top: 0.29, h: 0.09 } },
+    // arrow (COVE_ARROW); her small name on each side, above the cove stripe: centred at zb, its top `top` below the sheer, h tall
+    paint: { af: 0.08, boot: [[0.08, 0.13], [0.155, 0.2]], cove: [0.22, 0.25], arrow: COVE_ARROW, name: { zb: 7.9, top: 0.08, h: 0.09 } },
     // the crew, port side (to windward with the sails to starboard): [x, zb]
     crew: { helm: [-0.55, 13.15], trimFwd: [-0.97, 10.45], trimAft: [-0.95, 11.25] },     // the trimmers between winches
 };

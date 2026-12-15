@@ -18,6 +18,7 @@ export const TYPON_MATERIALS = {
     teak: [0x8f8371, 'wood'], stainless: [0xb8c0c8, 'metal'], aluminium: [0xc9ced3, 'metal'],
     dark: [0x26303d, 'satin'], glass: [0x1b2430, 'glass'], teak_sole: [0x8f8371, 'wood'], perspex: [0x24357a, 'gloss'],
     red_lens: [0xd0141e, 'gloss'], green_lens: [0x1aa53a, 'gloss'],
+    cowl_red: [0x6e1018, 'satin'],                  // inside the dorade cowls
 };
 
 // fetch and parse the model; rejects with a message naming the file on an HTTP error, a network error or a bad file

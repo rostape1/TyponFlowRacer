@@ -125,6 +125,7 @@ MATERIALS = {
     'teak': (0x8f8371, 0.8, 0.0), 'stainless': (0xb8c0c8, 0.25, 1.0), 'aluminium': (0xc9ced3, 0.35, 1.0),
     'dark': (0x26303d, 0.5, 0.0), 'glass': (0x1b2430, 0.05, 0.0),
     'teak_sole': (0x8f8371, 0.85, 0.0), 'perspex': (0x24357a, 0.1, 0.0), 'red_lens': (0xd0141e, 0.2, 0.0), 'green_lens': (0x1aa53a, 0.2, 0.0),
+    'cowl_red': (0x6e1018, 0.5, 0.0),
 }
 
 
@@ -648,7 +649,8 @@ def build_body(Ln, col):
         K.tube(node, pts, r * 1.2, 'gelcoat_white', res=3)
         mouth = pts[-1] + Vector((0, 0.01, 0))
         K.cyl(node, mouth - Vector((0, 0.02, 0)), mouth + Vector((0, 0.05, 0)), r * 1.25, 'gelcoat_white', r2=r * 1.6, seg=18, caps=False)
-        K.cyl(node, mouth - Vector((0, 0.02, 0)), mouth - Vector((0, 0.0, 0)), r * 1.15, 'dark', seg=16)
+        K.cyl(node, mouth - Vector((0, 0.015, 0)), mouth + Vector((0, 0.045, 0)), r * 1.17, 'cowl_red', r2=r * 1.52, seg=18, caps=False)   # its lining
+        K.cyl(node, mouth - Vector((0, 0.02, 0)), mouth - Vector((0, 0.0, 0)), r * 1.15, 'cowl_red', seg=16)                        # dark red inside (the owner)
 
     # -- the deck: flat across at the sheer, teak, open over the footwell; the transom's top closes it aft --
     def deck_rows(z0, z1, x0f, x1f, n, m):
