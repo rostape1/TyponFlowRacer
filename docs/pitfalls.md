@@ -924,7 +924,9 @@ The retry only recovers from a clash. Since 2026-12-13, as in the BOE flight tra
 
 ## A table edit without a rebuild of typon.glb leaves the crew and boom off the body [P48]
 
-Enforced: `tests/test_boat_model.mjs` ("anchor ... in typon.glb, within 1 cm of typonAnchors()").
+Enforced: `tests/test_boat_model.mjs`. Two checks: "typon.glb was built from the current TYPON_LINES" (the
+file records the SHA-1 of `boat_lines.mjs`'s output in its scene's extras, so any table edit fails), and "anchor
+... in typon.glb, within 1 cm of typonAnchors()" (says which attachment point drifted).
 
 Typon's body on the 3D page is a file, `static/models/typon.glb`, built by Blender (`tools/build_boat.py`) from
 `TYPON_LINES` in `sailboat3d.js`. The moving parts (boom, sheets, crew, flag) are code, placed from the same
@@ -935,8 +937,9 @@ cannot rebuild for you.
 Rules:
 
 - **After any edit to `TYPON_LINES`, run `blender -b -P tools/build_boat.py` and commit `typon.glb` with it.**
-- The test compares each empty node in the file with `typonAnchors()`. Mutation-checked when it was written:
-  `BAS` 1.55 -> 1.60 without a rebuild fails `anchor gooseneck`.
+- Mutation-checked: `BAS` 1.55 -> 1.60 without a rebuild fails the fingerprint and `anchor gooseneck`;
+  `sheet.GX` 0.2 -> 0.4 (the genoa track, no anchor) fails the fingerprint. The anchor check alone missed that
+  one, and edits to `LEAD`, the winch row and `KB` (found in review, 2026-12-14).
 
 ## Adding a pitfall
 

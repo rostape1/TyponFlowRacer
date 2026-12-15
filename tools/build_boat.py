@@ -19,6 +19,7 @@ Renders go to ~/Documents/typon-photos/renders/ (or --renders DIR), never inside
 with private photos (see that folder's README). The script exits with an error if DIR is inside the repo.
 """
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -1028,7 +1029,7 @@ def export_glb(objs, path, colours=False):
         o.select_set(True)
     kw = dict(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_apply=True,
               export_normals=True, export_texcoords=False, export_materials='EXPORT', export_cameras=False,
-              export_lights=False, export_extras=False, export_animations=False, export_vertex_color='ACTIVE' if colours else 'NONE')
+              export_lights=False, export_extras=True, export_animations=False, export_vertex_color='ACTIVE' if colours else 'NONE')
     try:
         bpy.ops.export_scene.gltf(**kw)
     except TypeError:
@@ -1044,6 +1045,7 @@ def main():
     if r.returncode:
         fail('node tools/boat_lines.mjs failed:\n' + r.stderr)
     J = json.loads(r.stdout)
+    lines_sha1 = hashlib.sha1(r.stdout.encode()).hexdigest()   # what the file was built from (P48; the test checks it)
     Ln = Lines(J['lines'])
     Ln.anchors = J['anchors']
 
@@ -1076,6 +1078,7 @@ def main():
         bake_occlusion(objs)
 
     if not a.no_glb:
+        bpy.context.scene['typon_lines_sha1'] = lines_sha1          # -> the glTF scene's extras
         export_glb(objs + empties, GLB, colours=a.stage == 'body')
         tris = sum(len(p.vertices) - 2 for o in objs for p in o.data.polygons)
         print(f'build_boat.py: wrote {os.path.relpath(GLB, REPO)}, {os.path.getsize(GLB)} bytes, ~{tris} triangles')
