@@ -564,9 +564,10 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
     `tools/boat_lines.mjs`. The tables have one copy, so the Blender body and the code-built boat follow the
     same lines. The body carries an empty node at each of the 15 attachment points (`ANCHOR_NAMES`,
     `typonAnchors()`), where the code hangs the moving parts.
-  - **After editing a table, rebuild `typon.glb`** and commit it. CI has no Blender: `tests/test_boat_model.mjs`
-    checks each attachment point in the file against `typonAnchors()` within 1 cm, and fails if they drift
-    (`P48`).
+  - **After editing a table, rebuild `typon.glb`** and commit it. CI has no Blender, so
+    `tests/test_boat_model.mjs` checks the file instead (`P48`). The file records the SHA-1 of the tables it was
+    built from, so any table edit without a rebuild fails. Each attachment point is also checked against
+    `typonAnchors()` within 1 cm, which names the point that drifted.
   - **If the file fails to load** (404, a bad file, offline), Typon is the code-built boat and the console has
     one `typon model:` warning (`js/typon3d.js`). Rivals and the AR dioramas still use the code-built boat,
     which has the same 16 winches but no skeg and fewer fittings.
