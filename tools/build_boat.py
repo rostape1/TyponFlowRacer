@@ -231,7 +231,7 @@ def build_hull(Ln, col):
     af = Ln.paint['af']
     NT, NB = 18, 18                                 # points down the topsides, and round the bilge
     P = NT + 1 + NB
-    knots = sorted({k for name in ('HB', 'S', 'KB') for k, _ in Ln.j[name] if 0 < k < Ln.ZC})
+    knots = sorted({k for name in ('S', 'KB') for k, _ in Ln.j[name] if 0 < k < Ln.ZC})
     zbs = sorted(set([Ln.ZC * i / 180 for i in range(181)] + knots))
 
     def ring(zb):
