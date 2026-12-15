@@ -31,6 +31,35 @@ const near = (label, got, want, tol) => ok(label,
 const section = (t) => console.log(`${t}:`);
 
 const SB = await load('static/js/sailboat3d.js');
+// rival3d.js imports ./sailboat3d.js: point that import at the same data: URL
+const sbUrl = 'data:text/javascript;base64,' + Buffer.from(read('static/js/sailboat3d.js')).toString('base64');
+const RV = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/rival3d.js').replace("from './sailboat3d.js'", `from '${sbUrl}'`)).toString('base64'));
+const glbFile = (p) => { const b = readFileSync(join(ROOT, p)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+
+// a glTF binary from plain arrays: makeGlb({ nodes, meshes: [{ pos, idx, col?, colType? }], materials: [name] })
+// nodes are glTF nodes as written (name, mesh, children, translation, rotation, scale)
+function makeGlb({ nodes, meshes, materials = ['m'] }) {
+  const chunks = [], views = [], accessors = [];
+  const put = (typed, target) => { const off = chunks.reduce((n, c) => n + c.byteLength, 0); const b = Buffer.from(typed.buffer, typed.byteOffset, typed.byteLength);
+    const pad = Buffer.alloc((4 - b.length % 4) % 4); chunks.push(Buffer.concat([b, pad])); views.push({ buffer: 0, byteOffset: off, byteLength: b.length, target }); return views.length - 1; };
+  const acc = (typed, type, componentType, extra = {}) => { accessors.push({ bufferView: put(typed), componentType, count: typed.length / { SCALAR: 1, VEC3: 3, VEC4: 4 }[type], type, ...extra }); return accessors.length - 1; };
+  const gm = meshes.map((m) => {
+    const attributes = { POSITION: acc(Float32Array.from(m.pos), 'VEC3', 5126) };
+    if (m.nrm) attributes.NORMAL = acc(Float32Array.from(m.nrm), 'VEC3', 5126);
+    if (m.col) attributes.COLOR_0 = m.colType === 'u8' ? acc(Uint8Array.from(m.col), 'VEC3', 5121, { normalized: true }) : acc(Float32Array.from(m.col), 'VEC3', 5126);
+    return { primitives: [{ attributes, indices: acc(Uint16Array.from(m.idx), 'SCALAR', 5123), material: 0 }] };
+  });
+  const bin = Buffer.concat(chunks);
+  const json = { asset: { version: '2.0' }, scenes: [{ nodes: nodes.map((_, i) => i).filter((i) => !nodes.some((n) => (n.children || []).includes(i))) }],
+    nodes, meshes: gm, accessors, bufferViews: views, buffers: [{ byteLength: bin.length }],
+    materials: materials.map((name) => ({ name, pbrMetallicRoughness: { baseColorFactor: [0.5, 0.25, 1, 1], roughness: 0.4, metallicFactor: 0.1, roughnessFactor: 0.4 } })) };
+  let jb = Buffer.from(JSON.stringify(json)); jb = Buffer.concat([jb, Buffer.alloc((4 - jb.length % 4) % 4, 0x20)]);
+  const head = Buffer.alloc(12), jh = Buffer.alloc(8), bh = Buffer.alloc(8);
+  head.writeUInt32LE(0x46546c67, 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(12 + 8 + jb.length + 8 + bin.length, 8);
+  jh.writeUInt32LE(jb.length, 0); jh.writeUInt32LE(0x4e4f534a, 4); bh.writeUInt32LE(bin.length, 0); bh.writeUInt32LE(0x004e4942, 4);
+  const all = Buffer.concat([head, jh, jb, bh, bin]);
+  return all.buffer.slice(all.byteOffset, all.byteOffset + all.length);
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 section('TYPON_LINES and typonAnchors');
@@ -62,6 +91,54 @@ section('tools/boat_lines.mjs: the tables as JSON for Blender');
     eq('gooseneck as typonAnchors gives it', JSON.stringify(j.anchors.gooseneck), JSON.stringify(SB.typonAnchors().gooseneck));
     eq('anchorNames', j.anchorNames.join(), SB.ANCHOR_NAMES.join());
     eq('source', j.source, 'static/js/sailboat3d.js');
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+section('parseGlb: the rival models parse as before (golden, recorded before parseGlbScene)');
+{
+  // per part: node, material, vertex count, sum of positions (3 dp), index count
+  const GOLDEN = {
+    'static/models/j105.glb': [["Hull","hull_white",2238,6621.218,13104],["BootStripe","boot_navy",480,706.419,2124],["Deck","deck_grey",680,2511.79,3552],["Cabin","cabin_white",91,387.061,456],["CabinWindows","window_dark",72,268.2,192],["Cockpit","deck_grey",618,-398.328,618],["Companionway","window_dark",72,124.74,72],["Keel","keel_grey",113,107.432,567],["Bulb","lead_grey",291,49.988,1632],["Rudder","keel_grey",85,-258.521,405],["Mast","aluminium",28,295.327,144],["Boom","aluminium",42,145.907,168],["Spreaders","aluminium",80,898.463,384],["Bowsprit","aluminium",24,208.896,120],["Mainsail","sail_cloth",195,2018.457,1008],["Jib","sail_cloth",195,2208.415,1008],["Spinnaker","spinnaker",357,4001.183,1920],["StandingRigging","rigging_dark",238,1898.807,612],["Wheel","hardware_dark",748,-479.205,2004],["Winches","hardware_dark",368,418.005,1344],["StanchionsLifelines","aluminium",512,1641.789,1728],["Pulpits","aluminium",198,919.832,528],["Hatches","window_dark",72,508.998,72],["GrabRails","aluminium",120,449.858,312]],
+    'static/models/sailboat.glb': [["Sailboat","Gelcoat_White",2824,6094.97,12696],["Sailboat","Gelcoat_Navy",521,1071.203,1560],["Sailboat","Antifouling",743,981.415,4104],["Sailboat","Antifouling_Black",408,52.167,1920],["Sailboat","Deck",1701,4436.035,8772],["Sailboat","Teak",340,159.679,1032],["Sailboat","Stainless",6328,18350.781,21228],["Sailboat","Aluminium",268,3005.85,804],["Sailboat","Windscreen",96,277.92,324],["Sailboat","Glass_Dark",72,172.158,180],["Sailboat","Lamp_Red",96,697.96,324],["Sailboat","Lamp_Green",96,719.08,324],["Sailboat","Lamp_White",102,1473.9,420],["Sailboat","Sailcloth",221,2007.672,1170],["Boom","Aluminium",96,255.84,324],["Boom","Dark_Metal",96,444.48,324],["Boom","Black_Plastic",288,2118.361,972],["Boom","Sailcloth",287,2288.156,1548],["Rudder","Antifouling_Black",70,-165.543,192],["Rudder","Teak",96,-52.855,324],["Rudder","Stainless",42,-62.58,120]],
+  };
+  for (const [file, want] of Object.entries(GOLDEN)) {
+    const got = RV.parseGlb(glbFile(file)).map((p) => [p.node, p.material, p.pos.length / 3, +p.pos.reduce((a, v) => a + v, 0).toFixed(3), p.idx.length]);
+    eq(`${file}: ${want.length} parts, unchanged`, JSON.stringify(got), JSON.stringify(want));
+    ok(`${file}: parts keep today's shape { node, material, pos, idx }`, RV.parseGlb(glbFile(file)).every((p) => Object.keys(p).join() === 'node,material,pos,idx'));
+  }
+}
+
+section('parseGlbScene: nested transforms, empty nodes, vertex colours');
+{
+  ok('rival3d.js exports parseGlbScene', typeof RV.parseGlbScene === 'function');
+  if (typeof RV.parseGlbScene === 'function') {
+    const s = Math.SQRT1_2;
+    const glb = makeGlb({
+      nodes: [
+        { name: 'parent', rotation: [0, s, 0, s], children: [1, 2] },              // 90° about y
+        { name: 'child', mesh: 0, translation: [1, 0, 0] },
+        { name: 'gooseneck', translation: [0, 2, 3] },                             // no mesh: an anchor
+        { name: 'scaled', mesh: 1, translation: [0, 1, 0], scale: [2, 2, 2] },
+      ],
+      meshes: [
+        { pos: [0, 0, 0, 0, 1, 0, 0, 0, 1], idx: [0, 1, 2], col: [255, 128, 0, 255, 128, 0, 255, 128, 0], colType: 'u8', nrm: [1, 0, 0, 1, 0, 0, 1, 0, 0] },
+        { pos: [1, 0, 0, 0, 1, 0, 0, 0, 1], idx: [0, 1, 2], col: [0.1, 0.2, 0.3, 0.1, 0.2, 0.3, 0.1, 0.2, 0.3] },
+      ],
+      materials: ['navy'],
+    });
+    const sc = RV.parseGlbScene(glb), child = sc.parts.find((p) => p.node === 'child');
+    near('a child of a node turned 90° about y, moved [1,0,0], lands at x 0, z -1', child && [...child.pos.slice(0, 3)], [0, 0, -1], 1e-6);
+    near('the anchor of a node with no mesh, at its world position (the parent turns it)', sc.anchors.gooseneck, [3, 2, 0], 1e-6);
+    ok('the parent, with no mesh but children with meshes, is an anchor too', !!sc.anchors.parent);
+    near('COLOR_0 as normalised unsigned bytes', child && [...child.col.slice(0, 3)], [1, 128 / 255, 0], 1e-3);
+    near('a normal turns with its node', child && child.nrm && [...child.nrm.slice(0, 3)], [0, 0, -1], 1e-6);
+    const sp = sc.parts.find((p) => p.node === 'scaled');
+    near('scale and translation', sp && [...sp.pos.slice(0, 3)], [2, 1, 0], 1e-6);
+    near('COLOR_0 as floats', sp && [...sp.col.slice(0, 3)], [0.1, 0.2, 0.3], 1e-6);
+    eq('the part has its world matrix (16 numbers)', child && child.matrix.length, 16);
+    near('materials by name: colour, roughness, metalness', sc.materials.navy && [...sc.materials.navy.color, sc.materials.navy.roughness, sc.materials.navy.metalness], [0.5, 0.25, 1, 0.4, 0.1], 1e-6);
+    ok('parseGlb of the same file keeps its shape', RV.parseGlb(glb).every((p) => Object.keys(p).join() === 'node,material,pos,idx'));
   }
 }
 

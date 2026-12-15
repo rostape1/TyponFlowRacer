@@ -41,27 +41,65 @@ const MODELS = {
     },
 };
 
-// a glTF binary, read just far enough for these models: triangle meshes, float positions, 16- or 32-bit
-// indices, node translations (applied); materials by name. No textures.
-export function parseGlb(buf) {
+// a glTF binary, read just far enough for these models and Typon's body (static/models/typon.glb): triangle
+// meshes; float positions and normals; COLOR_0 as floats or normalised unsigned bytes/shorts (RGB kept);
+// 16- or 32-bit indices; nested nodes with full translation/rotation/scale, applied; materials by name with
+// their base colour, roughness and metalness. No textures. anchors: every node with no mesh, at its world
+// position (the Blender body's attachment points are empty nodes).
+export function parseGlbScene(buf) {
     const dv = new DataView(buf), jl = dv.getUint32(12, true);
     const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), bin = 20 + jl + 8;
-    const acc = i => {
-        const a = json.accessors[i], v = json.bufferViews[a.bufferView], n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type];
-        const C = { 5126: Float32Array, 5123: Uint16Array, 5125: Uint32Array }[a.componentType], size = C.BYTES_PER_ELEMENT;
-        const stride = v.byteStride || n * size, base = bin + (v.byteOffset || 0) + (a.byteOffset || 0), out = new C(a.count * n);
-        for (let k = 0; k < a.count; k++) for (let c = 0; c < n; c++) {
-            const o = base + k * stride + c * size;
-            out[k * n + c] = C === Float32Array ? dv.getFloat32(o, true) : size === 4 ? dv.getUint32(o, true) : dv.getUint16(o, true);
-        }
+    const READ = { 5126: [4, o => dv.getFloat32(o, true), 1], 5121: [1, o => dv.getUint8(o), 255], 5123: [2, o => dv.getUint16(o, true), 65535], 5125: [4, o => dv.getUint32(o, true), 4294967295] };
+    const acc = (i, keep) => {
+        const a = json.accessors[i], v = json.bufferViews[a.bufferView], n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type], m = keep || n;
+        const [size, get, max] = READ[a.componentType], norm = a.normalized ? max : 1;
+        const C = a.componentType === 5126 || a.normalized ? Float32Array : a.componentType === 5125 ? Uint32Array : a.componentType === 5123 ? Uint16Array : Uint8Array;
+        const stride = v.byteStride || n * size, base = bin + (v.byteOffset || 0) + (a.byteOffset || 0), out = new C(a.count * m);
+        for (let k = 0; k < a.count; k++) for (let c = 0; c < m; c++) out[k * m + c] = get(base + k * stride + c * size) / norm;
         return out;
     };
-    return json.nodes.filter(nd => nd.mesh != null).flatMap(nd => json.meshes[nd.mesh].primitives.map(p => {
-        const pos = acc(p.attributes.POSITION), [tx, ty, tz] = nd.translation || [0, 0, 0];
-        for (let i = 0; i < pos.length; i += 3) { pos[i] += tx; pos[i + 1] += ty; pos[i + 2] += tz; }
-        return { node: nd.name, material: json.materials[p.material].name, pos, idx: acc(p.indices) };
-    }));
+    // column-major 4x4, as glTF stores it
+    const mul = (a, b) => { const o = new Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
+    const local = nd => {
+        if (nd.matrix) return nd.matrix.slice();
+        const [x, y, z, w] = nd.rotation || [0, 0, 0, 1], [sx, sy, sz] = nd.scale || [1, 1, 1], [tx, ty, tz] = nd.translation || [0, 0, 0];
+        return [(1 - 2 * (y * y + z * z)) * sx, 2 * (x * y + z * w) * sx, 2 * (x * z - y * w) * sx, 0,
+            2 * (x * y - z * w) * sy, (1 - 2 * (x * x + z * z)) * sy, 2 * (y * z + x * w) * sy, 0,
+            2 * (x * z + y * w) * sz, 2 * (y * z - x * w) * sz, (1 - 2 * (x * x + y * y)) * sz, 0, tx, ty, tz, 1];
+    };
+    const world = new Array(json.nodes.length);
+    const isChild = new Set(json.nodes.flatMap(nd => nd.children || []));
+    const walk = (i, parent) => { world[i] = mul(parent, local(json.nodes[i])); for (const c of json.nodes[i].children || []) walk(c, world[i]); };
+    json.nodes.forEach((_, i) => { if (!isChild.has(i)) walk(i, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); });
+    const point = (M, p) => { for (let i = 0; i < p.length; i += 3) { const [x, y, z] = [p[i], p[i + 1], p[i + 2]];
+        for (let r = 0; r < 3; r++) p[i + r] = M[r] * x + M[4 + r] * y + M[8 + r] * z + M[12 + r]; } };
+    const normal = (M, p) => {                      // by the inverse transpose of the upper 3x3, then unit length
+        const [a, b, c, d, e, f, g, h, k] = [M[0], M[4], M[8], M[1], M[5], M[9], M[2], M[6], M[10]];   // row-major a b c / d e f / g h k
+        const N = [e * k - f * h, f * g - d * k, d * h - e * g, c * h - b * k, a * k - c * g, b * g - a * h, b * f - c * e, c * d - a * f, a * e - b * d];   // cofactors, rows
+        for (let i = 0; i < p.length; i += 3) { const [x, y, z] = [p[i], p[i + 1], p[i + 2]];
+            const nx = N[0] * x + N[1] * y + N[2] * z, ny = N[3] * x + N[4] * y + N[5] * z, nz = N[6] * x + N[7] * y + N[8] * z, l = Math.hypot(nx, ny, nz) || 1;
+            p[i] = nx / l; p[i + 1] = ny / l; p[i + 2] = nz / l; }
+    };
+    const parts = [], anchors = {}, materials = {};
+    json.nodes.forEach((nd, i) => {
+        const M = world[i];
+        if (nd.mesh == null) { anchors[nd.name] = [M[12], M[13], M[14]]; return; }
+        for (const p of json.meshes[nd.mesh].primitives) {
+            const pos = acc(p.attributes.POSITION); point(M, pos);
+            const part = { node: nd.name, material: json.materials[p.material].name, pos, idx: acc(p.indices), matrix: M };
+            if (p.attributes.NORMAL != null) { part.nrm = acc(p.attributes.NORMAL); normal(M, part.nrm); }
+            if (p.attributes.COLOR_0 != null) part.col = acc(p.attributes.COLOR_0, 3);
+            parts.push(part);
+        }
+    });
+    for (const m of json.materials || []) {
+        const pbr = m.pbrMetallicRoughness || {};
+        materials[m.name] = { color: (pbr.baseColorFactor || [1, 1, 1, 1]).slice(0, 3), roughness: pbr.roughnessFactor ?? 1, metalness: pbr.metallicFactor ?? 1 };
+    }
+    return { parts, anchors, materials };
 }
+// the rivals' reader: the parts only, in the shape they have always had
+export const parseGlb = buf => parseGlbScene(buf).parts.map(({ node, material, pos, idx }) => ({ node, material, pos, idx }));
 const loaded = {};
 export const rivalModelFor = name => RIVAL_MODEL[name.toUpperCase()] || 'generic';
 export const loadRivalModel = key => loaded[key] ??= fetch(MODELS[key].url)
