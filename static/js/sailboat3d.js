@@ -859,6 +859,9 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         pole.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
         spin.add(pole);
         g.userData.spinClew = V(...at(1, 0));                     // the clew, in the kite's frame (its sheet: setSpinSheet)
+        // the pole's ends: on the mast (in the boat's frame) and at the tack (in the kite's); setSails re-aims it each
+        // time, so it stays on the mast when the kite is shifted to windward for the blooper (the owner)
+        g.userData.spinPole = { pole, len: dir.length(), mast: V(0, DECK + 1.5, MAST_Z), tack: to.clone() };
         if (markM) {                                           // her sail number and the eagle on the white band
             // quads in metres ([y up from the foot, z across]) laid on the kite: the number front and back (the
             // back one a little lower, as on the sail), read from ahead and from astern; the eagle on the front.
@@ -1042,6 +1045,13 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
             spin.rotation.y = (spinLead - (blooper ? side * 12 : 0)) * DEG;   // with the blooper up, pulled to windward on its pole
             spin.position.x = blooper ? -side * 2.5 : 0;
             setSpinSheet(side);
+            {   // the pole, from the mast to the tack, in the kite's frame
+                const sp = g.userData.spinPole; spin.updateMatrix();
+                const a = sp.mast.clone().applyMatrix4(spin.matrix.clone().invert()), d = sp.tack.clone().sub(a), len = d.length();
+                sp.pole.position.copy(a).addScaledVector(d, 0.5);
+                sp.pole.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize());
+                sp.pole.scale.set(1, len / sp.len, 1);
+            }
         }
         const up = spin.visible ? -(Math.sign(spinLead) || Math.sign(boomDeg) || 1) : 0;   // the windward pole is in use
         poles[0].visible = up !== 1; poles[1].visible = up !== -1;
