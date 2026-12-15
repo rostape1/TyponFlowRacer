@@ -1,0 +1,353 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		349D49706336150659EB1214 /* ReplayStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F17CB8D274EC848F878998A /* ReplayStore.swift */; };
+		61D6E91F315D281D82C09A82 /* RaceListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01758CD55C644CF5AB0956E4 /* RaceListView.swift */; };
+		A40001B9BDDD808C5EC4B403 /* RaceScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0314F763982CD9035570DD7A /* RaceScene.swift */; };
+		A4AACBD6A44F593F166497C4 /* TyponReplayApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15EF064474EE75CF00F9920B /* TyponReplayApp.swift */; };
+		B77E24112E73984BF9C4316C /* ReplayCore in Frameworks */ = {isa = PBXBuildFile; productRef = D2FD917F7966A506815357B6 /* ReplayCore */; };
+		F859249DBC1BBAFBE427ED5F /* DioramaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21E5E9B8C0413E45DA0669DF /* DioramaView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		01758CD55C644CF5AB0956E4 /* RaceListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RaceListView.swift; sourceTree = "<group>"; };
+		0314F763982CD9035570DD7A /* RaceScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RaceScene.swift; sourceTree = "<group>"; };
+		0F17CB8D274EC848F878998A /* ReplayStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplayStore.swift; sourceTree = "<group>"; };
+		15EF064474EE75CF00F9920B /* TyponReplayApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TyponReplayApp.swift; sourceTree = "<group>"; };
+		1A32C44F112D301B34100C2E /* ReplayCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ReplayCore; path = ReplayCore; sourceTree = SOURCE_ROOT; };
+		21E5E9B8C0413E45DA0669DF /* DioramaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DioramaView.swift; sourceTree = "<group>"; };
+		4D1659496C82C83062378296 /* TyponReplay.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TyponReplay.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AE433E87F174673A0F1B8E87 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		999CFE3F4DA2950016F681E9 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B77E24112E73984BF9C4316C /* ReplayCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		06125103B80B4304AF864FAC = {
+			isa = PBXGroup;
+			children = (
+				B8F05AD3FDA77653639A8F8C /* Packages */,
+				178857A457A9C5CDEFE1849B /* TyponReplay */,
+				BD2D41A3C48C8E0AA062990C /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		178857A457A9C5CDEFE1849B /* TyponReplay */ = {
+			isa = PBXGroup;
+			children = (
+				21E5E9B8C0413E45DA0669DF /* DioramaView.swift */,
+				AE433E87F174673A0F1B8E87 /* Info.plist */,
+				01758CD55C644CF5AB0956E4 /* RaceListView.swift */,
+				0314F763982CD9035570DD7A /* RaceScene.swift */,
+				0F17CB8D274EC848F878998A /* ReplayStore.swift */,
+				15EF064474EE75CF00F9920B /* TyponReplayApp.swift */,
+			);
+			path = TyponReplay;
+			sourceTree = "<group>";
+		};
+		B8F05AD3FDA77653639A8F8C /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				1A32C44F112D301B34100C2E /* ReplayCore */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		BD2D41A3C48C8E0AA062990C /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				4D1659496C82C83062378296 /* TyponReplay.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		FDF1EF27501B944DB48A05AB /* TyponReplay */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 57538CE412CB8FB614068FB8 /* Build configuration list for PBXNativeTarget "TyponReplay" */;
+			buildPhases = (
+				DBD2666F282D0E0F36CBE180 /* Sources */,
+				999CFE3F4DA2950016F681E9 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TyponReplay;
+			packageProductDependencies = (
+				D2FD917F7966A506815357B6 /* ReplayCore */,
+			);
+			productName = TyponReplay;
+			productReference = 4D1659496C82C83062378296 /* TyponReplay.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		DDF087E384EA534F38523362 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					FDF1EF27501B944DB48A05AB = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = A48F1AB3BCC49061400BE5E3 /* Build configuration list for PBXProject "TyponReplay" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 06125103B80B4304AF864FAC;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				2BA43371E99A81376B388A99 /* XCLocalSwiftPackageReference "ReplayCore" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = BD2D41A3C48C8E0AA062990C /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				FDF1EF27501B944DB48A05AB /* TyponReplay */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		DBD2666F282D0E0F36CBE180 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F859249DBC1BBAFBE427ED5F /* DioramaView.swift in Sources */,
+				61D6E91F315D281D82C09A82 /* RaceListView.swift in Sources */,
+				A40001B9BDDD808C5EC4B403 /* RaceScene.swift in Sources */,
+				349D49706336150659EB1214 /* ReplayStore.swift in Sources */,
+				A4AACBD6A44F593F166497C4 /* TyponReplayApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		207419DD4AD09B2B4E399EE6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				INFOPLIST_FILE = TyponReplay/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.typonflowracer.replay;
+				SDKROOT = xros;
+				SUPPORTED_PLATFORMS = "xros xrsimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 7;
+			};
+			name = Debug;
+		};
+		2728E0E5C441275CC55517AD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = xros;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				XROS_DEPLOYMENT_TARGET = 2.0;
+			};
+			name = Release;
+		};
+		3E646EF34FC3DB35E05B7022 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				INFOPLIST_FILE = TyponReplay/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.typonflowracer.replay;
+				SDKROOT = xros;
+				SUPPORTED_PLATFORMS = "xros xrsimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 7;
+			};
+			name = Release;
+		};
+		E49FA8648334D5A74277D411 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = xros;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				XROS_DEPLOYMENT_TARGET = 2.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		57538CE412CB8FB614068FB8 /* Build configuration list for PBXNativeTarget "TyponReplay" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				207419DD4AD09B2B4E399EE6 /* Debug */,
+				3E646EF34FC3DB35E05B7022 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A48F1AB3BCC49061400BE5E3 /* Build configuration list for PBXProject "TyponReplay" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E49FA8648334D5A74277D411 /* Debug */,
+				2728E0E5C441275CC55517AD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		2BA43371E99A81376B388A99 /* XCLocalSwiftPackageReference "ReplayCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ReplayCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		D2FD917F7966A506815357B6 /* ReplayCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ReplayCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = DDF087E384EA534F38523362 /* Project object */;
+}
