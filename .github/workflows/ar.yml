@@ -40,7 +40,7 @@ jobs:
           node-version: 22
       - name: Build
         run: |
-          pip install -q usd-core pillow
+          pip install -q usd-core pillow numpy
           (cd tools && npm i -q --no-save --no-package-lock three@0.187.0)
           node tools/export_ar.mjs > "$RUNNER_TEMP/ar.json"
           rm -rf tools/node_modules
