@@ -400,7 +400,8 @@ final class RaceScene {
         var groups: [String: (rgb: [Int], pts: [SIMD3<Float>], idx: [UInt32])] = [:]
         for s in segs where s.rgb.count == 3 {
             let line = s.pts.filter { $0.count == 2 }.map { b.point(lat: $0[0], lon: $0[1]) }
-            let r = ribbon(line, width: max((s.own ? 5.0 : 3.0) * b.metres, minW))
+            let wide = stance != nil ? (s.own ? 1.2 : 0.8) : (s.own ? 5.0 : 3.0)     // metres; immersed, a thin line on the water
+            let r = ribbon(line, width: max(wide * b.metres, minW))
             if r.triangles.isEmpty { continue }
             let key = s.rgb.map(String.init).joined(separator: ",") + (s.own ? "o" : "")
             var g = groups[key] ?? (rgb: s.rgb, pts: [], idx: [])
