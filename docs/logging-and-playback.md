@@ -398,6 +398,8 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   one gybe. Dead downwind (TWA ≥ `BLOOPER_TWA`, 170°) she also flies her **blooper**: tacked at the stem, flown to
   leeward well outside the main, its head close under the masthead, luff, leech and foot all curved, a size smaller
   than the kite (scaled 0.85 about the tack), red and white bands, while the kite is pulled to windward on its pole. Not in AR.
+  The pole's inner end stays on its mast fitting in every state, and the pole keeps its 6.8 m length: `setSails` aims
+  it at the kite's tack and never stretches it, so with the blooper up the tack sits ~1.9 m beyond the pole's end.
 - **Typon's bow and deck details** (from photos of her): the cove stripe ends forward in the Swan arrow (a
   gap, a short dash, a gap, then an arrowhead about 0.9 m long pointing forward; `COVE_ARROW` holds the distances from the
   stem); the headsail furler (a drum at the stem and a foil up the forestay); hooded red and green navigation
