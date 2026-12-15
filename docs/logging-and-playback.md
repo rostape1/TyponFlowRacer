@@ -553,11 +553,12 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   rudder, propeller, stripes and lettering; the teak deck, the trunk with its navy bands and long ports, the
   doghouse, bridge deck, benches, footwell and helm platform; forward of the doghouse the trunk's top slopes down
   to the deck at 4.4 m, teak, with the mast, the dorade box and two hatches on it; aft of it the coamings' top is a
-  wide white crown. 17 winches (8 a side: six on the white top, the primary the third from forward, two on the side
+  wide white crown, the white doghouse roof ending forward in a curve (the trunk's outline and that curve are
+  traced off the 47/043 deck plan, the owner's marks). 17 winches (8 a side: six on the white top, the primary the third from forward, two on the side
   deck by the doghouse; one more on the mast, starboard; positions from the 2021 photo from the backstay, the owner
   circled them), clutches, turning blocks,
-  hatches with blue perspex, the dorade box, deck plates, windlass, genoa tracks, toerail, stanchions, lifelines,
-  pulpits with nav lights, the pushpit with the Lifesling, the vents, the transom ladder, the helm, the traveller
+  hatches with blue perspex, the dorade box, deck plates, windlass, two cleats, two genoa tracks a side, toerail,
+  stanchions, lifelines, pulpits with nav lights, the pushpit (along the deck edge and round the stern) with the Lifesling, the vents, the transom ladder, the helm, the traveller
   track; mast, spreaders and standing rigging; and the two stowed poles, each its own node. Contact shadows are
   baked into its vertex colours (ambient occlusion); the sun, its shadows and the sky stay live.
   The code still draws every moving part (boom and main, genoa, sheets and cars, kite and its pole, blooper,
