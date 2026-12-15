@@ -10,7 +10,7 @@
  * Run: node tests/test_boat_model.mjs      (no network, no deps)
  */
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -139,6 +139,27 @@ section('parseGlbScene: nested transforms, empty nodes, vertex colours');
     eq('the part has its world matrix (16 numbers)', child && child.matrix.length, 16);
     near('materials by name: colour, roughness, metalness', sc.materials.navy && [...sc.materials.navy.color, sc.materials.navy.roughness, sc.materials.navy.metalness], [0.5, 0.25, 1, 0.4, 0.1], 1e-6);
     ok('parseGlb of the same file keeps its shape', RV.parseGlb(glb).every((p) => Object.keys(p).join() === 'node,material,pos,idx'));
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+section('static/models/typon.glb: the Blender hull (tools/build_boat.py)');
+{
+  const file = 'static/models/typon.glb';
+  ok(`${file} exists`, existsSync(join(ROOT, file)));
+  if (existsSync(join(ROOT, file)) && typeof RV.parseGlbScene === 'function') {
+    const sc = RV.parseGlbScene(glbFile(file)), names = new Set(sc.parts.map((p) => p.node));
+    for (const n of ['hull', 'keel', 'rudder', 'propeller']) ok(`node ${n}`, names.has(n));
+    const box = (parts) => { const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      for (const p of parts) for (let i = 0; i < p.pos.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p.pos[i + k]); hi[k] = Math.max(hi[k], p.pos[i + k]); }
+      return { lo, hi }; };
+    const hull = box(sc.parts.filter((p) => p.node === 'hull')), keel = box(sc.parts.filter((p) => p.node === 'keel'));
+    const maxHB = Math.max(...SB.TYPON_LINES.HB.map(([, m]) => m));
+    const near1 = (label, got, want) => ok(label, Math.abs(got - want) <= 0.01, `got ${got.toFixed(4)}, want ${want} ± 0.01`);
+    near1('hull length (stem to transom tip)', hull.hi[2] - hull.lo[2], 14.58);
+    near1('hull beam = 2 · max(HB)', hull.hi[0] - hull.lo[0], 2 * maxHB);
+    near1('draft (lowest point of the keel)', -keel.lo[1], 2.33);
+    near1('the bow at -z, as in the model frame', hull.lo[2], -SB.LOA / 2);
   }
 }
 

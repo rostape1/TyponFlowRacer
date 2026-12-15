@@ -209,26 +209,39 @@ export function surface(THREE, color, finish = 'satin', { opacity = 1, map = nul
 //   TW, TH, T0, T1, DH, BD: the trunk's half-width by zb, its height, its ends, the doghouse's aft end, the
 // bridge deck's height. FW0, FW1: the cockpit footwell's stations (of NS = 40 along ZC).
 //   MAST_ZB, BAS, MASTHEAD: the mast's station, and the gooseneck and masthead above the deck (ORC cert:
-// BAS 1.55 + P 16.97 + ~0.5). TRZ: the mainsheet traveller's station.
+// BAS 1.55 + P 16.97 + ~0.5). TRZ: the mainsheet traveller's station. TRN: the transom's superellipse exponent.
+// MID amidships and aft is measured off the S&S construction plan (design 2201), its section at station 6
+// (the largest, about 8.4 m aft of the stem), scaled to its own half-beam and depth. Its depth there agrees with
+// KB (0.93 m against 0.92). KB forward of the keel (2.2 to 5 m) is traced off the same plan's profile.
+// TRN 3: the transom's lower edges run nearly straight from its tip to the corners (travel-lift photo). Draft 2.33 m and beam 4.19 m are the ORC certificate's (S&S: 2.27 m, 4.27 m).
+// the cove stripe's forward end, metres aft of the stem: arrowhead, dash, and where the line starts
+export const COVE_ARROW = [2.0, 2.9, 3.02, 3.25, 3.37];
 export const TYPON_LINES = {
     LOA, ZC: 13.56,
     HB: [[0, 0], [1.65, 0.66], [2.78, 1.05], [3.92, 1.39], [5.05, 1.65], [6.19, 1.88], [7.32, 2.09], [7.89, 2.095], [9.02, 2.08], [10.16, 1.94], [11.29, 1.64], [12.43, 1.41], [13.56, 1.05]],
     S: [[0, 1.74], [0.44, 1.7], [2.33, 1.55], [5.98, 1.38], [9.77, 1.28], [13.56, 1.2]],
-    KB: [[0, 1.74], [2.02, 0], [2.78, -0.27], [3.92, -0.5], [5.05, -0.78], [6.2, -0.88], [7.3, -0.92], [8.5, -0.92],
+    KB: [[0, 1.74], [2.02, 0], [2.2, -0.18], [2.6, -0.34], [3.0, -0.45], [3.5, -0.56], [4.0, -0.65], [4.5, -0.73], [5.05, -0.78], [6.2, -0.88], [7.3, -0.92], [8.5, -0.92],
         [9.6, -0.85], [10.7, -0.72], [11.3, -0.55], [12.4, -0.3], [13.0, -0.1], [13.56, 0.08]],
-    MID: [[0, 1], [0.37, 0.98], [0.5, 0.93], [0.63, 0.83], [0.79, 0.6], [0.92, 0.28], [1, 0]],
+    MID: [[0, 1], [0.2, 1], [0.3, 0.986], [0.4, 0.945], [0.5, 0.897], [0.6, 0.803], [0.7, 0.664], [0.79, 0.493], [0.85, 0.375], [0.9, 0.26], [0.95, 0.146], [1, 0]],
     NX: [[0, 1.3], [3, 1.5]], FWD: [[2.5, 0], [5.5, 1]],
     TW: [[7.3, 0.42], [7.45, 0.6], [8.2, 0.72], [9.1, 0.88], [10.0, 1.02], [11.1, 1.1], [12.5, 0.98], [13.2, 0.8], [13.6, 0.35], [13.7, 0.05]],
-    TIP: [LOA, 0.39], TOPC: 14.02,
+    TIP: [LOA, 0.39], TOPC: 14.02, TRN: 3,
     TH: 0.36, T0: 7.3, T1: 13.7, DH: 8.5, BD: 0.2,
     FW0: 32, FW1: 38,
     MAST_ZB: 6.45, BAS: 1.55, MASTHEAD: 19.0, TRZ: 10.06,
     // keel and rudder: NACA foils, root chord [lead, trail] at height y0 (inside the hull), tip chord at y1, thickness th0 -> th1
-    keel: { root: [5.0, 8.72], tip: [7.89, 9.57], y0: -0.72, y1: -2.32, th0: 0.44, th1: 0.22 },
+    keel: { root: [5.0, 8.72], tip: [7.89, 9.57], y0: -0.72, y1: -2.33, th0: 0.44, th1: 0.22 },
+    // the skeg ahead of the rudder (S&S construction plan; Typon has it, hard-stand photo): its bottom [zb, y], from
+    // the canoe body into the rudder's leading edge; th: its thickness where it meets the rudder
+    skeg: { bottom: [[10.3, -0.77], [10.5, -0.8], [11.0, -0.76], [11.5, -0.68], [12.0, -0.61], [12.5, -0.62]], th: 0.15 },
     rudder: { root: [12.3, 13.54], tip: [12.8, 13.54], y0: 0.1, y1: -1.64, th0: 0.16, th1: 0.09 },
     // the genoa sheet's lead: the car on its track (LEAD), the turning block (TBZ, TBX out from the trunk),
     // and the primary winch it ends on ([x, zb], lift above the trunk top)
     sheet: { LEAD: 9.5, TBZ: 11.5, TBX: 0.16, winch: [1.02, 10.3], lift: 0.15 },
+    // the paint: the antifouling up to af (she floats a few inches below its top), the double navy boot stripe
+    // [from, to] above the waterline, the cove stripe [top, bottom] below the sheer, ending forward in the Swan's
+    // arrow (COVE_ARROW); her small name on each side: centred at zb, its top `top` below the sheer, h tall
+    paint: { af: 0.08, boot: [[0.08, 0.13], [0.155, 0.2]], cove: [0.22, 0.25], arrow: COVE_ARROW, name: { zb: 5.6, top: 0.29, h: 0.09 } },
     // the crew, port side (to windward with the sails to starboard): [x, zb]
     crew: { helm: [-0.55, 13.15], trimFwd: [-0.98, 11.0], trimAft: [-0.98, 11.7] },
 };
@@ -304,11 +317,11 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     // the transom: from the deck corners (ZC, height sT) to the tip (TIP), its top centre at TOPC
     const TIP = LN.TIP, TOPC = LN.TOPC, sT = S(ZC), hT = HB(ZC);
     const tr = y => Math.max(0, Math.min(1, (sT - y) / (sT - TIP[1])));    // 0 at the deck, 1 at the tip
-    const trW = y => hT * Math.pow(1 - Math.pow(tr(y), 1.7), 1 / 1.7);
+    const trW = y => hT * Math.pow(1 - Math.pow(tr(y), LN.TRN), 1 / LN.TRN);
     const trEdge = y => ZC + tr(y) * (TIP[0] - ZC);                          // where the side meets the transom
     const trZ = (x, y) => { const e = trEdge(y), c = TOPC + tr(y) * (TIP[0] - TOPC), w = trW(y); return c - (c - e) * (w > 0 ? Math.min(1, (x / w) ** 2) : 0); };
     // the rings: per side, KT + 1 points down the topsides to the antifouling line, then KBN round the bilge
-    const KT = 5, KBN = 5, P = KT + 1 + KBN, NS = 40, AF = 0.08;
+    const KT = 5, KBN = 5, P = KT + 1 + KBN, NS = 40, AF = LN.paint.af;
     // the cockpit's footwell (from photos of Typon, looking aft from the companionway and forward from the
     // stern and from the wheel, and the owner's reading of them): forward of it a raised teak bridge deck between
     // the coamings, below their tops, one level from the doghouse (the companionway on its roof, the front entrance)
@@ -378,20 +391,21 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         mesh(p, ix, m);
     };
     band(() => -0.02, () => AF, bottomM);                    // antifouling up to just above the waterline
-    band(() => 0.11, () => 0.18, stripeM);                  // one navy boot stripe, a thin white gap above the bottom paint
+    for (const [b0, b1] of LN.paint.boot) band(() => b0, () => b1, stripeM);   // the double navy boot stripe
     // cove stripe: one thin line, ending forward in the Swan's mark (from a photo of Typon's bow): a gap, a
     // short dash, a gap, and a long arrowhead pointing forward, twice the line's depth at its aft end
-    band(s => s - 0.25, s => s - 0.22, stripeM, 1.012, COVE_ARROW[4]);
+    const COVE_MID = (LN.paint.cove[0] + LN.paint.cove[1]) / 2;
+    band(s => s - LN.paint.cove[1], s => s - LN.paint.cove[0], stripeM, 1.012, LN.paint.arrow[4]);
     const strip = (zb0, zb1, halfAt, n = 16) => {             // on the topsides, centred on the cove line, both sides
         const p = [], ix = [];
         for (let i = 0; i <= n; i++) {
             const t = i / n, zb = zb0 + (zb1 - zb0) * t, s = S(zb), h = halfAt(t);
-            for (const sx of [1, -1]) for (const y of [s - 0.235 - h, s - 0.235 + h]) p.push(sx * width(zb, y) * 1.014, y, Z(zb));
+            for (const sx of [1, -1]) for (const y of [s - COVE_MID - h, s - COVE_MID + h]) p.push(sx * width(zb, y) * 1.014, y, Z(zb));
             if (i) { const a = 4 * (i - 1), b = a + 4; ix.push(a, b, a + 1, a + 1, b, b + 1, a + 2, a + 3, b + 2, a + 3, b + 3, b + 2); }
         }
         mesh(p, ix, stripeM);
     };
-    const [A0, A1, D0, D1] = COVE_ARROW;
+    const [A0, A1, D0, D1] = LN.paint.arrow;
     strip(A0, A1, t => 0.05 * (t < 0.75 ? t / 0.75 : (1 - t) / 0.25));   // the arrowhead: a point forward, a short one aft
     strip(D0, D1, () => 0.015, 2);                                     // the dash
     band(s => s - 0.04, s => s + 0.06, steel, 1.0);         // aluminium toerail
@@ -672,11 +686,13 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         g.add(new THREE.Mesh(geo, markM));
     }
 
-    const sideName = (str, m) => {                           // on both sides amidships, small, under the toerail
+    // on both sides, small: a rival's amidships between the cove stripe and the toerail; Typon's where
+    // TYPON_LINES.paint.name puts it, under the cove stripe
+    const sideName = (str, m, zb = 6.8, h = 0.13, base = 0.19) => {
         const p = [];
-        for (const sx of [1, -1]) for (const q of lettering(str, 0.13, 0.022, Z(6.8), 0.005, sx < 0 ? 1 : -1))
+        for (const sx of [1, -1]) for (const q of lettering(str, h, 0.022 * h / 0.13, Z(zb), 0.005, sx < 0 ? 1 : -1))
             for (const [y, z] of sx > 0 ? [q[0], q[1], q[2], q[2], q[1], q[3]] : [q[0], q[2], q[1], q[1], q[2], q[3]]) {
-                const yy = S(z + L / 2) - 0.19 + y;          // between the cove stripe and the toerail
+                const yy = S(z + L / 2) - base + y;
                 p.push(sx * (width(z + L / 2, yy) + 0.012), yy, z);
             }
         const geo = new THREE.BufferGeometry();
@@ -684,7 +700,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         geo.computeVertexNormals();
         g.add(new THREE.Mesh(geo, m));
     };
-    if (markM) sideName('TYPON', markM);
+    if (markM) sideName('TYPON', markM, LN.paint.name.zb, LN.paint.name.h, LN.paint.name.top + LN.paint.name.h);
     if (label) sideName(label.toUpperCase(), M(stripe, 'stripe'));   // in the stripe's colour: white on a dark hull
 
     // genoa: overlapping, its clew well aft of the mast and low by the rail; pivots about the forestay itself,
@@ -955,8 +971,6 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
  */
 // the colours of the number and the eagle on Typon's kite (the AR export leaves them off the rivals)
 export const KITE_MARKS = { number: 0x9b1b30, eagle: 0xe8e01a };
-// the cove stripe's forward end, metres aft of the stem: arrowhead, dash, and where the line starts
-export const COVE_ARROW = [2.0, 2.9, 3.02, 3.25, 3.37];
 export const SPIN_TWA = 110;
 export const BLOOPER_TWA = 170;   // Typon's blooper up at this TWA and above (the owner's choice: 180 +- 10)   // spinnaker up at this TWA and above (the logs don't record sail changes)
 export function trimFor(twa) {
