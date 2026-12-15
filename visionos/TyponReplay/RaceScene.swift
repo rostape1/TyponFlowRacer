@@ -135,9 +135,9 @@ final class RaceScene {
     private static func material(_ hex: String, _ finish: Finish) -> PhysicallyBasedMaterial {
         var m = PhysicallyBasedMaterial()
         m.baseColor = .init(tint: UIColor(hex: hex))
-        m.metallic = 0
+        m.metallic = 0.0
         switch finish {
-        case .gloss: m.roughness = 0.25; m.clearcoat = 1; m.clearcoatRoughness = 0.08
+        case .gloss: m.roughness = 0.25; m.clearcoat = 1.0; m.clearcoatRoughness = 0.08
         case .stripe: m.roughness = 0.6
         case .cloth: m.roughness = 0.9
         case .satin: m.roughness = 0.5

@@ -10,7 +10,8 @@ struct DioramaView: View {
     @State private var error: String?
     @State private var ticker = Ticker()
     @State private var shown = ReplayClock(start: 0, end: 1)          // the clock as the controls show it
-    @State private var turn: Float = 0, turnAtStart: Float = 0
+    @State private var turn: Float = 0                // how far the board is turned, radians
+    @State private var turnAtStart: Float = 0         // where the drag began
 
     var body: some View {
         RealityView { content in
