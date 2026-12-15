@@ -27,7 +27,7 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Euler, Matrix, Vector
 
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 GLB = os.path.join(REPO, 'static', 'models', 'typon.glb')
@@ -121,6 +121,7 @@ MATERIALS = {
     'gelcoat_white': (0xf4f6f9, 0.25, 0.0), 'navy': (0x1b2a4a, 0.35, 0.0), 'antifouling': (0x161c2a, 0.85, 0.0),
     'teak': (0x8f8371, 0.8, 0.0), 'stainless': (0xb8c0c8, 0.25, 1.0), 'aluminium': (0xc9ced3, 0.35, 1.0),
     'dark': (0x26303d, 0.5, 0.0), 'glass': (0x1b2430, 0.05, 0.0),
+    'teak_sole': (0x8f8371, 0.85, 0.0), 'perspex': (0x24357a, 0.1, 0.0), 'red_lens': (0xd0141e, 0.2, 0.0), 'green_lens': (0x1aa53a, 0.2, 0.0),
 }
 
 
@@ -139,7 +140,39 @@ def material(name):
     return m
 
 
-def make_object(name, verts, faces, mats, face_mat=None, smooth=True, merge=1e-5, collection=None):
+def orient(bm, out):
+    """Make every face point outward: closed parts by their own winding, each open surface (one with a border) by a
+    vote of its faces against out(centre), the direction that is outside there. The occlusion bake needs this: a
+    face that points into the boat bakes dark."""
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    seen = set()
+    for f0 in bm.faces:
+        if f0 in seen:
+            continue
+        comp, stack = [], [f0]
+        seen.add(f0)
+        while stack:
+            f = stack.pop()
+            comp.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g not in seen:
+                        seen.add(g)
+                        stack.append(g)
+        if out is None or not any(e.is_boundary for f in comp for e in f.edges):
+            continue
+        vote = sum(f.normal.dot(Vector(out(f.calc_center_median()))) * f.calc_area() for f in comp)
+        if vote < 0:
+            bmesh.ops.reverse_faces(bm, faces=comp)
+
+
+def away_from_axis(c):
+    """Outside, for the hull and the paint on it: away from a line along the boat 0.6 m above the water."""
+    return (c.x, 0.0, c.z - 0.6)
+
+
+def make_object(name, verts, faces, mats, face_mat=None, smooth=True, merge=1e-5, collection=None, out=None):
+    out = away_from_axis if out is None else out
     me = bpy.data.meshes.new(name)
     me.from_pydata(verts, [], faces)
     for m in mats:
@@ -152,6 +185,7 @@ def make_object(name, verts, faces, mats, face_mat=None, smooth=True, merge=1e-5
     if merge:
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=merge)
     bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-6)
+    orient(bm, out)
     bm.normal_update()
     bm.to_mesh(me)
     bm.free()
@@ -467,6 +501,419 @@ def build_stripes(Ln, col, font):
     return make_object('stripes', verts, faces, ['navy'], merge=0, collection=col)
 
 
+# ---- the body: deck, trunk, cockpit, fittings, rig (stage body) ----
+# Fitting sizes not given by the drawings or photos are typical 1970s Swan hardware (the spec leaves them to the
+# builder). Positions a moving part hangs on come from TYPON_LINES and its anchors, never from here.
+class Kit:
+    """Small parts in Blender's frame, collected per glTF node; joined into one object per node at the end."""
+    def __init__(self, Ln, col):
+        self.Ln, self.col, self.nodes = Ln, col, {}
+
+    def P(self, x, y, zb):
+        return Vector(B(x, y, self.Ln.Z(zb)))
+
+    def _put(self, node, ob, mat, smooth=True):
+        ob.data.materials.clear()
+        ob.data.materials.append(material(mat))
+        for p in ob.data.polygons:
+            p.use_smooth = smooth
+        self.nodes.setdefault(node, []).append(ob)
+        return ob
+
+    def _from_bm(self, node, bm, mat, smooth=True):
+        me = bpy.data.meshes.new(node)
+        bm.normal_update()
+        bm.to_mesh(me)
+        bm.free()
+        ob = bpy.data.objects.new(node, me)
+        self.col.objects.link(ob)
+        return self._put(node, ob, mat, smooth)
+
+    def box(self, node, c, size, mat, bevel=0.01, yaw=0.0, pitch=0.0, roll=0.0):
+        """A rounded box centred on c (Blender point), size (x across, y up, length along the boat) in metres."""
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        sx, sy, sl = size
+        bmesh.ops.scale(bm, vec=(sx, sl, sy), verts=bm.verts)
+        if bevel:
+            bmesh.ops.bevel(bm, geom=bm.edges[:], offset=min(bevel, 0.45 * min(size)), segments=2, profile=0.5, affect='EDGES')
+        M = Matrix.Translation(c) @ Euler((pitch, roll, yaw), 'XYZ').to_matrix().to_4x4()
+        bmesh.ops.transform(bm, matrix=M, verts=bm.verts)
+        return self._from_bm(node, bm, mat, smooth=False)
+
+    def cyl(self, node, a, b, r, mat, r2=None, seg=12, caps=True):
+        """A cylinder (or cone, r2) from Blender point a to b."""
+        a, b = Vector(a), Vector(b)
+        d = b - a
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=caps, cap_tris=False, segments=seg, radius1=r, radius2=r if r2 is None else r2, depth=d.length)
+        q = Vector((0, 0, 1)).rotation_difference(d.normalized())
+        bmesh.ops.transform(bm, matrix=Matrix.Translation((a + b) / 2) @ q.to_matrix().to_4x4(), verts=bm.verts)
+        return self._from_bm(node, bm, mat)
+
+    def ball(self, node, c, r, mat, scale=(1, 1, 1), seg=12, half=False):
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=max(4, seg // 2), radius=r)
+        if half:
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -1e-6], context='VERTS')
+        bmesh.ops.scale(bm, vec=scale, verts=bm.verts)
+        bmesh.ops.translate(bm, vec=c, verts=bm.verts)
+        return self._from_bm(node, bm, mat)
+
+    def tube(self, node, pts, r, mat, closed=False, res=1, seg=None):
+        """A rail or wire through Blender points: a curve with a round bevel, as mesh."""
+        cu = bpy.data.curves.new('tube', 'CURVE')
+        cu.dimensions = '3D'
+        sp = cu.splines.new('POLY')
+        sp.points.add(len(pts) - 1)
+        for p, q in zip(sp.points, pts):
+            p.co = (*q, 1)
+        sp.use_cyclic_u = closed
+        cu.bevel_depth = r
+        cu.bevel_resolution = res if seg is None else seg
+        cu.use_fill_caps = True
+        tmp = bpy.data.objects.new('tube', cu)
+        self.col.objects.link(tmp)
+        me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        bpy.data.objects.remove(tmp)
+        ob = bpy.data.objects.new(node, me)
+        self.col.objects.link(ob)
+        return self._put(node, ob, mat)
+
+    def ring(self, node, c, R, r, mat, axis=(0, 0, 1), arc=2 * math.pi, a0=0.0, n=32):
+        """A torus (wheel rim, grab rail): centre c, radius R, tube r, about `axis`, an arc from a0."""
+        ax = Vector(axis).normalized()
+        u = ax.orthogonal().normalized()
+        v = ax.cross(u)
+        pts = [Vector(c) + R * (math.cos(a0 + arc * i / n) * u + math.sin(a0 + arc * i / n) * v) for i in range(n + (0 if arc >= 2 * math.pi - 1e-6 else 1))]
+        return self.tube(node, pts, r, mat, closed=arc >= 2 * math.pi - 1e-6, res=2)
+
+    def grid(self, node, rows, mat, smooth=True, mats=None, out=(0, 0, 1), closed=False):
+        """A surface through a grid of Blender points rows[i][j] (quads between neighbours)."""
+        verts, faces = [], []
+        m = len(rows[0])
+        for r in rows:
+            verts += [tuple(p) for p in r]
+        for i in range(len(rows) - 1):
+            for j in range(m - 1 + closed):
+                a, b = i * m + j, i * m + (j + 1) % m
+                faces.append((a, a + m, b + m, b))
+        if closed:                                       # a closed profile: cap both ends
+            faces += [tuple(range(m)), tuple(range((len(rows) - 1) * m, len(rows) * m))]
+        fn = out if callable(out) else (lambda c, o=Vector(out): o)
+        ob = make_object(node, verts, faces, [mat] + (mats or []), merge=1e-6, collection=self.col, smooth=smooth, out=fn)
+        self.nodes.setdefault(node, []).append(ob)
+        return ob
+
+    def join(self):
+        out = []
+        for name, obs in self.nodes.items():
+            bpy.ops.object.select_all(action='DESELECT')
+            for o in obs:
+                o.select_set(True)
+            bpy.context.view_layer.objects.active = obs[0]
+            if len(obs) > 1:
+                bpy.ops.object.join()
+            ob = bpy.context.view_layer.objects.active
+            ob.name = ob.data.name = name
+            out.append(ob)
+        return out
+
+
+def build_body(Ln, col):
+    """Everything that never moves, on top of the hull: one Kit, joined into nodes deck, fittings, rig and the two
+    stowed poles (each its own node: the page hides the windward one when the kite is up)."""
+    j, K = Ln.j, Kit(Ln, col)
+    P = K.P
+    S, HB, TW, Z = Ln.S, Ln.HB, Ln.TW, Ln.Z
+    TH, T0, T1, DH, BD = j['TH'], j['T0'], j['T1'], j['DH'], j['BD']
+    NS = 40
+    zf0, zf1 = Ln.ZC * j['FW0'] / NS, Ln.ZC * j['FW1'] / NS        # the footwell, stations FW0..FW1
+    FWH, FWD = 0.45, 0.45                                          # its half-width and depth (as makeSailboat)
+    A = Ln.anchors
+    lin = lambda a, b, n: [a + (b - a) * i / n for i in range(n + 1)]
+
+    def cowl(node, base, h=0.2, r=0.075):
+        """A dorade cowl on `base` (Blender point): a pipe up, bending forward into a flared mouth, dark inside."""
+        top = base + Vector((0, 0, h))
+        K.cyl(node, base, top, r, 'gelcoat_white', seg=16)
+        R = 0.13                                       # the bend: a quarter torus, the pipe flaring to the mouth
+        c = top + Vector((0, R, 0))
+        pts = [c + Vector((0, -R * math.cos(a), R * math.sin(a))) for a in [math.pi / 2 * i / 10 for i in range(11)]]
+        K.tube(node, pts, r * 1.2, 'gelcoat_white', res=3)
+        mouth = pts[-1] + Vector((0, 0.01, 0))
+        K.cyl(node, mouth - Vector((0, 0.02, 0)), mouth + Vector((0, 0.05, 0)), r * 1.25, 'gelcoat_white', r2=r * 1.6, seg=18, caps=False)
+        K.cyl(node, mouth - Vector((0, 0.02, 0)), mouth - Vector((0, 0.0, 0)), r * 1.15, 'dark', seg=16)
+
+    # -- the deck: flat across at the sheer, teak, open over the footwell; the transom's top closes it aft --
+    def deck_rows(z0, z1, x0f, x1f, n, m):
+        return [[P(x0f(zb) + (x1f(zb) - x0f(zb)) * k / m, S(zb), zb) for k in range(m + 1)] for zb in lin(z0, z1, n)]
+    K.grid('deck', deck_rows(0.0, zf0, lambda z: -HB(z), lambda z: HB(z), 110, 24), 'teak')
+    K.grid('deck', deck_rows(zf1, Ln.ZC, lambda z: -HB(z), lambda z: HB(z), 8, 24), 'teak')
+    for sx in (1, -1):
+        K.grid('deck', deck_rows(zf0, zf1, (lambda z, sx=sx: sx * FWH), (lambda z, sx=sx: sx * HB(z)), 18, 10), 'teak')
+    K.grid('deck', [[P(x, Ln.sT, zb) for x in lin(-Ln.hT, Ln.hT, 16)] for zb in [Ln.ZC]]
+           + [[P(x, Ln.sT, Ln.trZ(x, Ln.sT)) for x in lin(-Ln.hT, Ln.hT, 16)]], 'teak')
+
+    # -- the toerail: aluminium, along each deck edge from the stem to the transom's corners --
+    for sx in (1, -1):
+        zs = lin(0.25, Ln.ZC, 120)
+        K.grid('fittings', [[P(sx * (HB(z) + 0.004), S(z) - 0.04, z), P(sx * (HB(z) + 0.004), S(z) + 0.06, z),
+                             P(sx * (HB(z) - 0.022), S(z) + 0.06, z), P(sx * (HB(z) - 0.022), S(z), z)] for z in zs], 'aluminium', smooth=False, closed=True)
+
+    # -- the trunk: a wall TW out from the centre line, TH high, its outer face white with two navy bands; in the
+    # cockpit its top is the coaming (12 cm wide), the doghouse roof forward of DH --
+    zs = lin(T0, T1, 64)
+    BANDS = [(0.0, 'gelcoat_white'), (0.05, 'navy'), (0.11, 'gelcoat_white'), (0.17, 'navy'), (0.28, 'gelcoat_white'), (TH, None)]
+    for sx in (1, -1):
+        for (h0, m), (h1, _) in zip(BANDS, BANDS[1:]):
+            K.grid('deck', [[P(sx * (TW(z) + 0.003 * (m == 'navy')), S(z) + h0, z), P(sx * (TW(z) + 0.003 * (m == 'navy')), S(z) + h1, z)] for z in zs], m, out=(sx, 0, 0))
+        inner = lambda z: max(0.0, TW(z) - 0.12)
+        zc = lin(DH, T1, 48)
+        K.grid('deck', [[P(sx * TW(z), S(z) + TH, z), P(sx * inner(z), S(z) + TH, z)] for z in zc], 'gelcoat_white')      # the coaming top
+        K.grid('deck', [[P(sx * inner(z), S(z) + TH, z), P(sx * inner(z), S(z) + 0.02, z)] for z in zc], 'gelcoat_white', out=(-sx, 0, 0))  # its inner face
+        # the long ports, in the upper navy band, dark glass a little proud
+        for a, b in [(8.55, 9.05), (9.45, 9.85), (10.15, 10.6)]:
+            K.grid('deck', [[P(sx * (TW(z) + 0.008), S(z) + 0.185, z), P(sx * (TW(z) + 0.008), S(z) + 0.265, z)] for z in lin(a, b, 6)], 'glass', out=(sx, 0, 0))
+    # the doghouse: front, roof (a little camber), and its after end over the bridge deck
+    K.grid('deck', [[P(x, S(T0), T0) for x in lin(-TW(T0), TW(T0), 8)], [P(x, S(T0) + TH, T0) for x in lin(-TW(T0), TW(T0), 8)]], 'gelcoat_white', out=(0, 1, 0))
+    K.grid('deck', [[P(TW(z) * u, S(z) + TH + 0.03 * (1 - u * u), z) for u in lin(-1, 1, 12)] for z in lin(T0, DH, 12)], 'gelcoat_white')
+    K.grid('deck', [[P(x, S(DH) + BD, DH) for x in lin(-TW(DH), TW(DH), 8)], [P(x, S(DH) + TH, DH) for x in lin(-TW(DH), TW(DH), 8)]], 'gelcoat_white', out=(0, -1, 0))
+    # the companionway on the roof, between the two cowl vents; its sliding hatch teak in a white frame
+    K.box('deck', P(0, S(8.0) + TH + 0.06, 8.0), (0.7, 0.06, 0.8), 'gelcoat_white', bevel=0.02)
+    K.box('deck', P(0, S(8.0) + TH + 0.092, 8.05), (0.56, 0.012, 0.6), 'teak', bevel=0.004)
+    # the doghouse cowls: white vent boxes on the roof, a cowl on each; on the starboard box an instrument display
+    for sx in (1, -1):
+        y = S(8.0) + TH
+        K.box('deck', P(sx * 0.6, y + 0.1, 8.0), (0.32, 0.2, 0.36), 'gelcoat_white', bevel=0.03)
+        cowl('deck', P(sx * 0.6, y + 0.19, 8.06))
+    K.box('fittings', P(0.6, S(8.0) + TH + 0.11, 8.0 + 0.185), (0.18, 0.12, 0.012), 'glass', bevel=0.004)
+
+    # -- the cockpit: the raised teak bridge deck (the traveller on it), the benches, the footwell with its grating,
+    # the helm platform and the curved coaming round it --
+    def flat(z0, z1, inset, lift, mat, n=10, x0=0.0):
+        return [[P(sgn * max(x0, TW(z) - inset), S(z) + lift, z) for sgn in (-1, 1)] for z in lin(z0, z1, n)]
+    K.grid('deck', flat(DH, zf0, 0.12, BD, 'teak'), 'teak')
+    K.grid('deck', [[P(x, S(zf0) + 0.03, zf0) for x in (-(TW(zf0) - 0.12), TW(zf0) - 0.12)], [P(x, S(zf0) + BD, zf0) for x in (-(TW(zf0) - 0.12), TW(zf0) - 0.12)]], 'gelcoat_white', out=(0, -1, 0))   # the step down
+    for sx in (1, -1):
+        K.grid('deck', [[P(sx * FWH, S(z) + 0.03, z), P(sx * (TW(z) - 0.12), S(z) + 0.03, z)] for z in lin(zf0, zf1, 12)], 'teak')    # a bench
+        K.grid('deck', [[P(sx * FWH, S(z) + 0.03, z), P(sx * FWH, S(z) - FWD, z)] for z in lin(zf0, zf1, 12)], 'gelcoat_white', out=(-sx, 0, 0))   # footwell side
+    for z, o in ((zf0, (0, -1, 0)), (zf1, (0, 1, 0))):
+        K.grid('deck', [[P(x, S(z) + 0.03, z) for x in (-FWH, FWH)], [P(x, S(z) - FWD, z) for x in (-FWH, FWH)]], 'gelcoat_white', out=o)
+    K.grid('deck', [[P(x, S(z) - FWD, z) for x in (-FWH, FWH)] for z in lin(zf0, zf1, 12)], 'teak_sole')
+    for k in range(9):                                                 # the grating: teak slats over the sole
+        x = -FWH + 0.05 + k * (2 * FWH - 0.1) / 8
+        K.box('deck', P(x, S((zf0 + zf1) / 2) - FWD + 0.02, (zf0 + zf1) / 2), (0.05, 0.025, zf1 - zf0 - 0.06), 'teak', bevel=0.006, pitch=math.atan2(S(zf1) - S(zf0), zf1 - zf0))
+    K.box('deck', P(-FWH + 0.005, S(11.6) - 0.2, 11.6), (0.02, 0.22, 0.14), 'dark', bevel=0.005)          # the winch-handle pocket
+    K.box('fittings', P(FWH - 0.004, S(11.0) - 0.12, 11.0), (0.012, 0.14, 0.2), 'glass', bevel=0.004)    # a display, starboard
+    K.box('fittings', P(TW(11.0) - 0.125, S(11.0) + 0.2, 11.0), (0.012, 0.11, 0.15), 'glass', bevel=0.004)  # one in the cockpit side
+    K.grid('deck', flat(zf1, T1 - 0.1, 0.12, 0.03, 'teak', n=8), 'teak')                                 # the helm platform
+
+    # the back entrance, just aft of the traveller: a hatch in a raised white surround
+    K.box('deck', P(0, S(10.5) + BD + 0.05, 10.5), (0.78, 0.1, 0.62), 'gelcoat_white', bevel=0.025)
+    K.box('fittings', P(0, S(10.5) + BD + 0.1, 10.5), (0.58, 0.012, 0.44), 'perspex', bevel=0.004)
+    # the traveller: a white riser across the bridge deck, its stainless track and end stops (the car is the page's)
+    TRX, TRY, TRZ = A['traveller_stbd'][0], A['traveller_stbd'][1], j['TRZ']
+    K.box('deck', P(0, TRY - 0.087, TRZ), (2 * TRX + 0.1, 0.1, 0.14), 'gelcoat_white', bevel=0.02)
+    K.box('fittings', P(0, TRY - 0.02, TRZ), (2 * TRX, 0.035, 0.07), 'stainless', bevel=0.006)
+    for sx in (1, -1):
+        K.box('fittings', P(sx * TRX, TRY - 0.01, TRZ), (0.06, 0.06, 0.09), 'dark', bevel=0.01)
+
+    # -- winches, 8 a side: the coaming row from the primary aft, one on deck aft of the mast, one on the mast --
+    W = j['winches']
+
+    def winch(c, up, r):
+        """A self-tailing winch on c, its drum along `up` (a unit Blender vector): base, drum, tailer, top."""
+        up = Vector(up)
+        K.cyl('fittings', c, c + up * 0.03, r * 1.18, 'stainless', seg=20)
+        K.cyl('fittings', c + up * 0.03, c + up * 0.15, r * 0.82, 'stainless', r2=r * 0.72, seg=20)
+        K.cyl('fittings', c + up * 0.15, c + up * 0.19, r, 'dark', seg=20)
+        K.cyl('fittings', c + up * 0.19, c + up * 0.22, r * 0.55, 'stainless', r2=r * 0.4, seg=16)
+    for sx in (1, -1):
+        for i, zb in enumerate(W['row']):
+            x = min(j['sheet']['winch'][0], TW(zb) - 0.06)
+            winch(P(sx * x, S(zb) + TH, zb), (0, 0, 1), 0.13 if i == 0 else 0.1)
+        winch(P(sx * W['deck'][1], S(W['deck'][0]), W['deck'][0]), (0, 0, 1), 0.08)
+        winch(P(sx * 0.12, S(j['MAST_ZB']) + W['mast'], j['MAST_ZB']), (sx, 0, 0), 0.06)
+        # rope clutches on the front of each coaming, a turning block forward of them on the deck
+        for k in range(4):
+            zb = 9.0 + 0.12 * k
+            K.box('fittings', P(sx * (TW(zb) - 0.06), S(zb) + TH + 0.035, zb), (0.06, 0.07, 0.1), 'dark', bevel=0.012)
+        K.box('fittings', P(sx * (TW(8.7) + 0.12), S(8.7) + 0.035, 8.7), (0.08, 0.06, 0.12), 'dark', bevel=0.015)
+
+    # -- the genoa tracks (the cars are the page's) and the sheet's turning blocks, at their anchors --
+    sh = j['sheet']
+    for sx in (1, -1):
+        zs = lin(sh['GT0'], sh['GT1'], 12)
+        K.tube('fittings', [P(sx * (HB(z) - sh['GX']), S(z) + 0.015, z) for z in zs], 0.014, 'aluminium')
+        bx = A['sheet_block_stbd'][0] * sx
+        c = P(bx, S(sh['TBZ']) + 0.035, sh['TBZ'])
+        K.box('fittings', c, (0.1, 0.07, 0.18), 'dark', bevel=0.02)
+        K.cyl('fittings', c + Vector((0.05 * -sx, 0, 0)), c + Vector((0.06 * sx, 0, 0)), 0.045, 'stainless', seg=16)
+
+    # -- the foredeck, from the bow: windlass on a teak pad, the anchor locker, the big hatch, the dorade box with its
+    # cowl and guard, the small hatch forward of the mast, the hatch aft of it; flush stainless deck plates --
+    K.box('deck', P(0, S(0.6) + 0.015, 0.6), (0.36, 0.03, 0.5), 'teak', bevel=0.01)
+    K.cyl('fittings', P(-0.12, S(0.6) + 0.11, 0.6), P(0.12, S(0.6) + 0.11, 0.6), 0.075, 'stainless', seg=16)     # gypsy and drum
+    K.box('fittings', P(0, S(0.6) + 0.07, 0.62), (0.16, 0.1, 0.24), 'dark', bevel=0.03)
+
+    def hatch(zb, length, width):
+        y = S(zb)
+        K.box('deck', P(0, y + 0.03, zb), (width + 0.1, 0.06, length + 0.1), 'gelcoat_white', bevel=0.02)
+        K.box('fittings', P(0, y + 0.062, zb), (width - 0.02, 0.01, length - 0.02), 'perspex', bevel=0.004)
+    K.box('deck', P(0, S(1.75) + 0.012, 1.75), (0.5, 0.025, 0.55), 'gelcoat_white', bevel=0.01)       # the anchor locker lid
+    hatch(4.15, 0.85, 0.85)
+    hatch(5.8, 0.45, 0.45)
+    hatch(6.95, 0.55, 0.55)
+    zd = 5.02                                                               # the dorade box on the centre line
+    K.box('deck', P(0, S(zd) + 0.11, zd), (0.42, 0.22, 0.5), 'gelcoat_white', bevel=0.03)
+    cowl('deck', P(0, S(zd) + 0.22, zd + 0.12), h=0.15, r=0.065)
+    K.tube('fittings', [P(-0.26, S(zd), zd - 0.28), P(-0.26, S(zd) + 0.3, zd - 0.28), P(-0.26, S(zd) + 0.3, zd + 0.28), P(-0.26, S(zd), zd + 0.28)], 0.012, 'stainless', res=2)
+    K.tube('fittings', [P(0.26, S(zd), zd - 0.28), P(0.26, S(zd) + 0.3, zd - 0.28), P(0.26, S(zd) + 0.3, zd + 0.28), P(0.26, S(zd), zd + 0.28)], 0.012, 'stainless', res=2)
+    for x, zb in [(0.0, 2.6), (0.35, 3.3), (-0.35, 3.3), (0.0, 7.55), (0.55, 6.2), (-0.55, 6.2)]:
+        K.cyl('fittings', P(x, S(zb), zb), P(x, S(zb) + 0.008, zb), 0.06, 'stainless', seg=16)
+    # turning blocks round the mast foot (the halyards lead aft to the clutches)
+    for x, dz in [(0.16, 0.2), (-0.16, 0.2), (0.26, 0.05), (-0.26, 0.05)]:
+        K.box('fittings', P(x, S(j['MAST_ZB']) + 0.04, j['MAST_ZB'] + dz), (0.07, 0.08, 0.07), 'dark', bevel=0.02)
+
+    # -- pulpits, stanchions and lifelines, nav lights; the pushpit with the Lifesling and a white box --
+    H = 0.65
+    zT = Ln.ZC
+    bT = Ln.hT * 0.85
+    sB, bB, zB = S(0.1 * Ln.ZC), HB(0.1 * Ln.ZC) * 0.85, 0.1 * Ln.ZC
+    s02, z02 = S(0.02 * Ln.ZC), 0.02 * Ln.ZC
+    K.tube('fittings', [P(-bB, sB, zB), P(-bB, sB + H, zB), P(0, s02 + H, z02), P(bB, sB + H, zB), P(bB, sB, zB)], 0.016, 'stainless', res=2)
+    for sx in (1, -1):
+        at = P(0, s02 + H, z02).lerp(P(sx * bB, sB + H, zB), 0.45)
+        K.box('fittings', at + Vector((0, 0, 0.02)), (0.16, 0.12, 0.14), 'stainless', bevel=0.03)
+        K.box('fittings', at + Vector((sx * 0.03, 0.075, 0)), (0.1, 0.06, 0.02), 'green_lens' if sx > 0 else 'red_lens', bevel=0.005)
+    K.tube('fittings', [P(-bT, Ln.sT, zT - 1.3), P(-bT, Ln.sT + H, zT - 1.3), P(-bT, Ln.sT + H, zT - 0.15), P(bT, Ln.sT + H, zT - 0.15),
+                        P(bT, Ln.sT + H, zT - 1.3), P(bT, Ln.sT, zT - 1.3)], 0.016, 'stainless', res=2)
+    for sx in (1, -1):
+        K.cyl('fittings', P(sx * bT, Ln.sT, zT - 0.15), P(sx * bT, Ln.sT + H, zT - 0.15), 0.016, 'stainless')
+        K.cyl('fittings', P(sx * bT, Ln.sT + H / 2, zT - 1.3), P(sx * bT, Ln.sT + H / 2, zT - 0.15), 0.012, 'stainless')
+    K.box('fittings', P(-bT - 0.02, Ln.sT + H - 0.05, zT - 0.75), (0.16, 0.5, 0.36), 'gelcoat_white', bevel=0.04)    # the Lifesling, port
+    K.box('fittings', P(bT - 0.06, Ln.sT + H - 0.12, zT - 0.95), (0.22, 0.24, 0.3), 'gelcoat_white', bevel=0.02)     # the white box, starboard
+    ST = [2.6, 4.6, 6.6, 8.6, 10.6]
+    for sx in (1, -1):
+        for zb in ST:
+            base = P(sx * (HB(zb) - 0.08), S(zb), zb)
+            K.cyl('fittings', base, base + Vector((0, 0, H)), 0.014, 'stainless', seg=10)
+            K.cyl('fittings', base, base + Vector((0, 0, 0.04)), 0.035, 'stainless', seg=12)
+        for f in (1, 0.5):
+            K.tube('fittings', [P(sx * bB, sB + H * f, zB)] + [P(sx * (HB(zb) - 0.08), S(zb) + H * f, zb) for zb in ST] + [P(sx * bT, Ln.sT + H * f, zT - 1.3)], 0.005, 'stainless')
+
+    # -- aft: the mushroom vent, the stainless chimney on the starboard quarter, the transom ladder --
+    K.ball('fittings', P(-0.55, S(13.3) + 0.04, 13.3), 0.08, 'gelcoat_white', scale=(1, 1, 0.45), half=True, seg=16)
+    K.cyl('fittings', P(0.85, S(13.25), 13.25), P(0.85, S(13.25) + 0.22, 13.25), 0.04, 'stainless', seg=14)
+    K.cyl('fittings', P(0.85, S(13.25) + 0.22, 13.25), P(0.85, S(13.25) + 0.27, 13.25), 0.08, 'stainless', r2=0.03, seg=14)
+    for x in (-0.17, 0.17):
+        K.tube('fittings', [Vector(B(x, y, Z(Ln.trZ(x, y)) + 0.05)) for y in lin(Ln.sT + 0.08, 0.62, 8)], 0.012, 'stainless')
+    for y in lin(Ln.sT - 0.1, 0.7, 3):
+        K.cyl('fittings', Vector(B(-0.17, y, Z(Ln.trZ(0, y)) + 0.05)), Vector(B(0.17, y, Z(Ln.trZ(0, y)) + 0.05)), 0.018, 'stainless', seg=8)
+
+    # -- the helm: the pedestal on the footwell sole, the compass, the grab rail and cup holder, the wheel --
+    zp, zw = 12.7, 12.85
+    K.cyl('deck', P(0, S(zp) - FWD, zp), P(0, S(zp) + 0.65, zp), 0.14, 'gelcoat_white', r2=0.1, seg=20)
+    K.cyl('fittings', P(0, S(zp) + 0.65, zp), P(0, S(zp) + 0.76, zp), 0.11, 'stainless', seg=24)
+    K.ball('fittings', P(0, S(zp) + 0.76, zp), 0.1, 'dark', seg=20, half=True)
+    K.ring('fittings', P(0, S(zp) + 0.4, zp), 0.22, 0.014, 'stainless', axis=(0, 0, 1), arc=math.pi, a0=math.pi)
+    K.ring('fittings', P(0.0, S(zp) + 0.4, zp + 0.22), 0.05, 0.008, 'stainless', axis=(0, 0, 1))                   # the cup holder
+    WY = S(zw) + 0.42
+    K.ring('fittings', P(0, WY, zw), 0.6, 0.025, 'aluminium', axis=(0, 1, 0), n=48)
+    for k in (1, 3, 5, 7):
+        a = k * math.pi / 4
+        K.cyl('fittings', P(0, WY, zw), P(0.58 * math.cos(a), WY + 0.58 * math.sin(a), zw), 0.012, 'stainless', seg=6)
+    K.cyl('fittings', P(0, WY, zw - 0.04), P(0, WY, zw + 0.04), 0.04, 'stainless', seg=14)
+    K.cyl('fittings', P(0, WY, zp), P(0, WY, zw), 0.025, 'stainless', seg=10)
+
+    # -- the fixed rig: mast, two spreader sets, cap shrouds, lowers, forestay with its furler, backstay with its
+    # black adjuster; chainplates --
+    MZ = j['MAST_ZB']
+    DECK, TOP = A['mast_foot'][1], A['masthead'][1]
+    mz = A['mast_foot'][2]                                         # model z
+    Pm = lambda x, y, dz=0.0: Vector(B(x, y, mz + dz))
+    bm = bmesh.new()                                               # the mast: an oval section, tapering aloft
+    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=20, radius1=1.0, radius2=0.62, depth=TOP - S(MZ) + 0.1)
+    for v in bm.verts:
+        v.co.x *= 0.085
+        v.co.y *= 0.13
+    bmesh.ops.translate(bm, vec=Pm(0, (TOP + S(MZ) - 0.1) / 2), verts=bm.verts)
+    K._from_bm('rig', bm, 'aluminium')
+    spr = [(DECK + 0.36 * (TOP - DECK), 1.25), (DECK + 0.68 * (TOP - DECK), 0.8)]
+    for y, w in spr:
+        for sx in (1, -1):
+            K.box('rig', Pm(sx * w / 2, y, 0.03), (w, 0.035, 0.1), 'aluminium', bevel=0.012)
+    wire = lambda pts, r=0.006: K.tube('rig', pts, r, 'stainless')
+    for sx in (1, -1):
+        wire([Pm(sx * 1.85, S(MZ), 0.2)] + [Pm(sx * w, y) for y, w in spr] + [Pm(0, TOP - 0.3)])
+        K.box('rig', Pm(sx * 1.85, S(MZ) + 0.04, 0.2), (0.03, 0.08, 0.05), 'stainless', bevel=0.008)
+        for dz in (-0.75, 0.8):
+            wire([Pm(sx * 1.55, S(MZ), dz), Pm(sx * 0.1, spr[0][0] - 0.05)], 0.005)
+            K.box('rig', Pm(sx * 1.55, S(MZ) + 0.04, dz), (0.03, 0.08, 0.05), 'stainless', bevel=0.008)
+    tack, head = Vector(B(*A['forestay_tack'])), Vector(B(*A['forestay_head']))
+    d = (head - tack).normalized()
+    K.cyl('rig', tack + d * 0.02, tack + d * 0.2, 0.12, 'dark', r2=0.1, seg=20)                  # the furler's drum
+    K.cyl('rig', tack + d * 0.2, head - d * 0.4, 0.028, 'aluminium', seg=10)                     # its foil
+    K.cyl('rig', tack - Vector((0, 0, 0.2)), tack, 0.02, 'stainless', seg=8)                     # the tack fitting
+    b0, b1 = Pm(0, TOP), Vector(B(0, Ln.sT + 0.1, Z(j['TOPC']) - 0.15))
+    wire([b0, b1], 0.006)
+    K.cyl('rig', b1 + (b0 - b1).normalized() * 0.15, b1 + (b0 - b1).normalized() * 0.65, 0.03, 'dark', seg=12)   # the adjuster
+    K.box('rig', Pm(0, TOP + 0.04, -0.05), (0.08, 0.06, 0.4), 'aluminium', bevel=0.015)        # the masthead crane
+
+    # -- the two spinnaker poles, stowed on chocks along each side deck by the toerail --
+    for sx, name in ((1, 'pole_stowed_stbd'), (-1, 'pole_stowed_port')):
+        x = lambda zb: sx * (HB(zb) - 0.32)
+        P0, P1 = 1.6, 7.3
+        K.cyl(name, P(x(P0), S(P0) + 0.1, P0), P(x(P1), S(P1) + 0.1, P1), 0.045, 'aluminium', seg=14)
+        for zb in (P0, P1):
+            dz = 0.12 if zb == P0 else -0.12
+            K.cyl(name, P(x(zb), S(zb) + 0.1, zb - dz), P(x(zb), S(zb) + 0.1, zb + dz), 0.055, 'dark', seg=14)
+        for zb in (2.4, 6.5):
+            K.box(name, P(x(zb), S(zb) + 0.03, zb), (0.12, 0.06, 0.06), 'dark', bevel=0.01)
+    return K.join()
+
+
+def add_anchors(Ln, anchors, names, col):
+    """An empty node at each attachment point (the code hangs the moving parts there)."""
+    out = []
+    for n in names:
+        ob = bpy.data.objects.new(n, None)
+        ob.location = B(*anchors[n])
+        ob.empty_display_size = 0.1
+        col.objects.link(ob)
+        out.append(ob)
+    return out
+
+
+def bake_occlusion(objs, samples=48, distance=0.6, floor=0.45):
+    """Ambient occlusion baked into a colour attribute on every mesh (glTF COLOR_0), remapped to floor..1 so the
+    deepest corners keep some light: the page's live sun and shadows do the rest."""
+    sc = bpy.context.scene
+    sc.render.engine = 'CYCLES'
+    sc.cycles.device = 'CPU'
+    sc.cycles.samples = samples
+    if sc.world is None:
+        sc.world = bpy.data.worlds.new('bake')
+    sc.world.light_settings.distance = distance
+    sc.render.bake.target = 'VERTEX_COLORS'
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs:
+        me = o.data
+        for a in list(me.color_attributes):
+            me.color_attributes.remove(a)
+        attr = me.color_attributes.new('ao', 'FLOAT_COLOR', 'POINT')
+        me.color_attributes.active_color = attr
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.bake(type='AO', margin=0)
+    for o in objs:
+        for d in o.data.color_attributes['ao'].data:
+            v = d.color[0]
+            g = floor + (1 - floor) * v
+            d.color = (g, g, g, 1.0)
+
+
 # ---- renders ----
 def setup_render(long_side=800):
     sc = bpy.context.scene
@@ -510,6 +957,27 @@ def render_deck(Ln):
     return make_object('render_deck', verts, faces, ['gelcoat_white'], merge=0)
 
 
+def show_occlusion(objs):
+    """For the review renders only (after the export): multiply each material's colour by the baked occlusion."""
+    done = set()
+    for o in objs:
+        for m in o.data.materials:
+            if m.name in done:
+                continue
+            done.add(m.name)
+            nt = m.node_tree
+            bsdf = nt.nodes['Principled BSDF']
+            ca = nt.nodes.new('ShaderNodeVertexColor')
+            ca.layer_name = 'ao'
+            mix = nt.nodes.new('ShaderNodeMix')
+            mix.data_type = 'RGBA'
+            mix.blend_type = 'MULTIPLY'
+            mix.inputs['Factor'].default_value = 1.0
+            mix.inputs['A'].default_value = bsdf.inputs['Base Color'].default_value
+            nt.links.new(ca.outputs['Color'], mix.inputs['B'])
+            nt.links.new(mix.outputs['Result'], bsdf.inputs['Base Color'])
+
+
 def camera(name, loc, target, ortho=None, lens=50):
     cam = bpy.data.objects.new(name, bpy.data.cameras.new(name))
     bpy.context.scene.collection.objects.link(cam)
@@ -537,6 +1005,9 @@ def render_views(Ln, outdir, stage):
         # the travel-lift photos: from the bed of a truck astern, and from ahead on the starboard bow, both low
         ('travel_lift_stern_persp', B(0, -1.6, 12.8), B(0, -0.3, 5.0), None, 22, (450, 800)),
         ('travel_lift_bow_quarter', B(5.0, -1.4, -24.0), B(0, -0.2, -1.0), None, 40, (600, 800)),
+        # on deck (body stage): from the mast looking aft, and from the bow looking aft, standing
+        ('deck_from_mast_aft', B(0.35, Ln.S(6.3) + 1.7, Ln.Z(6.3)), B(0, Ln.S(12.0) + 0.2, Ln.Z(12.0)), None, 22, (800, 600)),
+        ('deck_from_bow_aft', B(0.45, Ln.S(0.4) + 1.6, Ln.Z(0.4)), B(0, Ln.S(7.0) + 0.3, Ln.Z(7.0)), None, 24, (800, 600)),
     ]
     out = []
     for name, loc, tgt, ortho, lens, (w, h) in views:
@@ -551,13 +1022,13 @@ def render_views(Ln, outdir, stage):
 
 
 # ---- export ----
-def export_glb(objs, path):
+def export_glb(objs, path, colours=False):
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs:
         o.select_set(True)
     kw = dict(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_apply=True,
               export_normals=True, export_texcoords=False, export_materials='EXPORT', export_cameras=False,
-              export_lights=False, export_extras=False, export_animations=False, export_vertex_color='NONE')
+              export_lights=False, export_extras=False, export_animations=False, export_vertex_color='ACTIVE' if colours else 'NONE')
     try:
         bpy.ops.export_scene.gltf(**kw)
     except TypeError:
@@ -569,12 +1040,12 @@ def main():
     if tuple(bpy.app.version[:2]) != (5, 3):
         fail(f'needs Blender 5.3.x, this is {bpy.app.version_string}')
     a = parse_args()
-    if a.stage == 'body':
-        fail('the body stage (deck, fittings, rig, attachment points) is milestone 2 and not built yet; use --stage hull')
     r = subprocess.run(['node', 'tools/boat_lines.mjs'], cwd=REPO, capture_output=True, text=True)
     if r.returncode:
         fail('node tools/boat_lines.mjs failed:\n' + r.stderr)
-    Ln = Lines(json.loads(r.stdout)['lines'])
+    J = json.loads(r.stdout)
+    Ln = Lines(J['lines'])
+    Ln.anchors = J['anchors']
 
     bpy.ops.wm.read_factory_settings(use_empty=True)          # no default cube, camera or light
     col = bpy.data.collections.new('typon')
@@ -598,12 +1069,20 @@ def main():
     stripes = build_stripes(Ln, col, font)
     objs = [hull, keel, rudder, prop, stripes]
     assert [o.name for o in objs] == list(HULL_NODES), [o.name for o in objs]
+    empties = []
+    if a.stage == 'body':
+        objs += build_body(Ln, col)
+        empties = add_anchors(Ln, J['anchors'], J['anchorNames'], col)
+        bake_occlusion(objs)
 
     if not a.no_glb:
-        export_glb(objs, GLB)
+        export_glb(objs + empties, GLB, colours=a.stage == 'body')
         tris = sum(len(p.vertices) - 2 for o in objs for p in o.data.polygons)
         print(f'build_boat.py: wrote {os.path.relpath(GLB, REPO)}, {os.path.getsize(GLB)} bytes, ~{tris} triangles')
-    render_deck(Ln)
+    if a.stage == 'hull':
+        render_deck(Ln)
+    else:
+        show_occlusion(objs)
     setup_render()
     for p in render_views(Ln, a.renders, a.stage):
         print('build_boat.py: render', p)

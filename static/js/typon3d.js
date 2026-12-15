@@ -16,7 +16,8 @@ const URL_ = 'models/typon.glb';
 export const TYPON_MATERIALS = {
     gelcoat_white: [OWN_STYLE.hull, 'gloss'], navy: [OWN_STYLE.stripe, 'stripe'], antifouling: [0x161c2a, 'matte'],
     teak: [0x8f8371, 'wood'], stainless: [0xb8c0c8, 'metal'], aluminium: [0xc9ced3, 'metal'],
-    dark: [0x26303d, 'satin'], glass: [0x1b2430, 'glass'],
+    dark: [0x26303d, 'satin'], glass: [0x1b2430, 'glass'], teak_sole: [0x8f8371, 'wood'], perspex: [0x24357a, 'gloss'],
+    red_lens: [0xd0141e, 'gloss'], green_lens: [0x1aa53a, 'gloss'],
 };
 
 // fetch and parse the model; rejects with a message naming the file on an HTTP error, a network error or a bad file

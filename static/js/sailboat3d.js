@@ -237,13 +237,16 @@ export const TYPON_LINES = {
     rudder: { root: [12.3, 13.54], tip: [12.8, 13.54], y0: 0.1, y1: -1.64, th0: 0.16, th1: 0.09 },
     // the genoa sheet's lead: the car on its track (LEAD), the turning block (TBZ, TBX out from the trunk),
     // and the primary winch it ends on ([x, zb], lift above the trunk top)
-    sheet: { LEAD: 9.5, TBZ: 11.5, TBX: 0.16, winch: [1.02, 10.3], lift: 0.15 },
+    sheet: { LEAD: 9.5, TBZ: 11.5, TBX: 0.16, winch: [1.02, 10.3], lift: 0.15, GT0: 7.9, GT1: 10.9, GX: 0.2 },
+    // the winches, 8 a side (the owner, and a photo of the starboard row): six in a row along the coaming top from
+    // the primary (sheet.winch) aft, at these stations; one on the deck aft of the mast ([zb, x]); one on the mast
+    winches: { row: [10.3, 10.75, 11.2, 11.65, 12.1, 12.55], deck: [7.4, 0.75], mast: 0.9 },
     // the paint: the antifouling up to af (she floats a few inches below its top), the double navy boot stripe
     // [from, to] above the waterline, the cove stripe [top, bottom] below the sheer, ending forward in the Swan's
     // arrow (COVE_ARROW); her small name on each side: centred at zb, its top `top` below the sheer, h tall
     paint: { af: 0.08, boot: [[0.08, 0.13], [0.155, 0.2]], cove: [0.22, 0.25], arrow: COVE_ARROW, name: { zb: 5.6, top: 0.29, h: 0.09 } },
     // the crew, port side (to windward with the sails to starboard): [x, zb]
-    crew: { helm: [-0.55, 13.15], trimFwd: [-0.98, 11.0], trimAft: [-0.98, 11.7] },
+    crew: { helm: [-0.55, 13.15], trimFwd: [-0.98, 10.975], trimAft: [-0.98, 11.875] },     // the trimmers between winches
 };
 const table = t => zb => {
     if (zb <= t[0][0]) return t[0][1];
@@ -505,8 +508,14 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         add(new THREE.BoxGeometry(0.58, 0.02, 0.44), M(0x24357a, 'gloss'), [0, S(10.5) + BD + 0.101, Z(10.5)]);   // blue perspex
         hatch(6.95, 0.55, 0.55);                                    // between the mast and the doghouse
         hatch(5.8, 0.45, 0.45); hatch(4.15, 0.85, 0.85); hatch(1.75, 0.5, 0.45);   // foredeck and anchor locker
-        for (const [zb, x, y] of [[7.4, 0.75, 0], [9.6, 0.95, TH], [11.2, 1.05, TH], [12.15, 0.92, TH]])     // winches
-            for (const sx of [1, -1]) add(new THREE.CylinderGeometry(0.09, 0.12, 0.2, 10), steel, [sx * x, S(zb) + y + 0.1, Z(zb)]);
+        // the winches, 8 a side (TYPON_LINES.winches): the row on the coaming top (x as the primary's, held 6 cm
+        // inside the trunk's edge as it narrows aft), one on the deck aft of the mast, one on the mast
+        const W = LN.winches, wx = zb => Math.min(LN.sheet.winch[0], TW(zb) - 0.06);
+        for (const sx of [1, -1]) {
+            W.row.forEach((zb, i) => add(new THREE.CylinderGeometry(i ? 0.08 : 0.1, i ? 0.1 : 0.13, 0.2, 10), steel, [sx * wx(zb), S(zb) + TH + 0.1, Z(zb)]));
+            add(new THREE.CylinderGeometry(0.07, 0.09, 0.16, 10), steel, [sx * W.deck[1], S(W.deck[0]) + 0.08, Z(W.deck[0])]);
+            add(new THREE.CylinderGeometry(0.06, 0.07, 0.14, 10), steel, [sx * 0.17, S(LN.MAST_ZB) + W.mast, Z(LN.MAST_ZB)]).rotation.z = sx * Math.PI / 2;
+        }
         // the wheel pedestal, white, standing on the footwell's sole at its after end, the compass on top
         add(new THREE.CylinderGeometry(0.1, 0.14, 1.1, 10), hullM, [0, S(12.7) - FWD_ + 0.55, Z(12.7)]);
         // the compass, from a photo of Typon's helm: a stainless can on the pedestal, its black dome on top
@@ -738,7 +747,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     // the genoa tracks: aluminium T-track along each side deck, just inboard of the toerail, from abreast the
     // mast's aft shrouds to the cockpit, a car on each; the leeward sheet runs clew -> car -> aft to a black turning block on the side deck by the
     // coaming, a little aft of the primary winch -> forward and up to that winch (from a race photo of Typon)
-    const GT0 = 7.9, GT1 = 10.9, GX = zb => HB(zb) - 0.2, { LEAD, TBZ } = LN.sheet, TBX = AN.sheet_block_stbd[0];
+    const { GT0, GT1 } = LN.sheet, GX = zb => HB(zb) - LN.sheet.GX, { LEAD, TBZ } = LN.sheet, TBX = AN.sheet_block_stbd[0];
     for (const sx of [1, -1]) {
         const pts = [];
         for (let zb = GT0; zb <= GT1 + 1e-6; zb += 0.5) pts.push(V(sx * GX(zb), S(zb) + 0.02, Z(zb)));

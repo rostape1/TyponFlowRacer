@@ -160,6 +160,17 @@ section('static/models/typon.glb: the Blender hull (tools/build_boat.py)');
     near1('hull beam = 2 · max(HB)', hull.hi[0] - hull.lo[0], 2 * maxHB);
     near1('draft (lowest point of the keel)', -keel.lo[1], 2.33);
     near1('the bow at -z, as in the model frame', hull.lo[2], -SB.LOA / 2);
+
+    // the body: where the code hangs the moving parts. A table edit without a rebuild of typon.glb fails here,
+    // before the crew float on the page (rebuild: blender -b -P tools/build_boat.py)
+    const want = SB.typonAnchors();
+    for (const n of SB.ANCHOR_NAMES) near(`anchor ${n} in typon.glb, within 1 cm of typonAnchors()`, sc.anchors[n] && sc.anchors[n].map((v) => +v.toFixed(4)), want[n], 0.01);
+    for (const n of ['pole_stowed_port', 'pole_stowed_stbd']) ok(`node ${n}`, names.has(n));
+    const bytes = readFileSync(join(ROOT, file)).length, tris = sc.parts.reduce((t, p) => t + p.idx.length / 3, 0);
+    ok(`typon.glb ≤ 3 MB (${(bytes / 1e6).toFixed(2)} MB)`, bytes <= 3e6);
+    ok(`≤ 150 000 triangles (${tris})`, tris <= 150000);
+    const bare = sc.parts.filter((p) => !p.col).map((p) => p.node);
+    ok('every mesh has its baked occlusion (COLOR_0)', bare.length === 0, `no COLOR_0: ${[...new Set(bare)].join(', ')}`);
   }
 }
 
@@ -183,7 +194,8 @@ section('typon3d.js: loading the model fails loudly, so the page can fall back t
   globalThis.fetch = async () => ({ ok: true, status: 200, arrayBuffer: async () => good });
   try {
     const sc = await T3.loadTyponBody();
-    eq('the hull stage holds exactly hull, keel, rudder, propeller, stripes', [...new Set(sc.parts.map((p) => p.node))].sort().join(), 'hull,keel,propeller,rudder,stripes');
+    const nodes = new Set(sc.parts.map((p) => p.node));
+    ok('the body holds the hull-stage nodes and the two stowed poles', ['hull', 'keel', 'rudder', 'propeller', 'stripes', 'pole_stowed_port', 'pole_stowed_stbd'].every((n) => nodes.has(n)), [...nodes].join());
     ok('every material in it is one the page maps', sc.parts.every((p) => p.material in T3.TYPON_MATERIALS), [...new Set(sc.parts.map((p) => p.material))].join());
   } catch (e) { ok('the real file loads', false, e.message); }
   finally { globalThis.fetch = realFetch; }
