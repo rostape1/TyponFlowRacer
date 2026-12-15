@@ -11,7 +11,7 @@ the BOE flight tracker's scripts/make_ar.py.
   --no-map: flat water instead of the OpenStreetMap chart; --no-relief: a flat board. For testing only.
 Needs: pip install usd-core pillow. Built by .github/workflows/ar.yml.
 """
-import io, json, math, os, random, shutil, struct, sys, tempfile, urllib.request
+import hashlib, io, json, math, os, random, shutil, struct, sys, tempfile, urllib.request
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, UsdUtils, Vt
 
@@ -488,8 +488,25 @@ def main(src, out_dir, offline=False, relief=True):
     for name in os.listdir(out_dir):                   # a race that is gone takes its diorama with it
         if name.endswith(".usdz") and name[:-5] not in want:
             os.remove(os.path.join(out_dir, name)); print("removed", name)
+    # A diorama is built again only when what it is made of changed: the race, everything else in the export
+    # (the models, the bridge, the clock), this file, and how it is drawn. The chart's map tiles are fetched
+    # anew each build and come back a few bytes different now and then, so rebuilding an unchanged race wrote
+    # all of them again (about 80 MB of git history a build): the keys stop that.
+    kpath = os.path.join(out_dir, "keys.json")
+    keys = json.load(open(kpath)) if os.path.exists(kpath) else {}
+    shared = {k: v for k, v in data.items() if k != "races"}
+    code = hashlib.sha1(open(__file__, "rb").read()).hexdigest()
     for race in data["races"]:
-        build(data, race, os.path.join(out_dir, race["id"] + ".usdz"), offline, relief)
+        out = os.path.join(out_dir, race["id"] + ".usdz")
+        key = hashlib.sha1(json.dumps([race, shared, code, offline, relief], sort_keys=True).encode()).hexdigest()[:16]
+        if keys.get(race["id"]) == key and os.path.exists(out):
+            print("%s: unchanged" % out)
+            continue
+        build(data, race, out, offline, relief)
+        keys[race["id"]] = key
+    keys = {k: v for k, v in keys.items() if k in want}
+    with open(kpath, "w") as f:
+        json.dump(keys, f, indent=1, sort_keys=True)
 
 
 if __name__ == "__main__":
