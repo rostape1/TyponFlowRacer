@@ -199,7 +199,8 @@ section('typon3d.js: loading the model fails loudly, so the page can fall back t
     ok('every material in it is one the page maps', sc.parts.every((p) => p.material in T3.TYPON_MATERIALS), [...new Set(sc.parts.map((p) => p.material))].join());
   } catch (e) { ok('the real file loads', false, e.message); }
   finally { globalThis.fetch = realFetch; }
-  ok('sailboat3d.js: makeSailboat takes hullModel', /hullModel\s*=\s*null/.test(read('static/js/sailboat3d.js')));
+  ok('sailboat3d.js: makeSailboat takes body', /\bbody\s*=\s*null/.test(read('static/js/sailboat3d.js')));
+  ok('the page passes body (not the old hullModel)', /body: typonBody \? makeTyponBody\(THREE, typonBody\)/.test(read('static/replay3d.html')) && !/hullModel/.test(read('static/replay3d.html') + read('static/js/sailboat3d.js')));
   ok('replay3d.html falls back with one "typon model:" warning', /loadTyponBody\(\)\.catch\(e => \(console\.warn\('typon model:'/.test(read('static/replay3d.html')));
 }
 

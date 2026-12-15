@@ -338,7 +338,7 @@ const wind = makeWind(THREE);
 // the sea around Typon, drawn first, then each boat with its wake (js/sea3d.js)
 const seaScene = new THREE.Scene(), sea = makeSea(THREE); seaScene.add(sea);
 let ribbons = null;      // the tracks again, over the sea (the map's own lines are under it)
-let typonHull;           // Typon's Blender hull, loaded once (js/typon3d.js); false if it failed
+let typonBody;           // Typon's Blender body, loaded once (js/typon3d.js); false if it failed
 let startRibbon = null;  // the start line, likewise: white dashes
 let finishRibbon = null; // and the finish line
 let curRace = null, gunT = 0, startGeom = null, finishGeom = null;   // the gun (s), the estimated lines ([lon, lat] pairs)
@@ -405,8 +405,8 @@ async function useRace(regatta, race) {
     const rivalParts = {};                                 // rival models (js/rival3d.js), loaded once each
     for (const b of boats) if (!b.own) { const k = rivalModelFor(b.name);
         rivalParts[k] ??= await loadRivalModel(k).catch(e => (console.warn('rival model:', e.message), null)); }
-    // Typon's hull from Blender (js/typon3d.js); if it fails to load she is the code-built boat, with one warning
-    typonHull ??= await loadTyponBody().catch(e => (console.warn('typon model:', e.message), false));
+    // Typon's body from Blender (js/typon3d.js); if it fails to load she is the code-built boat, with one warning
+    typonBody ??= await loadTyponBody().catch(e => (console.warn('typon model:', e.message), false));
     for (const b of boats) {
         b.scene = new THREE.Scene();
         b.scene.add(new THREE.AmbientLight(0xffffff, AMBIENT)); b.scene.environment = envMap;
@@ -421,7 +421,7 @@ async function useRace(regatta, race) {
         // rivals: the model nearest their class at their own length (js/rival3d.js), or the Swan if it failed to
         // load; their name on the hull and the main
         const k = !b.own && rivalModelFor(b.name);
-        b.model = b.own ? makeSailboat(THREE, { ...b.style, hullModel: typonHull ? makeTyponBody(THREE, typonHull) : null }) : rivalParts[k] ? makeRival(THREE, rivalParts[k], k, { ...b.style, name: b.name })
+        b.model = b.own ? makeSailboat(THREE, { ...b.style, body: typonBody ? makeTyponBody(THREE, typonBody) : null }) : rivalParts[k] ? makeRival(THREE, rivalParts[k], k, { ...b.style, name: b.name })
             : makeSailboat(THREE, { ...b.style, label: b.name });
         b.scene.add(b.model);
         b.model.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });

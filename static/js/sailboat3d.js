@@ -284,11 +284,13 @@ export function typonAnchors(lines = TYPON_LINES) {
 
 // label: a rival's name, drawn on both sides of the hull and in white on a black main (the page passes it;
 // the AR export does not, so its boats are unchanged).
-// hullModel: Typon's hull from Blender (makeTyponBody in typon3d.js, the hull stage of static/models/typon.glb).
-// With it, the boat skips its own hull, keel, rudder, paint and lettering and adds that group in their place; the
-// deck, fittings, rig and moving parts are built as always. It fits by construction: build_boat.py builds the
-// hull from the same TYPON_LINES. Without it (rivals, the page's fallback, the AR export), nothing changes.
-export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.stripe, kite = OWN_STYLE.kite, marks = null, label = null, hullModel = null } = {}) {
+// body: Typon's body from Blender (makeTyponBody in typon3d.js, from static/models/typon.glb): hull, deck, fittings,
+// fixed rig and the two stowed poles. With it, the boat adds that group and builds only the moving parts (boom and
+// main, genoa and its sheet and cars, spinnaker and its pole, blooper, mainsheet car and tackle, crew, flag,
+// telltales), hung on the attachment points (typonAnchors), which the body carries at the same places
+// (tests/test_boat_model.mjs). Its own fixed parts go on `fixed`, a group that is never added (they are cheap to
+// build, and the code stays one path). Without it (rivals, the page's fallback, the AR export), nothing changes.
+export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.stripe, kite = OWN_STYLE.kite, marks = null, label = null, body = null } = {}) {
     const DEG = Math.PI / 180;
     const g = new THREE.Group();
     // telltales: strips of yarn on a sail, streaming aft from `at` along `dir` (unit, aft along the sail),
@@ -345,15 +347,16 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     };
     const transomRing = Array.from({ length: P }, (_, k) => { const y = sT - (sT - TIP[1]) * Math.min(k, KT) / KT; return [trW(y), y, Z(trEdge(y))]; });
     const rings = [...Array.from({ length: NS + 1 }, (_, i) => ring(ZC * i / NS)), transomRing];
-    const mesh = (p, ix, m, parent = g) => {
+    const fixed = body ? new THREE.Group() : g;                  // where the fixed parts go: g, or nowhere (body)
+    let host = fixed;                                            // the default parent: fixed, then g for the moving parts
+    const mesh = (p, ix, m, parent = host) => {
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
         geo.setIndex(ix); geo.computeVertexNormals();
         if (m.map) geo.setAttribute('uv', new THREE.Float32BufferAttribute(p.flatMap((_, i) => i % 3 === 1 ? [] : [p[i]]), 2));   // the teak: (x, z) in metres, seen from above
         const o = new THREE.Mesh(geo, m); parent.add(o); return o;
     };
-    if (hullModel) g.add(hullModel);
-    else for (const sx of [1, -1]) {                             // each side: topsides white, below AF antifouling
+    if (!body) for (const sx of [1, -1]) {                             // each side: topsides white, below AF antifouling
         const pos = [], top = [], bot = [];
         rings.forEach(r => r.forEach(([x, y, z]) => pos.push(sx * x, y, z)));
         for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < P - 1; k++) {
@@ -366,7 +369,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         const J = 6, I = 10, p = [], ix = [];
         for (let j = 0; j <= J; j++) { const y = sT - (sT - TIP[1]) * j / J, w = trW(y); for (let i = 0; i <= I; i++) { const x = -w + 2 * w * i / I; p.push(x, y, Z(trZ(x, y))); } }
         for (let j = 0; j < J; j++) for (let i = 0; i < I; i++) { const a = j * (I + 1) + i, b = a + I + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
-        if (!hullModel) mesh(p, ix, hullM);
+        if (!body) mesh(p, ix, hullM);
         // the deck, open over the cockpit's footwell (FW: stations FW0..FW1, FWH either side of the centre line):
         // four points a station, the edge, the footwell's side (on the centre line elsewhere), and the other two
         const d = [], di = [], hw = i => (i >= FW0 && i <= FW1 ? FWH : 0);
@@ -398,7 +401,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         for (let i = 0; i < n - 1; i++) { const a = 4 * i, b = a + 4; ix.push(a, b, a + 1, a + 1, b, b + 1, a + 2, a + 3, b + 2, a + 3, b + 3, b + 2); }
         mesh(p, ix, m);
     };
-    const paint = !hullModel;                                // the Blender hull carries its own paint
+    const paint = !body;                                     // the Blender body carries its own paint
     if (paint) band(() => -0.02, () => AF, bottomM);         // antifouling up to just above the waterline
     if (paint) for (const [b0, b1] of LN.paint.boot) band(() => b0, () => b1, stripeM);   // the double navy boot stripe
     // cove stripe: one thin line, ending forward in the Swan's mark (from a photo of Typon's bow): a gap, a
@@ -419,8 +422,8 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     if (paint) strip(D0, D1, () => 0.015, 2);                                     // the dash
     band(s => s - 0.04, s => s + 0.06, steel, 1.0);         // aluminium toerail
 
-    const add = (geo, m, [x, y, z], parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o; };
-    const rod = (a, b, r, m, parent = g) => {                // a cylinder from point a to point b
+    const add = (geo, m, [x, y, z], parent = host) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o; };
+    const rod = (a, b, r, m, parent = host) => {                // a cylinder from point a to point b
         const d = new THREE.Vector3().subVectors(b, a), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 6), m);
         o.position.copy(a).addScaledVector(d, 0.5);
         o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
@@ -542,7 +545,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         for (let k = 1; k < n - 2; k++) ix.push(n, n + k + 1, n + k);   // the tip, closed
         mesh(p, ix, bottomM);
     };
-    if (!hullModel) for (const f of [LN.keel, LN.rudder]) foil(f.root, f.tip, f.y0, f.y1, f.th0, f.th1);
+    if (!body) for (const f of [LN.keel, LN.rudder]) foil(f.root, f.tip, f.y0, f.y1, f.th0, f.th1);
 
     // pulpits, bow and stern
     const bT = half(1) * 0.85, zT = zAt(1), H = 0.65;
@@ -559,7 +562,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         add(new THREE.BoxGeometry(0.1, 0.06, 0.02), M(sx > 0 ? 0x1aa53a : 0xd0141e, 'gloss'), [at.x + sx * 0.03, at.y, at.z - 0.075]);   // the lens
     }
     const poles = [1, -1].map(sx => {
-        const p = new THREE.Group(); g.add(p);
+        const p = new THREE.Group(); fixed.add(p);
         const P0 = 1.6, P1 = 7.3, x = zb => sx * (HB(zb) - 0.32);
         rod(V(x(P0), S(P0) + 0.1, Z(P0)), V(x(P1), S(P1) + 0.1, Z(P1)), 0.045, spar, p);
         for (const zb of [P0, P1]) { const e = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.25, 10), dark);
@@ -578,7 +581,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     add(new THREE.CylinderGeometry(0.09, 0.13, TOP - DECK, 8), spar, [0, (TOP + DECK) / 2, MAST_Z]);
     const spr = [[DECK + 0.36 * (TOP - DECK), 1.25], [DECK + 0.68 * (TOP - DECK), 0.8]];
     for (const [y, w] of spr) add(new THREE.BoxGeometry(2 * w, 0.06, 0.14), spar, [0, y, MAST_Z]);
-    const wire = pts => g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x26303d })));
+    const wire = pts => fixed.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x26303d })));
     for (const x of [1, -1]) wire([V(x * 1.85, DECK, MAST_Z + 0.2), ...spr.map(([y, w]) => V(x * w, y, MAST_Z)), V(0, TOP - 0.3, MAST_Z)]);
     for (const x of [1, -1]) for (const dz of [-0.75, 0.8])                       // the lowers: from under the lower spreaders
         wire([V(x * 1.55, DECK, MAST_Z + dz), V(x * 0.1, spr[0][0] - 0.05, MAST_Z)]);   // to inboard plates fore and aft of the mast
@@ -633,6 +636,9 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     };
 
 
+    // ---- the moving parts, on the boat itself from here on (fixed parts below pass `fixed`) ----
+    host = g;
+    if (body) { g.add(body); poles[0] = body.userData.poles[1]; poles[1] = body.userData.poles[0]; }   // [stbd, port], as built above
     // boom + main as one group pivoting on the mast; the main has a little roach
     const boom = new THREE.Group(); boom.position.set(0, GOOSE, MAST_Z); g.add(boom);
     const BOOM = 5.4, MH = TOP - GOOSE - 0.4;
@@ -643,9 +649,9 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     // a block on the car up to a block under the boom, 3.6 m aft of the mast. The car and tackle follow the
     // boom (setSails); left out of the AR export, where the boom swings but they could not follow
     const TRZ = LN.TRZ, TRY = AN.traveller_stbd[1], TRX = AN.traveller_stbd[0], SHEET_AT = TRZ - LN.MAST_ZB;
-    add(new THREE.BoxGeometry(2 * TRX, 0.1, 0.12), hullM, [0, TRY - 0.087, Z(TRZ)]);               // the white riser it sits on
-    add(new THREE.BoxGeometry(2 * TRX, 0.035, 0.07), steel, [0, TRY - 0.02, Z(TRZ)]);              // the track
-    for (const sx of [1, -1]) add(new THREE.BoxGeometry(0.06, 0.06, 0.09), dark, [sx * TRX, TRY - 0.01, Z(TRZ)]);   // its end stops
+    add(new THREE.BoxGeometry(2 * TRX, 0.1, 0.12), hullM, [0, TRY - 0.087, Z(TRZ)], fixed);        // the white riser it sits on
+    add(new THREE.BoxGeometry(2 * TRX, 0.035, 0.07), steel, [0, TRY - 0.02, Z(TRZ)], fixed);       // the track
+    for (const sx of [1, -1]) add(new THREE.BoxGeometry(0.06, 0.06, 0.09), dark, [sx * TRX, TRY - 0.01, Z(TRZ)], fixed);   // its end stops
     const rope = M(0xd9d4c8, 'cloth'), mainsheet = new THREE.Group(); g.add(mainsheet);
     const car = add(new THREE.BoxGeometry(0.16, 0.05, 0.1), dark, [0, TRY + 0.01, Z(TRZ)], mainsheet);
     const lowBlock = add(new THREE.SphereGeometry(0.075, 8, 6), dark, [0, TRY + 0.09, Z(TRZ)], mainsheet);
@@ -691,7 +697,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         ], boom);
     }
 
-    if (markM && !hullModel) {                                // her name on the transom, read from astern
+    if (markM && !body) {                                     // her name on the transom, read from astern
         const p = [];                                         // laid on the curved face, a little proud of it
         for (const q of lettering('TYPON', 0.2, 0.032, 0, 0, 1))
             for (const [y, x] of [q[0], q[1], q[2], q[2], q[1], q[3]]) { const yy = 0.8 + y; p.push(x, yy, Z(trZ(x, yy)) + 0.015); }
@@ -715,7 +721,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         geo.computeVertexNormals();
         g.add(new THREE.Mesh(geo, m));
     };
-    if (markM && !hullModel) sideName('TYPON', markM, LN.paint.name.zb, LN.paint.name.h, LN.paint.name.top + LN.paint.name.h);
+    if (markM && !body) sideName('TYPON', markM, LN.paint.name.zb, LN.paint.name.h, LN.paint.name.top + LN.paint.name.h);
     if (label) sideName(label.toUpperCase(), M(stripe, 'stripe'));   // in the stripe's colour: white on a dark hull
 
     // genoa: overlapping, its clew well aft of the mast and low by the rail; pivots about the forestay itself,
@@ -751,9 +757,9 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     for (const sx of [1, -1]) {
         const pts = [];
         for (let zb = GT0; zb <= GT1 + 1e-6; zb += 0.5) pts.push(V(sx * GX(zb), S(zb) + 0.02, Z(zb)));
-        for (let i = 1; i < pts.length; i++) rod(pts[i - 1], pts[i], 0.018, steel);
+        for (let i = 1; i < pts.length; i++) rod(pts[i - 1], pts[i], 0.018, steel, fixed);
         add(new THREE.BoxGeometry(0.07, 0.06, 0.16), dark, [sx * GX(LEAD), S(LEAD) + 0.05, Z(LEAD)]);   // the car and its block
-        add(new THREE.BoxGeometry(0.11, 0.07, 0.2), dark, [sx * TBX, S(TBZ) + 0.035, Z(TBZ)]);   // the turning block
+        add(new THREE.BoxGeometry(0.11, 0.07, 0.2), dark, [sx * TBX, S(TBZ) + 0.035, Z(TBZ)], fixed);   // the turning block
     }
     const sheetGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12), 3));
     const sheet = new THREE.Line(sheetGeo, new THREE.LineBasicMaterial({ color: 0x26303d }));
@@ -976,6 +982,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         bloop.visible = spin.visible && blooper; bloop.scale.x = Math.sign(boomDeg) || 1;   // not in AR
     };
     g.userData.parts = { boom, jib, jibAxis: axis, spin, crew, blooper: bloop, cheer: g.userData.cheer, mainsheet };   // for the AR export (tools/export_ar.mjs)
+    if (body) fixed.traverse(o => o.geometry?.dispose());     // the code's own fixed parts, not drawn
     g.rotation.order = 'YXZ';
     return g;
 }

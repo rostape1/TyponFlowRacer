@@ -1,7 +1,7 @@
 /**
  * Typon's body from Blender (static/models/typon.glb, built by tools/build_boat.py from the tables in
- * sailboat3d.js). Milestone 1: the hull stage only (hull, keel and skeg, rudder, propeller, and the stripes and
- * lettering on them); makeSailboat({ hullModel }) puts today's code-built deck, fittings, rig and moving parts on top.
+ * sailboat3d.js): hull, deck, fittings, fixed rig and the two stowed poles, with an empty node at each attachment
+ * point. makeSailboat({ body }) hangs the code-built moving parts on it (sails, boom, sheets, crew, flag).
  *
  * The model's frame is makeSailboat's: metres, x to starboard, y up from the waterline, the bow toward -z.
  * If the file fails to load, loadTyponBody rejects and the page draws the code-built boat (the boat's look
@@ -54,6 +54,7 @@ export function makeTyponBody(THREE, scene) {
         node.add(new THREE.Mesh(geo, material(p.material, !!p.col)));
     }
     g.userData.nodes = nodes;
+    g.userData.poles = [nodes.pole_stowed_port, nodes.pole_stowed_stbd];   // setSails hides the windward one under the kite
     g.userData.anchors = scene.anchors;
     return g;
 }
