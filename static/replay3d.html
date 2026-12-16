@@ -1020,9 +1020,10 @@ function windTick(now) {
         const [ox, oz] = eastSouth(own.pts[0].lat, own.pts[0].lon, own.at[1], own.at[0]);
         for (const b of boats) if (b.at && b.model) {                // each boat rides the wave under her, her wake with her
             const [x, z] = eastSouth(own.pts[0].lat, own.pts[0].lon, b.at[1], b.at[0]);
-            // eased over ~0.4 s: crossing the waves faster than life, she rides through the chop, not shaking on it
+            // eased, the more the faster the water goes past (0.15 s at 1x, 0.9 s at 6x and over): crossing the
+            // waves faster than life, she rides through the chop, not shaking on it
             const h = seaHeight(x - ox + seaAt[0], z - oz + seaAt[1], now / 1000, seaWx?.twd, seaWx?.tws, seaAmp);
-            b.heave = b.heave == null || dt <= 0 ? h : b.heave + (h - b.heave) * (1 - Math.exp(-dt / 0.4));
+            b.heave = b.heave == null || dt <= 0 ? h : b.heave + (h - b.heave) * (1 - Math.exp(-dt / (0.15 * Math.max(1, pace))));
             b.model.position.y = b.heave; if (b.wake) b.wake.position.y = b.heave;
         }
         for (const b of boats) b.wake?.userData.tick(now / 1000, view);   // the spray flies in real time

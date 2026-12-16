@@ -379,8 +379,8 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   eases slowly, a gust does not raise it). The waves move in real time at any replay speed, and the
   pattern moves past Typon at the replay speed up to 6 times her real speed (`seaAt`, `SEA_PACE`): pinned to
   the map, at 30x she crossed the waves thirty times too fast and bobbed ten times a second; at her real
-  speed she looked parked, with nothing else near to show her moving. The boats' heave is eased over
-  about 0.4 s, so crossing the waves faster than life they ride through the chop rather than shake. The pattern is fixed to the world, so the boats sail through it, and
+  speed she looked parked, with nothing else near to show her moving. The boats' heave is eased, from
+  0.15 s at 1x to 0.9 s at 6x and over, so crossing the waves faster than life they ride through the chop rather than shake. The pattern is fixed to the world, so the boats sail through it, and
   it animates in real time, playing or paused. Waves shorter than a few pixels fade out (no moire), and
   the whole disc fades as you zoom out, leaving the map. The tracks are drawn again on the water
   (ribbons the map's line width), because the map's own lines are under the sea. Each boat has a
