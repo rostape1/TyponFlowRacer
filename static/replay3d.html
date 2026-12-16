@@ -323,6 +323,7 @@ const WATERLINE = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.02)];   // keep
 let seaAmp = 1;                                          // the waves' height, 0..1, less as the view pulls back (setT)
 let seaWx = null, ownVel = null;                         // the wind the sea is made of, Typon's velocity (m/s east, south): setT
 const seaAt = [0, 0];                                    // where the wave pattern is under Typon (windTick)
+const SEA_PACE = 6;                                      // the water moves past her at most this many times her real speed
 // The sea from Typon's own wind: its mean over the last 10 minutes of race time. A sea builds and eases
 // slowly; a gust does not raise it.
 function seaWind(tt) {
@@ -1010,15 +1011,18 @@ function windTick(now) {
     for (const b of boats) b.model?.userData.flap?.(now / 1000, wx?.tws);   // the flags flap in real time
     if (own?.at) {                                           // the waves move in real time too
         const p = map.getPitch() * DEG, br = map.getBearing() * DEG, view = new THREE.Vector3(-Math.sin(br) * Math.sin(p), Math.cos(p), Math.cos(br) * Math.sin(p));
-        // The water moves past Typon at her real speed, whatever the replay speed: pinned to the map, at 30x she
-        // would cross the waves thirty times too fast and bob ten times a second. At 1x and slower it is the same.
-        const rate = playing ? Number($('speed').value) * (slowNow() ? 0.25 : 1) : 0;
-        if (ownVel) { seaAt[0] += ownVel[0] * dt * Math.min(1, rate); seaAt[1] += ownVel[1] * dt * Math.min(1, rate); }
+        // The water moves past Typon at the replay speed up to SEA_PACE times her real speed: pinned to the map, at
+        // 30x she crossed the waves thirty times too fast and bobbed ten times a second; at her real speed, with
+        // nothing else near, she looked parked. At SEA_PACE and slower it is the same as pinned to the map.
+        const rate = playing ? Number($('speed').value) * (slowNow() ? 0.25 : 1) : 0, pace = Math.min(SEA_PACE, rate);
+        if (ownVel) { seaAt[0] += ownVel[0] * dt * pace; seaAt[1] += ownVel[1] * dt * pace; }
         sea.userData.update(now / 1000, seaAt, seaWx?.twd, seaWx?.tws, view, seaAmp);
         const [ox, oz] = eastSouth(own.pts[0].lat, own.pts[0].lon, own.at[1], own.at[0]);
         for (const b of boats) if (b.at && b.model) {                // each boat rides the wave under her, her wake with her
             const [x, z] = eastSouth(own.pts[0].lat, own.pts[0].lon, b.at[1], b.at[0]);
-            b.heave = seaHeight(x - ox + seaAt[0], z - oz + seaAt[1], now / 1000, seaWx?.twd, seaWx?.tws, seaAmp);
+            // eased over ~0.4 s: crossing the waves faster than life, she rides through the chop, not shaking on it
+            const h = seaHeight(x - ox + seaAt[0], z - oz + seaAt[1], now / 1000, seaWx?.twd, seaWx?.tws, seaAmp);
+            b.heave = b.heave == null || dt <= 0 ? h : b.heave + (h - b.heave) * (1 - Math.exp(-dt / 0.4));
             b.model.position.y = b.heave; if (b.wake) b.wake.position.y = b.heave;
         }
         for (const b of boats) b.wake?.userData.tick(now / 1000, view);   // the spray flies in real time
