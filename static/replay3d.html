@@ -321,6 +321,20 @@ function makeMark(at, color, label) {       // a buoy 1.8 m tall, banded if two 
 }
 const WATERLINE = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.02)];   // keeps y >= -0.02 m: the sea is at 0, or at the wave under a boat (b.heave)
 let seaAmp = 1;                                          // the waves' height, 0..1, less as the view pulls back (setT)
+let seaWx = null, ownVel = null;                         // the wind the sea is made of, Typon's velocity (m/s east, south): setT
+const seaAt = [0, 0];                                    // where the wave pattern is under Typon (windTick)
+// The sea from Typon's own wind: its mean over the last 10 minutes of race time. A sea builds and eases
+// slowly; a gust does not raise it.
+function seaWind(tt) {
+    const pts = own.pts, i0 = idxAt(pts, tt - 600), i1 = idxAt(pts, tt);
+    let n = 0, sum = 0, ex = 0, ey = 0;
+    for (let i = i0; i <= i1; i++) {
+        const p = pts[i];
+        if (p.tws == null || p.twd == null) continue;
+        n++; sum += p.tws; ex += Math.sin(p.twd * DEG); ey += Math.cos(p.twd * DEG);
+    }
+    return n ? { tws: sum / n, twd: (Math.atan2(ex, ey) / DEG + 360) % 360 } : wx;
+}
 // the shadow on the water: lighter than on deck (the sea scatters light into it), and fading out from half the
 // catcher's width to its edge, so a long low-sun shadow of the sails thins away instead of ending in a hard grey band
 function softShadow() {
@@ -693,6 +707,9 @@ function setT(tt) {
         if (b.own) me = s;
     }
     wx = me && { twd: me.twd, tws: me.tws };
+    seaWx = me && seaWind(t);
+    const v0 = stateAt(own.pts, t - 2, 10, RaceTracks.GAP_BREAK_S), v1 = stateAt(own.pts, t + 2, 10, RaceTracks.GAP_BREAK_S);
+    ownVel = v0 && v1 ? eastSouth(v0.lat, v0.lon, v1.lat, v1.lon).map(v => v / 4) : null;
     if (me) { placeSun(t, me.lat, me.lon); placeSky(t); }
     if (me) { const [x, z] = eastSouth(own.pts[0].lat, own.pts[0].lon, me.lat, me.lon); for (const r of [ribbons, startRibbon, finishRibbon]) if (r) { r.position.set(-x, 0, -z); r.userData.setHalf(mpp); } }
     map.triggerRepaint();
@@ -993,10 +1010,15 @@ function windTick(now) {
     for (const b of boats) b.model?.userData.flap?.(now / 1000, wx?.tws);   // the flags flap in real time
     if (own?.at) {                                           // the waves move in real time too
         const p = map.getPitch() * DEG, br = map.getBearing() * DEG, view = new THREE.Vector3(-Math.sin(br) * Math.sin(p), Math.cos(p), Math.cos(br) * Math.sin(p));
-        sea.userData.update(now / 1000, eastSouth(own.pts[0].lat, own.pts[0].lon, own.at[1], own.at[0]), wx?.twd, wx?.tws, view, seaAmp);
+        // The water moves past Typon at her real speed, whatever the replay speed: pinned to the map, at 30x she
+        // would cross the waves thirty times too fast and bob ten times a second. At 1x and slower it is the same.
+        const rate = playing ? Number($('speed').value) * (slowNow() ? 0.25 : 1) : 0;
+        if (ownVel) { seaAt[0] += ownVel[0] * dt * Math.min(1, rate); seaAt[1] += ownVel[1] * dt * Math.min(1, rate); }
+        sea.userData.update(now / 1000, seaAt, seaWx?.twd, seaWx?.tws, view, seaAmp);
+        const [ox, oz] = eastSouth(own.pts[0].lat, own.pts[0].lon, own.at[1], own.at[0]);
         for (const b of boats) if (b.at && b.model) {                // each boat rides the wave under her, her wake with her
             const [x, z] = eastSouth(own.pts[0].lat, own.pts[0].lon, b.at[1], b.at[0]);
-            b.heave = seaHeight(x, z, now / 1000, wx?.twd, wx?.tws, seaAmp);
+            b.heave = seaHeight(x - ox + seaAt[0], z - oz + seaAt[1], now / 1000, seaWx?.twd, seaWx?.tws, seaAmp);
             b.model.position.y = b.heave; if (b.wake) b.wake.position.y = b.heave;
         }
         for (const b of boats) b.wake?.userData.tick(now / 1000, view);   // the spray flies in real time

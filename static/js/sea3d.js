@@ -15,8 +15,8 @@
  * and a bow wave that grows with speed. wake.userData.update(pts, grow): pts = [x, z, speed kn] from the
  * stern aft, in metres relative to the boat (x east, z south).
  *
- * Units are metres, as in sailboat3d.js. Both are estimates for the picture: the waves come from the wind,
- * not from the logged pitch.
+ * Units are metres, as in sailboat3d.js. Both are estimates for the picture: the waves come from Typon's
+ * logged wind (the page averages it, replay3d.html seaWind), not from the logged pitch.
  */
 // The wave trains, one table for the shader and for seaHeight (the boats ride the same sea): [heading off the
 // wind (rad), length and height as fractions of the dominant wave's, phase]. Longer and higher as the wind rises.

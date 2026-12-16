@@ -374,7 +374,11 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   its deepest possible trough (`seaLift`), because where it dipped under the map's flat water the map's
   depth cut jagged holes in it; each boat and its wake are lifted onto the wave under them
   (`seaHeight`), and the waterline cut that hides the underbody moves with them (`b.heave`). The waves
-  flatten as the view pulls back (`seaAmp`). `tests/test_sea.mjs` guards the lift. The pattern is fixed to the world, so the boats sail through it, and
+  flatten as the view pulls back (`seaAmp`). `tests/test_sea.mjs` guards the lift. The sea is made of
+  Typon's own logged wind averaged over the last 10 minutes of race time (`seaWind`: a sea builds and
+  eases slowly, a gust does not raise it). The waves move in real time at any replay speed, and the
+  pattern moves past Typon at her real speed (`seaAt`, from her velocity): pinned to the map, at 30x she
+  would cross the waves thirty times too fast and bob ten times a second. At 1x and slower it is the same. The pattern is fixed to the world, so the boats sail through it, and
   it animates in real time, playing or paused. Waves shorter than a few pixels fade out (no moire), and
   the whole disc fades as you zoom out, leaving the map. The tracks are drawn again on the water
   (ribbons the map's line width), because the map's own lines are under the sea. Each boat has a
