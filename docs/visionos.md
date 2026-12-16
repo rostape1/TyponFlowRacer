@@ -135,14 +135,26 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   (a test holds them to the page's `sea3d.js` within 1e-9 m at 200 points, fixture from `make_sea_fixture.mjs`:
   regenerate it when `WAVES` or `seaState` change there), sized from Typon's wind over the last 10 minutes
   (`seaWind`). Each boat rises and falls on the sea's height where it is, eased the more the faster the water
-  goes past (0.15 s at 1x, 0.9 s at 6x), less its mean height, as the sea surface is still flat. Typon pitches
+  goes past (0.15 s at 1x, 0.9 s at 6x), less its mean height; with the waves drawn, at their true height, so
+  the boats sit on the surface (on the flat sea, at the boats' drawn scale, so they still visibly ride). Typon pitches
   as she logged it (`pitch` in `<race>.json`, the 3D page's pitchAt, matched to 12 places in a test); the
   rivals pitch on the same swell out of step; a tracker race with no pitch log gets a swell sized by the wind.
   All on real time, so the boats move when paused. Immersed, white foam (particles) trails from each stern.
 - **The water moves past Typon** at the replay's rate, at most 6 times her real speed (`SeaDrift`, the page's
   `SEA_PACE`), 3x through a slowed tack, still when paused: the sea plane is moved under her so its pattern is
   where `SeaDrift` says, jumping back by whole tiles so it keeps covering the board; the pattern also runs
-  downwind at about 1.2 m/s. The normal map on it is not the waves the boats ride; the moving surface is next.
+  downwind at about 1.2 m/s.
+- **The waves themselves** (`SeaSurface` in `RaceScene.swift`; `seaSurface`, `seaDisc` in ReplayCore): a disc
+  of sea 350 m round Typon, rings close together near her (110 x 160 points), its points moved every frame by
+  the page's Gerstner waves (the page's vertex shader, on the CPU, into a `LowLevelMesh`), sharp crests and
+  broad troughs. The waves fade to flat toward the disc's edge, where it comes down to the flat sea plane
+  under it, and a wave shorter than about three point spacings fades out, or the mesh draws it as facets.
+  Drawn only where the main wave is at least 1-3 cm in the view: at Follow 64x and immersed, not at 16x and
+  out. The disc has no ripple normal map: the ripples are as long as the waves and swamped them. The tracks
+  and wind arrows rise over the crests. The flat plane is built in code, not `generatePlane`, so its texture
+  coordinates are known (u east, v south). Not yet: foam on the crests and the light through them (they need a
+  shader graph: RealityKit's standard material has no per-point colour). In the simulator the app takes most
+  of a CPU core in a Debug build; not yet measured on the headset.
 - **Checking in the simulator** (debug builds only): launch with `-demoRace <id> -demoZoom 64 -demoAt 0.3
   -demoSpeed 10` to open that race, Follow Typon, at 30% of it, playing. With `xcrun simctl launch <sim>
   com.typonflowracer.replay -demoRace BBS2026-R5 …` and `xcrun simctl io <sim> screenshot`, a change can be
@@ -175,5 +187,5 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
 - Compiled and run in the simulator (Dec 2026). Not yet checked there: the sun's light and shadows, the
   textures (that RealityKit honours `UsdUVTexture`'s scale as the tint), Follow Typon.
 - No marks, who's ahead or finish card yet; no labels on the boats. The rivals' crews still flip across in one step.
-- Next: the sea surface itself moving with the page's waves (a mesh updated each frame from `seaHeight`, or a
-  Reality Composer Pro shader graph), with foam on the crests; then spray and sound.
+- Next: foam and colour on the crests (a Reality Composer Pro shader graph on the disc), the frame time on the
+  headset; then spray and sound.

@@ -86,3 +86,70 @@ public struct SeaDrift: Sendable {
         return v
     }
 }
+
+// ---- the moving surface (sea3d.js makeSea's vertex shader, on the CPU: the app rewrites a mesh each frame) ----
+
+/// One point of the sea's surface: how far the Gerstner waves move it (dx east, dz south) and lift it (h, with
+/// no seaLift: the surface's mean is 0), and the slope of the height there (for the normal), metres.
+public struct SeaPoint: Sendable, Equatable {
+    public var dx, h, dz, slopeX, slopeZ: Double
+}
+
+/// The surface at x east, z south (metres in the sea's frame), as the page's vertex shader moves it: sharp
+/// crests and broad troughs, each point running a little toward the crests. amp 0...1 (the page's uAmp times
+/// its fade toward the disc's edge). h is seaHeight's, less seaLift. spacing: how far apart the mesh's points
+/// are there (metres); a wave shorter than about three spacings fades out (gone under 1.5), as the page fades one shorter than a
+/// few pixels, or it would draw as facets.
+public func seaSurface(x: Double, z: Double, t: Double, twd: Double?, tws: Double?, amp: Double = 1, spacing: Double = 0) -> SeaPoint {
+    let (L, A) = seaState(tws), dir = ((twd ?? 240) + 180) * .pi / 180, n = Double(seaWaves.count)
+    var p = SeaPoint(dx: 0, h: 0, dz: 0, slopeX: 0, slopeZ: 0)
+    guard amp > 0 else { return p }
+    for w in seaWaves {
+        let dx = sin(dir + w[0]), dz = -cos(dir + w[0])
+        let len = L * w[1]
+        let k = 2 * .pi / len, a = A * w[2] * amp * (spacing > 0 ? smoothstep(1.5 * spacing, 3 * spacing, len) : 1)
+        if a == 0 { continue }
+        let ph = k * (dx * x + dz * z) - (9.81 * k).squareRoot() * t + w[3]
+        let q = min(0.6 / (k * A * w[2] * n), 1.5) * a, c = cos(ph)
+        p.dx += q * dx * c; p.dz += q * dz * c; p.h += a * sin(ph)
+        p.slopeX += a * k * c * dx; p.slopeZ += a * k * c * dz
+    }
+    return p
+}
+
+/// The waves fade out toward the disc's edge (r: distance from its centre / its radius), as the page's.
+public func seaEdgeFade(_ r: Double) -> Double { 1 - smoothstep(0.35, 0.8, r) }
+
+/// How much of the waves' height to draw when the dominant wave is `metres` long in the view: none under a
+/// centimetre (fine noise, as the page fades them zoomed out), all from 3 cm.
+public func seaViewAmp(waveInView metres: Double) -> Double { smoothstep(0.01, 0.03, metres) }
+
+func smoothstep(_ a: Double, _ b: Double, _ x: Double) -> Double {
+    let u = min(1, max(0, (x - a) / (b - a)))
+    return u * u * (3 - 2 * u)
+}
+
+/// A disc of rings, close together at the centre and spreading out to the edge (r = radius (i/rings)^1.8, the
+/// page's discGeometry), so the waves are smooth near Typon: [x, z] points (the centre first) and triangles,
+/// counter-clockwise seen from above (+y up, z south).
+public func seaDisc(radius: Double, rings: Int, segments: Int) -> (points: [[Double]], triangles: [UInt32], spacing: [Double]) {
+    var pts: [[Double]] = [[0, 0]], tri: [UInt32] = []
+    let ring = { (i: Int) in radius * pow(Double(i) / Double(rings), 1.8) }
+    // how far apart the points are: the larger of the gap to the next ring out and along the ring
+    var gap = [ring(1)]
+    for i in 1...rings {
+        let r = ring(i)
+        for j in 0..<segments { let a = 2 * .pi * Double(j) / Double(segments); pts.append([r * cos(a), r * sin(a)]) }
+        let g = max(ring(min(i + 1, rings)) - ring(i - 1), 0) / 2
+        gap += Array(repeating: max(g, 2 * .pi * r / Double(segments)), count: segments)
+    }
+    let s = UInt32(segments)
+    for j in 0..<s { tri += [0, 1 + (j + 1) % s, 1 + j] }
+    for i in 1..<UInt32(rings) {
+        for j in 0..<s {
+            let a = 1 + (i - 1) * s + j, b = 1 + (i - 1) * s + (j + 1) % s, c = a + s, d = b + s
+            tri += [a, b, c, b, d, c]
+        }
+    }
+    return (pts, tri, gap)
+}
