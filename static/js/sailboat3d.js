@@ -51,9 +51,6 @@ const FONT = {
     5: ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
     9: ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
     8: ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
-    // Typon's swan logo, simplified (her own logo; the owner allows its use). Drawn facing the bow.
-    '@': ['........11.', '........111', '........1..', '.......11..', '.......1...', '1.....11...', '11...111...',
-        '111111111..', '.11111111..', '..111111...'],
 };
 // Typon's spinnaker panels (from a race photo of her, reference only): u across 0..1, v foot to head;
 // true = red. A red panel down from the head, a white band (sail number and eagle, clear of the red), then red below with
@@ -141,26 +138,97 @@ const STROKES = {
     W: [[[0, 1], [0.17, 0], [0.35, 0.6], [0.53, 0], [0.7, 1]]],
     Z: [[[0, 1], [0.7, 1], [0, 0], [0.7, 0]]],
     '-': [[[0.15, 0.5], [0.55, 0.5]]],
+    4: [[[0.5, 0], [0.5, 1], [0, 0.32], [0.7, 0.32]]],
+    7: [[[0, 1], [0.7, 1], [0.25, 0]]],
     // digits for Typon's spinnaker number
     0: [arc(0.35, 0.5, 0.3, 0.48, 0, 360, 24)],
     5: [[[0.62, 1], [0.08, 1], [0.04, 0.56], ...arc(0.33, 0.31, 0.32, 0.31, 130, -140, 12)]],
     9: [arc(0.35, 0.7, 0.3, 0.29, 0, 360, 20), [[0.65, 0.7], [0.58, 0.2], [0.4, 0]]],
     8: [arc(0.35, 0.76, 0.26, 0.24, 0, 360, 18), arc(0.35, 0.27, 0.32, 0.27, 0, 360, 20)],
 };
-export const lettering = (str, h, wd, zc, yBase, dir) => {
-    const out = [], n = str.length, w = (n * 0.7 + (n - 1) * 0.3) * h;
-    [...str].forEach((ch, k) => {
-        for (const line of STROKES[ch] || []) for (let i = 1; i < line.length; i++) {   // a space, or a character we have no strokes for, is a gap
-            const P = ([x, y]) => [yBase + y * h, zc + dir * (-w / 2 + (k + x) * h)];   // letter k starts at k x h
-            let [y0, z0] = P(line[i - 1]), [y1, z1] = P(line[i]);
-            const len = Math.hypot(y1 - y0, z1 - z0) || 1, uy = (y1 - y0) / len, uz = (z1 - z0) / len, e = wd / 2;
-            y0 -= uy * e; z0 -= uz * e; y1 += uy * e; z1 += uz * e;       // square ends, so the joints close
-            const ny = -uz * e, nz = uy * e;
-            out.push([[y0 + ny, z0 + nz], [y1 + ny, z1 + nz], [y0 - ny, z0 - nz], [y1 - ny, z1 - nz]]);
-        }
-    });
+const strokeQuads = (lines, wd) => {                         // polylines of [y, z] points -> quads of width wd
+    const out = [], e = wd / 2;
+    for (const line of lines) for (let i = 1; i < line.length; i++) {
+        let [y0, z0] = line[i - 1], [y1, z1] = line[i];
+        const len = Math.hypot(y1 - y0, z1 - z0) || 1, uy = (y1 - y0) / len, uz = (z1 - z0) / len;
+        y0 -= uy * e; z0 -= uz * e; y1 += uy * e; z1 += uz * e;       // square ends, so the joints close
+        const ny = -uz * e, nz = uy * e;
+        out.push([[y0 + ny, z0 + nz], [y1 + ny, z1 + nz], [y0 - ny, z0 - nz], [y1 - ny, z1 - nz]]);
+    }
     return out;
 };
+export const lettering = (str, h, wd, zc, yBase, dir) => {   // a space, or a character we have no strokes for, is a gap
+    const n = str.length, w = (n * 0.7 + (n - 1) * 0.3) * h;  // letter k starts at k x h
+    return strokeQuads([...str].flatMap((ch, k) => (STROKES[ch] || []).map(line =>
+        line.map(([x, y]) => [yBase + y * h, zc + dir * (-w / 2 + (k + x) * h)]))), wd);
+};
+
+// Typon's logo (her own; the owner allows its use), traced from a photo of it: an origami swan in outline,
+// part hatched, over TYPON in outlined letters and SWAN 47 between double rules. As [y, x] quads in the
+// photo's pixels, y up, the box 1370 wide and 1105 high; the swan turned to face +x (the bow, on the main)
+export const LOGO_W = 1370, LOGO_H = 1105;
+let logoQuads;
+export function typonLogo() {
+    if (logoQuads) return logoQuads;
+    const sw = ([x, y]) => [1130 - y, 1015 - x];               // the swan, traced at 1:1, mirrored
+    const swan = [[[38, 165], [80, 25], [185, 28], [275, 105], [182, 345]], [[38, 165], [145, 75], [185, 28]],
+        [[145, 75], [160, 128]], [[20, 335], [215, 72]], [[20, 335], [105, 525], [525, 598], [322, 292], [182, 345], [105, 525]],
+        [[360, 345], [590, 345], [470, 490], [575, 478], [520, 440]]].map(l => l.map(sw));
+    const hatch = [], Q = [[182, 345], [300, 300], [272, 535], [105, 525]];   // horizontal hatching across its breast
+    for (let y = 315; y < 530; y += 17) {
+        const xs = Q.flatMap((a, i) => { const b = Q[(i + 1) % 4]; return (a[1] - y) * (b[1] - y) < 0 ? [a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1])] : []; });
+        if (xs.length === 2) hatch.push([[Math.min(...xs) + 6, y], [Math.max(...xs) - 6, y]].map(sw));
+    }
+    // TYPON: the edge of strokes 45 px wide, found as the zero line of their distance (flat tops and feet)
+    const R = 22, HX = 282, HY = 221;
+    // each letter's strokes as boxes: square ends R past a polyline's ends and sharp corners, a disc at each
+    // smooth joint (the bowls); clipped to the letter's own box, so a diagonal does not poke past its stem
+    const letters = [...'TYPON'].map((ch, k) => {
+        const boxes = [], discs = [], P = ([x, y]) => [R + (k + x) * HX, 182 + y * HY];
+        for (const l of STROKES[ch]) {
+            const pts = l.map(P).filter((q, i, a) => !i || q[0] !== a[i - 1][0] || q[1] !== a[i - 1][1]);
+            const turn = i => { const [a, b, c] = [pts[i - 1], pts[i], pts[i + 1]];
+                return Math.abs(Math.atan2((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]), (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]))); };
+            const sharp = i => i === 0 || i === pts.length - 1 || turn(i) > 0.6;
+            for (let i = 1; i < pts.length; i++) boxes.push([pts[i - 1], pts[i], sharp(i - 1) ? R : 0, sharp(i) ? R : 0]);
+            for (let i = 1; i < pts.length - 1; i++) if (!sharp(i)) discs.push(pts[i]);
+        }
+        return { boxes, discs, cx: R + (k + 0.35) * HX, hw: 0.35 * HX + R };
+    });
+    const dist = (x, y) => {
+        let u = Infinity;
+        for (const { boxes, discs, cx, hw } of letters) {
+            let v = Infinity;
+            for (const [[ax, ay], [bx, by], ea, eb] of boxes) {
+                const L = Math.hypot(bx - ax, by - ay), tx = (bx - ax) / L, ty = (by - ay) / L;
+                const t = (x - ax) * tx + (y - ay) * ty, mid = (eb - ea) / 2 + L / 2;   // along, from a
+                const qa = Math.abs(t - mid) - (L + ea + eb) / 2, qb = Math.abs((x - ax) * ty - (y - ay) * tx) - R;
+                v = Math.min(v, Math.hypot(Math.max(qa, 0), Math.max(qb, 0)) + Math.min(Math.max(qa, qb), 0));
+            }
+            for (const [px, py] of discs) v = Math.min(v, Math.hypot(x - px, y - py) - R);
+            u = Math.min(u, Math.max(v, Math.abs(x - cx) - hw));
+        }
+        return Math.max(u, Math.abs(y - 292.5) - 132.5);       // flat tops and feet
+    };
+    const edge = [], G = 4, NX = 345, NY = 73, f = [];
+    for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) f.push(dist(-5 + i * G, 150 + j * G));
+    const at = (i, j) => f[j * (NX + 1) + i];
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {  // marching squares, crossings interpolated
+        const c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], v = c.map(([a, b]) => at(a, b)), p = [];
+        for (let k = 0; k < 4; k++) {
+            const a = v[k], b = v[(k + 1) % 4];
+            if ((a < 0) !== (b < 0)) { const t = a / (a - b), [x0, y0] = c[k], [x1, y1] = c[(k + 1) % 4];
+                p.push([150 + (y0 + t * (y1 - y0)) * G, -5 + (x0 + t * (x1 - x0)) * G]); }
+        }
+        for (let k = 0; k + 1 < p.length; k += 2) edge.push([p[k], p[k + 1]]);
+    }
+    const h = 61.6, sx = 516;                                  // SWAN 47, 48 px high, strokes 12 px
+    const small = [...'SWAN 47'].flatMap((ch, k) => (STROKES[ch] || []).map(l => l.map(([x, y]) => [6 + y * 48, sx + (k + x) * h])));
+    const rule = (x0, x1, y0, y1) => [[y0, x0], [y0, x1], [y1, x0], [y1, x1]];
+    logoQuads = [...strokeQuads(swan, 9), ...strokeQuads(hatch, 5), ...strokeQuads(edge, 8), ...strokeQuads(small, 12),
+        ...[[65, 405], [1030, 1370]].flatMap(([a, b]) => [rule(a, b, 40, 58), rule(a, b, 12, 22)])];
+    return logoQuads;
+}
 
 // A sail's panels drawn on a canvas, anti-aliased (4x4 samples a pixel), so their edges are smooth however
 // coarse the mesh: fn(u, v) -> true for the first colour; u across 0..1, v foot (0) to head (1). The canvas is
@@ -758,9 +826,10 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         for (const s of [1, -1]) quads(s * 0.03, [
             ...stripes([at(0.3), at(0.5)], 0.12),
             ...text('59855', 0.08, mid(0.6), yf(0.6), -s),
-            ...text('TYPON', 0.05, mid(0.73), yf(0.73), -s),
-            ...text('@', 0.08, mid(0.79), yf(0.79), -s),              // the swan logo
         ], boom);
+        // her logo, in the space her name and a pixel swan had: as high, and at most 80% of the chord at its foot
+        const y0 = yf(0.73), k = Math.min((yf(0.79) + 0.8 - y0) / LOGO_H, 0.8 * (leech(0.73) - 0.05) / LOGO_W), zc = mid(0.76);
+        for (const s of [1, -1]) quads(s * 0.03, typonLogo().map(q => q.map(([y, x]) => [y0 + y * k, zc - s * (x - LOGO_W / 2) * k])), boom);
     }
 
     if (markM && !body) {                                     // her name on the transom, read from astern

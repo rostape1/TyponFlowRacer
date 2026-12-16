@@ -517,8 +517,10 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
 - **Typon's looks** follow two photos of her (sailing, and from astern in the travel lift): white
   hull with dark antifouling, one navy boot stripe with a thin white gap below it, a thin navy cove stripe, an aluminium
   toerail and silver spars, a weathered teak deck (laid planks with black caulking, a canvas texture drawn by `teakTexture()`; the AR export has no canvas and keeps the flat colour), a reverse transom with TYPON on it, bow and stern pulpits, a masthead rig with two spreader sets (cap shrouds, and fore and aft lowers from just under the lower spreaders, from a photo), an
-  overlapping genoa with its clew well aft of the mast and low by the rail, cambered so its foot bellies out past the shrouds (sheeted at 13° to the stay close-hauled, from a race photo), its aluminium tracks on both side decks with a car on each, and the leeward sheet from the clew through the car, aft to a black turning block on the side deck by the coaming and forward and up to the primary winch (from a race photo) (the sheet is a line, so not in AR), navy draft stripes, and her swan logo, TYPON and 59855
-  high on the main (5×7 pixel letters and a pixel swan), and TYPON on the transom and on both sides amidships in smooth stroked
+  overlapping genoa with its clew well aft of the mast and low by the rail, cambered so its foot bellies out past the shrouds (sheeted at 13° to the stay close-hauled, from a race photo), its aluminium tracks on both side decks with a car on each, and the leeward sheet from the clew through the car, aft to a black turning block on the side deck by the coaming and forward and up to the primary winch (from a race photo) (the sheet is a line, so not in AR), navy draft stripes, 59855 high on the main (5×7 pixel
+  letters) and her logo above it (`typonLogo()`, traced from a photo of it: the origami swan in outline, part
+  hatched, TYPON in outlined letters found as the edge of thick strokes, and SWAN 47 between double rules; the
+  swan faces the bow on both sides), and TYPON on the transom and on both sides amidships in smooth stroked
   letters; all of it but the teak built as geometry, so the AR export needs no textures. The masthead (19.0 m) and the
   boom (1.55 m above the sheer) come from Typon's ORC certificate (BAS, P).
 - **Crew and flag** (from a race photo of Typon, reference only): a helmsman standing aft of the wheel
