@@ -413,6 +413,7 @@ SQLite schema they use (`vessels`, `positions`, WAL mode) is superseded in the b
 | `tests/test_log_clock.py` | The GPS-derived log clock (`P42`): checksum + fix-status rejection, two-reading adoption, rotation on a clock step, the `_noclock` marker, and the optional system-clock push. Mutation-tested with seven bugs. In CI. |
 | `tests/test_helm.mjs` | Helm tab: Python↔JS parity of the calibration chain, target angle and polar (fixture from `build_polar.py --write-js`, `P20`), every rule and boundary, the engine (fail-visible states, banner hold, tack/reach detection, replay seek), heel sign on a real log line. Mutation-tested. In CI. |
 | `tests/test_boat_model.mjs` | Typon's 3D model: `TYPON_LINES` and `typonAnchors()`, `boat_lines.mjs`, `parseGlbScene` (nested transforms, vertex colours, empty nodes; the rival models golden), and `typon.glb` against the tables: size, beam, draft, nodes, budgets, every attachment point within 1 cm (`P48`), the load failing loudly. Mutation-checked. In CI. |
+| `tests/test_sea.mjs` | The 3D replay's sea (`sea3d.js`): `seaHeight` never below the map's water (`seaLift`), real waves at every wind, flat when faded. Mutation-checked. In CI. |
 | `tests/test_route.mjs` | End-to-end route runs against live SFBOFS + Open-Meteo. Prints ETA/distance/avg/ratio per variant, ~13s for four. **Use this instead of screenshots for router work.** Not in CI (network). |
 | `pi/test_boat_server.sh` | Curl smoke test against a running Pi: proxy byte-parity, local fallback, SSRF rejection, `X-Cache` MISS→HIT, `/nmea` upgrade. Not in CI (live server). |
 
@@ -426,9 +427,10 @@ node tests/test_vessel_names.mjs   # MMSI→name database
 python3 tests/test_log_clock.py    # GPS-derived log clock
 node tests/test_helm.mjs           # Helm tab rules + Python parity
 node tests/test_boat_model.mjs     # boat tables, typon.glb, attachment points
+node tests/test_sea.mjs            # the 3D replay's waves: boats ride them, never below the map
 ```
 
-CI runs all nine in `deploy.yml`'s `test` job, plus `py_compile` on the Pi/root Python and `bash -n`
+CI runs all ten in `deploy.yml`'s `test` job, plus `py_compile` on the Pi/root Python and `bash -n`
 on the boat shell scripts.
 
 **26 of the 49 pitfalls are mechanically enforced** — a test fails if you undo the fix. Those are

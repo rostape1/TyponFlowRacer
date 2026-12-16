@@ -367,9 +367,14 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   Gate behind when Typon is within 1.6 km of it; otherwise a new angle every 12 s. Roundings and close
   rivals play at a quarter of the chosen speed. A shot holds at least 4 s unless a moment starts.
 - **Sea and wakes** (`js/sea3d.js`): a disc of water 350 m across around Typon, over the map's flat
-  water, with waves drawn in the shader (the surface stays flat): seven wave trains running downwind,
-  longer and steeper as the true wind rises, white caps from about 14 kn, the sky reflected more at
-  low angles and the sun's glint. The pattern is fixed to the world, so the boats sail through it, and
+  water. Its surface moves: seven Gerstner wave trains running downwind (`WAVES`, one table for the shader
+  and for `seaHeight`), longer and higher as the true wind rises (about 0.2 m crest to mean in 20 kn),
+  sharp crests with white water where they fold from about 12 kn, white caps, the sky reflected more at
+  low angles and the sun's glint. The disc is a mesh of rings close together near Typon. It is raised by
+  its deepest possible trough (`seaLift`), because where it dipped under the map's flat water the map's
+  depth cut jagged holes in it; each boat and its wake are lifted onto the wave under them
+  (`seaHeight`), and the waterline cut that hides the underbody moves with them (`b.heave`). The waves
+  flatten as the view pulls back (`seaAmp`). `tests/test_sea.mjs` guards the lift. The pattern is fixed to the world, so the boats sail through it, and
   it animates in real time, playing or paused. Waves shorter than a few pixels fade out (no moire), and
   the whole disc fades as you zoom out, leaving the map. The tracks are drawn again on the water
   (ribbons the map's line width), because the map's own lines are under the sea. Each boat has a

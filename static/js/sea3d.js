@@ -2,32 +2,72 @@
  * The sea around Typon and every boat's wake, for the 3D replay (static/replay3d.html).
  *
  * makeSea: a disc of water a few hundred metres across, centred on Typon and laid over the map's flat
- * water. Its waves are drawn in the fragment shader (the surface itself stays flat, so the map's depth
- * still hides the boats' underbodies): a handful of wave trains running downwind, longer and steeper as
- * the true wind rises, white crests from about 14 knots, the sky reflected more at grazing angles and
+ * water. Its surface moves: a handful of Gerstner wave trains running downwind (WAVES), longer and higher as
+ * the true wind rises, sharp crests with white water where they fold from about 12 knots, white caps, the sky reflected more at grazing angles and
  * the sun's glint. The pattern is pinned to the world, so the boat sails through it, and the disc fades
  * into the map at its edge. Land higher than the water hides it, by the terrain's depth.
- * sea.userData.update(time, origin, twd, tws, view): origin = Typon's position in metres east and
- * south of a fixed point, view = unit vector from the water toward the camera (x east, y up, z south).
+ * sea.userData.update(time, origin, twd, tws, view, amp): origin = Typon's position in metres east and
+ * south of a fixed point, view = unit vector from the water toward the camera (x east, y up, z south), amp
+ * 0..1 the waves' height (the page fades them out zoomed out). seaHeight gives the same sea's height at a
+ * point, so the page lifts each boat (and its waterline cut) onto it.
  *
  * makeWake: one boat's foam trail, a ribbon along its own track behind it, widening and fading with age,
  * and a bow wave that grows with speed. wake.userData.update(pts, grow): pts = [x, z, speed kn] from the
  * stern aft, in metres relative to the boat (x east, z south).
  *
- * Units are metres, as in sailboat3d.js. Both are estimates for the picture: no wave data is logged.
+ * Units are metres, as in sailboat3d.js. Both are estimates for the picture: the waves come from the wind,
+ * not from the logged pitch.
  */
-const VERT = `
-varying vec2 vW; varying float vR;
+// The wave trains, one table for the shader and for seaHeight (the boats ride the same sea): [heading off the
+// wind (rad), length and height as fractions of the dominant wave's, phase]. Longer and higher as the wind rises.
+export const WAVES = [[0, 1, 1, 0], [0.45, 0.73, 0.7, 1.7], [-0.5, 0.61, 0.6, 4.1], [0.2, 0.37, 0.35, 2.3],
+    [-0.25, 0.29, 0.3, 5.2], [0.7, 0.21, 0.2, 0.9], [-0.8, 0.17, 0.18, 3.8]];
+const G = 9.81;
+// the dominant wave from the true wind: ~7 m long and 0.13 m high (crest to mean) in 10 kn, 12 m and 0.18 m in 20
+export const seaState = tws => { const f = Math.min(1.2, Math.max(0.15, (tws ?? 8) / 20)); return { L: 3 + 9 * f, A: 0.05 + 0.13 * f }; };
+// How far the sea is raised over the map's flat water, so its deepest trough stays above it (the map's depth
+// would cut holes in it there); the boats are raised as much, by seaHeight
+export const seaLift = (tws, amp = 1) => seaState(tws).A * WAVES.reduce((s, w) => s + w[2], 0) * amp;
+// The sea's height, metres, at x east and z south (the sea's own metres, as uOrigin), time t (s), the waves
+// running downwind (twd, degrees from); amp scales it as the page fades the waves out zoomed out.
+export function seaHeight(x, z, t, twd, tws, amp = 1) {
+    const { L, A } = seaState(tws), dir = ((twd ?? 240) + 180) * Math.PI / 180;
+    let h = 0;
+    for (const [off, lk, ak, ph] of WAVES) {
+        const k = 2 * Math.PI / (L * lk), a = dir + off;
+        h += A * ak * Math.sin(k * (Math.sin(a) * x - Math.cos(a) * z) - Math.sqrt(G * k) * t + ph);
+    }
+    return h * amp + seaLift(tws, amp);
+}
+const WAVE_GLSL = `
+uniform vec4 uWaves[${WAVES.length}];
+uniform float uTime, uWind, uDir, uL, uA, uAmp;
+const float G = 9.81;
+`;
+// The surface moves: Gerstner waves, sharp crests and broad troughs (each point also runs a little toward the
+// crests), fading out toward the disc's edge and when the map is zoomed out (uAmp)
+const VERT = WAVE_GLSL + `
+varying vec2 vW; varying float vR, vJ;
 uniform vec2 uOrigin; uniform float uRadius;
 void main() {
     vec4 w = modelMatrix * vec4(position, 1.0);
     vW = w.xz + uOrigin; vR = length(position.xz) / uRadius;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    float fade = uAmp * (1.0 - smoothstep(0.35, 0.8, vR));
+    vec3 d3 = vec3(0.0); float jac = 1.0;
+    for (int i = 0; i < ${WAVES.length}; i++) {
+        vec4 wv = uWaves[i];
+        vec2 d = vec2(sin(uDir + wv.x), -cos(uDir + wv.x));
+        float k = 6.2832 / (uL * wv.y), amp = uA * wv.z * fade, a = k * dot(d, vW) - sqrt(G * k) * uTime + wv.w;
+        float q = min(0.6 / (k * uA * wv.z * ${WAVES.length}.0), 1.5) * amp;   // how far it runs toward the crest
+        d3 += vec3(q * d.x * cos(a), amp * sin(a), q * d.y * cos(a));
+        jac -= q * k * sin(a);                                  // < 1 where the surface bunches: the crests
+    }
+    vJ = jac;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position + d3, 1.0);
 }`;
-const FRAG = `
-varying vec2 vW; varying float vR;
-uniform float uTime, uWind, uDir; uniform vec3 uView, uSun;
-const float G = 9.81;
+const FRAG = WAVE_GLSL + `
+varying vec2 vW; varying float vR, vJ;
+uniform vec3 uView, uSun;
 float px;   // metres per pixel here: a wave shorter than a few pixels would alias into moire, so it fades
 // one wave train: adds its slope to s and its height to h
 void wave(vec2 p, float ang, float len, float amp, float ph, inout vec2 s, inout float h) {
@@ -38,46 +78,64 @@ void wave(vec2 p, float ang, float len, float amp, float ph, inout vec2 s, inout
 }
 void main() {
     px = length(fwidth(vW));
-    float tws = uWind, f = clamp(tws / 20.0, 0.15, 1.2);          // sea state from the wind, roughly
+    float tws = uWind, f = clamp(tws / 20.0, 0.15, 1.2);
     vec2 s = vec2(0.0); float h = 0.0;
-    float L = 3.0 + 9.0 * f, A = 0.04 + 0.11 * f;                // dominant wave: ~6 m long in 10 kn
-    wave(vW, uDir,         L,        A,        0.0, s, h);
-    wave(vW, uDir + 0.45,  L * 0.73, A * 0.7,  1.7, s, h);
-    wave(vW, uDir - 0.5,   L * 0.61, A * 0.6,  4.1, s, h);
-    wave(vW, uDir + 0.2,   L * 0.37, A * 0.35, 2.3, s, h);
-    wave(vW, uDir - 0.25,  L * 0.29, A * 0.3,  5.2, s, h);
-    wave(vW, uDir + 0.7,   L * 0.21, A * 0.2,  0.9, s, h);
-    wave(vW, uDir - 0.8,   L * 0.17, A * 0.18, 3.8, s, h);
+    for (int i = 0; i < ${WAVES.length}; i++) wave(vW, uDir + uWaves[i].x, uL * uWaves[i].y, uA * uWaves[i].z, uWaves[i].w, s, h);
     vec2 s2 = vec2(0.0); float h2 = 0.0;                          // short ripples, for sparkle
     wave(vW, uDir + 0.9,   1.1, 0.012 * f, 0.6, s2, h2);
     wave(vW, uDir - 1.1,   0.8, 0.010 * f, 3.3, s2, h2);
     vec3 n = normalize(vec3(-(s.x + s2.x), 1.0, -(s.y + s2.y)));
     vec3 v = normalize(uView);
     float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
-    vec3 deep = vec3(0.17, 0.34, 0.42), sky = vec3(0.70, 0.80, 0.90);
-    vec3 col = mix(deep, sky, clamp(fres * 0.9, 0.0, 0.75));
+    vec3 deep = vec3(0.08, 0.22, 0.30), shallow = vec3(0.12, 0.35, 0.39), sky = vec3(0.70, 0.80, 0.90);
+    // light through the thin crests (a greener blue), the troughs darker
+    vec3 body = mix(deep, shallow, clamp(h / (uA * 2.0) * 0.5 + 0.35, 0.0, 1.0));
+    vec3 col = mix(body, sky, clamp(fres * 0.9, 0.0, 0.75));
     float spec = pow(max(dot(reflect(-v, n), normalize(uSun)), 0.0), 180.0);
     col += vec3(1.0, 0.97, 0.9) * spec * 1.4;
-    float foam = smoothstep(0.75, 1.0, h / (A * 2.2)) * clamp((tws - 13.0) / 9.0, 0.0, 0.8);   // white caps
-    col = mix(col, vec3(0.95), foam);
+    // white water where the surface bunches at a crest (the Gerstner fold), from about 12 knots, broken up
+    float streak = 0.5 + 0.5 * sin(dot(vW, vec2(1.7, 2.3)) * 1.3 + h * 9.0) * sin(dot(vW, vec2(-2.1, 1.1)) * 0.9);
+    float foam = smoothstep(0.82, 0.55, vJ) * clamp((tws - 12.0) / 10.0, 0.0, 0.85) * (0.55 + 0.45 * streak);
+    foam = max(foam, smoothstep(0.75, 1.0, h / (uA * 2.2)) * clamp((tws - 13.0) / 9.0, 0.0, 0.8));   // white caps
+    col = mix(col, vec3(0.95), foam * uAmp);
     gl_FragColor = vec4(col, 0.92 * (1.0 - smoothstep(0.55, 1.0, vR)) * (1.0 - smoothstep(0.3, 1.2, px)));   // gone when zoomed out
 }`;
 
+// a disc of rings, close together near Typon and spreading out to the edge, so the waves are smooth where you look
+function discGeometry(THREE, radius, rings = 140, segs = 160) {
+    const pos = [0, 0, 0], idx = [];
+    for (let i = 1; i <= rings; i++) {
+        const r = radius * (i / rings) ** 1.8;
+        for (let j = 0; j < segs; j++) { const a = 2 * Math.PI * j / segs; pos.push(r * Math.cos(a), 0, r * Math.sin(a)); }
+    }
+    for (let j = 0; j < segs; j++) idx.push(0, 1 + (j + 1) % segs, 1 + j);
+    for (let i = 1; i < rings; i++) for (let j = 0; j < segs; j++) {
+        const a = 1 + (i - 1) * segs + j, b = 1 + (i - 1) * segs + (j + 1) % segs, c = a + segs, d = b + segs;
+        idx.push(a, b, c, b, d, c);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+    return g;
+}
+
 export function makeSea(THREE, { radius = 350 } = {}) {
-    const geo = new THREE.CircleGeometry(radius, 96).rotateX(-Math.PI / 2);
+    const geo = discGeometry(THREE, radius);
     const mat = new THREE.ShaderMaterial({
         vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false,
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
         uniforms: { uOrigin: { value: new THREE.Vector2() }, uRadius: { value: radius }, uTime: { value: 0 }, uWind: { value: 10 },
-            uDir: { value: 0 }, uView: { value: new THREE.Vector3(0, 1, 0) }, uSun: { value: new THREE.Vector3(-0.4, 0.8, -0.3) } },
+            uDir: { value: 0 }, uView: { value: new THREE.Vector3(0, 1, 0) }, uSun: { value: new THREE.Vector3(-0.4, 0.8, -0.3) },
+            uWaves: { value: WAVES.map(w => new THREE.Vector4(...w)) }, uL: { value: 7 }, uA: { value: 0.1 }, uAmp: { value: 1 } },
     });
     const sea = new THREE.Mesh(geo, mat);
+    sea.frustumCulled = false;
     sea.position.y = 0.02;
-    sea.userData.update = (time, [ox, oz], twd, tws, view) => {
-        const u = mat.uniforms;
+    sea.userData.update = (time, [ox, oz], twd, tws, view, amp = 1) => {
+        const u = mat.uniforms, { L, A } = seaState(tws);
         u.uTime.value = time; u.uOrigin.value.set(ox, oz);
-        u.uWind.value = tws ?? 8;
+        u.uWind.value = tws ?? 8; u.uL.value = L; u.uA.value = A; u.uAmp.value = amp;
         u.uDir.value = ((twd ?? 240) + 180) * Math.PI / 180;    // waves run downwind
+        sea.position.y = 0.02 + seaLift(tws, amp);
         u.uView.value.copy(view);
     };
     sea.userData.setSun = dir => mat.uniforms.uSun.value.copy(dir);   // the glint follows the sun (replay3d.html sunAt)

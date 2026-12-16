@@ -100,7 +100,7 @@ import { loadTyponBody, makeTyponBody } from './js/typon3d.js';
 import { makeSailboat, surface, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, raceMoments, roundings, manoeuvres, speedAt, idxAt } from './js/sailboat3d.js';
 import { makeGoldenGate, GOLDEN_GATE } from './js/landmarks3d.js';
 import { makeWind, WIND_COLOURS } from './js/wind3d.js';
-import { makeSea, makeWake, makeTrackRibbons } from './js/sea3d.js';
+import { makeSea, makeWake, makeTrackRibbons, seaHeight } from './js/sea3d.js';
 const $ = id => document.getElementById(id);
 const DEG = Math.PI / 180, TZ = 'America/Los_Angeles', OWN = 'Typon';
 
@@ -319,7 +319,8 @@ function makeMark(at, color, label) {       // a buoy 1.8 m tall, banded if two 
     const el = document.createElement('div'); el.className = 'marklabel'; el.textContent = label;   // textContent: P19
     return { at, scene, model, label: new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -14] }).setLngLat(at).addTo(map) };
 }
-const WATERLINE = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.02)];   // keeps y >= -0.02 m: the sea is at 0
+const WATERLINE = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.02)];   // keeps y >= -0.02 m: the sea is at 0, or at the wave under a boat (b.heave)
+let seaAmp = 1;                                          // the waves' height, 0..1, less as the view pulls back (setT)
 // the shadow on the water: lighter than on deck (the sea scatters light into it), and fading out from half the
 // catcher's width to its edge, so a long low-sun shadow of the sails thins away instead of ending in a hard grey band
 function softShadow() {
@@ -383,6 +384,7 @@ map.on('load', () => map.addLayer({ id: 'three', type: 'custom', renderingMode: 
         renderer.clippingPlanes = WATERLINE;
         for (const b of boats) if (b.at) {
             camera.projectionMatrix = main.clone().multiply(new THREE.Matrix4().fromArray(map.transform.getMatrixForModel(b.at, 0)));
+            WATERLINE[0].constant = 0.02 - (b.heave || 0);      // the cut rides the wave under her (windTick)
             renderer.render(b.scene, camera);
         }
         renderer.clippingPlanes = [];
@@ -678,6 +680,7 @@ function setT(tt) {
     const mpp = 40075016.686 * Math.cos(own.pts[0].lat * DEG) / (512 * 2 ** map.getZoom());
     let me = null;
     grow = Math.max(1, mpp * 50 / LOA);                   // far out, bigger than life so they stay visible
+    seaAmp = 1 - Math.min(1, Math.max(0, (mpp - 0.15) / 0.35));   // the waves flatten as the view pulls back
     for (const m of marks) m.model.scale.setScalar(grow);
     for (const b of boats) {
         const s = stateAt(b.pts, t, b.own ? 10 : 45, RaceTracks.GAP_BREAK_S);   // RaceTracks.NOW_TOL_S: own every 5 s, AIS every ~30 s
@@ -990,7 +993,12 @@ function windTick(now) {
     for (const b of boats) b.model?.userData.flap?.(now / 1000, wx?.tws);   // the flags flap in real time
     if (own?.at) {                                           // the waves move in real time too
         const p = map.getPitch() * DEG, br = map.getBearing() * DEG, view = new THREE.Vector3(-Math.sin(br) * Math.sin(p), Math.cos(p), Math.cos(br) * Math.sin(p));
-        sea.userData.update(now / 1000, eastSouth(own.pts[0].lat, own.pts[0].lon, own.at[1], own.at[0]), wx?.twd, wx?.tws, view);
+        sea.userData.update(now / 1000, eastSouth(own.pts[0].lat, own.pts[0].lon, own.at[1], own.at[0]), wx?.twd, wx?.tws, view, seaAmp);
+        for (const b of boats) if (b.at && b.model) {                // each boat rides the wave under her, her wake with her
+            const [x, z] = eastSouth(own.pts[0].lat, own.pts[0].lon, b.at[1], b.at[0]);
+            b.heave = seaHeight(x, z, now / 1000, wx?.twd, wx?.tws, seaAmp);
+            b.model.position.y = b.heave; if (b.wake) b.wake.position.y = b.heave;
+        }
         for (const b of boats) b.wake?.userData.tick(now / 1000, view);   // the spray flies in real time
     }
     if (on || windWas || own?.at) map.triggerRepaint();      // one more frame after switching the wind off, to clear it
