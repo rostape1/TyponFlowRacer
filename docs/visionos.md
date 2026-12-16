@@ -141,7 +141,8 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   rivals pitch on the same swell out of step; a tracker race with no pitch log gets a swell sized by the wind.
   All on real time, so the boats move when paused. Immersed, white foam (particles) trails from each stern.
 - **The water moves past Typon** at the replay's rate, at most 6 times her real speed (`SeaDrift`, the page's
-  `SEA_PACE`), 3x through a slowed tack, still when paused: the sea plane is moved under her so its pattern is
+  `SEA_PACE`), 3x through a slowed tack, still when paused; at 1x (the speed menu's first choice: the race as
+  sailed) her real speed: the sea plane is moved under her so its pattern is
   where `SeaDrift` says, jumping back by whole tiles so it keeps covering the board; the pattern also runs
   downwind at about 1.2 m/s.
 - **The waves themselves** (`SeaSurface` in `RaceScene.swift`; `seaSurface`, `seaDisc` in ReplayCore): a disc

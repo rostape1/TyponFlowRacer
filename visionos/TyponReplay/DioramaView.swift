@@ -89,7 +89,7 @@ struct ControlsView: View {
     @Environment(\.dismissWindow) private var dismissWindow
     @State private var zoom: Double = 1               // the view the buttons show as chosen
     @State private var heading: Heading = .windUp
-    private static let speeds: [Double] = [10, 30, 60, 120, 300]
+    private static let speeds: [Double] = [1, 10, 30, 60, 120, 300]   // 1x: as sailed, the water past her at her real speed
     /// the whole board, or Follow Typon at a zoom
     private static let zooms: [Double] = [1, 4, 16, 64]
     private static let time: DateFormatter = {
