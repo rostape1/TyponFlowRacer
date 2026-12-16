@@ -697,7 +697,10 @@ def build_body(Ln, col):
     for sx in (1, -1):                                              # the teak at each side of the roof
         K.grid('deck', [[P(sx * (roof_w(z) + (TW(z) - roof_w(z)) * k / 5), top_y(roof_w(z) + (TW(z) - roof_w(z)) * k / 5, z), z) for k in range(6)][::sx] for z in zs_top], 'teak')
     K.grid('deck', [[P(x, top_y(x, z), z) for x in lin(-roof_w(z), roof_w(z), 14)] for z in zs_top if z >= rf['front']], 'gelcoat_white')
-    K.grid('deck', [[P(x, S(DH) + BD, DH) for x in lin(-TW(DH), TW(DH), 8)], [P(x, S(DH) + TH, DH) for x in lin(-TW(DH), TW(DH), 8)]], 'gelcoat_white', out=(0, -1, 0))
+    # the doghouse's aft face, up to the roof's own camber (a straight top left a slit under it, open to the dark
+    # inside, up to 3 cm at the centre line: the owner saw it from the cockpit)
+    xs = lin(-TW(DH), TW(DH), 24)
+    K.grid('deck', [[P(x, S(DH) + BD, DH) for x in xs], [P(x, max(S(DH) + TH, top_y(x, DH)) + 0.002, DH) for x in xs]], 'gelcoat_white', out=(0, -1, 0))
     # the companionway between the two cowl vents: open, dark, flush in the roof (the owner)
     K.box('deck', P(0, S(8.0) + TH + 0.031, 8.0), (0.6, 0.01, 0.7), 'dark', bevel=0.003)
     # the doghouse cowls: white vent boxes on the roof, a cowl on each; on the starboard box an instrument display
@@ -763,8 +766,6 @@ def build_body(Ln, col):
         for zb, x in [(12.25, 0.87), (10.67, 0.93), (9.65, 1.04), (9.46, 0.89), (7.6, 0.9), (6.73, 0.8), (6.47, 0.72)]:
             y = S(zb) + (H(zb) if zb <= T0 else TH + 0.02)
             K.box('fittings', P(sx * x, y + 0.025, zb), (0.035, 0.05, 0.22), 'teak', bevel=0.012, yaw=sx * 0.3, seg=1)
-    mside, mh = W['mast']
-    winch(P(mside * 0.12, S(j['MAST_ZB']) + H(j['MAST_ZB']) + mh, j['MAST_ZB']), (mside, 0, 0), 0.06)
 
     # -- the genoa tracks (the cars are the page's) and the sheet's turning blocks, at their anchors --
     sh = j['sheet']
@@ -892,6 +893,12 @@ def build_body(Ln, col):
         v.co.y *= 0.13
     bmesh.ops.translate(bm, vec=Pm(0, (TOP + MB - 0.1) / 2), verts=bm.verts)
     K._from_bm('rig', bm, 'aluminium')
+    # the winch on the mast, starboard: its base on the mast's side (the section's half-width there, 0.085 m at the
+    # foot, tapering to 62% at the head), a centimetre into it so no light shows between (it stood 3.5 cm off)
+    mside, mh = W['mast']
+    wy = S(MZ) + H(MZ) + mh
+    half = 0.085 * (1 - 0.38 * (wy - (MB - 0.1)) / (TOP - MB + 0.1))
+    winch(Pm(mside * (half - 0.01), wy), (mside, 0, 0), 0.06)
     spr = [(DECK + 0.36 * (TOP - DECK), 1.25), (DECK + 0.68 * (TOP - DECK), 0.8)]
     for y, w in spr:
         for sx in (1, -1):
@@ -1065,6 +1072,10 @@ def render_views(Ln, outdir, stage):
         ('deck_plan_top', B(0, 30, 0), None, 15.2, None, (1000, 290)),     # straight down, bow to the right: the deck plan
         ('cockpit_from_backstay', B(0.15, Ln.sT + 2.0, Ln.Z(13.75)), B(0, Ln.S(9.0) + 0.1, Ln.Z(9.0)), None, 15, (600, 800)),
         ('deck_from_bow_aft', B(0.45, Ln.S(0.4) + 1.6, Ln.Z(0.4)), B(0, Ln.S(7.0) + 0.3, Ln.Z(7.0)), None, 24, (800, 600)),
+        # close up: the doghouse's aft end from the bridge deck, and the mast winch from the starboard bow
+        ('doghouse_aft_close', B(0.9, Ln.S(10.3) + 1.1, Ln.Z(10.3)), B(0, Ln.S(8.4) + 0.3, Ln.Z(8.4)), None, 28, (800, 600)),
+        ('doghouse_corner', B(-0.2, Ln.S(9.4) + 0.75, Ln.Z(9.4)), B(-0.75, Ln.S(8.5) + 0.3, Ln.Z(8.5)), None, 30, (800, 600)),
+        ('mast_winch_close', B(1.2, Ln.S(5.4) + 1.3, Ln.Z(5.4)), B(0.1, Ln.S(6.45) + 1.1, Ln.Z(6.45)), None, 35, (600, 600)),
     ]
     out = []
     for name, loc, tgt, ortho, lens, (w, h) in views:

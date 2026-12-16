@@ -73,6 +73,8 @@ final class RaceScene {
         /// the kite's sheet, and the mainsheet's three parts from the traveller car to the boom
         var spinSheet: Entity?
         var mainsheet: [Entity] = []
+        /// the traveller's car, its two blocks and the block under the boom (the page's, left out of the export)
+        var mainBlocks: [Entity] = []
     }
 
     private init(race: RaceFile, playback: Playback?) {
@@ -157,6 +159,10 @@ final class RaceScene {
             if model.mainsheet != nil, let frame = jib?.parent {
                 rig.mainsheet = (0..<3).map { _ in Self.line(segments: 1, material: Self.mainRope) }
                 for e in rig.mainsheet { frame.addChild(e) }
+                let dark = SimpleMaterial(color: UIColor(red: 0.09, green: 0.1, blue: 0.11, alpha: 1), roughness: 0.4, isMetallic: false)
+                rig.mainBlocks = [ModelEntity(mesh: .generateBox(size: [0.16, 0.05, 0.1], cornerRadius: 0.01), materials: [dark])]
+                    + (0..<3).map { _ in ModelEntity(mesh: .generateSphere(radius: 0.055), materials: [dark]) }
+                for e in rig.mainBlocks { frame.addChild(e) }
             }
             scene.rigs.append(rig)
         }
@@ -350,8 +356,15 @@ final class RaceScene {
         let high = SIMD3(h4.x, h4.y, h4.z), trx = Float(m.trx)
         let low = SIMD3(min(max(high.x, -trx), trx), Float(m.low[0]), Float(m.low[1]))
         for (i, e) in r.mainsheet.enumerated() {
-            let dx = SIMD3<Float>([-0.035, 0, 0.035][i], 0, 0)
+            let dx = SIMD3<Float>([-0.05, 0, 0.05][i], 0, 0)
             Self.draw(e, through: [low + dx, high + dx * 0.5])
+        }
+        // the car on the track under the blocks, two round black blocks side by side on it, one under the boom
+        if r.mainBlocks.count == 4 {
+            r.mainBlocks[0].position = low - SIMD3(0, 0.08, 0)
+            r.mainBlocks[1].position = low - SIMD3(0.05, 0, 0)
+            r.mainBlocks[2].position = low + SIMD3(0.05, 0, 0)
+            r.mainBlocks[3].position = high
         }
     }
 

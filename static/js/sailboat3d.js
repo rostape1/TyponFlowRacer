@@ -788,17 +788,18 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     for (const sx of [1, -1]) add(new THREE.BoxGeometry(0.06, 0.06, 0.09), dark, [sx * TRX, TRY - 0.01, Z(TRZ)], fixed);   // its end stops
     const rope = M(0xd9d4c8, 'cloth'), mainsheet = new THREE.Group(); g.add(mainsheet);
     const car = add(new THREE.BoxGeometry(0.16, 0.05, 0.1), dark, [0, TRY + 0.01, Z(TRZ)], mainsheet);
-    const lowBlock = add(new THREE.SphereGeometry(0.075, 8, 6), dark, [0, TRY + 0.09, Z(TRZ)], mainsheet);
+    // two round black blocks side by side on the car (the owner), the tackle's outer parts to them
+    const lowBlocks = [-1, 1].map(sx => add(new THREE.SphereGeometry(0.055, 12, 8), dark, [sx * 0.05, TRY + 0.09, Z(TRZ)], mainsheet)), lowBlock = lowBlocks[0];
     const highBlock = add(new THREE.SphereGeometry(0.075, 8, 6), dark, [0, 0, 0], mainsheet);
     const parts3 = [-0.025, 0, 0.025].map(() => { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 5), rope); mainsheet.add(r); return r; });
     const setMainsheet = boomRad => {
         const bx = SHEET_AT * Math.sin(boomRad), bz = MAST_Z + SHEET_AT * Math.cos(boomRad), by = GOOSE - 0.15;
         const cx = Math.max(-TRX + 0.1, Math.min(TRX - 0.1, bx));
-        car.position.x = lowBlock.position.x = cx;
+        car.position.x = cx; lowBlocks.forEach((b, i) => { b.position.x = cx + (i ? 0.05 : -0.05); });
         highBlock.position.set(bx, by, bz);
         const a = lowBlock.position, d = new THREE.Vector3(bx - cx, by - a.y, bz - a.z), len = d.length(), up = new THREE.Vector3(0, 1, 0);
         parts3.forEach((r, i) => {
-            r.position.set(cx + [-0.035, 0, 0.035][i] + d.x / 2, a.y + d.y / 2, a.z + d.z / 2);
+            r.position.set(cx + [-0.05, 0, 0.05][i] + d.x / 2, a.y + d.y / 2, a.z + d.z / 2);
             r.scale.set(1, len, 1); r.quaternion.setFromUnitVectors(up, d.clone().normalize());
         });
     };

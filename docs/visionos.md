@@ -176,7 +176,9 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   about 10% overshoot), the genoa shakes as it crosses the centreline, the forward trimmer's arms go round
   with the winch handle while the other tails (their arms are parts of their own, `trimFwdArms` and
   `trimAftArms`, swung about the axis across the shoulders; nested back in AR), and the lazy sheet stirs.
-  Also drawn: the mainsheet's three parts from the traveller car to the boom, and the kite's sheet through
+  Also drawn: the traveller's car with two round black blocks side by side on it and a block under the boom
+  (the page's, which the export leaves out, so the app draws them as the page does), the mainsheet's three parts
+  between them, and the kite's sheet through
   its turning block to the winch (`mainsheet`, `spinSheet` in `models.json`, from the page's own points).
   The wheel does not turn: it is part of the hull in `typon.glb`.
 - **Typon's kite** is textured in the Vision model (`own_panels` in the swan's spin): `export_ar.mjs` panelOf
