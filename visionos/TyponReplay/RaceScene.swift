@@ -35,6 +35,13 @@ final class RaceScene {
     private var sea: ModelEntity?
     private var seaMaterial: PhysicallyBasedMaterial?
     private var seaTime: Double = 0
+    /// the sea the boats ride (ReplayCore Sea.swift, the 3D page's): where its pattern is under Typon, the
+    /// boats' eased heave, the wind it is made of (Typon's over the last 10 minutes), her velocity, and how
+    /// many times her real speed the water moves past her now
+    private var drift = SeaDrift()
+    private var seaWx: Wind?
+    private var ownVel: (east: Double, south: Double)?
+    private var seaPaceNow = 0.0
     private var lastTick: Double = 0
     private var boardEntity: Entity?
     private var winchTurn: Float = 0
@@ -162,18 +169,19 @@ final class RaceScene {
         playback.tick()
         seaTime += seconds
         lastTick = seconds
-        apply()                                                // the boats ride the waves even when paused
+        // The water moves past Typon at the replay's rate, at most seaPace times her real speed (as the 3D
+        // page): at her real speed she looks parked, pinned to the board at 30x she would bob ten times a second
+        let c = playback.clock
+        seaPaceNow = SeaDrift.pace(rate: c.playing ? (playback.slowed ? 3 : c.speed) : 0)
+        drift.advance(velocity: ownVel, seconds: seconds, pace: seaPaceNow)
+        apply(seconds: seconds)                                // the boats ride the waves even when paused
         placeBoard(seconds: seconds)
-        if zoom > 1, let sea, var m = seaMaterial {               // the waves drift
-            m.textureCoordinateTransform.offset = [Float(seaTime * 0.03), Float(seaTime * 0.017)]
-            seaMaterial = m
-            sea.model?.materials = [m]
-        }
+        moveSea()
     }
     func play() { playback.clock.play() }
     func pause() { playback.clock.pause() }
     func seek(fraction: Double) { seek(to: clock.start + fraction * (clock.end - clock.start)) }
-    func seek(to t: Double) { playback.clock.seek(to: t); apply(); placeBoard(seconds: nil) }
+    func seek(to t: Double) { playback.clock.seek(to: t); apply(); placeBoard(seconds: nil); moveSea() }
     func setSpeed(_ s: Double) { playback.clock.speed = s }
 
     /// North up, Wind up, or Chase (which follows Typon, so it zooms in if the whole board was showing).
@@ -200,7 +208,7 @@ final class RaceScene {
         sea?.position = [0, Float(seaLevel), 0]
         sizeWaves()
         buildTracks()
-        apply(); placeBoard(seconds: nil)
+        apply(); placeBoard(seconds: nil); moveSea()
     }
 
     /// The sea surface's height on the board: a metre and a half over the chart's water (under the land, which
@@ -216,13 +224,18 @@ final class RaceScene {
         return Instruments(knots: tr.knots(at: t, t0: t0), heel: f.heel, twa: w.map { wrap180($0.twd - f.hdg) }, tws: w?.tws)
     }
 
-    /// Every boat and its parts at the clock's time.
-    func apply() {
+    /// Every boat and its parts at the clock's time. seconds: real time since the last frame, for easing the
+    /// boats' heave; 0 (a seek, a new zoom) snaps it.
+    func apply(seconds: Double = 0) {
         let t = clock.t
         let raceStep = lastRaceT.map { t - $0 } ?? -1           // race seconds since the last frame; a seek snaps the booms
         lastRaceT = t
         if booms.count != rigs.count { booms = Array(repeating: BoomSpring(), count: rigs.count) }
-        let wind = race.boats.firstIndex(where: { $0.own }).flatMap { $0 < race.replay.boats.count ? race.replay.boats[$0].wind(at: t, t0: race.replay.t0)?.tws : nil }
+        let own = rigs.first { $0.own }, t0 = race.replay.t0
+        seaWx = own?.track.seaWind(at: t, t0: t0)
+        ownVel = own?.track.velocity(at: t, t0: t0)
+        // Typon's place on the board, first: each boat rides the wave under it, measured from her
+        let ownP = own.flatMap { o in o.track.smoothState(at: t, t0: t0).map { BoatPose(frame: $0, model: o.model, board: race.board, zoom: zoom) } }
         for (k, r) in rigs.enumerated() {
             guard let f = r.track.smoothState(at: t, t0: race.replay.t0) else { r.boat.isEnabled = false; continue }
             r.boat.isEnabled = true
@@ -230,12 +243,17 @@ final class RaceScene {
             let swung = Frame(lat: f.lat, lon: f.lon, hdg: f.hdg, heel: f.heel, boom: booms[k].follow(f.boom, raceSeconds: raceStep), jib: f.jib, spin: f.spin)
             let p = BoatPose(frame: swung, model: r.model, board: race.board, zoom: zoom)
             if r.own { ownAt = (p.x, p.z); ownHdg = f.hdg }
-            // riding the waves: Typon's logged pitch (as the 3D page), the rivals on the same sea out of step;
-            // with no log (a tracker race), a swell sized by the wind. Heel is each boat's own, from the frames.
+            // riding the waves: each boat rises and falls on the sea's height where it is (the 3D page's
+            // seaHeight), eased; the sea is flat here, so its mean height (seaLift) is taken off. Typon pitches
+            // as she logged it, the rivals on the same sea out of step; with no log (a tracker race), a swell
+            // sized by the wind. Heel is each boat's own, from the frames.
             let sec = seaTime + (r.own ? 0 : Double(k) * 1.7)
-            let swell = min(max((wind ?? 10) / 20, 0.2), 1.2)
+            let swell = min(max((seaWx?.tws ?? 10) / 20, 0.2), 1.2)
             let pitch = ReplayCore.pitch(at: t, sec: sec, rows: race.pitch) ?? 2.0 * swell * sin(sec * 2.1) * .pi / 180
-            let heave = 0.15 * swell * sin(sec * 2.1 + 0.8) * p.scale        // metres, in board units
+            let m = race.board.metres
+            let dx = ownP.map { (p.x - $0.x) / m } ?? 0, dz = ownP.map { (p.z - $0.z) / m } ?? 0   // metres from Typon
+            let h = seaHeight(x: drift.at.x + dx, z: drift.at.z + dz, t: seaTime, twd: seaWx?.twd, tws: seaWx?.tws) - seaLift(seaWx?.tws)
+            let heave = drift.heave(k, toward: h, seconds: seconds, pace: seaPaceNow) * p.scale   // metres, in board units
             r.boat.transform = Transform(scale: SIMD3(repeating: Float(p.scale)),
                                          rotation: simd_quatf(angle: Float(p.yaw), axis: [0, 1, 0]) * simd_quatf(angle: Float(p.roll), axis: [0, 0, 1])
                                             * simd_quatf(angle: Float(pitch), axis: [1, 0, 0]),
@@ -430,13 +448,30 @@ final class RaceScene {
         root.addChild(e)
     }
 
+    /// The water moves past Typon: the sea plane (and the wave pattern on it) is placed so the point of its
+    /// pattern under her is drift.at, the pattern also running downwind at about a metre a second. It jumps
+    /// back by whole tiles of the pattern, which look the same, so the plane keeps covering the board.
+    private func moveSea() {
+        guard zoom > 1, let sea, let o = ownAt else { return }
+        let b = race.board, m = b.metres, tile = waveTile
+        let dir = ((seaWx?.twd ?? 240) + 180) * .pi / 180                    // the way the waves run
+        let run = 1.2 * seaTime
+        var sx = o.x - (drift.at.x - sin(dir) * run) * m, sz = o.z - (drift.at.z + cos(dir) * run) * m
+        sx -= tile * (sx / tile).rounded(); sz -= tile * (sz / tile).rounded()
+        sea.position = [Float(sx), Float(seaLevel), Float(sz)]
+    }
+
+    /// one tile of the wave pattern, board units: 40 m immersed; in the diorama about an eighth of the water
+    /// the volume shows, never less than 40 m
+    private var waveTile: Double { (stance != nil ? 40 : max(40, 0.125 / zoom / race.board.metres)) * race.board.metres }
+
     /// The waves' size follows the view, so they read as waves at any zoom rather than as fine noise: immersed,
     /// one tile of the pattern is 40 m of sea; in the diorama about an eighth of the water the volume shows
     /// (the volume is about a metre across), never less than 40 m.
     private func sizeWaves() {
         guard let sea, var m = seaMaterial else { return }
         let b = race.board
-        let tile = (stance != nil ? 40 : max(40, 0.125 / zoom / b.metres)) * b.metres      // board units
+        let tile = waveTile
         m.textureCoordinateTransform.scale = [Float(2 * b.half[0] / tile), Float(2 * b.half[1] / tile)]
         seaMaterial = m
         sea.model?.materials = [m]

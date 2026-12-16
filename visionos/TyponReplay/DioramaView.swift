@@ -63,6 +63,16 @@ struct DioramaView: View {
             let s = try await RaceScene.load(entry, store: store)
             scene = s; ticker.scene = s; shown = s.clock
             store.currentRaceID = raceID; store.playback = s.playback     // the immersive view joins this clock
+            #if DEBUG
+            // -demoZoom 64 -demoAt 0.3 -demoSpeed 10: Follow Typon at that zoom, at that fraction of the race, playing
+            let d = UserDefaults.standard
+            if d.string(forKey: "demoRace") == raceID {
+                if d.double(forKey: "demoZoom") > 0 { s.setZoom(d.double(forKey: "demoZoom")) }
+                if d.object(forKey: "demoAt") != nil { s.seek(fraction: d.double(forKey: "demoAt")) }
+                if d.double(forKey: "demoSpeed") > 0 { s.setSpeed(d.double(forKey: "demoSpeed")); s.play() }
+                shown = s.clock
+            }
+            #endif
         } catch {
             self.error = "Could not load \(entry.label): \(error.localizedDescription)"
         }

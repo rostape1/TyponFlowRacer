@@ -34,6 +34,12 @@ struct RaceListView: View {
             }
             .navigationTitle("Typon race replay")
         }
-        .task { if store.races.isEmpty { await store.loadIndex() } }
+        .task {
+            if store.races.isEmpty { await store.loadIndex() }
+            #if DEBUG
+            // for checking a change without the headset: `-demoRace <id>` opens that race (DioramaView demo)
+            if let id = UserDefaults.standard.string(forKey: "demoRace") { openWindow(id: "diorama", value: id) }
+            #endif
+        }
     }
 }

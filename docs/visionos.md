@@ -131,10 +131,22 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   haze at the horizon; the sun casts shadows within 80 m. The diorama's controls drive it: both views share
   one clock (`Playback`), which moves on by real time once a frame whoever ticks it. Immersed, the diorama's board is hidden; its controls and instruments stay. The race list closes on the way in and comes back on the way out. Immersed, the hills and the bridge stand at their real height (the board's `bridge_vex`, the diorama's exaggeration, divided out) and the tracks are thin lines (1.2 m, 0.8 m for the rivals). The waves' pattern follows the zoom (40 m a tile immersed; in the diorama about an eighth of the water in view), and immersed everything is lit by the app's own sky (`ImageBasedLightComponent` from an equirectangular sky over a dark sea), so the water reflects it.
 
-- **Riding the waves**: Typon pitches as she logged it (`pitch` in `<race>.json`, the 3D page's pitchAt, matched to
-  12 places in a test), heeling as logged; the rivals ride the same sea out of step, heeling from their own
-  frames; a tracker race with no pitch log gets a swell sized by the wind. All on real time, so the boats
-  move when paused. Immersed, white foam (particles) trails from each stern.
+- **Riding the waves** (`Sea.swift` in ReplayCore): the 3D page's sea, the same wave trains and `seaHeight`
+  (a test holds them to the page's `sea3d.js` within 1e-9 m at 200 points, fixture from `make_sea_fixture.mjs`:
+  regenerate it when `WAVES` or `seaState` change there), sized from Typon's wind over the last 10 minutes
+  (`seaWind`). Each boat rises and falls on the sea's height where it is, eased the more the faster the water
+  goes past (0.15 s at 1x, 0.9 s at 6x), less its mean height, as the sea surface is still flat. Typon pitches
+  as she logged it (`pitch` in `<race>.json`, the 3D page's pitchAt, matched to 12 places in a test); the
+  rivals pitch on the same swell out of step; a tracker race with no pitch log gets a swell sized by the wind.
+  All on real time, so the boats move when paused. Immersed, white foam (particles) trails from each stern.
+- **The water moves past Typon** at the replay's rate, at most 6 times her real speed (`SeaDrift`, the page's
+  `SEA_PACE`), 3x through a slowed tack, still when paused: the sea plane is moved under her so its pattern is
+  where `SeaDrift` says, jumping back by whole tiles so it keeps covering the board; the pattern also runs
+  downwind at about 1.2 m/s. The normal map on it is not the waves the boats ride; the moving surface is next.
+- **Checking in the simulator** (debug builds only): launch with `-demoRace <id> -demoZoom 64 -demoAt 0.3
+  -demoSpeed 10` to open that race, Follow Typon, at 30% of it, playing. With `xcrun simctl launch <sim>
+  com.typonflowracer.replay -demoRace BBS2026-R5 …` and `xcrun simctl io <sim> screenshot`, a change can be
+  looked at without the headset. `swift test --disable-sandbox` on a Mac (SwiftPM's sandbox fails there).
 
 - **Turns and tacks** (`Crew.swift`, tested on Linux): the boats sail a smooth curve through the 2 s frames
   (Catmull-Rom on position, heading, heel, boom and jib), so the bow swings through a tack without a jerk
@@ -163,5 +175,5 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
 - Compiled and run in the simulator (Dec 2026). Not yet checked there: the sun's light and shadows, the
   textures (that RealityKit honours `UsdUVTexture`'s scale as the tint), Follow Typon.
 - No marks, who's ahead or finish card yet; no labels on the boats. The rivals' crews still flip across in one step.
-- Phase 2: full immersive, life-size, in Typon's cockpit or at the committee boat. Phase 3: a water shader
-  (Reality Composer Pro shader graph) with waves and foam, spray and wakes as particles, sound.
+- Next: the sea surface itself moving with the page's waves (a mesh updated each frame from `seaHeight`, or a
+  Reality Composer Pro shader graph), with foam on the crests; then spray and sound.
