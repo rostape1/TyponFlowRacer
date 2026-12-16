@@ -912,13 +912,15 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     }
     // the spinnaker's sheet: clew -> the turning block on the leeward quarter -> forward to the winch (TYPON_LINES.spinSheet)
     const SS = LN.spinSheet, ssBlock = sx => V(sx * (HB(SS.block[0]) - SS.block[1]), S(SS.block[0]) + 0.06, Z(SS.block[0]));
-    const ssWinch = LN.winches.top.find(([zb]) => zb === SS.winch), ssGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
+    const ssWinch = LN.winches.top.find(([zb]) => zb === SS.winch);
+    const spinLead = [ssBlock(1).toArray(), [ssWinch[1], S(SS.winch) + TH + 0.15, Z(SS.winch)]];   // to starboard: the block, the winch
+    const ssGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
     const spinSheet = new THREE.Line(ssGeo, new THREE.LineBasicMaterial({ color: 0x26303d })); spinSheet.frustumCulled = false; spinSheet.visible = false; g.add(spinSheet);
     for (const sx of [1, -1]) add(new THREE.BoxGeometry(0.1, 0.07, 0.16), dark, ssBlock(sx).toArray(), fixed);   // the turning blocks
     const setSpinSheet = side => {
         spin.updateMatrix();
         const c = g.userData.spinClew.clone().applyMatrix4(spin.matrix), sx = Math.sign(c.x) || side, b = ssBlock(sx);   // the block on the clew's side
-        ssGeo.attributes.position.array.set([...c.toArray(), ...b.toArray(), sx * ssWinch[1], S(SS.winch) + TH + 0.15, Z(SS.winch)]);
+        ssGeo.attributes.position.array.set([...c.toArray(), ...b.toArray(), sx * spinLead[1][0], spinLead[1][1], spinLead[1][2]]);
         ssGeo.attributes.position.needsUpdate = true;
     };
 
@@ -967,10 +969,11 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         const person = (sit, [x, y, z], yaw) => {
             const p = new THREE.Group(); p.position.set(x, y, z); p.rotation.y = yaw; crew.add(p);
             const hip = sit ? 0.06 : 0.86, top = hip + 0.62;
+            const arms = new THREE.Group(); arms.position.set(0, top - 0.1, 0); p.add(arms); p.userData.arms = arms;   // from the shoulders (the Vision app swings them)
             for (const sx of [1, -1]) {
                 if (sit) { rod(V(sx * 0.1, 0.07, 0), V(sx * 0.11, 0.12, -0.42), 0.075, legs, p); rod(V(sx * 0.11, 0.12, -0.42), V(sx * 0.12, -0.3, -0.55), 0.065, legs, p); }
                 else rod(V(sx * 0.1, 0, 0), V(sx * 0.1, hip, 0), 0.075, legs, p);
-                rod(V(sx * 0.21, top - 0.1, 0), V(sx * 0.17, top - 0.4, -0.3), 0.055, jacket, p);   // arms, forward
+                rod(V(sx * 0.21, 0, 0), V(sx * 0.17, -0.3, -0.3), 0.055, jacket, arms);   // arms, forward
             }
             add(new THREE.CapsuleGeometry(0.16, 0.34, 3, 8), jacket, [0, hip + 0.3, 0], p).scale.set(1.15, 1, 0.8);
             add(new THREE.SphereGeometry(0.105, 10, 8), skin, [0, top + 0.13, 0], p);
@@ -1081,7 +1084,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         poles[0].visible = up !== 1; poles[1].visible = up !== -1;
         bloop.visible = spin.visible && blooper; bloop.scale.x = Math.sign(boomDeg) || 1;   // not in AR
     };
-    g.userData.parts = { boom, jib, jibAxis: axis, clew, sheetLead, people, spin, kitePanel, crew, blooper: bloop, cheer: g.userData.cheer, mainsheet };   // for the AR export (tools/export_ar.mjs)
+    g.userData.parts = { boom, jib, jibAxis: axis, clew, sheetLead, people, spin, kitePanel, spinLead, mainsheetBlocks: [highBlock, lowBlock, TRX - 0.1], crew, blooper: bloop, cheer: g.userData.cheer, mainsheet };   // for the AR export (tools/export_ar.mjs)
     if (body) fixed.traverse(o => o.geometry?.dispose());     // the code's own fixed parts, not drawn
     g.rotation.order = 'YXZ';
     return g;

@@ -30,8 +30,8 @@ struct ImmersiveView: View {
         }
         .task(id: store.currentRaceID) { await load() }
         .onChange(of: store.stance) { _, s in scene?.setStance(s) }
-        .onAppear { store.immersiveOpen = true }
-        .onDisappear { store.immersiveOpen = false; openWindow(id: "races") }   // the race list back (closed on the way in)
+        .onAppear { store.immersiveOpen = true; store.playback?.slowTacks = true }      // slow through her tacks
+        .onDisappear { store.immersiveOpen = false; store.playback?.slowTacks = false; openWindow(id: "races") }   // the race list back (closed on the way in)
     }
 
     private func load() async {

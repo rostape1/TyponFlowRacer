@@ -279,7 +279,8 @@ def add_wind(stage, looks, path, wind, own, keys, data, P):
             ar["s"].Set(Gf.Vec3f(max(1e-4, length * ar["k"] * env)), k)
 
 
-PEOPLE = ("helm", "trimFwd", "trimAft")     # export_ar.mjs: parts of their own for the Vision app
+# export_ar.mjs: parts of their own for the Vision app, nested back where they belong here (part -> its parent part)
+PEOPLE = {"helm": "crew", "trimFwd": "crew", "trimAft": "crew", "trimFwdArms": "trimFwd", "trimAftArms": "trimAft"}
 
 
 def add_boat(stage, looks, path, boat, model, frames, P, scale):
@@ -291,8 +292,10 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
     ops = {}
     for name, part in model["parts"].items():
         if name in PEOPLE:                            # Typon's helm and trimmers ride in her crew group, mirrored with it
-            c = model["parts"]["crew"]["pivot"]
-            x = UsdGeom.Xform.Define(stage, "%s/crew/%s" % (path, name))
+            up, chain = PEOPLE[name], [name]
+            while up in PEOPLE: chain.insert(0, up); up = PEOPLE[up]
+            c = model["parts"][PEOPLE[name]]["pivot"]
+            x = UsdGeom.Xform.Define(stage, "%s/crew/%s" % (path, "/".join(chain)))
             x.AddTranslateOp().Set(Gf.Vec3d(*[a - b for a, b in zip(part["pivot"], c)]))
         else:
             x = UsdGeom.Xform.Define(stage, "%s/%s" % (path, name))

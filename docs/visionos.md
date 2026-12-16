@@ -146,6 +146,14 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   the genoa crosses (released), the lazy one sags to the other side, and the winch handle on the new side turns
   while the jib angle is opening back up (sheeted in). Both from the logged jib angle, nothing else.
 
+- **A tack you can watch**: immersed, the replay slows to 3x from 8 race seconds before each of Typon's tacks
+  and gybes to 8 after (`Playback.tacks`, the boom's crossings). The boom swings across on a spring (`BoomSpring`,
+  about 10% overshoot), the genoa shakes as it crosses the centreline, the forward trimmer's arms go round
+  with the winch handle while the other tails (their arms are parts of their own, `trimFwdArms` and
+  `trimAftArms`, swung about the axis across the shoulders; nested back in AR), and the lazy sheet stirs.
+  Also drawn: the mainsheet's three parts from the traveller car to the boom, and the kite's sheet through
+  its turning block to the winch (`mainsheet`, `spinSheet` in `models.json`, from the page's own points).
+  The wheel does not turn: it is part of the hull in `typon.glb`.
 - **Typon's kite** is textured in the Vision model (`own_panels` in the swan's spin): `export_ar.mjs` panelOf
   exports the sail's texture coordinates and its panels as an image (`panelPixels`, the page's own drawing), so
   the edges are smooth. The AR dioramas keep one colour a triangle.

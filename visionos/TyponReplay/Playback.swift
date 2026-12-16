@@ -13,6 +13,11 @@ enum Stance: String, CaseIterable, Sendable {
 final class Playback {
     var clock: ReplayClock
     private var last: Double?
+    /// Typon's tacks and gybes (the boom's crossings, Unix seconds), and whether to slow down through them:
+    /// immersed, at most 3x from 8 race seconds before each to 8 after, so you can watch the crew work.
+    var tacks: [Double] = []
+    var slowTacks = false
+    private(set) var slowed = false
 
     init(_ clock: ReplayClock) { self.clock = clock }
 
@@ -20,6 +25,8 @@ final class Playback {
         let now = Date().timeIntervalSinceReferenceDate
         defer { last = now }
         guard let last, clock.playing else { return }
-        clock.advance(by: min(now - last, 0.25))         // a stall does not jump the race
+        let t = clock.t
+        slowed = slowTacks && clock.speed > 3 && tacks.contains { abs($0 - t) < 8 }
+        clock.advance(by: min(now - last, 0.25) * (slowed ? 3 / clock.speed : 1))   // a stall does not jump the race
     }
 }

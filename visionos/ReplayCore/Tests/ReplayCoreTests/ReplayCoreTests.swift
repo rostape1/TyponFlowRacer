@@ -75,7 +75,7 @@ final class ReplayCoreTests: XCTestCase {
         // north is -z, east is +x
         XCTAssertLessThan(board.point(lat: 37.9, lon: -122.5).z, mid.z)
         XCTAssertGreaterThan(board.point(lat: 37.8, lon: -122.4).x, mid.x)
-        let model = BoatModel(pivots: [:], jibAxis: [0, 1, 0], boomMirror: true, asymKite: true, loa: 10.5, sheet: nil)
+        let model = BoatModel(pivots: [:], jibAxis: [0, 1, 0], boomMirror: true, asymKite: true, loa: 10.5, sheet: nil, mainsheet: nil, spinSheet: nil, axes: nil)
         var f = Frame(lat: 37.8, lon: -122.5, hdg: 90, heel: 15, boom: -20, jib: -12, spin: nil)
         var p = BoatPose(frame: f, model: model, board: board)
         XCTAssertEqual(p.yaw, -.pi / 2, accuracy: 1e-9)
@@ -190,5 +190,18 @@ final class CrewTests: XCTestCase {
         XCTAssertEqual(crewCrossing(at: 103, boom: 0, cross: c, delay: 0).lift, 1, accuracy: 1e-9)
         XCTAssertEqual(crewCrossing(at: 110, boom: -3, cross: c, delay: 0).side, -1)
         XCTAssertTrue(sheeting(jib: 5, rate: 3).grinding); XCTAssertEqual(sheeting(jib: 20, rate: 0).sag, 0)
+    }
+}
+
+final class TackTests: XCTestCase {
+    func testCrossingsAndSpring() {
+        let fr: [Frame?] = [3.0, 3, -3, -3, 3].map { Frame(lat: 0, lon: 0, hdg: 0, heel: 0, boom: $0, jib: $0, spin: nil) }
+        XCTAssertEqual(Track(dt: 2, frames: fr, wind: nil).boomCrossings(t0: 100), [103, 107])
+        var s = BoomSpring()
+        XCTAssertEqual(s.follow(20, raceSeconds: 0.1), 20)           // the first call snaps
+        var peak = -20.0
+        for _ in 0..<100 { peak = max(peak, -s.follow(-20, raceSeconds: 0.03)) }
+        XCTAssert(peak > 20.5 && peak < 26, "\(peak)")                 // over -20 a little, then back
+        XCTAssertEqual(s.angle!, -20, accuracy: 0.2)
     }
 }

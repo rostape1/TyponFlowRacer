@@ -214,7 +214,8 @@ def write_model(model, out):
     shutil.rmtree(work, ignore_errors=True)
     return {"pivots": {k: p["pivot"] for k, p in model["parts"].items()}, "jibAxis": model["parts"]["jib"]["axis"],
             "boomMirror": bool(model.get("boomMirror")), "asymKite": bool(model.get("asymKite")), "loa": model["loa"],
-            "sheet": model.get("sheet")}
+            "sheet": model.get("sheet"), "mainsheet": model.get("mainsheet"), "spinSheet": model.get("spinSheet"),
+            "axes": {k: p["axis"] for k, p in model["parts"].items() if k.endswith("Arms")}}
 
 
 def write_extras(race, out):

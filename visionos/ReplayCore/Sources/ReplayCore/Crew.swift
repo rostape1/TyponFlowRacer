@@ -51,3 +51,35 @@ public func crewCrossing(at t: Double, boom: Double, cross: (t: Double, side: Do
 public func sheeting(jib: Double, rate: Double) -> (sag: Double, grinding: Bool) {
     (max(0, 1 - abs(jib) / 12) * 0.5 + (rate < -1 ? 0.15 : 0), rate > 0.8)
 }
+
+extension Track {
+    /// Every crossing of the boom (each tack and gybe), in Unix seconds: when to slow the replay down.
+    public func boomCrossings(t0: Double) -> [Double] {
+        guard frames.count > 1 else { return [] }
+        return (0..<(frames.count - 1)).compactMap { i in
+            guard let a = frames[i], let b = frames[i + 1], (a.boom < 0) != (b.boom < 0) else { return nil }
+            return t0 + dt * (Double(i) + (a.boom == b.boom ? 0.5 : a.boom / (a.boom - b.boom)))
+        }
+    }
+}
+
+/// The boom as drawn: it follows the logged angle on a spring, so it swings across in a tack or gybe and
+/// overshoots a little before the sheet stops it. In race seconds; a seek or a long step snaps it.
+public struct BoomSpring: Sendable, Equatable {
+    public private(set) var angle: Double?
+    private var speed = 0.0
+    public init() {}
+    public mutating func follow(_ target: Double, raceSeconds dt: Double) -> Double {
+        guard let a = angle, dt >= 0, dt < 4 else { angle = target; speed = 0; return target }
+        let w = 5.0, zeta = 0.6                                    // rad/s and damping: about 10% overshoot
+        var x = a, v = speed, left = dt
+        while left > 0 {
+            let h = min(left, 0.02)
+            v += (-2 * zeta * w * v - w * w * (x - target)) * h
+            x += v * h
+            left -= h
+        }
+        angle = x; speed = v
+        return x
+    }
+}

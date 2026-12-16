@@ -50,10 +50,22 @@ public struct BoatModel: Codable, Sendable {
     /// Typon's genoa sheet: the clew in the jib's frame, then its lead to starboard (car, turning block,
     /// primary winch) in the boat's frame; mirrored to port. Nil for the rivals.
     public let sheet: Sheet?
+    /// Typon's mainsheet: the block under the boom (in the boom's frame), the traveller car's block [y, z] in
+    /// the boat's frame, its x following the boom within ±trx
+    public let mainsheet: Mainsheet?
+    /// Typon's kite sheet: the clew in the kite's frame, then turning block and winch to starboard
+    public let spinSheet: Sheet?
+    /// the axis each of the trimmers' arms swings about (across the shoulders), by part name
+    public let axes: [String: [Double]]?
 
     public struct Sheet: Codable, Sendable {
         public let clew: [Double]
         public let lead: [[Double]]
+    }
+    public struct Mainsheet: Codable, Sendable {
+        public let high: [Double]
+        public let low: [Double]
+        public let trx: Double
     }
 }
 
