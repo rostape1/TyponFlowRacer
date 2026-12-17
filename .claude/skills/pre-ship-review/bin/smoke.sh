@@ -179,5 +179,16 @@ if has 'docs/pitfalls\.md'; then
 fi
 [ "$N" = "$BEFORE" ] && echo "   ok"
 
+# ── 8. No build output or per-user Xcode state tracked ───────────────────────
+# `git add visionos/ReplayCore` once staged SwiftPM's .build/ (2,361 files, 177 MB of module caches) with a
+# one-line source change; every later `swift test` dirtied the tree. visionos/.gitignore now ignores them;
+# this catches a forced add or a new package elsewhere (whole tree, not just the diff).
+echo "8. no build output tracked"
+BEFORE=$N
+for f in $(git ls-files | grep -E '(^|/)(\.build|\.swiftpm|DerivedData|xcuserdata)/' | head -5); do
+    finding "$f is build output or per-user Xcode state: git rm -r --cached it"
+done
+[ "$N" = "$BEFORE" ] && echo "   ok"
+
 echo
 echo "SMOKE_FINDINGS=$N"
