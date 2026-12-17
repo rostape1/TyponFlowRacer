@@ -1,0 +1,152 @@
+import Foundation
+
+// Take Helm's sailing model (docs/superpowers/specs/2026-12-15-take-helm-design.md §1): Typon sailed by you in
+// her logged wind. Speed = her ORC polar at your true wind angle x how well each sail is trimmed, eased over
+// seconds; the rudder turns her; heel from her own logged heel at that angle and wind. The polar is real; the
+// trim losses are estimates (TrimLoss.estimates).
+
+/// The page's sail trim for a true wind angle (sailboat3d.js trimFor), degrees off the centre line; held to it
+/// by SailingTests (Fixtures/helm.json, P20).
+public func trimFor(twa: Double) -> (boom: Double, jib: Double, spin: Double?) {
+    let c = { (v: Double, a: Double, b: Double) in min(max(v, a), b) }
+    return (c(4 + (twa - 35) * 0.6, 3, 80), c(13 + (twa - 35) * 0.3, 13, 45), twa >= spinTWA ? c((180 - twa) * 0.6, 0, 45) : nil)
+}
+
+/// The page's spinnaker angle (sailboat3d.js SPIN_TWA): the kite goes up at this TWA and above.
+public let spinTWA = 110.0
+
+/// How much speed a badly trimmed sail costs, and how fast she speeds up and slows down.
+/// ESTIMATES, NOT MEASURED: we log no sheet positions, so no data sets these. Tune them here; the panel says so.
+public struct TrimLoss: Sendable {
+    /// speed factor by degrees eased past the right angle (the sail luffs)
+    public let luff: [(Double, Double)]
+    /// speed factor by degrees sheeted in past it (the sail stalls)
+    public let stall: [(Double, Double)]
+    /// how much of the loss is the jib's: upwind (TWA 45 and under), and on a reach (90 and over)
+    public let jibWeightUp, jibWeightReach: Double
+    /// extra heel, degrees per degree over-sheeted (both sails added)
+    public let heelPerOverSheet: Double
+    /// seconds to build speed and to lose it (most of the way)
+    public let buildS, loseS: Double
+
+    public static let estimates = TrimLoss(luff: [(0, 1), (5, 0.85), (12, 0.5), (20, 0.2), (40, 0)],
+                                           stall: [(0, 1), (5, 0.95), (12, 0.8), (30, 0.6)],
+                                           jibWeightUp: 0.6, jibWeightReach: 0.3, heelPerOverSheet: 0.6, buildS: 8, loseS: 4)
+
+    /// error > 0: eased past the right angle; < 0: sheeted in past it.
+    public func factor(error: Double) -> Double {
+        let pts = error >= 0 ? luff : stall, e = abs(error)
+        return interp(e, pts.map { $0.0 }, pts.map { $0.1 })
+    }
+
+    func jibWeight(twa: Double) -> Double {
+        jibWeightUp + (jibWeightReach - jibWeightUp) * min(1, max(0, (twa - 45) / 45))
+    }
+}
+
+public enum HelmError: Error, Equatable { case noWind, notOnWater }
+
+/// Your boat, in metres east (x) and south (z) of where you took the helm.
+public struct SailState: Sendable {
+    public var x, z, hdg, stw, heel, rudder: Double
+    /// the sails as set, degrees off the centre line (the drawn angle is side x this)
+    public var boom, jib: Double
+    public var spin: Double?
+    /// +1 / −1: the sign of wrap180(hdg − twd), as the page's prepareRace
+    public var side: Int
+    public var tackedAt: Double?
+}
+
+public struct Sailing: Sendable {
+    let polar: Polar, own: Track, t0: Double, lat0: Double, lon0: Double
+    public let loss: TrimLoss
+    public internal(set) var s: SailState
+    /// 0...1: how hard each sail is luffing now (the shake)
+    public private(set) var luff: (jib: Double, main: Double) = (0, 0)
+    /// speed as % of the polar at this angle and wind
+    public private(set) var polarPct: Double = 100
+    /// the true wind now, and the angle (signed: + wind on the side `side` says)
+    public private(set) var wind: Wind?
+    public private(set) var twa: Double = 0
+    private var heelTable: [(twa: Double, tws: Double, heel: Double)] = []
+    private var kiteTimer = 0.0
+
+    /// turn rate: degrees a second per degree of rudder per knot (with a floor of 1.5 kn, so she turns at a crawl)
+    static let turnRate = 0.07
+    static let maxRudder = 30.0
+
+    public init(polar: Polar, own: Track, t0: Double, at t: Double, lat0: Double, lon0: Double, loss: TrimLoss = .estimates) throws {
+        guard let f = own.state(at: t, t0: t0) else { throw HelmError.notOnWater }
+        guard let w = own.wind(at: t, t0: t0) else { throw HelmError.noWind }
+        self.polar = polar; self.own = own; self.t0 = t0; self.lat0 = lat0; self.lon0 = lon0; self.loss = loss
+        let a = wrap180(f.hdg - w.twd), trim = trimFor(twa: abs(a))
+        s = SailState(x: 0, z: 0, hdg: f.hdg, stw: own.knots(at: t, t0: t0) ?? 0, heel: f.heel, rudder: 0,
+                      boom: trim.boom, jib: trim.jib, spin: f.spin.map { abs($0) }, side: a >= 0 ? 1 : -1, tackedAt: nil)
+        wind = w; twa = a
+        // her own heel by wind angle and speed, from every frame that has wind
+        for (i, fr) in own.frames.enumerated() {
+            guard let fr, let ws = own.wind, i < ws.count, let wi = ws[i] else { continue }
+            heelTable.append((abs(wrap180(fr.hdg - wi.twd)), wi.tws, abs(fr.heel)))
+        }
+    }
+
+    /// Her logged |heel| at a similar angle (±10°) and wind (±3 kn); the nearest angle's if none that close.
+    func loggedHeel(twa: Double, tws: Double) -> Double {
+        let near = heelTable.filter { abs($0.twa - twa) <= 10 && abs($0.tws - tws) <= 3 }
+        if !near.isEmpty { return near.map { $0.heel }.reduce(0, +) / Double(near.count) }
+        return heelTable.min { abs($0.twa - twa) < abs($1.twa - twa) }?.heel ?? 0
+    }
+
+    /// Ease (+) or sheet in (−) each sail, degrees.
+    public mutating func trim(jib: Double, main: Double) {
+        s.jib = min(max(s.jib + jib, 8), 50)
+        s.boom = min(max(s.boom + main, 2), 85)
+    }
+
+    /// One step of `seconds` at race time t, the wheel −1 (full to port) ... +1 (full to starboard).
+    public mutating func step(seconds dt: Double, t: Double, wheel: Double) {
+        guard dt > 0 else { return }
+        wind = own.wind(at: t, t0: t0)
+        var target = 0.0, heelTo = 0.0
+        if let w = wind {
+            let a = wrap180(s.hdg - w.twd), at = abs(a), side = a >= 0 ? 1 : -1
+            if side != s.side { s.side = side; s.tackedAt = t }
+            twa = a
+            // the kite: up once past spinTWA for 15 s, down 10 s after coming back under
+            if (s.spin == nil) == (at >= spinTWA) { kiteTimer += dt } else { kiteTimer = 0 }
+            if s.spin == nil && kiteTimer >= 15 { s.spin = trimFor(twa: at).spin ?? 0; kiteTimer = 0 }
+            else if s.spin != nil && kiteTimer >= 10 { s.spin = nil; kiteTimer = 0 }
+            if s.spin != nil { s.spin = trimFor(twa: max(at, spinTWA)).spin ?? 0 }   // the crew trims the kite
+            // the polar here, taken down to 0 head to wind under the table's 30°, and with the wind under 4 kn
+            var p = polar.speed(twa: at, tws: max(w.tws, 4)) * min(1, w.tws / 4)
+            if at < 30 { p *= at / 30 }
+            let right = trimFor(twa: at)
+            let eJib = s.jib - right.jib, eMain = s.boom - right.boom
+            let wj = s.spin != nil ? 0 : loss.jibWeight(twa: at)
+            let factor = pow(loss.factor(error: eJib), wj) * pow(loss.factor(error: eMain), 1 - wj)
+            target = p * factor
+            let headToWind = at < 30 ? 1 - at / 30 : 0
+            luff = (max(min(max(eJib, 0) / 12, 1), headToWind), max(min(max(eMain, 0) / 12, 1), headToWind))
+            let over = max(-eJib, 0) * (s.spin != nil ? 0 : 1) + max(-eMain, 0)
+            heelTo = (loggedHeel(twa: at, tws: w.tws) * (target > 0 ? min(1, s.stw / target) : 0) + loss.heelPerOverSheet * over) * Double(side)
+            let full = polar.speed(twa: at, tws: max(w.tws, 4)) * min(1, w.tws / 4)
+            polarPct = full > 0.05 ? 100 * s.stw / full : 0
+        } else {
+            luff = (1, 1)
+        }
+        let tau = target > s.stw ? loss.buildS / 3 : loss.loseS / 3          // most of the way (95%) in buildS / loseS
+        s.stw += (target - s.stw) * (1 - exp(-dt / tau))
+        s.heel += (heelTo - s.heel) * (1 - exp(-dt / 1.5))
+        s.rudder = Self.maxRudder * min(max(wheel, -1), 1)
+        s.hdg = (s.hdg + s.rudder * max(s.stw, 1.5) * Self.turnRate * dt + 360).truncatingRemainder(dividingBy: 360)
+        let v = s.stw * 0.514444 * dt, h = s.hdg * .pi / 180
+        s.x += sin(h) * v; s.z -= cos(h) * v
+    }
+
+    /// Your boat as a replay frame, for drawing her as the replay does.
+    public func frame() -> Frame {
+        let sd = Double(s.side)
+        return Frame(lat: lat0 - s.z / 111_320, lon: lon0 + s.x / (111_320 * cos(lat0 * .pi / 180)), hdg: s.hdg,
+                     heel: s.heel, boom: sd * s.boom, jib: sd * s.jib, spin: s.spin.map { sd * max($0, 0.01) })
+    }
+}
