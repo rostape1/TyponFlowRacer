@@ -17,6 +17,12 @@ final class RaceScene {
     var clock: ReplayClock { playback.clock }
     private var rigs: [Rig] = []
     private var ghostRig: Rig?
+    /// Typon's heel and pitch (radians) and heave (board units) this frame, and the eased copy the Onboard view
+    /// moves you with
+    private var ownMotion: (roll: Double, pitch: Double, heave: Double) = (0, 0, 0)
+    private var carried: (roll: Double, pitch: Double, heave: Double) = (0, 0, 0)
+    /// how much of her heel you lean with, Onboard (1: all of it, the horizon tilting by her whole heel)
+    static let onboardHeelShare = 0.5
     /// Typon's wheel, for the steering gesture
     private(set) var wheelEntity: Entity?
     /// Take Helm's session (shared by both views through the clock)
@@ -317,6 +323,7 @@ final class RaceScene {
                                          rotation: simd_quatf(angle: Float(p.yaw), axis: [0, 1, 0]) * simd_quatf(angle: Float(p.roll), axis: [0, 0, 1])
                                             * simd_quatf(angle: Float(pitch), axis: [1, 0, 0]),
                                          translation: [Float(p.x), Float((zoom > 1 ? seaLevel : 0) + heave), Float(p.z)])
+            if r.own { ownMotion = (Double(p.roll), pitch, heave) }
             r.wake?.isEnabled = stance != nil
             // at the helm, an eased sail luffs: the genoa shakes harder, the main a little
             let shake = (sin(seaTime * 23 + Double(k)) + 0.5 * sin(seaTime * 37))
@@ -474,6 +481,20 @@ final class RaceScene {
         root.scale = SIMD3(repeating: Float(zoom))
         root.orientation = simd_quatf(angle: Float(a * .pi / 180), axis: [0, 1, 0])
         root.position = [Float(p.x), Float(p.y), Float(p.z)]
+        // Onboard you stand on her and move with her: her heave, heel and pitch (eased over ~0.2 s, so it is not
+        // jerky) are taken out of the whole world about the point on the water under her, so she stays still round
+        // you, the wheel where your hand is, and the sea and the horizon move instead
+        guard stance == .onboard else { carried = (0, 0, 0); return }
+        let k = seconds.map { 1 - exp(-$0 / 0.2) } ?? 1
+        carried = (carried.roll + (ownMotion.roll - carried.roll) * k, carried.pitch + (ownMotion.pitch - carried.pitch) * k,
+                   carried.heave + (ownMotion.heave - carried.heave) * k)
+        let pivot = SIMD3<Float>(Float(anchor.x), Float(anchor.y + sea), Float(anchor.z))
+        // all of her heave and pitch (they moved the wheel away from your hand), half her heel: the horizon tilting by
+        // the whole 20-30° is hard on the stomach in a headset, and she still looks heeled
+        let undo = (simd_quatf(angle: Float(carried.roll * Self.onboardHeelShare), axis: [0, 0, 1]) * simd_quatf(angle: Float(carried.pitch), axis: [1, 0, 0])).inverse
+        let m = Transform(translation: pivot).matrix * Transform(rotation: undo).matrix * Transform(translation: -pivot).matrix
+            * Transform(translation: [0, -Float(carried.heave * zoom), 0]).matrix * root.transform.matrix
+        root.transform = Transform(matrix: m)
     }
 
     /// Eight arrows on the water round Typon, blowing the way the true wind at her blows, longer in more wind.

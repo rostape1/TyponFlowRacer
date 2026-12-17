@@ -87,9 +87,11 @@ struct HelmPanel: View {
                 }
                 sail("Jib", s.jib, 50, jib: true)
                 sail("Main", s.boom, 85, jib: false)
-                HStack(spacing: 12) {
-                    hold("◀ Port", -1)
-                    hold("Starboard ▶", 1)
+                HStack(spacing: 10) {                                   // each tap: 5° of rudder; the wheel stays there
+                    Button("◀ Port") { helm.nudge(-1) }.buttonStyle(.bordered).fixedSize()
+                    Button("Centre") { helm.centre() }.buttonStyle(.bordered).fixedSize()
+                    Button("Starboard ▶") { helm.nudge(1) }.buttonStyle(.bordered).fixedSize()
+                    Text(String(format: "%+.0f°", helm.sailing.s.rudder)).monospacedDigit().frame(width: 40)
                 }
                 Text("trim losses: estimates · no current in the model, so the gap to Typon includes the tide"
                      + (helm.estimated ? " · wind and heel estimated (tracker race)" : ""))
@@ -112,14 +114,4 @@ struct HelmPanel: View {
         }
     }
 
-    /// steering: hold to turn the wheel that way; let go and it comes back to the middle
-    private func hold(_ title: String, _ dir: Int) -> some View {
-        Text(title).padding(.horizontal, 16).padding(.vertical, 10)
-            .background(helm.hold == dir ? Color.accentColor.opacity(0.5) : Color.secondary.opacity(0.25), in: Capsule())
-            .contentShape(Capsule())
-            .hoverEffect()
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { _ in helm.hold = dir }
-                .onEnded { _ in helm.hold = 0 })
-    }
 }

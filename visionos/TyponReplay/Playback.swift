@@ -48,17 +48,17 @@ final class HelmSession {
     private var guide: HelmGuide
     let own: Track
     let t0: Double
-    /// the steering buttons held: −1 port, +1 starboard, 0 none
-    var hold = 0
-    /// −1 ... +1: full lock to port ... starboard. After the buttons it springs back to the middle; turned by
-    /// hand (grip) it stays where you leave it, as a real wheel does
+    /// −1 ... +1: full lock to port ... starboard (half a turn of the wheel each way). It stays where you set
+    /// it, by hand or by the buttons, as a real wheel does
     private(set) var wheel = 0.0
-    private var springs = true
-    /// the wheel turned by hand to this setting (nil: let go)
+    /// the wheel turned by hand to this setting
     func grip(_ w: Double?) {
         guard let w else { return }
-        wheel = min(max(w, -1), 1); springs = false
+        wheel = min(max(w, -1), 1)
     }
+    /// the panel's buttons: a step of a sixth of the way to lock (5° of rudder) to port (−) or starboard (+)
+    func nudge(_ dir: Int) { wheel = min(max(wheel + Double(dir) / 6, -1), 1) }
+    func centre() { wheel = 0 }
     private(set) var view: HelmView?
     /// metres you are ahead (+) of the real Typon, along her heading; nil when she is not on the water
     private(set) var ghostAhead: Double?
@@ -91,8 +91,6 @@ final class HelmSession {
 
     func step(seconds dt: Double, t: Double, end: Double) {
         guard ended == nil, dt > 0 else { return }
-        if hold != 0 { wheel = min(max(wheel + Double(hold) * 0.8 * dt, -1), 1); springs = true }
-        else if springs { wheel = wheel > 0 ? max(0, wheel - 0.5 * dt) : min(0, wheel + 0.5 * dt) }
         sailing.step(seconds: dt, t: t, wheel: wheel)
         if let why = helmStop(t: t, end: end, hasWind: sailing.wind != nil, onWater: own.state(at: t, t0: t0) != nil) { ended = why; return }
         guard let w = sailing.wind else { return }

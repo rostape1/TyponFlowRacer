@@ -222,11 +222,15 @@ returns to the replay at that moment.
 - **Checking in the Simulator:** `-demoRace <id> -demoAt 0.3 -demoHelm YES` goes aboard and takes the helm.
 - **The wheel** (phase 2): a part of its own (the Blender body's `wheel` node round the `wheel_hub` anchor,
   `TYPON_LINES.wheel`; the page hangs it on a pivot there, `setWheel`; the export makes it a part with
-  `axis` [0, 0, 1]). At the helm it turns with your steering, one full turn each way at full lock; still in
-  the replay. **Pinch it and move your hand round the hub** (immersed): it follows (`WheelGrip`, each step
-  the short way round, so crossing 12 o'clock does not jump a turn) and stays where you let go; the ◀/▶
-  buttons spring back. Needs the new `swan.usdz` (AR build + publish); a models.json from before has no
+  `axis` [0, 0, 1]). At the helm it turns with your steering, half a turn each way at full lock (a whole turn
+  was too slow to steer by, the owner); still in the replay. **Pinch it and move your hand round the hub** (immersed): it follows (`WheelGrip`, each step
+  the short way round, so crossing 12 o'clock does not jump a turn) and stays where you let go. The panel's
+  **◀ Port** / **Starboard ▶** move it a step a tap (5° of rudder), **Centre** puts it back; it stays where set. Needs the new `swan.usdz` (AR build + publish); a models.json from before has no
   wheel part and the buttons still steer.
+- **Onboard you move with her** (Take Helm or not): her heave and pitch are taken out of the whole world, and
+  half her heel (`onboardHeelShare`), about the point on the water under her, eased over ~0.2 s. She stays
+  still round you and the wheel where your hand is; the sea and the horizon move. All of the heel tilted the
+  horizon 20-30°, hard on the stomach in a headset.
 - **Next:** marks at Typon's rounding points and
   the times against the fleet (phase 3); a hand-tracking grab (phase 4).
 

@@ -202,18 +202,18 @@ final class HelmReviewTests: XCTestCase {
 final class WheelGripTests: XCTestCase {
     func testGripFollowsTheHand() {
         let g = WheelGrip(handAngle: 0, wheel: 0)
-        XCTAssertEqual(g.wheel(handAngle: -.pi / 2), 0.25, accuracy: 1e-12)    // a quarter turn clockwise: starboard
-        XCTAssertEqual(g.wheel(handAngle: .pi / 4), -0.125, accuracy: 1e-12)
+        XCTAssertEqual(g.wheel(handAngle: -.pi / 2), 0.5, accuracy: 1e-12)     // a quarter turn clockwise: half to starboard
+        XCTAssertEqual(g.wheel(handAngle: .pi / 4), -0.25, accuracy: 1e-12)
     }
     func testDragAcrossTheWrap() {
         let g = WheelGrip(handAngle: 3.0, wheel: 0)
-        XCTAssertEqual(g.wheel(handAngle: -3.0), -(2 * .pi - 6) / (2 * .pi), accuracy: 1e-9)   // through π, not a whole turn
+        XCTAssertEqual(g.wheel(handAngle: -3.0), -(2 * .pi - 6) / .pi, accuracy: 1e-9)   // through π, not a whole turn
     }
     func testDragClampsAtLock() {
         var g = WheelGrip(handAngle: 0, wheel: 0)
         var a = 0.0, w = 0.0
-        for _ in 0..<30 { a -= 0.3; w = g.wheel(handAngle: a); g.follow(handAngle: a) }   // 1.4 turns clockwise, in steps
+        for _ in 0..<15 { a -= 0.3; w = g.wheel(handAngle: a); g.follow(handAngle: a) }   // 0.7 of a turn clockwise, in steps
         XCTAssertEqual(w, 1, accuracy: 1e-12)
     }
-    func testWheelAngle() { XCTAssertEqual(wheelAngle(0.25), -.pi / 2, accuracy: 1e-12) }
+    func testWheelAngle() { XCTAssertEqual(wheelAngle(1), -.pi, accuracy: 1e-12) }      // full lock: half a turn
 }
