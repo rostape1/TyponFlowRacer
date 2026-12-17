@@ -197,3 +197,23 @@ final class HelmReviewTests: XCTestCase {
         XCTAssertLessThanOrEqual(g.sampleCount, 77)               // 15 s window, 10 s of it, at most 5 a second (+ the newest)
     }
 }
+
+/// Turning the wheel by hand (Take Helm phase 2): the hand's angle round the hub, the wheel following it.
+final class WheelGripTests: XCTestCase {
+    func testGripFollowsTheHand() {
+        let g = WheelGrip(handAngle: 0, wheel: 0)
+        XCTAssertEqual(g.wheel(handAngle: -.pi / 2), 0.25, accuracy: 1e-12)    // a quarter turn clockwise: starboard
+        XCTAssertEqual(g.wheel(handAngle: .pi / 4), -0.125, accuracy: 1e-12)
+    }
+    func testDragAcrossTheWrap() {
+        let g = WheelGrip(handAngle: 3.0, wheel: 0)
+        XCTAssertEqual(g.wheel(handAngle: -3.0), -(2 * .pi - 6) / (2 * .pi), accuracy: 1e-9)   // through π, not a whole turn
+    }
+    func testDragClampsAtLock() {
+        var g = WheelGrip(handAngle: 0, wheel: 0)
+        var a = 0.0, w = 0.0
+        for _ in 0..<30 { a -= 0.3; w = g.wheel(handAngle: a); g.follow(handAngle: a) }   // 1.4 turns clockwise, in steps
+        XCTAssertEqual(w, 1, accuracy: 1e-12)
+    }
+    func testWheelAngle() { XCTAssertEqual(wheelAngle(0.25), -.pi / 2, accuracy: 1e-12) }
+}

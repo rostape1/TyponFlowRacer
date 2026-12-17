@@ -1,0 +1,4 @@
+# SwiftPM build output and Xcode per-user state: never commit
+.build/
+.swiftpm/
+xcuserdata/

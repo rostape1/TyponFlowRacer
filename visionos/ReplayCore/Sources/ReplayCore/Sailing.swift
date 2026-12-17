@@ -172,3 +172,24 @@ public func helmStop(t: Double, end: Double, hasWind: Bool, onWater: Bool) -> St
     if !hasWind { return onWater ? "no wind logged here" : "Typon's log ends here" }
     return nil
 }
+
+/// The wheel turned by hand (Take Helm phase 2): grip it, move your hand round the hub, and it follows.
+/// Angles in radians round the hub, counter-clockwise seen from the helm; the hand turning counter-clockwise
+/// turns the wheel to port (−). One wheel unit is a full turn; clamped at ±1 (lock to lock two turns). Each
+/// step is taken the short way round, so a hand crossing 12 o'clock does not jump a whole turn.
+public struct WheelGrip: Sendable {
+    let start: Double
+    private var turned = 0.0, last: Double
+    public init(handAngle: Double, wheel: Double) { start = wheel; last = handAngle }
+    private static func short(_ d: Double) -> Double { atan2(sin(d), cos(d)) }
+    /// the wheel with the hand at this angle now
+    public func wheel(handAngle a: Double) -> Double {
+        min(max(start - (turned + Self.short(a - last)) / (2 * .pi), -1), 1)
+    }
+    /// take the hand's move into the grip (call after each wheel(handAngle:))
+    public mutating func follow(handAngle a: Double) { turned += Self.short(a - last); last = a }
+}
+
+/// The wheel's turn for a wheel setting, radians about the boat's +z (toward the stern): + (starboard) is
+/// clockwise seen from the helm.
+public func wheelAngle(_ wheel: Double) -> Double { -2 * .pi * wheel }
