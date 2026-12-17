@@ -165,9 +165,12 @@ per-day fits.
 | `static/js/nmea-store.js` | Keeps signed `roll`, per-input timestamps (`awaAt`, `bspAt`, `rollAt`, `headingAt`) and the heading at each wind sentence (`awaHeading`) for the tab |
 | `tools/build_polar.py` | `helm_chain()`, `awa_by_bow()`, `polar_speed()`, `write_helm_js()` |
 | `tests/test_helm.mjs` | Python parity (chain, target, polar), every rule and boundary, the engine, heel sign on a real log line. Mutation-tested. In CI |
+| `visionos/ReplayCore/Sources/ReplayCore/HelmRules.swift`, `Polar.swift` | **A third copy**, in Swift, for the Vision Pro app's Take Helm: the targets, the polar, `decide`, `label`, the banner hold and the mode/reach/VMG part of the engine (no correction chain). Held to this file by `HelmTests` against `Fixtures/helm.json` |
 
 The calibration exists twice, in Python and JS (the `P20` trap); the parity fixture is what holds
-them together.
+them together. **After a rule or certificate change here,** regenerate the Vision app's fixture and bundled
+polar (`node visionos/ReplayCore/make_helm_fixture.mjs > visionos/ReplayCore/Tests/ReplayCoreTests/Fixtures/helm.json`,
+then `Sources/ReplayCore/Resources/polar.json` from its `orc`), and `swift test` shows what the Swift copy must follow.
 
 ## Known limitations
 

@@ -185,6 +185,33 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   exports the sail's texture coordinates and its panels as an image (`panelPixels`, the page's own drawing), so
   the edges are smooth. The AR dioramas keep one colour a triangle.
 
+## Take Helm (sail Typon yourself)
+
+Design: `docs/superpowers/specs/2026-12-15-take-helm-design.md`; phase 1 plan beside it in `plans/`.
+Immersed **Onboard**, **Take Helm** hands you Typon from where she was: the race runs on at 1× (pause
+allowed; the slider, speed and moments greyed out), the wind is her logged wind, every rival sails as it
+did, and the real Typon goes on as a see-through ghost. **Leave helm**, or leaving the immersive view,
+returns to the replay at that moment.
+
+- **The model** (`Sailing.swift`): speed = her ORC polar at your true wind angle (taken down to 0 head to
+  wind under the table's 30°) × a factor for each sail's trim against `trimFor` (copied from
+  `sailboat3d.js`, parity-tested), the jib's share 0.6 upwind to 0.3 on a reach, the main's alone with the
+  kite up; eased (95% in 8 s up, 4 s down). The rudder turns her at 0.07°/s per degree per knot (a 1.5 kn
+  floor, so she turns at a stop). Heel is her own logged heel at that angle and wind, scaled by speed, plus
+  0.6° per degree over-sheeted. The crew hoist the kite after 15 s past TWA 110 and drop it 10 s after.
+- **The trim losses are estimates** (`TrimLoss.estimates`, one table): we log no sheet positions. The panel says so.
+- **The guidance** (`HelmRules.swift`): the Helm tab's rules on the model's numbers, no correction chain.
+- **The polar is bundled** (`ReplayCore/Sources/ReplayCore/Resources/polar.json`), not downloaded, so it
+  works before a publish. The package copies the file itself (`.process`): a folder named `Resources`
+  inside the visionOS resource bundle fails code signing ("bundle format unrecognized").
+- **The session lives in `Playback`**, shared by the diorama's and the immersive view's scenes, and steps
+  once a frame of real time, like the clock.
+- **Fixtures:** `node visionos/ReplayCore/make_helm_fixture.mjs > visionos/ReplayCore/Tests/ReplayCoreTests/Fixtures/helm.json`;
+  regenerate after `build_polar.py --write-js` or a rule change in `helm-logic.js` (`docs/helm.md`).
+- **Checking in the Simulator:** `-demoRace <id> -demoAt 0.3 -demoHelm YES` goes aboard and takes the helm.
+- **Next:** the wheel as a part of its own, turned by pinch (phase 2); marks at Typon's rounding points and
+  the times against the fleet (phase 3); a hand-tracking grab (phase 4).
+
 ## Known gaps and next
 
 - Compiled and run in the simulator (Dec 2026). Not yet checked there: the sun's light and shadows, the
