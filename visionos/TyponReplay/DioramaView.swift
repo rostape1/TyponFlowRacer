@@ -89,6 +89,7 @@ struct ControlsView: View {
     @Environment(\.dismissWindow) private var dismissWindow
     @State private var zoom: Double = 1               // the view the buttons show as chosen
     @State private var heading: Heading = .windUp
+    @State private var helmWhy: String?               // why Take Helm could not start here
     private static let speeds: [Double] = [1, 10, 30, 60, 120, 300]   // 1x: as sailed, the water past her at her real speed
     /// the whole board, or Follow Typon at a zoom
     private static let zooms: [Double] = [1, 4, 16, 64]
@@ -111,10 +112,12 @@ struct ControlsView: View {
                 Text(Self.time.string(from: Date(timeIntervalSince1970: clock.t))).monospacedDigit().frame(width: 120)
                 Slider(value: Binding(get: { clock.fraction }, set: { scene.seek(fraction: $0); clock = scene.clock }))
                     .frame(width: 360)
+                    .disabled(scene.helm != nil)                // at the helm the race runs on in real time
                 Picker("Speed", selection: Binding(get: { clock.speed }, set: { scene.setSpeed($0); clock = scene.clock })) {
                     ForEach(Self.speeds, id: \.self) { Text("\(Int($0))×").tag($0) }
                 }
                 .pickerStyle(.menu)
+                .disabled(scene.helm != nil)
             }
             // menus' choices did not reach the scene in the simulator: buttons throughout
             HStack(spacing: 8) {
@@ -142,20 +145,46 @@ struct ControlsView: View {
                     }
                 }
                 .frame(maxWidth: 520)
+                .disabled(scene.helm != nil)
                 Divider().frame(height: 28)
                 choice("Onboard", on: store.immersiveOpen && store.stance == .onboard) { Task { await immerse(.onboard) } }
                 choice("Behind", on: store.immersiveOpen && store.stance == .behind) { Task { await immerse(.behind) } }
                 if store.immersiveOpen {
                     Button("Leave") { Task { await dismissImmersiveSpace() } }.buttonStyle(.bordered)
                 }
+                // Take Helm: sail her yourself from here (immersed, at her helm)
+                if scene.helm != nil {
+                    Button("Leave helm") { scene.leaveHelm(); clock = scene.clock }.buttonStyle(.borderedProminent)
+                } else if store.immersiveOpen && store.stance == .onboard {
+                    Button("Take Helm") { takeHelm() }.buttonStyle(.borderedProminent)
+                }
+            }
+            if let helmWhy, scene.helm == nil {
+                Text("Take Helm: \(helmWhy)").font(.callout).foregroundStyle(.orange)
             }
         }
+        .task { await demoHelm() }
+    }
+
+    /// for checking without clicks: `-demoHelm` (with -demoRace) goes aboard and takes the helm
+    private func demoHelm() async {
+        #if DEBUG
+        guard UserDefaults.standard.bool(forKey: "demoHelm") else { return }
+        await immerse(.onboard)
+        try? await Task.sleep(for: .seconds(4))                   // the immersive scene loads
+        takeHelm()
+        #endif
     }
 
     private func choice(_ title: String, on: Bool, _ action: @escaping () -> Void) -> some View {
         Button(title, action: action)
             .buttonStyle(.bordered)
             .tint(on ? Color.accentColor : nil)
+    }
+
+    private func takeHelm() {
+        do { try scene.takeHelm(); helmWhy = nil } catch { helmWhy = HelmSession.reason(error) }
+        clock = scene.clock
     }
 
     /// Into the immersive view, or, already in it, to the other stance.

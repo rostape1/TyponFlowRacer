@@ -9,8 +9,12 @@ struct InstrumentsView: View {
     let seek: (Double) -> Void
 
     var body: some View {
+        if let h = scene.helm { HelmPanel(helm: h) } else { replayPanel }
+    }
+
+    private var replayPanel: some View {
         let i = scene.instruments(at: clock.t)
-        VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 12) {
             Text("Typon").font(.headline)
             Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
                 row("Speed", i?.knots, "%.1f kn")
@@ -51,5 +55,70 @@ struct InstrumentsView: View {
             Text(name).foregroundStyle(.secondary)
             Text(value.map { String(format: format, $0) } ?? "–").monospacedDigit()
         }
+    }
+}
+
+/// Take Helm's panel: the Helm tab's instruction, how close to the polar you are, the real Typon, the trim and
+/// steering buttons. Redrawn five times a second (the session changes every frame).
+struct HelmPanel: View {
+    let helm: HelmSession
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.2)) { _ in
+            VStack(alignment: .leading, spacing: 12) {
+                if let why = helm.ended {
+                    Text(why.uppercased()).font(.title2.bold())
+                } else if let v = helm.view {
+                    Text(v.main).font(.title2.bold()).foregroundStyle(colour(v.kind))
+                    Text(v.reach ? String(format: "%.0f%% polar", v.polarPct) : String(format: "VMG %.0f%% ORC", v.vmgPct))
+                        .font(.headline).monospacedDigit()
+                } else {
+                    Text("TOO LIGHT").font(.title2.bold()).foregroundStyle(.secondary)
+                }
+                let s = helm.sailing.s
+                Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
+                    GridRow { Text("Speed"); Text(String(format: "%.1f kn", s.stw)).monospacedDigit() }
+                    GridRow { Text("Polar"); Text(String(format: "%.0f%%", helm.sailing.polarPct)).monospacedDigit() }
+                    GridRow { Text("Wind angle"); Text(String(format: "%.0f°", abs(helm.sailing.twa))).monospacedDigit() }
+                    GridRow { Text("Heel"); Text(String(format: "%.0f°", abs(s.heel))).monospacedDigit() }
+                    if let a = helm.ghostAhead {
+                        GridRow { Text("Typon"); Text(String(format: a >= 0 ? "%.0f m ahead of her" : "%.0f m behind her", abs(a))).monospacedDigit() }
+                    }
+                }
+                sail("Jib", s.jib, 50, jib: true)
+                sail("Main", s.boom, 85, jib: false)
+                HStack(spacing: 12) {
+                    hold("◀ Port", -1)
+                    hold("Starboard ▶", 1)
+                }
+                Text("trim losses: estimates" + (helm.estimated ? " · wind and heel estimated (tracker race)" : ""))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(width: 380)
+        }
+    }
+
+    private func colour(_ kind: String) -> Color { kind == "groove" ? .green : kind == "build" ? .orange : .white }
+
+    /// a sail's set angle as a bar (no "right" mark: you learn it from the sails and the speed), and its buttons
+    private func sail(_ name: String, _ angle: Double, _ most: Double, jib: Bool) -> some View {
+        HStack(spacing: 10) {
+            Text(name).frame(width: 40, alignment: .leading)
+            Button("in") { helm.trim(jib: jib ? -2 : 0, main: jib ? 0 : -2) }.buttonStyle(.bordered).fixedSize()
+            ProgressView(value: min(angle / most, 1)).frame(width: 110)
+            Button("out") { helm.trim(jib: jib ? 2 : 0, main: jib ? 0 : 2) }.buttonStyle(.bordered).fixedSize()
+            Text(String(format: "%.0f°", angle)).monospacedDigit().frame(width: 36)
+        }
+    }
+
+    /// steering: hold to turn the wheel that way; let go and it comes back to the middle
+    private func hold(_ title: String, _ dir: Int) -> some View {
+        Text(title).padding(.horizontal, 16).padding(.vertical, 10)
+            .background(helm.hold == dir ? Color.accentColor.opacity(0.5) : Color.secondary.opacity(0.25), in: Capsule())
+            .contentShape(Capsule())
+            .hoverEffect()
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { _ in helm.hold = dir }
+                .onEnded { _ in helm.hold = 0 })
     }
 }
