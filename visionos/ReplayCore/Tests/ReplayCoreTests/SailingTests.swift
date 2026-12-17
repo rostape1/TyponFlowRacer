@@ -109,3 +109,11 @@ final class SailingTests: XCTestCase {
         XCTAssertEqual(f.boom, Double(m.s.side) * m.s.boom)
     }
 }
+
+final class HelmClockTests: XCTestCase {
+    func testSessionEndsAtRaceEnd() {
+        XCTAssertTrue(HelmClock.allowed(t: 999.9, end: 1000))
+        XCTAssertFalse(HelmClock.allowed(t: 1000.1, end: 1000))
+    }
+    func testHelmHoldsOneX() { XCTAssertEqual(HelmClock.speed, 1) }
+}

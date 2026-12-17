@@ -58,7 +58,8 @@ public struct SailState: Sendable {
 }
 
 public struct Sailing: Sendable {
-    let polar: Polar, own: Track, t0: Double, lat0: Double, lon0: Double
+    public let polar: Polar
+    let own: Track, t0: Double, lat0: Double, lon0: Double
     public let loss: TrimLoss
     public internal(set) var s: SailState
     /// 0...1: how hard each sail is luffing now (the shake)
@@ -149,4 +150,10 @@ public struct Sailing: Sendable {
         return Frame(lat: lat0 - s.z / 111_320, lon: lon0 + s.x / (111_320 * cos(lat0 * .pi / 180)), hdg: s.hdg,
                      heel: s.heel, boom: sd * s.boom, jib: sd * s.jib, spin: s.spin.map { sd * max($0, 0.01) })
     }
+}
+
+/// The race clock at the helm: real time (1x, pause allowed), and only until the race's end.
+public enum HelmClock {
+    public static let speed = 1.0
+    public static func allowed(t: Double, end: Double) -> Bool { t <= end }
 }

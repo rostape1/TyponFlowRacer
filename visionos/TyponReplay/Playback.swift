@@ -18,6 +18,9 @@ final class Playback {
     var tacks: [Double] = []
     var slowTacks = false
     private(set) var slowed = false
+    /// Take Helm: you sail Typon (HelmSession); nil while replaying. Shared by both views, stepped here once a
+    /// frame of real time, like the clock.
+    var helm: HelmSession?
 
     init(_ clock: ReplayClock) { self.clock = clock }
 
@@ -27,6 +30,70 @@ final class Playback {
         guard let last, clock.playing else { return }
         let t = clock.t
         slowed = slowTacks && clock.speed > 3 && tacks.contains { abs($0 - t) < 8 }
-        clock.advance(by: min(now - last, 0.25) * (slowed ? 3 / clock.speed : 1))   // a stall does not jump the race
+        let dt = min(now - last, 0.25)
+        clock.advance(by: dt * (slowed ? 3 / clock.speed : 1))   // a stall does not jump the race
+        if let helm {
+            helm.step(seconds: dt, t: clock.t, end: clock.end)
+            if helm.ended != nil { clock.pause() }
+        }
+    }
+}
+
+/// Take Helm (docs/superpowers/specs/2026-12-15-take-helm-design.md): you sail Typon from where she was, in her
+/// logged wind, the rivals as they sailed. The model and the guidance are ReplayCore's (Sailing, HelmGuide);
+/// this holds them, the wheel and what the panel shows.
+@MainActor
+final class HelmSession {
+    private(set) var sailing: Sailing
+    private var guide: HelmGuide
+    let own: Track
+    let t0: Double
+    /// the steering buttons held: −1 port, +1 starboard, 0 none
+    var hold = 0
+    /// −1 ... +1: full lock to port ... starboard; springs back to the middle when no button is held
+    private(set) var wheel = 0.0
+    private(set) var view: HelmView?
+    /// metres you are ahead (+) of the real Typon, along her heading; nil when she is not on the water
+    private(set) var ghostAhead: Double?
+    /// why the session stopped, shown on the panel
+    private(set) var ended: String?
+    /// a race rebuilt from a tracker's download: its wind and heel are estimates, and the panel says so
+    let estimated: Bool
+
+    init(race: RaceFile, own: Track, t: Double) throws {
+        let polar = try Polar.bundled()
+        guard let f = own.state(at: t, t0: race.replay.t0) else { throw HelmError.notOnWater }
+        sailing = try Sailing(polar: polar, own: own, t0: race.replay.t0, at: t, lat0: f.lat, lon0: f.lon)
+        guide = HelmGuide(polar: polar)
+        self.own = own; t0 = race.replay.t0
+        estimated = race.id.hasPrefix("trk-")
+    }
+
+    /// The reason a session cannot start here, in the panel's words.
+    static func reason(_ e: Error) -> String {
+        switch e as? HelmError {
+        case .noWind: return "no wind logged here"
+        case .notOnWater: return "Typon is not on the water here"
+        case nil: return "no polar in the app"
+        }
+    }
+
+    func trim(jib: Double, main: Double) { sailing.trim(jib: jib, main: main) }
+
+    func step(seconds dt: Double, t: Double, end: Double) {
+        guard ended == nil, dt > 0 else { return }
+        guard HelmClock.allowed(t: t, end: end) else { ended = "race over"; return }
+        wheel = hold != 0 ? min(max(wheel + Double(hold) * 0.8 * dt, -1), 1)
+                          : wheel > 0 ? max(0, wheel - 0.5 * dt) : min(0, wheel + 0.5 * dt)
+        sailing.step(seconds: dt, t: t, wheel: wheel)
+        guard let w = sailing.wind else { ended = "no wind logged here"; return }
+        let s = sailing.s
+        view = guide.update(t: t, twa: sailing.twa, tws: w.tws, stw: s.stw,
+                            awa: sailing.polar.awaByBow(twa: abs(sailing.twa), tws: w.tws, stw: s.stw), side: s.side, tacked: s.tackedAt == t)
+        if let g = own.state(at: t, t0: t0) {
+            let y = sailing.frame(), c = cos(g.lat * .pi / 180), h = g.hdg * .pi / 180
+            let dx = (y.lon - g.lon) * 111_320 * c, dz = -(y.lat - g.lat) * 111_320
+            ghostAhead = dx * sin(h) - dz * cos(h)
+        } else { ghostAhead = nil }
     }
 }

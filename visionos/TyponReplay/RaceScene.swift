@@ -16,6 +16,20 @@ final class RaceScene {
     let playback: Playback
     var clock: ReplayClock { playback.clock }
     private var rigs: [Rig] = []
+    private var ghostRig: Rig?
+    /// Take Helm's session (shared by both views through the clock)
+    var helm: HelmSession? { playback.helm }
+
+    /// Take the helm now: Typon sails from the model, at 1x, her log a ghost. Throws why it cannot here.
+    func takeHelm() throws {
+        guard let own = rigs.first(where: { $0.own }) else { throw HelmError.notOnWater }
+        playback.helm = try HelmSession(race: race, own: own.track, t: clock.t)
+        playback.clock.speed = HelmClock.speed
+        playback.slowTacks = false
+        playback.clock.play()
+    }
+    /// Back to the replay at this moment.
+    func leaveHelm() { playback.helm = nil; apply() }
     /// which way the board is turned (the View buttons); immersed, always behind Typon (chase)
     private(set) var heading: Heading = .windUp
     private var turn = AngleFilter(seconds: 2)
@@ -63,6 +77,8 @@ final class RaceScene {
         let names: [Entity]
         let own: Bool
         let wake: Entity?
+        /// Take Helm: the real Typon, see-through, on her logged track (shown only while you sail her)
+        var ghost = false
         /// Typon's helm and trimmers, each with its rest pivot and when it goes across in a tack
         var people: [(e: Entity, pivot: SIMD3<Float>, delay: Double)] = []
         /// Typon's genoa sheets (the working one, the lazy one) and a winch handle a side (starboard, port)
@@ -121,6 +137,17 @@ final class RaceScene {
             let boat = protos[look.model]!.clone(recursive: true)
             boat.name = look.name
             paint(boat, look)
+            if look.own {                                                // Take Helm's ghost: her, see-through, no crew
+                let g = protos[look.model]!.clone(recursive: true)
+                g.name = "ghost"
+                paint(g, look)
+                g.components.set(OpacityComponent(opacity: 0.35))
+                for n in ["crew", "helm", "trimFwd", "trimAft"] { g.findEntity(named: n)?.isEnabled = false }
+                g.isEnabled = false
+                scene.root.addChild(g)
+                scene.ghostRig = Rig(boat: g, model: model, track: race.replay.boats[i], boom: g.findEntity(named: "boom"), jib: g.findEntity(named: "jib"),
+                                     spin: g.findEntity(named: "spin"), crew: nil, names: [], own: false, wake: nil, ghost: true)
+            }
             let boom = boat.findEntity(named: "boom")
             if let extra = extras.findEntity(named: "R\(i)") {         // a rival's crew, and its name on the main
                 if let crew = extra.findEntity(named: "crew") { boat.addChild(crew) }
@@ -166,6 +193,7 @@ final class RaceScene {
             }
             scene.rigs.append(rig)
         }
+        if let g = scene.ghostRig { scene.rigs.append(g); scene.ghostRig = nil }
         scene.addSun()
         scene.addSea()
         scene.root.addChild(scene.tracks)
@@ -245,13 +273,19 @@ final class RaceScene {
         let raceStep = lastRaceT.map { t - $0 } ?? -1           // race seconds since the last frame; a seek snaps the booms
         lastRaceT = t
         if booms.count != rigs.count { booms = Array(repeating: BoomSpring(), count: rigs.count) }
-        let own = rigs.first { $0.own }, t0 = race.replay.t0
+        let own = rigs.first { $0.own }, t0 = race.replay.t0, helm = self.helm
         seaWx = own?.track.seaWind(at: t, t0: t0)
-        ownVel = own?.track.velocity(at: t, t0: t0)
+        // at the helm, Typon is where the model has her (her log is the ghost)
+        let ownFrame = { (o: Rig) in helm.map { $0.sailing.frame() } ?? o.track.smoothState(at: t, t0: t0) }
+        if let h = helm {
+            let v = h.sailing.s.stw * 0.514444, a = h.sailing.s.hdg * .pi / 180
+            ownVel = (v * sin(a), -v * cos(a))
+        } else { ownVel = own?.track.velocity(at: t, t0: t0) }
         // Typon's place on the board, first: each boat rides the wave under it, measured from her
-        let ownP = own.flatMap { o in o.track.smoothState(at: t, t0: t0).map { BoatPose(frame: $0, model: o.model, board: race.board, zoom: zoom) } }
+        let ownP = own.flatMap { o in ownFrame(o).map { BoatPose(frame: $0, model: o.model, board: race.board, zoom: zoom) } }
         for (k, r) in rigs.enumerated() {
-            guard let f = r.track.smoothState(at: t, t0: race.replay.t0) else { r.boat.isEnabled = false; continue }
+            if r.ghost && helm == nil { r.boat.isEnabled = false; continue }
+            guard let f = r.own ? ownFrame(r) : r.track.smoothState(at: t, t0: race.replay.t0) else { r.boat.isEnabled = false; continue }
             r.boat.isEnabled = true
             // the boom on a spring: it swings across in a tack or gybe and overshoots a little
             let swung = Frame(lat: f.lat, lon: f.lon, hdg: f.hdg, heel: f.heel, boom: booms[k].follow(f.boom, raceSeconds: raceStep), jib: f.jib, spin: f.spin)
@@ -275,11 +309,14 @@ final class RaceScene {
                                             * simd_quatf(angle: Float(pitch), axis: [1, 0, 0]),
                                          translation: [Float(p.x), Float((zoom > 1 ? seaLevel : 0) + heave), Float(p.z)])
             r.wake?.isEnabled = stance != nil
-            place(r.boom, at: r.model.pivots["boom"], turn: simd_quatf(angle: Float(p.boom), axis: [0, 1, 0]), mirror: p.boomMirror)
+            // at the helm, an eased sail luffs: the genoa shakes harder, the main a little
+            let shake = (sin(seaTime * 23 + Double(k)) + 0.5 * sin(seaTime * 37))
+            let luffJib = r.own && helm != nil ? helm!.sailing.luff.jib : 0, luffMain = r.own && helm != nil ? helm!.sailing.luff.main : 0
+            place(r.boom, at: r.model.pivots["boom"], turn: simd_quatf(angle: Float(p.boom + luffMain * 0.03 * shake), axis: [0, 1, 0]), mirror: p.boomMirror)
             let axis = r.model.jibAxis.count == 3 ? normalize(SIMD3<Float>(Float(r.model.jibAxis[0]), Float(r.model.jibAxis[1]), Float(r.model.jibAxis[2]))) : SIMD3<Float>(0, 1, 0)
             // the genoa luffs as it crosses the wind: shaking, harder the nearer the centreline (real time, so
             // it shakes in slow motion too)
-            let luff = max(0, 1 - abs(f.jib) / 10) * 0.07 * (sin(seaTime * 23 + Double(k)) + 0.5 * sin(seaTime * 37))
+            let luff = max(max(0, 1 - abs(f.jib) / 10), luffJib) * 0.07 * shake
             place(r.jib, at: r.model.pivots["jib"], turn: simd_quatf(angle: Float(p.jib + luff), axis: axis), mirror: p.jibMirror)
             r.jib?.isEnabled = p.jibVisible
             place(r.spin, at: r.model.pivots["spin"], turn: simd_quatf(angle: Float(p.spin), axis: [0, 1, 0]), mirror: p.spinSide < 0)
@@ -297,7 +334,10 @@ final class RaceScene {
     /// Typon's crew in a tack: each goes across the cockpit when the boom does, up off the seat on the way.
     /// Onboard you are her helm, so the helm is hidden and you see the trimmers work.
     private func crossTack(_ r: Rig, _ f: Frame, t: Double) {
-        let cross = r.track.boomCross(near: t, t0: race.replay.t0)
+        // at the helm, the crew go across when you tack, not when the real Typon did
+        let cross: (t: Double, side: Double)?
+        if r.own, let h = helm { cross = h.sailing.s.tackedAt.flatMap { abs(t - $0) < 8 ? ($0, Double(h.sailing.s.side)) : nil } }
+        else { cross = r.track.boomCross(near: t, t0: race.replay.t0) }
         for (e, pivot, delay) in r.people {
             let c = crewCrossing(at: t, boom: f.boom, cross: cross, delay: delay)
             e.transform = Transform(scale: [c.side < 0 ? -1 : 1, 1, 1], rotation: simd_quatf(),
@@ -316,7 +356,7 @@ final class RaceScene {
         let c4 = jib.transform.matrix * SIMD4<Float>(Float(sh.clew[0]), Float(sh.clew[1]), Float(sh.clew[2]), 1)
         let clew = SIMD3(c4.x, c4.y, c4.z), side: Float = f.jib < 0 ? -1 : 1
         let after = r.track.smoothState(at: t + 0.5, t0: race.replay.t0)?.jib, before = r.track.smoothState(at: t - 0.5, t0: race.replay.t0)?.jib
-        let rate = after.flatMap { a in before.map { abs(a) - abs($0) } } ?? 0
+        let rate = r.own && helm != nil ? 0 : after.flatMap { a in before.map { abs(a) - abs($0) } } ?? 0   // at the helm: her log is not you
         let work = sheeting(jib: f.jib, rate: rate)
         func lead(_ s: Float) -> [SIMD3<Float>] { sh.lead.map { SIMD3(s * Float($0[0]), Float($0[1]), Float($0[2])) } }
         func sagging(_ to: [SIMD3<Float>], _ sag: Float, sway: Float = 0) -> [SIMD3<Float>] {
