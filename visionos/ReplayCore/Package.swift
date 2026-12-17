@@ -9,7 +9,7 @@ let package = Package(
     platforms: [.visionOS(.v2), .macOS(.v14), .iOS(.v17)],
     products: [.library(name: "ReplayCore", targets: ["ReplayCore"])],
     targets: [
-        .target(name: "ReplayCore"),
+        .target(name: "ReplayCore", resources: [.copy("Resources")]),
         .testTarget(name: "ReplayCoreTests", dependencies: ["ReplayCore"], resources: [.copy("Fixtures")]),
     ],
     swiftLanguageModes: [.v6]
