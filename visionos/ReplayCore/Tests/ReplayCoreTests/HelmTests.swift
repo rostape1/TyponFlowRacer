@@ -114,7 +114,7 @@ final class HelmRulesTests: XCTestCase {
         var v: HelmView?
         var t = t0
         while t < t0 + seconds {
-            v = g.update(t: t, twa: twa, tws: tws, stw: stw, awa: polar.awaByBow(twa: twa, tws: tws, stw: stw), side: 1, tacked: false)
+            v = g.update(t: t, twa: twa, tws: tws, stw: stw, awa: polar.awaByBow(twa: twa, tws: tws, stw: stw), side: 1)
             t += 0.2
         }
         return v

@@ -61,6 +61,7 @@ final class HelmSession {
     let estimated: Bool
 
     init(race: RaceFile, own: Track, t: Double) throws {
+        guard HelmClock.allowed(t: t, end: race.replay.t1) else { throw HelmError.raceOver }
         let polar = try Polar.bundled()
         guard let f = own.state(at: t, t0: race.replay.t0) else { throw HelmError.notOnWater }
         sailing = try Sailing(polar: polar, own: own, t0: race.replay.t0, at: t, lat0: f.lat, lon0: f.lon)
@@ -74,6 +75,7 @@ final class HelmSession {
         switch e as? HelmError {
         case .noWind: return "no wind logged here"
         case .notOnWater: return "Typon is not on the water here"
+        case .raceOver: return "the race is over here"
         case nil: return "no polar in the app"
         }
     }
@@ -82,14 +84,14 @@ final class HelmSession {
 
     func step(seconds dt: Double, t: Double, end: Double) {
         guard ended == nil, dt > 0 else { return }
-        guard HelmClock.allowed(t: t, end: end) else { ended = "race over"; return }
         wheel = hold != 0 ? min(max(wheel + Double(hold) * 0.8 * dt, -1), 1)
                           : wheel > 0 ? max(0, wheel - 0.5 * dt) : min(0, wheel + 0.5 * dt)
         sailing.step(seconds: dt, t: t, wheel: wheel)
-        guard let w = sailing.wind else { ended = "no wind logged here"; return }
-        let s = sailing.s
+        if let why = helmStop(t: t, end: end, hasWind: sailing.wind != nil, onWater: own.state(at: t, t0: t0) != nil) { ended = why; return }
+        guard let w = sailing.wind else { return }
+        let s = sailing.s, sign: Double = sailing.twa < 0 ? -1 : 1
         view = guide.update(t: t, twa: sailing.twa, tws: w.tws, stw: s.stw,
-                            awa: sailing.polar.awaByBow(twa: abs(sailing.twa), tws: w.tws, stw: s.stw), side: s.side, tacked: s.tackedAt == t)
+                            awa: sign * sailing.polar.awaByBow(twa: abs(sailing.twa), tws: w.tws, stw: s.stw), side: s.side)
         if let g = own.state(at: t, t0: t0) {
             let y = sailing.frame(), c = cos(g.lat * .pi / 180), h = g.hdg * .pi / 180
             let dx = (y.lon - g.lon) * 111_320 * c, dz = -(y.lat - g.lat) * 111_320

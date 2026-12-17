@@ -66,13 +66,16 @@ public struct BannerHold: Sendable {
 public struct HelmView: Sendable, Equatable {
     public let main, kind: String
     public let up, reach: Bool
-    /// target apparent angle (nil reaching), |AWA| − it, target speed, speed − it, % of the polar here, VMG % of ORC
+    /// the true wind angle (size of the 5 s circular mean), target apparent angle (nil reaching), |AWA| − it,
+    /// target speed, speed − it, % of the polar here, VMG % of ORC
+    public let twa: Double
     public let tAwa: Double?
     public let dA, tSpeed, dS, polarPct, vmgPct: Double
 }
 
-/// The live guidance (helm-logic.js create().update, fed the model's numbers): upwind or downwind with
-/// hysteresis, reaching with a 3 s hold, the speed and wind over 5 s, VMG % over 15 s, the banner held 3 s.
+/// The live guidance (helm-logic.js create().update, fed the model's numbers): one sample per 0.2 s; the
+/// angles as circular means of the signed values over 5 s; upwind or downwind with hysteresis; a tack once
+/// the wind has stayed on the other side 10 s; reaching with a 3 s hold; VMG % over 15 s; the banner held 3 s.
 public struct HelmGuide: Sendable {
     let polar: Polar
     private struct Sample { let t, twa, tws, stw, awa: Double }
@@ -81,27 +84,46 @@ public struct HelmGuide: Sendable {
     private var reach = false
     private var reachCand: Bool?, reachSince = 0.0
     private var lastTackT = -Double.infinity
+    private var side = 0, flipSide = 0, flipSince = 0.0
     private var hold = BannerHold()
     private var started = false
+    /// how many samples it holds (for the tests: one per 0.2 s)
+    var sampleCount: Int { buf.count }
+    /// the side the guide has the wind on (for the tests: it changes only after TACK_HOLD_S)
+    var windSide: Int { side }
 
     public init(polar: Polar) { self.polar = polar }
 
-    /// twa signed or not (its size is used), awa the apparent angle by the bow; side +1/−1 (for the arrows);
-    /// tacked: the boat tacked or gybed at this update. nil under 4 kn of wind.
-    public mutating func update(t: Double, twa: Double, tws: Double, stw: Double, awa: Double, side: Int, tacked: Bool) -> HelmView? {
+    private static func circMean(_ xs: [Double]) -> Double {
+        let s = xs.map { sin($0 * .pi / 180) }.reduce(0, +), c = xs.map { cos($0 * .pi / 180) }.reduce(0, +)
+        return atan2(s, c) * 180 / .pi
+    }
+
+    /// twa and awa signed (+ / − by the side the wind is on); side +1/−1 for the arrows. nil under 4 kn.
+    public mutating func update(t: Double, twa: Double, tws: Double, stw: Double, awa: Double, side shownSide: Int) -> HelmView? {
         if let last = buf.last, t < last.t || t - last.t > 30 { self = HelmGuide(polar: polar) }   // a jump: start again
-        buf.append(Sample(t: t, twa: abs(twa), tws: tws, stw: stw, awa: abs(awa)))
+        let sample = Sample(t: t, twa: twa, tws: tws, stw: stw, awa: awa)
+        if let last = buf.last, t - last.t < 0.2 { buf[buf.count - 1] = sample } else { buf.append(sample) }   // SAMPLE_MS
         buf.removeAll { t - $0.t > HelmC.VMG_S }
         let recent = buf.filter { t - $0.t <= HelmC.SMOOTH_S }
         let mean = { (f: (Sample) -> Double) in recent.map(f).reduce(0, +) / Double(recent.count) }
-        let aTwa = mean { $0.twa }, tws5 = mean { $0.tws }, stw5 = mean { $0.stw }, awa5 = mean { $0.awa }
+        let twaS = Self.circMean(recent.map { $0.twa }), awaS = Self.circMean(recent.map { $0.awa })
+        let aTwa = abs(twaS), tws5 = mean { $0.tws }, stw5 = mean { $0.stw }, awa5 = abs(awaS)
         guard tws5 >= HelmC.MIN_TWS else { started = false; hold = BannerHold(); return nil }
 
         let newMode = mode.map { $0 && aTwa > HelmC.MODE_DOWN ? false : !$0 && aTwa < HelmC.MODE_UP ? true : $0 } ?? (aTwa < 90)
         var switched = mode != nil && newMode != mode
-        if switched || tacked { lastTackT = t }
+        if switched { lastTackT = t }
         mode = newMode
         let up = newMode
+
+        // a tack or gybe: the wind stays on the other side for TACK_HOLD_S; it counts from the flip
+        let sgn = awaS > 0 ? 1 : awaS < 0 ? -1 : (side != 0 ? side : 1)
+        if side == 0 { side = sgn }
+        else if sgn != side {
+            if flipSide != sgn { flipSide = sgn; flipSince = t }
+            if t - flipSince >= HelmC.TACK_HOLD_S { side = sgn; lastTackT = flipSince; flipSide = 0 }
+        } else { flipSide = 0 }
 
         let tg = polar.targets(tws: tws5, up: up)
         let off = abs(aTwa - tg.twa), nowReach = reach ? off > HelmC.REACH_OUT : off > HelmC.REACH_IN
@@ -116,13 +138,13 @@ public struct HelmGuide: Sendable {
         let dA = tAwa.map { awa5 - $0 } ?? 0, dS = stw5 - tSpeed
         let vmgs = buf.map { b -> Double in
             let g = polar.targets(tws: b.tws, up: up)
-            return 100 * b.stw * cos(b.twa * .pi / 180) * (up ? 1 : -1) / g.vmg
+            return 100 * b.stw * cos(abs(b.twa) * .pi / 180) * (up ? 1 : -1) / g.vmg
         }
         let vmgPct = vmgs.reduce(0, +) / Double(vmgs.count)
         let d = decide(up: up, reach: reach, dA: dA, dS: dS, vmgPct: vmgPct, sinceTack: t - lastTackT)
         let shown = hold.next(d, t: t, now: switched)
         started = true
-        return HelmView(main: helmLabel(shown.main, steer: shown.steer, up: up, side: side), kind: shown.kind, up: up, reach: reach,
-                        tAwa: tAwa, dA: dA, tSpeed: tSpeed, dS: dS, polarPct: 100 * stw5 / polar.speed(twa: aTwa, tws: tws5), vmgPct: vmgPct)
+        return HelmView(main: helmLabel(shown.main, steer: shown.steer, up: up, side: shownSide), kind: shown.kind, up: up, reach: reach,
+                        twa: aTwa, tAwa: tAwa, dA: dA, tSpeed: tSpeed, dS: dS, polarPct: 100 * stw5 / tSpeed, vmgPct: vmgPct)
     }
 }

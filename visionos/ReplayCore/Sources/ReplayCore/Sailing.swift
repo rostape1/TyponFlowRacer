@@ -49,7 +49,7 @@ public struct TrimLoss: Sendable {
     }
 }
 
-public enum HelmError: Error, Equatable { case noWind, notOnWater }
+public enum HelmError: Error, Equatable { case noWind, notOnWater, raceOver }
 
 /// Your boat, in metres east (x) and south (z) of where you took the helm.
 public struct SailState: Sendable {
@@ -161,5 +161,14 @@ public struct Sailing: Sendable {
 /// The race clock at the helm: real time (1x, pause allowed), and only until the race's end.
 public enum HelmClock {
     public static let speed = 1.0
-    public static func allowed(t: Double, end: Double) -> Bool { t <= end }
+    /// the clock stops exactly at the end (ReplayClock.advance clamps to it), so the end itself is over
+    public static func allowed(t: Double, end: Double) -> Bool { t < end }
+}
+
+/// Why a helm session stops now, in the panel's words; nil while it sails on. Her log ending (she finished,
+/// or the logger stopped) is not "no wind".
+public func helmStop(t: Double, end: Double, hasWind: Bool, onWater: Bool) -> String? {
+    if !HelmClock.allowed(t: t, end: end) { return "race over" }
+    if !hasWind { return onWater ? "no wind logged here" : "Typon's log ends here" }
+    return nil
 }

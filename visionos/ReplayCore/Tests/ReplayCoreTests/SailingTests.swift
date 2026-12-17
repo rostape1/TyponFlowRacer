@@ -131,3 +131,69 @@ final class SheetLeadTests: XCTestCase {
         XCTAssertEqual(old.lead(jib: 9)[0][0], 1.6)      // a models.json from before: the one lead
     }
 }
+
+/// Review fixes: the session's stop reasons, and the guide fed as helm-logic.js feeds itself.
+final class HelmReviewTests: XCTestCase {
+    // the clock stops exactly at the end (ReplayClock.advance clamps to it), so the end itself is over
+    func testRaceOverAtTheEndItself() {
+        XCTAssertFalse(HelmClock.allowed(t: 1000, end: 1000))
+        XCTAssertEqual(helmStop(t: 1000, end: 1000, hasWind: true, onWater: true), "race over")
+    }
+    func testLogEndingIsNotNoWind() {
+        XCTAssertEqual(helmStop(t: 500, end: 1000, hasWind: false, onWater: false), "Typon's log ends here")
+        XCTAssertEqual(helmStop(t: 500, end: 1000, hasWind: false, onWater: true), "no wind logged here")
+        XCTAssertNil(helmStop(t: 500, end: 1000, hasWind: true, onWater: true))
+    }
+
+    func run(_ g: inout HelmGuide, _ p: Polar, from t0: Double, seconds: Double, twa: (Double) -> Double, stw: Double, step: Double = 0.2) -> HelmView? {
+        var v: HelmView?, t = t0
+        while t < t0 + seconds {
+            let a = twa(t)
+            v = g.update(t: t, twa: a, tws: 12, stw: stw, awa: (a < 0 ? -1 : 1) * p.awaByBow(twa: abs(a), tws: 12, stw: stw), side: a < 0 ? -1 : 1)
+            t += step
+        }
+        return v
+    }
+
+    // the circular mean of the signed angle, then its size: ±175° alternating is 180°, not 175°
+    func testSignedCircularMean() throws {
+        let p = try Polar.bundled()
+        var g = HelmGuide(polar: p)
+        var k = 0
+        let v = run(&g, p, from: 0, seconds: 8, twa: { _ in k += 1; return k % 2 == 0 ? 175 : -175 }, stw: 6)
+        XCTAssertEqual(v?.twa ?? 0, 180, accuracy: 0.5)
+    }
+
+    // a wobble onto the other side for 1 s is not a tack (the wind must stay there 10 s). (2 s would drag the
+    // 5 s mean angle far enough from the target to count as a reach, as it would in helm-logic.js.)
+    func testWobbleIsNotATack() throws {
+        let p = try Polar.bundled()
+        var g = HelmGuide(polar: p)
+        let tg = p.targets(tws: 12, up: true), slow = tg.speed - 0.6
+        XCTAssertEqual(run(&g, p, from: 0, seconds: 80, twa: { _ in tg.twa }, stw: slow)?.main, "BUILD SPEED")
+        _ = run(&g, p, from: 80, seconds: 1, twa: { _ in -tg.twa }, stw: slow)
+        XCTAssertEqual(run(&g, p, from: 81, seconds: 8, twa: { _ in tg.twa }, stw: slow)?.main, "BUILD SPEED")
+    }
+
+    // the wind on the other side for 6 s and back is no tack; for 12 s it is one
+    func testTackNeedsTenSeconds() throws {
+        let p = try Polar.bundled()
+        var g = HelmGuide(polar: p)
+        _ = run(&g, p, from: 0, seconds: 20, twa: { _ in 40 }, stw: 6)
+        XCTAssertEqual(g.windSide, 1)
+        _ = run(&g, p, from: 20, seconds: 6, twa: { _ in -40 }, stw: 6)
+        XCTAssertEqual(g.windSide, 1)                            // 6 s on the other side: not yet
+        _ = run(&g, p, from: 26, seconds: 10, twa: { _ in 40 }, stw: 6)
+        XCTAssertEqual(g.windSide, 1)
+        _ = run(&g, p, from: 36, seconds: 20, twa: { _ in -40 }, stw: 6)
+        XCTAssertEqual(g.windSide, -1)
+    }
+
+    // one sample per 0.2 s, however often it is called (two views call it every frame)
+    func testOneSampleEveryFifthOfASecond() throws {
+        let p = try Polar.bundled()
+        var g = HelmGuide(polar: p)
+        _ = run(&g, p, from: 0, seconds: 10, twa: { _ in 45 }, stw: 6, step: 0.005)
+        XCTAssertLessThanOrEqual(g.sampleCount, 77)               // 15 s window, 10 s of it, at most 5 a second (+ the newest)
+    }
+}

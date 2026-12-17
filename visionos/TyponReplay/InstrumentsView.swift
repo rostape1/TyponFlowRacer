@@ -91,7 +91,8 @@ struct HelmPanel: View {
                     hold("◀ Port", -1)
                     hold("Starboard ▶", 1)
                 }
-                Text("trim losses: estimates" + (helm.estimated ? " · wind and heel estimated (tracker race)" : ""))
+                Text("trim losses: estimates · no current in the model, so the gap to Typon includes the tide"
+                     + (helm.estimated ? " · wind and heel estimated (tracker race)" : ""))
                     .font(.caption).foregroundStyle(.secondary)
             }
             .frame(width: 380)
