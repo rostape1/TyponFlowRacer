@@ -84,3 +84,76 @@ final class HelmTests: XCTestCase {
         for tws in stride(from: 0.0, through: 50, by: 0.5) { XCTAssertTrue(p.speed(twa: 75, tws: tws).isFinite) }
     }
 }
+
+final class HelmRulesTests: XCTestCase {
+    func testDecideLikeThePage() throws {
+        let fx = try HelmFixture.load()
+        XCTAssertEqual(fx.decide.count, 840)
+        for c in fx.decide {
+            let i = c.in, a = decide(up: i.up, reach: i.reach, dA: i.dA, dS: i.dS, vmgPct: i.vmgPct, sinceTack: i.sinceTack)
+            XCTAssertEqual(a, Advice(key: c.out.key, main: c.out.main, kind: c.out.kind, steer: c.out.steer), "\(i)")
+        }
+    }
+
+    func testLabelLikeThePage() throws {
+        for c in try HelmFixture.load().label {
+            XCTAssertEqual(helmLabel(c.main, steer: c.steer, up: c.up, side: c.side), c.text)
+        }
+    }
+
+    func testHoldLikeThePage() throws {
+        var h = BannerHold()
+        for s in try HelmFixture.load().hold {
+            let shown = h.next(Advice(key: s.key, main: s.key, kind: "k", steer: 0), t: s.t / 1000, now: s.now)
+            XCTAssertEqual(shown.key, s.shown, "at \(s.t) ms")
+        }
+    }
+
+    /// Feeds the guide `seconds` of a steady state, 5 updates a second, and returns the last view.
+    func steady(_ g: inout HelmGuide, from t0: Double, seconds: Double, twa: Double, tws: Double = 12, stw: Double = 6, polar: Polar) -> HelmView? {
+        var v: HelmView?
+        var t = t0
+        while t < t0 + seconds {
+            v = g.update(t: t, twa: twa, tws: tws, stw: stw, awa: polar.awaByBow(twa: twa, tws: tws, stw: stw), side: 1, tacked: false)
+            t += 0.2
+        }
+        return v
+    }
+
+    func testGuideModeHysteresis() throws {
+        let p = try Polar.bundled()
+        var g = HelmGuide(polar: p)
+        // each held 8 s, past the 5 s mean
+        XCTAssertEqual(steady(&g, from: 0, seconds: 8, twa: 70, polar: p)?.up, true)
+        XCTAssertEqual(steady(&g, from: 8, seconds: 8, twa: 97, polar: p)?.up, true)       // under 100: still up
+        XCTAssertEqual(steady(&g, from: 16, seconds: 8, twa: 101, polar: p)?.up, false)    // past 100: down
+        XCTAssertEqual(steady(&g, from: 24, seconds: 8, twa: 83, polar: p)?.up, false)     // over 80: still down
+        XCTAssertEqual(steady(&g, from: 32, seconds: 8, twa: 79, polar: p)?.up, true)      // under 80: up
+    }
+
+    func testGuideReachHolds3s() throws {
+        let p = try Polar.bundled()
+        var g = HelmGuide(polar: p)
+        let beat = p.targets(tws: 12, up: true).twa
+        XCTAssertEqual(steady(&g, from: 0, seconds: 5, twa: beat, polar: p)?.reach, false)
+        // the 5 s mean passes 25° off the target about 4.2 s after a 30° jump; then the 3 s hold: ~7.2 s
+        XCTAssertEqual(steady(&g, from: 5, seconds: 6.6, twa: beat + 30, polar: p)?.reach, false)  // 6.6 s: not yet
+        XCTAssertEqual(steady(&g, from: 11.6, seconds: 1.2, twa: beat + 30, polar: p)?.reach, true) // 7.8 s: reaching
+    }
+
+    func testGuideNoWindNoAdvice() throws {
+        let p = try Polar.bundled()
+        var g = HelmGuide(polar: p)
+        XCTAssertNil(steady(&g, from: 0, seconds: 5, twa: 45, tws: 3, polar: p))
+    }
+
+    func testGuideInTheGrooveOnTarget() throws {
+        let p = try Polar.bundled()
+        var g = HelmGuide(polar: p)
+        let tg = p.targets(tws: 12, up: true)
+        let v = steady(&g, from: 0, seconds: 20, twa: tg.twa, stw: tg.speed, polar: p)
+        XCTAssertEqual(v?.main, "IN THE GROOVE")
+        XCTAssertEqual(v?.vmgPct ?? 0, 100, accuracy: 0.5)
+        XCTAssertEqual(v?.dA ?? 9, 0, accuracy: 1e-9)
+    }
+}
