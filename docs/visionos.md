@@ -205,7 +205,13 @@ returns to the replay at that moment.
   point's TWA, TWS and speed (`awaOf`), so the replay, the AR files and the app all follow it; the app picks
   the sheet's lead by the genoa's angle (`Sheet.lead(jib:)`, inner at 11° or less).
 - **The trim losses are estimates** (`TrimLoss.estimates`, one table): we log no sheet positions. The panel says so.
-- **The guidance** (`HelmRules.swift`): the Helm tab's rules on the model's numbers, no correction chain.
+- **The guidance** (`HelmRules.swift`): the Helm tab's rules on the model's numbers, no correction chain, fed
+  as the Helm tab feeds itself: one sample per 0.2 s, circular means of the signed angles, a tack only after
+  10 s with the wind on the new side.
+- **Stopping, visibly:** "race over" at the race's end (the clock stops exactly at it, so the check is
+  `t < end`), "Typon's log ends here" where her log stops, "no wind logged here" where it has no wind.
+- **The gap to the real Typon** includes the tide: the model has no current and her log is over the
+  ground. The panel says so.
 - **The polar is bundled** (`ReplayCore/Sources/ReplayCore/Resources/polar.json`), not downloaded, so it
   works before a publish. The package copies the file itself (`.process`): a folder named `Resources`
   inside the visionOS resource bundle fails code signing ("bundle format unrecognized").
