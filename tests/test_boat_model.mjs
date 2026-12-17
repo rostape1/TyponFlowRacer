@@ -93,7 +93,7 @@ section('tools/boat_lines.mjs: the tables as JSON for Blender');
   catch (e) { ok('boat_lines.mjs runs and prints JSON', false, String(e.message).split('\n')[0]); }
   if (j) {
     eq('lines LOA', j.lines.LOA, 14.58);
-    eq('anchor count', Object.keys(j.anchors).length, 15);
+    eq('anchor count', Object.keys(j.anchors).length, 16);   // 15 + wheel_hub (Take Helm)
     eq('gooseneck as typonAnchors gives it', JSON.stringify(j.anchors.gooseneck), JSON.stringify(SB.typonAnchors().gooseneck));
     eq('anchorNames', j.anchorNames.join(), SB.ANCHOR_NAMES.join());
     eq('source', j.source, 'static/js/sailboat3d.js');
@@ -231,6 +231,25 @@ section('genoa lead by apparent wind');
   const inner = TYPON_LINES.sheet.tracks[1], lead = sheetLeadFor(true)[0], outer = sheetLeadFor(false)[0];
   ok('the inner lead is on the inner track', Math.abs(lead[0] - (inner[0][1] + (inner[1][1] - inner[0][1]) * (TYPON_LINES.sheet.LEAD - inner[0][0]) / (inner[1][0] - inner[0][0]))) < 0.01, JSON.stringify(lead));
   ok('the inner lead is inboard of the outer', lead[0] < outer[0] - 0.2);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Take Helm phase 2: the wheel is a part of its own, hung at its hub, so the app can turn it
+section('the wheel, a part of its own');
+{
+  const hub = SB.typonAnchors().wheel_hub;
+  ok('typonAnchors has wheel_hub', Array.isArray(hub) && hub.length === 3, JSON.stringify(hub));
+  ok('wheel_hub is one of ANCHOR_NAMES', SB.ANCHOR_NAMES.includes('wheel_hub'));
+  if (Array.isArray(hub) && typeof RV.parseGlbScene === 'function') {
+    const sc = RV.parseGlbScene(glbFile('static/models/typon.glb')), wheel = sc.parts.filter((p) => p.node === 'wheel');
+    ok('typon.glb has a wheel node', wheel.length > 0);
+    let far = 0;
+    for (const p of wheel) for (let i = 0; i < p.pos.length; i += 3) far = Math.max(far, Math.hypot(p.pos[i] - hub[0], p.pos[i + 1] - hub[1], p.pos[i + 2] - hub[2]));
+    ok('the wheel is round the hub (every point within 0.65 m)', wheel.length > 0 && far <= 0.65, `${far.toFixed(3)} m`);
+    ok('the axle stays in the fittings, not the wheel', !wheel.some((p) => { for (let i = 2; i < p.pos.length; i += 3) if (p.pos[i] < hub[2] - 0.1) return true; return false; }));
+  }
+  ok('makeSailboat hangs the body\'s wheel on a pivot at the hub', /nodes\.wheel/.test(read('static/js/sailboat3d.js')) && /wheel_hub/.test(read('static/js/sailboat3d.js')));
+  ok('export_ar exports the wheel as a part', /\bwheel\b[^\n]*exportParts|exportParts\([^)]*\bwheel\b/.test(read('tools/export_ar.mjs')));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

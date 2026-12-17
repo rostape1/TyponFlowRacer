@@ -362,6 +362,8 @@ export const TYPON_LINES = {
     // [from, to] above the waterline, the cove stripe [top, bottom] below the sheer, ending forward in the Swan's
     // arrow (COVE_ARROW); her small name on each side, above the cove stripe: centred at zb, its top `top` below the sheer, h tall
     paint: { af: 0.08, boot: [[0.08, 0.13], [0.155, 0.2]], cove: [0.22, 0.25], arrow: COVE_ARROW, name: { zb: 7.9, top: 0.08, h: 0.09 } },
+    // the wheel's hub: [zb, height above the deck] (the Blender body's wheel turns about it, Take Helm)
+    wheel: [12.85, 0.42],
     // the crew, port side (to windward with the sails to starboard): [x, zb]
     crew: { helm: [-0.55, 13.15], trimFwd: [-0.97, 10.45], trimAft: [-0.95, 11.25] },     // the trimmers between winches
 };
@@ -382,7 +384,8 @@ export function linesFns(lines) {
 }
 // where the code hangs the moving parts on the body; the Blender body carries an empty node at each
 export const ANCHOR_NAMES = ['mast_foot', 'gooseneck', 'masthead', 'forestay_tack', 'forestay_head', 'traveller_port', 'traveller_stbd',
-    'sheet_block_port', 'sheet_block_stbd', 'primary_winch_port', 'primary_winch_stbd', 'crew_helm', 'crew_trim_fwd', 'crew_trim_aft', 'backstay_flag'];
+    'sheet_block_port', 'sheet_block_stbd', 'primary_winch_port', 'primary_winch_stbd', 'crew_helm', 'crew_trim_fwd', 'crew_trim_aft', 'backstay_flag',
+    'wheel_hub'];
 // the points, [x, y, z] in the model's frame: metres, x to starboard, y up from the waterline, the bow toward -z
 export function typonAnchors(lines = TYPON_LINES) {
     const { S, CI, Z, sheer } = linesFns(lines), { TW } = linesFns(lines), L = lines.LOA;
@@ -399,6 +402,7 @@ export function typonAnchors(lines = TYPON_LINES) {
         primary_winch_port: [-WX, S(WZ) + lines.TH + lines.sheet.lift, Z(WZ)], primary_winch_stbd: [WX, S(WZ) + lines.TH + lines.sheet.lift, Z(WZ)],
         crew_helm: seat(lines.crew.helm, 0.03), crew_trim_fwd: seat(lines.crew.trimFwd, lines.TH), crew_trim_aft: seat(lines.crew.trimAft, lines.TH),
         backstay_flag: stay1.map((v, i) => v + (stay0[i] - v) * f),    // 2.4 m up the backstay from the transom
+        wheel_hub: [0, S(lines.wheel[0]) + lines.wheel[1], Z(lines.wheel[0])],   // the wheel turns about the boat's fore-and-aft axis here
     };
 }
 // The genoa sheet's lead to starboard after the clew: the car on the outer track (or the inner one, inner =
@@ -779,6 +783,14 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     // ---- the moving parts, on the boat itself from here on (fixed parts below pass `fixed`) ----
     host = g;
     if (body) { g.add(body); poles[0] = body.userData.poles[1]; poles[1] = body.userData.poles[0]; }   // [stbd, port], as built above
+    // the body's wheel on a pivot at its hub, so it can turn (Take Helm) and the export makes it a part
+    let wheel = null;
+    if (body?.userData.nodes?.wheel) {
+        const hub = typonAnchors().wheel_hub, w = body.userData.nodes.wheel;
+        wheel = new THREE.Group(); wheel.name = 'wheel'; wheel.position.set(...hub); body.add(wheel);
+        w.position.set(-hub[0], -hub[1], -hub[2]); wheel.add(w);
+    }
+    g.userData.setWheel = rad => { if (wheel) wheel.rotation.z = rad; };   // about +z (toward the stern): + counter-clockwise from the helm
     // boom + main as one group pivoting on the mast; the main has a little roach
     const boom = new THREE.Group(); boom.position.set(0, GOOSE, MAST_Z); g.add(boom);
     const BOOM = 5.4, MH = TOP - GOOSE - 0.4;
@@ -1163,7 +1175,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         poles[0].visible = up !== 1; poles[1].visible = up !== -1;
         bloop.visible = spin.visible && blooper; bloop.scale.x = Math.sign(boomDeg) || 1;   // not in AR
     };
-    g.userData.parts = { boom, jib, jibAxis: axis, clew, sheetLead, sheetLeadInner, people, spin, kitePanel, spinLead, mainsheetBlocks: [highBlock, lowBlock, TRX - 0.1], crew, blooper: bloop, cheer: g.userData.cheer, mainsheet };   // for the AR export (tools/export_ar.mjs)
+    g.userData.parts = { boom, jib, jibAxis: axis, clew, sheetLead, sheetLeadInner, wheel, people, spin, kitePanel, spinLead, mainsheetBlocks: [highBlock, lowBlock, TRX - 0.1], crew, blooper: bloop, cheer: g.userData.cheer, mainsheet };   // for the AR export (tools/export_ar.mjs)
     if (body) fixed.traverse(o => o.geometry?.dispose());     // the code's own fixed parts, not drawn
     g.rotation.order = 'YXZ';
     return g;

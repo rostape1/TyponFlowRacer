@@ -78,13 +78,14 @@ const keys = () => ({ loa: SB.LOA, hullKey: hex(HULL), stripeKey: hex(STRIPE), k
 function exportModel() {                                     // Typon: the Swan, her body from Blender as on the page
     const g = SB.makeSailboat(THREE, { hull: HULL, stripe: STRIPE, kite: KITE, marks: MARKS, body: TY.makeTyponBody(THREE, typonScene) });
     g.userData.setSails(0, 0, 0);
-    const { boom, jib, jibAxis, clew, sheetLead, sheetLeadInner, people, spin, kitePanel, spinLead, mainsheetBlocks, crew, blooper, cheer, mainsheet } = g.userData.parts;
+    const { boom, jib, jibAxis, clew, sheetLead, sheetLeadInner, wheel, people, spin, kitePanel, spinLead, mainsheetBlocks, crew, blooper, cheer, mainsheet } = g.userData.parts;
     // the blooper is not animated in AR, the cheering crew is the 3D page's finish, and the mainsheet's car
     // and tackle follow the boom: left out. The helm and trimmers are parts of their own (the Vision app
     // moves them across in a tack), the flag stays in crew.
     const [helm, trimFwd, trimAft] = people;
     const trimFwdArms = trimFwd.userData.arms, trimAftArms = trimAft.userData.arms;   // the trimmers' arms swing in the app
-    const parts = exportParts(g, { hull: g, boom, jib, spin, crew, helm, trimFwd, trimAft, trimFwdArms, trimAftArms }, [blooper, cheer, mainsheet]);
+    const parts = exportParts(g, { hull: g, boom, jib, spin, crew, helm, trimFwd, trimAft, trimFwdArms, trimAftArms, ...(wheel ? { wheel } : {}) }, [blooper, cheer, mainsheet]);
+    if (parts.wheel) parts.wheel.axis = [0, 0, 1];                // the wheel turns about the boat's fore-and-aft axis (Take Helm)
     parts.jib.axis = jibAxis.toArray();
     for (const [k, a] of [['trimFwdArms', trimFwdArms], ['trimAftArms', trimAftArms]])
         parts[k].axis = new THREE.Vector3(1, 0, 0).transformDirection(a.matrixWorld).toArray();   // across the shoulders

@@ -865,18 +865,19 @@ def build_body(Ln, col):
         K.cyl('fittings', Vector(B(-0.17, y, Z(Ln.trZ(0, y)) + 0.05)), Vector(B(0.17, y, Z(Ln.trZ(0, y)) + 0.05)), 0.018, 'stainless', seg=8)
 
     # -- the helm: the pedestal on the footwell sole, the compass, the grab rail and cup holder, the wheel --
-    zp, zw = 12.7, 12.85
+    zp, zw = 12.7, j['wheel'][0]
     K.cyl('deck', P(0, S(zp) - FWD, zp), P(0, S(zp) + 0.65, zp), 0.14, 'gelcoat_white', r2=0.1, seg=20)
     K.cyl('fittings', P(0, S(zp) + 0.65, zp), P(0, S(zp) + 0.76, zp), 0.11, 'stainless', seg=24)
     K.ball('fittings', P(0, S(zp) + 0.76, zp), 0.1, 'dark', seg=20, half=True)
     K.ring('fittings', P(0, S(zp) + 0.4, zp), 0.22, 0.014, 'stainless', axis=(0, 0, 1), arc=math.pi, a0=math.pi)
     K.ring('fittings', P(0.0, S(zp) + 0.4, zp + 0.22), 0.05, 0.008, 'stainless', axis=(0, 0, 1))                   # the cup holder
-    WY = S(zw) + 0.42
-    K.ring('fittings', P(0, WY, zw), 0.6, 0.025, 'aluminium', axis=(0, 1, 0), n=48)
+    # the wheel (rim, spokes, hub) a node of its own, round the wheel_hub anchor, so the app can turn it (Take Helm)
+    WY = A['wheel_hub'][1]
+    K.ring('wheel', P(0, WY, zw), 0.6, 0.025, 'aluminium', axis=(0, 1, 0), n=48)
     for k in (1, 3, 5, 7):
         a = k * math.pi / 4
-        K.cyl('fittings', P(0, WY, zw), P(0.58 * math.cos(a), WY + 0.58 * math.sin(a), zw), 0.012, 'stainless', seg=6)
-    K.cyl('fittings', P(0, WY, zw - 0.04), P(0, WY, zw + 0.04), 0.04, 'stainless', seg=14)
+        K.cyl('wheel', P(0, WY, zw), P(0.58 * math.cos(a), WY + 0.58 * math.sin(a), zw), 0.012, 'stainless', seg=6)
+    K.cyl('wheel', P(0, WY, zw - 0.04), P(0, WY, zw + 0.04), 0.04, 'stainless', seg=14)
     K.cyl('fittings', P(0, WY, zp), P(0, WY, zw), 0.025, 'stainless', seg=10)
 
     # -- the fixed rig: mast, two spreader sets, cap shrouds, lowers, forestay with its furler, backstay with its
