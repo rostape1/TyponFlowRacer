@@ -11,6 +11,7 @@ struct ImmersiveView: View {
     @State private var scene: RaceScene?
     @State private var ticker = Ticker()
     @State private var error: String?
+    @State private var grip: WheelGrip?               // the wheel held by a pinch (Take Helm)
 
     var body: some View {
         RealityView { content in
@@ -28,6 +29,16 @@ struct ImmersiveView: View {
                 world.addChild(scene.root)
             }
         }
+        // Take Helm: pinch the wheel and move your hand round its hub; it follows, and stays where you let go
+        .gesture(DragGesture(minimumDistance: 0).targetedToAnyEntity()
+            .onChanged { v in
+                guard let helm = scene?.helm, let w = scene?.wheelEntity, v.entity == w, let parent = w.parent else { return }
+                let p = v.convert(v.location3D, from: .local, to: parent) - w.position
+                let a = Double(atan2(p.y, p.x))                          // round the hub, counter-clockwise from the helm
+                if var g = grip { helm.grip(g.wheel(handAngle: a)); g.follow(handAngle: a); grip = g }
+                else { grip = WheelGrip(handAngle: a, wheel: helm.wheel) }
+            }
+            .onEnded { _ in grip = nil })
         .task(id: store.currentRaceID) { await load() }
         .onChange(of: store.stance) { _, s in scene?.setStance(s) }
         .onAppear { store.immersiveOpen = true; store.playback?.slowTacks = true }      // slow through her tacks

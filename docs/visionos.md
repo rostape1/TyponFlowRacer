@@ -180,7 +180,7 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   (the page's, which the export leaves out, so the app draws them as the page does), the mainsheet's three parts
   between them, and the kite's sheet through
   its turning block to the winch (`mainsheet`, `spinSheet` in `models.json`, from the page's own points).
-  The wheel does not turn: it is part of the hull in `typon.glb`.
+  The wheel turns with the rudder at the helm (Take Helm, below).
 - **Typon's kite** is textured in the Vision model (`own_panels` in the swan's spin): `export_ar.mjs` panelOf
   exports the sail's texture coordinates and its panels as an image (`panelPixels`, the page's own drawing), so
   the edges are smooth. The AR dioramas keep one colour a triangle.
@@ -220,7 +220,14 @@ returns to the replay at that moment.
 - **Fixtures:** `node visionos/ReplayCore/make_helm_fixture.mjs > visionos/ReplayCore/Tests/ReplayCoreTests/Fixtures/helm.json`;
   regenerate after `build_polar.py --write-js` or a rule change in `helm-logic.js` (`docs/helm.md`).
 - **Checking in the Simulator:** `-demoRace <id> -demoAt 0.3 -demoHelm YES` goes aboard and takes the helm.
-- **Next:** the wheel as a part of its own, turned by pinch (phase 2); marks at Typon's rounding points and
+- **The wheel** (phase 2): a part of its own (the Blender body's `wheel` node round the `wheel_hub` anchor,
+  `TYPON_LINES.wheel`; the page hangs it on a pivot there, `setWheel`; the export makes it a part with
+  `axis` [0, 0, 1]). At the helm it turns with your steering, one full turn each way at full lock; still in
+  the replay. **Pinch it and move your hand round the hub** (immersed): it follows (`WheelGrip`, each step
+  the short way round, so crossing 12 o'clock does not jump a turn) and stays where you let go; the ◀/▶
+  buttons spring back. Needs the new `swan.usdz` (AR build + publish); a models.json from before has no
+  wheel part and the buttons still steer.
+- **Next:** marks at Typon's rounding points and
   the times against the fleet (phase 3); a hand-tracking grab (phase 4).
 
 ## Known gaps and next

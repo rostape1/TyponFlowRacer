@@ -17,6 +17,8 @@ final class RaceScene {
     var clock: ReplayClock { playback.clock }
     private var rigs: [Rig] = []
     private var ghostRig: Rig?
+    /// Typon's wheel, for the steering gesture
+    private(set) var wheelEntity: Entity?
     /// Take Helm's session (shared by both views through the clock)
     var helm: HelmSession? { playback.helm }
 
@@ -79,6 +81,8 @@ final class RaceScene {
         let wake: Entity?
         /// Take Helm: the real Typon, see-through, on her logged track (shown only while you sail her)
         var ghost = false
+        /// Typon's wheel (a part of its own in her model; nil in a models.json from before), turned at the helm
+        var wheel: Entity?
         /// Typon's helm and trimmers, each with its rest pivot and when it goes across in a tack
         var people: [(e: Entity, pivot: SIMD3<Float>, delay: Double)] = []
         /// Typon's genoa sheets (the working one, the lazy one) and a winch handle a side (starboard, port)
@@ -164,6 +168,11 @@ final class RaceScene {
             let jib = boat.findEntity(named: "jib")
             var rig = Rig(boat: boat, model: model, track: race.replay.boats[i], boom: boom, jib: jib,
                           spin: boat.findEntity(named: "spin"), crew: boat.findEntity(named: "crew"), names: names, own: look.own, wake: wake)
+            if look.own, let w = boat.findEntity(named: "wheel") {        // pinch it to steer (ImmersiveView)
+                w.components.set(CollisionComponent(shapes: [.generateSphere(radius: 0.65)]))
+                w.components.set(InputTargetComponent())
+                rig.wheel = w; scene.wheelEntity = w
+            }
             // the trimmer tailing the new sheet goes across first, then the other; the helm with the boom
             for (name, delay) in [("trimFwd", -0.8), ("trimAft", 0.5), ("helm", 0.0)] {
                 if let e = boat.findEntity(named: name), let p = model.pivots[name] { rig.people.append((e, SIMD3(Float(p[0]), Float(p[1]), Float(p[2])), delay)) }
@@ -323,6 +332,9 @@ final class RaceScene {
             r.spin?.isEnabled = p.spinVisible
             r.crew?.scale = [p.crewMirror ? -1 : 1, 1, 1]
             if !r.people.isEmpty { crossTack(r, f, t: t) }
+            if let w = r.wheel {                                       // the wheel: as you set it at the helm, still in the replay
+                w.orientation = simd_quatf(angle: Float(wheelAngle(r.own ? helm?.wheel ?? 0 : 0)), axis: [0, 0, 1])
+            }
             if !r.sheets.isEmpty { trimSheets(r, f, t: t, visible: p.jibVisible) }
             if let e = r.spinSheet { kiteSheet(r, e, visible: p.spinVisible) }
             if !r.mainsheet.isEmpty { mainsheet(r) }
