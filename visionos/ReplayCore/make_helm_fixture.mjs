@@ -29,5 +29,5 @@ const hold = [], hb = L.bannerHold();
 const steps = [[0, 'groove', false], [1000, 'higher', false], [2500, 'higher', false], [3200, 'higher', false], [4000, 'build', false],
     [5000, 'higher', false], [7000, 'build', false], [7500, 'reach', true], [8000, 'groove', false], [11100, 'groove', false]];
 for (const [t, key, now] of steps) hold.push([t, key, now, hb.next({ key, main: key, kind: 'k', steer: 0 }, t, now).key]);
-for (let twa = 0; twa <= 180; twa += 5) { const r = trimFor(twa); trim.push([twa, r.boom, r.jib, r.spin]); }
+for (let twa = 0; twa <= 180; twa += 5) for (const awa of [null, 20, 35, 49.9, 50, 70]) { const r = trimFor(twa, awa); trim.push([twa, awa, r.boom, r.jib, r.spin]); }
 console.log(JSON.stringify({ orc: H.orc, speed, awa, targets, decide, label, hold, trimFor: trim, SPIN_TWA }));

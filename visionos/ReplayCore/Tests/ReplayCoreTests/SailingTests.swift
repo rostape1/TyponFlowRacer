@@ -27,11 +27,13 @@ final class SailingTests: XCTestCase {
     }
 
     func testTrimForLikeThePage() throws {
-        for r in try HelmFixture.load().trimFor {
-            let t = trimFor(twa: r[0]!)
-            XCTAssertEqual(t.boom, r[1]!, accuracy: 1e-12); XCTAssertEqual(t.jib, r[2]!, accuracy: 1e-12)
-            XCTAssertEqual(t.spin == nil, r[3] == nil, "spin at \(r[0]!)")
-            if let s = t.spin, let e = r[3] { XCTAssertEqual(s, e, accuracy: 1e-12) }
+        let rows = try HelmFixture.load().trimFor
+        XCTAssertTrue(rows.contains { $0[1] != nil })                   // the apparent angle is in the fixture
+        for r in rows {
+            let t = trimFor(twa: r[0]!, awa: r[1])
+            XCTAssertEqual(t.boom, r[2]!, accuracy: 1e-12); XCTAssertEqual(t.jib, r[3]!, accuracy: 1e-12, "jib at \(r[0]!), \(String(describing: r[1]))")
+            XCTAssertEqual(t.spin == nil, r[4] == nil, "spin at \(r[0]!)")
+            if let s = t.spin, let e = r[4] { XCTAssertEqual(s, e, accuracy: 1e-12) }
         }
     }
 
@@ -116,4 +118,16 @@ final class HelmClockTests: XCTestCase {
         XCTAssertFalse(HelmClock.allowed(t: 1000.1, end: 1000))
     }
     func testHelmHoldsOneX() { XCTAssertEqual(HelmClock.speed, 1) }
+}
+
+final class SheetLeadTests: XCTestCase {
+    func testInnerLeadUnderTheInnerMax() throws {
+        let json = #"{"clew":[0,0,1],"lead":[[1.6,1,2],[1.3,1,4],[1,2,3]],"leadInner":[[1.3,1,2],[1.3,1,4],[1,2,3]],"innerMax":11}"#
+        let sh = try JSONDecoder().decode(BoatModel.Sheet.self, from: Data(json.utf8))
+        XCTAssertEqual(sh.lead(jib: 10)[0][0], 1.3)      // in: the inner car
+        XCTAssertEqual(sh.lead(jib: -11)[0][0], 1.3)
+        XCTAssertEqual(sh.lead(jib: 14)[0][0], 1.6)      // eased: the outer car
+        let old = try JSONDecoder().decode(BoatModel.Sheet.self, from: Data(#"{"clew":[0,0,1],"lead":[[1.6,1,2]]}"#.utf8))
+        XCTAssertEqual(old.lead(jib: 9)[0][0], 1.6)      // a models.json from before: the one lead
+    }
 }

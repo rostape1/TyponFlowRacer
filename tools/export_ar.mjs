@@ -78,7 +78,7 @@ const keys = () => ({ loa: SB.LOA, hullKey: hex(HULL), stripeKey: hex(STRIPE), k
 function exportModel() {                                     // Typon: the Swan, her body from Blender as on the page
     const g = SB.makeSailboat(THREE, { hull: HULL, stripe: STRIPE, kite: KITE, marks: MARKS, body: TY.makeTyponBody(THREE, typonScene) });
     g.userData.setSails(0, 0, 0);
-    const { boom, jib, jibAxis, clew, sheetLead, people, spin, kitePanel, spinLead, mainsheetBlocks, crew, blooper, cheer, mainsheet } = g.userData.parts;
+    const { boom, jib, jibAxis, clew, sheetLead, sheetLeadInner, people, spin, kitePanel, spinLead, mainsheetBlocks, crew, blooper, cheer, mainsheet } = g.userData.parts;
     // the blooper is not animated in AR, the cheering crew is the 3D page's finish, and the mainsheet's car
     // and tackle follow the boom: left out. The helm and trimmers are parts of their own (the Vision app
     // moves them across in a tack), the flag stays in crew.
@@ -96,7 +96,7 @@ function exportModel() {                                     // Typon: the Swan,
     // the genoa sheet, drawn by the app: the clew in the jib's frame, then its lead to starboard
     // the kite's sheet: its clew in the kite's frame, then the turning block and winch to starboard (mirrored to the clew's side)
     const spinSheet = { clew: g.userData.spinClew.toArray(), lead: spinLead };
-    return { ...keys(), ownKeys: Object.values(SB.KITE_MARKS).map(hex), parts, sheet: { clew: clew.toArray(), lead: sheetLead }, mainsheet: main, spinSheet };
+    return { ...keys(), ownKeys: Object.values(SB.KITE_MARKS).map(hex), parts, sheet: { clew: clew.toArray(), lead: sheetLead, leadInner: sheetLeadInner, innerMax: SB.JIB_INNER_MAX }, mainsheet: main, spinSheet };
 }
 // Typon's kite for the Vision app: the sail with its texture coordinates (in the kite's frame) and its panels
 // as an RGB image, base64 (SB.panelPixels, as the page draws them, in her kite's own colours), so the edges are smooth, not the AR

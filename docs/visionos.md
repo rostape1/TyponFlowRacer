@@ -199,6 +199,11 @@ returns to the replay at that moment.
   kite up; eased (95% in 8 s up, 4 s down). The rudder turns her at 0.07°/s per degree per knot (a 1.5 kn
   floor, so she turns at a stop). Heel is her own logged heel at that angle and wind, scaled by speed, plus
   0.6° per degree over-sheeted. The crew hoist the kite after 15 s past TWA 110 and drop it 10 s after.
+- **The genoa inside the lifelines** (the owner): under 50° apparent (`JIB_INSIDE_AWA` in `sailboat3d.js`,
+  `jibInsideAWA` here) it is sheeted in to 9-10.5° through the car on the inner track, the clew over it;
+  from 50° out, the outer track and the old angles. `prepareRace` works out the apparent angle from each
+  point's TWA, TWS and speed (`awaOf`), so the replay, the AR files and the app all follow it; the app picks
+  the sheet's lead by the genoa's angle (`Sheet.lead(jib:)`, inner at 11° or less).
 - **The trim losses are estimates** (`TrimLoss.estimates`, one table): we log no sheet positions. The panel says so.
 - **The guidance** (`HelmRules.swift`): the Helm tab's rules on the model's numbers, no correction chain.
 - **The polar is bundled** (`ReplayCore/Sources/ReplayCore/Resources/polar.json`), not downloaded, so it

@@ -61,6 +61,15 @@ public struct BoatModel: Codable, Sendable {
     public struct Sheet: Codable, Sendable {
         public let clew: [Double]
         public let lead: [[Double]]
+        /// the lead through the inner track's car, used with the genoa in to innerMax degrees or less (the page's
+        /// JIB_INNER_MAX: inside the lifelines under 50° apparent); nil in a models.json from before
+        public let leadInner: [[Double]]?
+        public let innerMax: Double?
+        /// the lead for this genoa angle
+        public func lead(jib: Double) -> [[Double]] {
+            if let inner = leadInner, let m = innerMax, abs(jib) <= m { return inner }
+            return lead
+        }
     }
     public struct Mainsheet: Codable, Sendable {
         public let high: [Double]

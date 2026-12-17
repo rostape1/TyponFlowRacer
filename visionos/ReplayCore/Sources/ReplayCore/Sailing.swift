@@ -7,10 +7,15 @@ import Foundation
 
 /// The page's sail trim for a true wind angle (sailboat3d.js trimFor), degrees off the centre line; held to it
 /// by SailingTests (Fixtures/helm.json, P20).
-public func trimFor(twa: Double) -> (boom: Double, jib: Double, spin: Double?) {
+/// Under jibInsideAWA apparent (awa given), the genoa is in on the inner track, inside the lifelines.
+public func trimFor(twa: Double, awa: Double? = nil) -> (boom: Double, jib: Double, spin: Double?) {
     let c = { (v: Double, a: Double, b: Double) in min(max(v, a), b) }
-    return (c(4 + (twa - 35) * 0.6, 3, 80), c(13 + (twa - 35) * 0.3, 13, 45), twa >= spinTWA ? c((180 - twa) * 0.6, 0, 45) : nil)
+    let jib = awa.map { $0 < jibInsideAWA } == true ? c(9 + (awa! - 30) * 0.075, 9, 10.5) : c(13 + (twa - 35) * 0.3, 13, 45)
+    return (c(4 + (twa - 35) * 0.6, 3, 80), jib, twa >= spinTWA ? c((180 - twa) * 0.6, 0, 45) : nil)
 }
+
+/// The page's JIB_INSIDE_AWA: under this apparent wind angle the genoa is sheeted inside the lifelines.
+public let jibInsideAWA = 50.0
 
 /// The page's spinnaker angle (sailboat3d.js SPIN_TWA): the kite goes up at this TWA and above.
 public let spinTWA = 110.0
@@ -80,7 +85,8 @@ public struct Sailing: Sendable {
         guard let f = own.state(at: t, t0: t0) else { throw HelmError.notOnWater }
         guard let w = own.wind(at: t, t0: t0) else { throw HelmError.noWind }
         self.polar = polar; self.own = own; self.t0 = t0; self.lat0 = lat0; self.lon0 = lon0; self.loss = loss
-        let a = wrap180(f.hdg - w.twd), trim = trimFor(twa: abs(a))
+        let a = wrap180(f.hdg - w.twd), v0 = own.knots(at: t, t0: t0) ?? 0
+        let trim = trimFor(twa: abs(a), awa: polar.awaByBow(twa: abs(a), tws: w.tws, stw: v0))
         s = SailState(x: 0, z: 0, hdg: f.hdg, stw: own.knots(at: t, t0: t0) ?? 0, heel: f.heel, rudder: 0,
                       boom: trim.boom, jib: trim.jib, spin: f.spin.map { abs($0) }, side: a >= 0 ? 1 : -1, tackedAt: nil)
         wind = w; twa = a
@@ -121,7 +127,7 @@ public struct Sailing: Sendable {
             // the polar here, taken down to 0 head to wind under the table's 30°, and with the wind under 4 kn
             var p = polar.speed(twa: at, tws: max(w.tws, 4)) * min(1, w.tws / 4)
             if at < 30 { p *= at / 30 }
-            let right = trimFor(twa: at)
+            let right = trimFor(twa: at, awa: polar.awaByBow(twa: at, tws: w.tws, stw: s.stw))
             let eJib = s.jib - right.jib, eMain = s.boom - right.boom
             let wj = s.spin != nil ? 0 : loss.jibWeight(twa: at)
             let factor = pow(loss.factor(error: eJib), wj) * pow(loss.factor(error: eMain), 1 - wj)

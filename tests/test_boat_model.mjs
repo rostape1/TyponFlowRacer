@@ -217,6 +217,23 @@ section('typon3d.js: loading the model fails loudly, so the page can fall back t
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// The genoa inside the lifelines upwind (the owner): under JIB_INSIDE_AWA apparent its clew sits over the
+// inner track, the sheet led through the inner car; from there out, the outer track and the old angles.
+section('genoa lead by apparent wind');
+{
+  const { trimFor, awaOf, JIB_INSIDE_AWA, JIB_INNER_MAX, TYPON_LINES, sheetLeadFor } = SB;
+  eq('the rule is 50° apparent', JIB_INSIDE_AWA, 50);
+  ok('close-hauled (TWA 40, AWA 28): in to 9-10.5°', trimFor(40, 28).jib >= 9 && trimFor(40, 28).jib <= 10.5, JSON.stringify(trimFor(40, 28)));
+  ok('just under 50° apparent: still inside', trimFor(75, 49.9).jib <= JIB_INNER_MAX);
+  ok('50° apparent and over: outside, the old angle', trimFor(75, 50).jib === trimFor(75).jib && trimFor(75, 50).jib > JIB_INNER_MAX);
+  ok('no apparent angle known: the old angle', trimFor(40).jib === 13 + 5 * 0.3);
+  ok('awaOf: 12 kn at 40° true, 6.5 kn boat speed is about 27° apparent', Math.abs(awaOf(40, 12, 6.5) - 26.7) < 1, awaOf(40, 12, 6.5));
+  const inner = TYPON_LINES.sheet.tracks[1], lead = sheetLeadFor(true)[0], outer = sheetLeadFor(false)[0];
+  ok('the inner lead is on the inner track', Math.abs(lead[0] - (inner[0][1] + (inner[1][1] - inner[0][1]) * (TYPON_LINES.sheet.LEAD - inner[0][0]) / (inner[1][0] - inner[0][0]))) < 0.01, JSON.stringify(lead));
+  ok('the inner lead is inboard of the outer', lead[0] < outer[0] - 0.2);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 console.log();
 console.log(failed ? `${failed} failed` : 'all passed');
 if (failed) process.exit(1);

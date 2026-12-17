@@ -358,7 +358,7 @@ final class RaceScene {
         let after = r.track.smoothState(at: t + 0.5, t0: race.replay.t0)?.jib, before = r.track.smoothState(at: t - 0.5, t0: race.replay.t0)?.jib
         let rate = r.own && helm != nil ? 0 : after.flatMap { a in before.map { abs(a) - abs($0) } } ?? 0   // at the helm: her log is not you
         let work = sheeting(jib: f.jib, rate: rate)
-        func lead(_ s: Float) -> [SIMD3<Float>] { sh.lead.map { SIMD3(s * Float($0[0]), Float($0[1]), Float($0[2])) } }
+        func lead(_ s: Float) -> [SIMD3<Float>] { sh.lead(jib: f.jib).map { SIMD3(s * Float($0[0]), Float($0[1]), Float($0[2])) } }
         func sagging(_ to: [SIMD3<Float>], _ sag: Float, sway: Float = 0) -> [SIMD3<Float>] {
             (0..<4).map { k in let u = Float(k) / 4, b = 4 * u * (1 - u); return clew + (to[0] - clew) * u - SIMD3(-sway * b, sag * b, 0) } + to
         }

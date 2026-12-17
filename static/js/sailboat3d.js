@@ -401,6 +401,13 @@ export function typonAnchors(lines = TYPON_LINES) {
         backstay_flag: stay1.map((v, i) => v + (stay0[i] - v) * f),    // 2.4 m up the backstay from the transom
     };
 }
+// The genoa sheet's lead to starboard after the clew: the car on the outer track (or the inner one, inner =
+// true: the owner, under JIB_INSIDE_AWA), the turning block, the primary winch. Mirrored to port by the caller.
+export function sheetLeadFor(inner, lines = TYPON_LINES) {
+    const { S, Z } = linesFns(lines), AN = typonAnchors(lines), { LEAD, TBZ } = lines.sheet;
+    const x = table(lines.sheet.tracks[inner ? 1 : 0])(LEAD);
+    return [[x, S(LEAD) + 0.09, Z(LEAD)], [AN.sheet_block_stbd[0], AN.sheet_block_stbd[1], Z(TBZ)], AN.primary_winch_stbd];
+}
 
 // label: a rival's name, drawn on both sides of the hull and in white on a black main (the page passes it;
 // the AR export does not, so its boats are unchanged).
@@ -897,17 +904,19 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
             for (let i = 1; i < pts.length; i++) rod(pts[i - 1], pts[i], 0.018, steel, fixed);
         }
         add(new THREE.BoxGeometry(0.07, 0.06, 0.16), dark, [sx * GX(LEAD), S(LEAD) + 0.05, Z(LEAD)]);   // the car and its block
+        add(new THREE.BoxGeometry(0.07, 0.06, 0.16), dark, [sx * table(LN.sheet.tracks[1])(LEAD), S(LEAD) + 0.05, Z(LEAD)]);   // and one on the inner track
         add(new THREE.BoxGeometry(0.11, 0.07, 0.2), dark, [sx * TBX, S(TBZ) + 0.035, Z(TBZ)], fixed);   // the turning block
     }
     const sheetGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12), 3));
     const sheet = new THREE.Line(sheetGeo, new THREE.LineBasicMaterial({ color: 0x26303d }));
     sheet.frustumCulled = false; g.add(sheet);
     // the sheet's lead to starboard after the clew: the car, the turning block, the primary winch (mirrored to port)
-    const sheetLead = [[GX(LEAD), S(LEAD) + 0.09, Z(LEAD)], [TBX, AN.sheet_block_stbd[1], Z(TBZ)], AN.primary_winch_stbd];
-    const setSheet = side => {                              // after the genoa has swung: its clew, in the hull's frame
+    // (the inner track's car under JIB_INNER_MAX, sheetLeadFor)
+    const sheetLead = sheetLeadFor(false), sheetLeadInner = sheetLeadFor(true);
+    const setSheet = (side, jibDeg) => {                    // after the genoa has swung: its clew, in the hull's frame
         jib.updateMatrix();
-        const c = clew.clone().applyMatrix4(jib.matrix);
-        sheetGeo.attributes.position.array.set([...c.toArray(), ...sheetLead.flatMap(([x, y, z]) => [side * x, y, z])]);
+        const c = clew.clone().applyMatrix4(jib.matrix), lead = Math.abs(jibDeg) <= JIB_INNER_MAX ? sheetLeadInner : sheetLead;
+        sheetGeo.attributes.position.array.set([...c.toArray(), ...lead.flatMap(([x, y, z]) => [side * x, y, z])]);
         sheetGeo.attributes.position.needsUpdate = true;
     };
 
@@ -1129,7 +1138,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         boom.rotation.y = boomDeg * DEG; setMainsheet(boomDeg * DEG);
         jib.quaternion.setFromAxisAngle(axis, jibDeg * DEG);
         jib.scale.x = Math.sign(jibDeg) || 1;                       // the belly to leeward
-        setSheet(Math.sign(jibDeg) || 1);
+        setSheet(Math.sign(jibDeg) || 1, jibDeg);
         // spinLead: null = no spinnaker; otherwise signed like the boom (+ = flying to starboard)
         crew.scale.x = Math.sign(boomDeg) || 1;                     // the crew to windward, the flag to leeward
         spin.visible = spinLead != null;
@@ -1154,7 +1163,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         poles[0].visible = up !== 1; poles[1].visible = up !== -1;
         bloop.visible = spin.visible && blooper; bloop.scale.x = Math.sign(boomDeg) || 1;   // not in AR
     };
-    g.userData.parts = { boom, jib, jibAxis: axis, clew, sheetLead, people, spin, kitePanel, spinLead, mainsheetBlocks: [highBlock, lowBlock, TRX - 0.1], crew, blooper: bloop, cheer: g.userData.cheer, mainsheet };   // for the AR export (tools/export_ar.mjs)
+    g.userData.parts = { boom, jib, jibAxis: axis, clew, sheetLead, sheetLeadInner, people, spin, kitePanel, spinLead, mainsheetBlocks: [highBlock, lowBlock, TRX - 0.1], crew, blooper: bloop, cheer: g.userData.cheer, mainsheet };   // for the AR export (tools/export_ar.mjs)
     if (body) fixed.traverse(o => o.geometry?.dispose());     // the code's own fixed parts, not drawn
     g.rotation.order = 'YXZ';
     return g;
@@ -1168,9 +1177,16 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
 export const KITE_MARKS = { number: 0x9b1b30, eagle: 0xe8e01a };
 export const SPIN_TWA = 110;
 export const BLOOPER_TWA = 170;   // Typon's blooper up at this TWA and above (the owner's choice: 180 +- 10)   // spinnaker up at this TWA and above (the logs don't record sail changes)
-export function trimFor(twa) {
+// The genoa inside the lifelines (the owner): under this apparent wind angle its sheet leads through the car on
+// the inner track and the clew sits over it, 9-10.5° off the centre line; from it out, the outer track
+export const JIB_INSIDE_AWA = 50;
+export const JIB_INNER_MAX = 11;          // a genoa angle at or under this is on the inner lead (setSheet, the app)
+// the apparent wind angle by the bow from the true wind angle and speed and the boat's speed (no leeway)
+export const awaOf = (twa, tws, spd) => Math.atan2(tws * Math.sin(twa * DEG), tws * Math.cos(twa * DEG) + spd) / DEG;
+export function trimFor(twa, awa = null) {
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-    return { boom: clamp(4 + (twa - 35) * 0.6, 3, 80), jib: clamp(13 + (twa - 35) * 0.3, 13, 45),
+    const inside = awa != null && awa < JIB_INSIDE_AWA;
+    return { boom: clamp(4 + (twa - 35) * 0.6, 3, 80), jib: inside ? clamp(9 + (awa - 30) * 0.075, 9, 10.5) : clamp(13 + (twa - 35) * 0.3, 13, 45),
         spin: twa >= SPIN_TWA ? clamp((180 - twa) * 0.6, 0, 45) : null,   // dead downwind: straight ahead
         blooper: twa >= BLOOPER_TWA };
 }
@@ -1278,7 +1294,7 @@ export function prepareRace(race, fields) {
         for (const p of b.pts) {
             if (b.own && p.heel != null && Math.abs(p.heel) >= 5) side = Math.sign(p.heel);
             else { const w = twdAt(p.t); if (w != null && p.hdg != null && Math.abs(wrap(p.hdg - w)) > 3) side = Math.sign(wrap(p.hdg - w)); }
-            if (p.twa != null) last = trimFor(p.twa);
+            if (p.twa != null) last = trimFor(p.twa, p.tws != null && p.spd != null ? awaOf(p.twa, p.tws, p.spd) : null);
             p.boom = side * last.boom; p.jib = side * last.jib; p.spin = last.spin == null ? null : side * Math.max(last.spin, 0.01);
             p.blooper = !!last.blooper;
             if (b.own) p.twd = p.twa != null && p.hdg != null ? (p.hdg - side * p.twa + 360) % 360 : null;   // for the wind arrows
