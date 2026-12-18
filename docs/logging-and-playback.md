@@ -391,6 +391,10 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   `seaHeight` 6.5 m ahead of each boat; a rise over 1.5x her own rms rise of the last 8 s counts, so it
   fires as often at 1x as at 30x, at any frame rate). Upwind the windward bow throws it and the apparent
   wind carries it aft over the deck; reaching it goes to leeward; running there is little, blown forward.
+  Each puff plays a flipbook when `static/textures/spray_atlas.png` is there: 64 frames of one burst (drops
+  streaking inside a lumpy mist that swells and thins), rendered in Blender by `tools/spray_flipbook.py`
+  (`blender -b --python-exit-code 1 -P tools/spray_flipbook.py -- --out DIR`; it renders outside the repo,
+  to be looked at before it is copied in). Without the image the puffs are soft discs drawn in the shader.
   All estimates for the picture: no wave data is logged. Not in the AR dioramas, which can't animate water.
 - **Typon's pitching:** `tools/race_tracks.py` writes each race's `pitch`, Typon's logged pitch
   ($YXXDR, ~20 Hz) boiled down to its spread and encounter period every 30 s (`sea_state.motion_rows`,

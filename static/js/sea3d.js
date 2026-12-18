@@ -142,6 +142,15 @@ export function makeSea(THREE, { radius = 350 } = {}) {
     return sea;
 }
 
+// the spray flipbook (tools/spray_flipbook.py, rendered in Blender): loaded once, shared by every boat's spray;
+// none outside a browser, and if it is missing the puffs stay soft discs
+let atlasP;
+function sprayAtlas(THREE) {
+    if (atlasP !== undefined || typeof document === 'undefined') return atlasP;
+    return (atlasP = new THREE.TextureLoader().loadAsync(new URL('../textures/spray_atlas.png', import.meta.url).href)
+        .then(t => { t.colorSpace = THREE.SRGBColorSpace; return t; }));
+}
+
 // one boat's wake: a foam ribbon behind the stern along its track, and a bow wave on each side
 export function makeWake(THREE, { n = 40 } = {}) {
     const g = new THREE.Group();
@@ -183,7 +192,7 @@ export function makeWake(THREE, { n = 40 } = {}) {
     // and spreading as they go (a pool of N, flown here on the CPU in real time). A steady few at speed in a
     // breeze; bursts when a wave rises fast against the bow (tick's impact), mostly to leeward
     const N = 600, P = new Float32Array(N * 3), V = new Float32Array(N * 3), age = new Float32Array(N).fill(1), life = new Float32Array(N).fill(1),
-        size = new Float32Array(N), cen = new Float32Array(N * 4 * 3), alp = new Float32Array(N * 4), siz = new Float32Array(N * 4),
+        size = new Float32Array(N), cen = new Float32Array(N * 4 * 3), alp = new Float32Array(N * 4), siz = new Float32Array(N * 4), fr = new Float32Array(N * 4),
         corner = new Float32Array(N * 4 * 2), seed = new Float32Array(N * 4), six = [];
     for (let i = 0; i < N; i++) {
         const r = Math.random();
@@ -193,24 +202,34 @@ export function makeWake(THREE, { n = 40 } = {}) {
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(cen, 3)); sg.setAttribute('a', new THREE.BufferAttribute(alp, 1));
     sg.setAttribute('s', new THREE.BufferAttribute(siz, 1)); sg.setAttribute('corner', new THREE.BufferAttribute(corner, 2));
-    sg.setAttribute('seed', new THREE.BufferAttribute(seed, 1)); sg.setIndex(six);
+    sg.setAttribute('seed', new THREE.BufferAttribute(seed, 1)); sg.setAttribute('fr', new THREE.BufferAttribute(fr, 1)); sg.setIndex(six);
     const sprayMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-        uniforms: { uRight: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 1, 0) } },
-        vertexShader: `attribute vec2 corner; attribute float a, s, seed; uniform vec3 uRight, uUp; varying float vA; varying vec2 vC; varying float vS;
+        uniforms: { uRight: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uAtlas: { value: null }, uFlip: { value: 0 } },
+        vertexShader: `attribute vec2 corner; attribute float a, s, seed, fr; uniform vec3 uRight, uUp; varying float vA; varying vec2 vC; varying float vS, vF;
             void main() {
-                vA = a; vC = corner; vS = seed;
+                vA = a; vC = corner; vS = seed; vF = fr;
                 vec3 p = position + (uRight * corner.x + uUp * corner.y) * s;
                 gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
             }`,
         // a soft, uneven puff: a few lumps of mist, not a disc
-        fragmentShader: `varying float vA; varying vec2 vC; varying float vS;
+        // with the flipbook (tools/spray_flipbook.py), each puff plays its 64 frames over its life, mirrored for
+        // half of them; without it, a soft lumpy disc
+        fragmentShader: `varying float vA; varying vec2 vC; varying float vS, vF; uniform sampler2D uAtlas; uniform float uFlip;
             void main() {
-                float r = dot(vC, vC); if (r > 1.0 || vA <= 0.0) discard;
+                if (vA <= 0.0) discard;
+                if (uFlip > 0.5) {
+                    float i = min(floor(vF * 64.0), 63.0);
+                    vec2 q = vC * 0.5 + 0.5; if (vS > 0.5) q.x = 1.0 - q.x;
+                    vec4 c = texture2D(uAtlas, vec2((mod(i, 8.0) + q.x) / 8.0, 1.0 - (floor(i / 8.0) + 1.0 - q.y) / 8.0));
+                    gl_FragColor = vec4(c.rgb * vec3(0.97, 0.98, 1.0), c.a * vA); return;
+                }
+                float r = dot(vC, vC); if (r > 1.0) discard;
                 float n = 0.55 + 0.45 * sin(vC.x * 3.5 + vS * 40.0) * sin(vC.y * 3.0 - vS * 23.0);
                 gl_FragColor = vec4(vec3(0.97, 0.98, 1.0) * (0.86 + 0.14 * n), vA * pow(1.0 - r, 1.3) * n);   // lumps a little shaded, so it reads on a white hull
             }`,
     });
     const spray = new THREE.Mesh(sg, sprayMat); spray.frustumCulled = false; bow.add(spray);
+    sprayAtlas(THREE)?.then(t => { sprayMat.uniforms.uAtlas.value = t; sprayMat.uniforms.uFlip.value = 1; }, () => {});
     const Y = new THREE.Vector3(0, 1, 0);
     let kn = 0, wind = 10, twa = 0, heel = 0, zoomed = false, steady = 0, burst = 0, next = 0, bandsOn = false;
     // n puffs, k = how hard (0..1), lee = the leeward side (+1 starboard). Upwind the windward bow takes the
@@ -255,11 +274,13 @@ export function makeWake(THREE, { n = 40 } = {}) {
             V[o] += (ax - V[o]) * drag; V[o + 2] += (az - V[o + 2]) * drag; V[o + 1] -= 7.5 * dt;
             P[o] += V[o] * dt; P[o + 1] += V[o + 1] * dt; P[o + 2] += V[o + 2] * dt;
             if (P[o + 1] < -0.1) age[i] = life[i];                // back in the sea
-            const f = Math.min(1, age[i] / life[i]), al = 0.8 * (1 - f) * Math.sqrt(1 - f) * Math.min(1, age[i] * 12), sz = size[i] * (1 + 4.5 * f);
-            for (let k = 0; k < 4; k++) { cen.set(P.subarray(o, o + 3), (i * 4 + k) * 3); alp[i * 4 + k] = al; siz[i * 4 + k] = sz; }
+            // the flipbook swells and fades by itself: its quad a steady size; the disc grows and fades here
+            const f = Math.min(1, age[i] / life[i]), flip = sprayMat.uniforms.uFlip.value > 0.5;
+            const al = flip ? Math.min(1, age[i] * 12) : 0.8 * (1 - f) * Math.sqrt(1 - f) * Math.min(1, age[i] * 12), sz = size[i] * (flip ? 4 + 1.5 * f : 1 + 4.5 * f);
+            for (let k = 0; k < 4; k++) { cen.set(P.subarray(o, o + 3), (i * 4 + k) * 3); alp[i * 4 + k] = al; siz[i * 4 + k] = sz; fr[i * 4 + k] = f; }
         }
         spray.visible = live; bow.visible = bandsOn || live;
-        sg.attributes.position.needsUpdate = sg.attributes.a.needsUpdate = sg.attributes.s.needsUpdate = true;
+        sg.attributes.position.needsUpdate = sg.attributes.a.needsUpdate = sg.attributes.s.needsUpdate = sg.attributes.fr.needsUpdate = true;
         for (const m of bowMats) m.uniforms.uOp.value = Math.max(m.userData.base || 0, m.uniforms.uOp.value - dt * 0.6);
         if (slam > 1.6 && !zoomed) for (const m of bowMats) m.uniforms.uOp.value = Math.min(0.9, m.uniforms.uOp.value + (slam - 1.6) * go * dt * 3);
     };
