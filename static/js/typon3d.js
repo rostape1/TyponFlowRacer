@@ -37,11 +37,29 @@ export async function loadTyponBody() {
 }
 
 // the loaded scene as a THREE.Group: a child group per node (group.userData.nodes[name]), a mesh per part
+// Wet from the spray: [port, stbd] 0..1, set each frame by the page (setTyponWet) from her bow spray. Where it
+// lands (forward, on that side) her surfaces darken and gloss, then dry. One uniform for all her materials
+const WET = { value: null };
+export function setTyponWet(port, stbd) { WET.value?.set(port, stbd); }
+function wettable(THREE, m) {
+    WET.value ??= new THREE.Vector2();
+    m.customProgramCacheKey = () => 'typon-wet';
+    m.onBeforeCompile = sh => {
+        sh.uniforms.uWet = WET;
+        sh.vertexShader = 'uniform vec2 uWet; varying float vWet;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+            // forward more than aft (the bow at z -7), the side the spray came over; less low on the topsides
+            vWet = (position.x > 0.0 ? uWet.y : uWet.x) * smoothstep(3.0, -5.5, position.z) * smoothstep(-0.2, 0.9, position.y);`);
+        sh.fragmentShader = 'varying float vWet;\n' + sh.fragmentShader
+            .replace('#include <color_fragment>', '#include <color_fragment>\n    diffuseColor.rgb *= 1.0 - 0.22 * vWet;')
+            .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n    roughnessFactor = mix(roughnessFactor, 0.06, 0.85 * vWet);');
+    };
+    return m;
+}
 export function makeTyponBody(THREE, scene) {
     const g = new THREE.Group(), nodes = {}, mats = {};
     const material = (name, vertexColors) => mats[name + vertexColors] ??= (() => {
         const [c, finish] = TYPON_MATERIALS[name] || [0xff00ff, 'satin'];     // magenta: a material nobody mapped
-        const m = surface(THREE, c, finish, { vertexColors });
+        const m = wettable(THREE, surface(THREE, c, finish, { vertexColors }));
         if (name === 'navy') { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; }   // the stripes lie just proud of the hull
         return m;
     })();

@@ -395,6 +395,9 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   streaking inside a lumpy mist that swells and thins), rendered in Blender by `tools/spray_flipbook.py`
   (`blender -b --python-exit-code 1 -P tools/spray_flipbook.py -- --out DIR`; it renders outside the repo,
   to be looked at before it is copied in). Without the image the puffs are soft discs drawn in the shader.
+  Spray wets her: each burst adds to a wetness per side (`makeWake`'s `userData.wet`, [port, stbd], drying
+  over ~25 s), and `setTyponWet` (`typon3d.js`) darkens and glosses her body's surfaces forward on that side.
+  Bursts need a breeze (none under ~9 kn).
   All estimates for the picture: no wave data is logged. Not in the AR dioramas, which can't animate water.
 - **Typon's pitching:** `tools/race_tracks.py` writes each race's `pitch`, Typon's logged pitch
   ($YXXDR, ~20 Hz) boiled down to its spread and encounter period every 30 s (`sea_state.motion_rows`,
@@ -608,6 +611,10 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
     `tools/boat_lines.mjs`. The tables have one copy, so the Blender body and the code-built boat follow the
     same lines. The body carries an empty node at each of the 15 attachment points (`ANCHOR_NAMES`,
     `typonAnchors()`), where the code hangs the moving parts.
+  - **Weathering** (`weather()`, after the occlusion bake, in the same COLOR_0, so the page, AR and Vision Pro
+    get it): dirt where the occlusion is, a scum band above the waterline, streaks under the chainplates,
+    the deck worn round the primary winches. Build `typon.glb` on the Mac: elsewhere the hull's name falls
+    back from Rockwell to Blender's own font and the file comes out different.
   - **After editing a table, rebuild `typon.glb`** and commit it. CI has no Blender, so
     `tests/test_boat_model.mjs` checks the file instead (`P48`). The file records the SHA-1 of the tables it was
     built from, so any table edit without a rebuild fails. Each attachment point is also checked against

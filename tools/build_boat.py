@@ -974,6 +974,51 @@ def bake_occlusion(objs, samples=48, distance=0.6, floor=0.45):
             d.color = (g, g, g, 1.0)
 
 
+def weather(objs, Ln, grime=(0.80, 0.76, 0.68)):
+    """Typon as sailed, not new: tints laid over the baked occlusion in the same colour attribute (COLOR_0, so the
+    page, AR and the Vision Pro app all get it, with no textures). Dirt where the occlusion is (corners, under
+    fittings); a yellowish scum band on the topsides just above the waterline; faint rust-brown streaks down the
+    topsides under the chainplates; the deck greyed round the primary winches, where the crew work. All gentle:
+    a well kept boat, seen from a few metres. Run after bake_occlusion."""
+    an = Ln.anchors
+    mast_z, deck = an['mast_foot'][2], an['mast_foot'][1]
+    plates = [B(0, 0, mast_z + dz)[1] for dz in (0.2, -0.75, 0.8)]          # the shrouds' chainplates, Blender y
+    winches = [B(*an[k]) for k in ('primary_winch_port', 'primary_winch_stbd')]
+
+    def tint(c, rgb, k):
+        k = max(0.0, min(1.0, k))
+        return tuple(ci * (1 - k * (1 - ri)) for ci, ri in zip(c, rgb))
+
+    for o in objs:
+        me = o.data
+        attr = me.color_attributes.get('ao')
+        if attr is None:
+            continue
+        names = [m.name if m else '' for m in me.materials]
+        vmat = {}
+        for p in me.polygons:
+            for v in p.vertices:
+                vmat[v] = names[p.material_index] if names else ''
+        mw, nw = o.matrix_world, o.matrix_world.to_3x3()
+        for i, d in enumerate(attr.data):
+            g = d.color[0]
+            c = tint((g, g, g), grime, (1 - g) * 1.1)                     # dirt in what the light hardly reaches
+            co, n = mw @ me.vertices[i].co, (nw @ me.vertices[i].normal).normalized()
+            mat = vmat.get(i, '')
+            if o.name == 'hull' and mat == 'gelcoat_white' and abs(n.x) > 0.35:
+                if co.z > -0.05:                                          # the scum line, fading up the topsides
+                    c = tint(c, (0.84, 0.79, 0.6), 0.6 * math.exp(-max(0.0, co.z) / 0.16))
+                for py in plates:                                         # streaks: narrow, strongest under the deck
+                    across = math.exp(-((co.y - py) / 0.14) ** 2)
+                    down = max(0.0, min(1.0, (deck + 0.1 - co.z) / 0.25)) * max(0.0, min(1.0, co.z / (deck * 0.8)))
+                    c = tint(c, (0.7, 0.58, 0.46), 0.4 * across * down)
+            if n.z > 0.6 and mat in ('teak', 'gelcoat_white'):            # deck: worn grey round the winches
+                for w in winches:
+                    r2 = (co.x - w[0]) ** 2 + (co.y - w[1]) ** 2
+                    c = tint(c, (0.7, 0.68, 0.64), 0.5 * math.exp(-r2 / 0.5 ** 2))
+            d.color = (*c, 1.0)
+
+
 # ---- renders ----
 def setup_render(long_side=800):
     sc = bpy.context.scene
@@ -1144,6 +1189,7 @@ def main():
         objs += build_body(Ln, col)
         empties = add_anchors(Ln, J['anchors'], J['anchorNames'], col)
         bake_occlusion(objs)
+        weather(objs, Ln)
 
     if not a.no_glb:
         bpy.context.scene['typon_lines_sha1'] = lines_sha1          # -> the glTF scene's extras

@@ -232,6 +232,7 @@ export function makeWake(THREE, { n = 40 } = {}) {
     sprayAtlas(THREE)?.then(t => { sprayMat.uniforms.uAtlas.value = t; sprayMat.uniforms.uFlip.value = 1; }, () => {});
     const Y = new THREE.Vector3(0, 1, 0);
     let kn = 0, wind = 10, twa = 0, heel = 0, zoomed = false, steady = 0, burst = 0, next = 0, bandsOn = false;
+    const wet = g.userData.wet = [0, 0];               // [port, stbd] 0..1: how wet the spray has left each bow (typon3d.js)
     // n puffs, k = how hard (0..1), lee = the leeward side (+1 starboard). Upwind the windward bow takes the
     // seas and the wind carries it back over the deck; reaching, it is thrown off to leeward
     const emit = (n, k, lee) => {
@@ -260,11 +261,16 @@ export function makeWake(THREE, { n = 40 } = {}) {
         const blow = Math.min(1, Math.max(0, (wind - 6) / 14)), go = Math.min(1, Math.max(0, (kn - 3) / 5)) * (0.35 + 0.65 * Math.max(0, Math.cos(a)));
         if (!zoomed) {
             steady += dt * 50 * go * blow;                    // a fine steady spray at speed in a breeze
-            const hit = Math.max(0, slam - 1.5) * go * (0.3 + 0.7 * blow);
-            if (hit > 0 && burst <= 0) { const k = Math.min(1, hit / 1.5); emit(Math.round(60 + 160 * k), k, lee); burst = 0.35; }
+            const hit = Math.max(0, slam - 1.5) * go * Math.min(1, Math.max(0, (wind - 9) / 8));   // no slamming under ~9 kn
+            if (hit > 0 && burst <= 0) {
+                const k = Math.min(1, hit / 1.5), to = (Math.abs(twa) < 75 ? -lee : lee) || 1;
+                emit(Math.round(60 + 160 * k), k, lee); burst = 0.35;
+                wet[to > 0 ? 1 : 0] = Math.min(1, wet[to > 0 ? 1 : 0] + 0.35 * k); wet[to > 0 ? 0 : 1] = Math.min(1, wet[to > 0 ? 0 : 1] + 0.08 * k);
+            }
             burst -= dt;
             const n = Math.floor(steady); steady -= n; if (n) emit(n, 0.3 * blow, lee);
         }
+        for (let s = 0; s < 2; s++) wet[s] *= Math.exp(-dt / 25);   // drying
         let live = false;
         const drag = 1 - Math.exp(-dt * 1.4);
         for (let i = 0; i < N; i++) {
