@@ -179,7 +179,7 @@ section('static/models/typon.glb: the Blender hull (tools/build_boat.py)');
     const now = createHash('sha1').update(execFileSync('node', ['tools/boat_lines.mjs'], { cwd: ROOT })).digest('hex');
     eq('typon.glb was built from the current TYPON_LINES (else: blender -b --python-exit-code 1 -P tools/build_boat.py)', built, now);
     const bytes = readFileSync(join(ROOT, file)).length, tris = sc.parts.reduce((t, p) => t + p.idx.length / 3, 0);
-    ok(`typon.glb ≤ 3 MB (${(bytes / 1e6).toFixed(2)} MB)`, bytes <= 3e6);
+    ok(`typon.glb ≤ 3.5 MB (${(bytes / 1e6).toFixed(2)} MB)`, bytes <= 3.5e6);       // 3 MB until the teak planks (texture + UVs) and horn cleats
     ok(`≤ 150 000 triangles (${tris})`, tris <= 150000);
     const bare = sc.parts.filter((p) => !p.col).map((p) => p.node);
     ok('every mesh has its baked occlusion (COLOR_0)', bare.length === 0, `no COLOR_0: ${[...new Set(bare)].join(', ')}`);

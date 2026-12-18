@@ -32,6 +32,11 @@ export async function loadTyponBody() {
     try {
         const sc = parseGlbScene(buf);
         if (!sc.parts.length) throw new Error('no meshes');
+        sc.bitmaps = {};
+        // the teak's planks: without them (no createImageBitmap, as under Node, or a bad image) the teak is its flat colour
+        for (const [name, m] of Object.entries(sc.materials)) if (m.image && typeof createImageBitmap === 'function')
+            sc.bitmaps[name] = await createImageBitmap(new Blob([m.image.bytes], { type: m.image.mime }), { imageOrientation: 'none' })
+                .catch(e => console.warn(`typon model: ${name} image: ${e.message}`));
         return sc;
     } catch (e) { throw new Error(`${URL_}: cannot read it (${e.message})`); }
 }
@@ -55,11 +60,18 @@ function wettable(THREE, m) {
     };
     return m;
 }
+const TEX = new WeakMap();
+function texture(THREE, bmp) {                       // as glTF lays images: no flip, repeating, sRGB
+    if (!TEX.has(bmp)) { const t = new THREE.Texture(bmp); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; TEX.set(bmp, t); }
+    return TEX.get(bmp);
+}
 export function makeTyponBody(THREE, scene) {
     const g = new THREE.Group(), nodes = {}, mats = {};
     const material = (name, vertexColors) => mats[name + vertexColors] ??= (() => {
         const [c, finish] = TYPON_MATERIALS[name] || [0xff00ff, 'satin'];     // magenta: a material nobody mapped
-        const m = wettable(THREE, surface(THREE, c, finish, { vertexColors }));
+        const img = scene.bitmaps?.[name] && texture(THREE, scene.bitmaps[name]);                                     // the teak's planks, from the .glb
+        const m = wettable(THREE, surface(THREE, img ? 0xffffff : c, finish, { vertexColors, ...(img && { map: img }) }));
         if (name === 'navy') { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; }   // the stripes lie just proud of the hull
         return m;
     })();
@@ -69,6 +81,7 @@ export function makeTyponBody(THREE, scene) {
         geo.setIndex(new THREE.BufferAttribute(p.idx, 1));
         if (p.nrm) geo.setAttribute('normal', new THREE.BufferAttribute(p.nrm, 3)); else geo.computeVertexNormals();
         if (p.col) geo.setAttribute('color', new THREE.BufferAttribute(p.col, 3));
+        if (p.uv) geo.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2));
         const node = nodes[p.node] ??= (() => { const n = new THREE.Group(); n.name = p.node; g.add(n); return n; })();
         node.add(new THREE.Mesh(geo, material(p.material, !!p.col)));
     }

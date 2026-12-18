@@ -129,6 +129,49 @@ MATERIALS = {
 }
 
 
+# Teak decking as planks: one image, PLANKS planks across (each PLANK wide, black caulking between them) and TILE_L
+# along, each plank its own shade with grain along it and butt joints staggered. teak_uvs() lays it fore and aft on
+# every teak face; it goes into typon.glb as the teak materials' base colour texture (the page reads it there).
+PLANK, PLANKS, TILE_L = 0.06, 16, 3.84
+TEAK_LIGHT, TEAK_SEAM = (0.66, 0.60, 0.50), (0.07, 0.065, 0.06)          # sRGB, a weathered teak and its caulking
+
+
+def teak_image():
+    img = bpy.data.images.get('teak')
+    if img:
+        return img
+    import numpy as np
+    W, H = PLANKS * 24, 1536
+    rng = np.random.default_rng(47)
+    x = (np.arange(W) + 0.5) / 24                                     # in planks
+    y = (np.arange(H) + 0.5) / H * TILE_L                             # in metres
+    X, Y = np.meshgrid(x, y)
+    pk = np.floor(X).astype(int)
+    shade = rng.uniform(0.84, 1.1, (PLANKS, 4))                       # each plank, up to 4 boards in a tile
+    off = rng.uniform(0, TILE_L, PLANKS)
+    board_len = TILE_L / 2
+    bpos = (Y + off[pk]) % TILE_L
+    board = np.floor(bpos / board_len).astype(int) % 4
+    tone = shade[pk, board]
+    ph = rng.uniform(0, 6.28, (PLANKS, 3))
+    g = np.sin(X * 2 * np.pi * 9 + 2.2 * np.sin(Y * 1.3 + ph[pk, 0]) + 0.9 * np.sin(Y * 5.1 + ph[pk, 1]))
+    fine = np.sin(X * 2 * np.pi * 31 + 1.5 * np.sin(Y * 3.7 + ph[pk, 2]))
+    tone = tone * (1 - 0.07 * np.clip(g, 0, 1) ** 3 - 0.03 * fine) * (1 + 0.03 * rng.standard_normal((H, W)))
+    rgb = np.array(TEAK_LIGHT)[None, None, :] * tone[..., None]
+    fu = X - pk
+    seam = np.minimum(fu, 1 - fu) < 0.06                              # 7 mm of caulking between 6 cm planks
+    bd = np.minimum(bpos % board_len, board_len - bpos % board_len) < 0.004
+    rgb[seam | bd] = TEAK_SEAM
+    rgb = np.clip(rgb, 0, 1)
+    img = bpy.data.images.new('teak', W, H, alpha=False, float_buffer=False)
+    img.colorspace_settings.name = 'sRGB'
+    px = np.concatenate([rgb, np.ones((H, W, 1))], -1)                # Blender stores rows from the bottom, in sRGB bytes
+    img.pixels.foreach_set(px.astype(np.float32).ravel())
+    img.file_format = 'JPEG'
+    img.pack()
+    return img
+
+
 def material(name):
     m = bpy.data.materials.get(name)
     if m:
@@ -141,7 +184,36 @@ def material(name):
     bsdf.inputs['Roughness'].default_value = rough
     bsdf.inputs['Metallic'].default_value = metal
     m.diffuse_color = srgb(col)
+    if name.startswith('teak'):                                       # the planks: an image, on the faces' UVs
+        tx = m.node_tree.nodes.new('ShaderNodeTexImage')
+        tx.image = teak_image()
+        m.node_tree.links.new(tx.outputs['Color'], bsdf.inputs['Base Color'])
     return m
+
+
+def teak_uvs(objs):
+    """UVs for every teak face: the planks run fore and aft (Blender y), across in x; a side face takes them
+    along its own length, by the axis it faces most."""
+    for o in objs:
+        me = o.data
+        for u in list(me.uv_layers):                                  # only the teak's own: no stray maps in the .glb
+            me.uv_layers.remove(u)
+        idx = [i for i, ms in enumerate(me.materials) if ms and ms.name.startswith('teak')]
+        if not idx:
+            continue
+        uv = me.uv_layers.new(name='UVMap')
+        uv.active = uv.active_render = True
+        M = o.matrix_world
+        for poly in me.polygons:
+            n = abs(poly.normal.x), abs(poly.normal.y), abs(poly.normal.z)
+            for li in poly.loop_indices:
+                if poly.material_index not in idx:
+                    uv.data[li].uv = (0.0, 0.0)
+                    continue
+                c = M @ me.vertices[me.loops[li].vertex_index].co
+                a, b = (c.x, c.y) if n[2] >= max(n[0], n[1]) else (c.z, c.y) if n[0] >= n[1] else (c.x, c.z)
+                # a cleat (in fittings) is one piece of wood: along the middle of a plank, never across a seam
+                uv.data[li].uv = (0.5 / PLANKS if o.name == 'fittings' else a / (PLANK * PLANKS), b / TILE_L)
 
 
 def orient(bm, out):
@@ -640,17 +712,46 @@ def build_body(Ln, col):
     lin = lambda a, b, n: [a + (b - a) * i / n for i in range(n + 1)]
 
     def cowl(node, base, h=0.2, r=0.075):
-        """A dorade cowl on `base` (Blender point): a pipe up, bending forward into a flared mouth, dark inside."""
+        """A dorade cowl on `base` (Blender point): one smooth white shell, a pipe up, bending forward and flaring
+        evenly into the mouth (no step between pipe and bend: the owner), dark red inside."""
+        R = 0.13                                       # the bend's radius
         top = base + Vector((0, 0, h))
-        K.cyl(node, base, top, r, 'gelcoat_white', seg=16)
-        R = 0.13                                       # the bend: a quarter torus, the pipe flaring to the mouth
         c = top + Vector((0, R, 0))
-        pts = [c + Vector((0, -R * math.cos(a), R * math.sin(a))) for a in [math.pi / 2 * i / 10 for i in range(11)]]
-        K.tube(node, pts, r * 1.2, 'gelcoat_white', res=3)
-        mouth = pts[-1] + Vector((0, 0.01, 0))
-        K.cyl(node, mouth - Vector((0, 0.02, 0)), mouth + Vector((0, 0.05, 0)), r * 1.25, 'gelcoat_white', r2=r * 1.6, seg=18, caps=False)
-        K.cyl(node, mouth - Vector((0, 0.015, 0)), mouth + Vector((0, 0.045, 0)), r * 1.17, 'cowl_red', r2=r * 1.52, seg=18, caps=False)   # its lining
-        K.cyl(node, mouth - Vector((0, 0.02, 0)), mouth - Vector((0, 0.0, 0)), r * 1.15, 'cowl_red', seg=16)                        # dark red inside (the owner)
+        path = [base + Vector((0, 0, h * i / 6)) for i in range(6)]
+        path += [c + Vector((0, -R * math.cos(a), R * math.sin(a))) for a in [math.pi / 2 * i / 12 for i in range(13)]]
+        path += [path[-1] + Vector((0, 0.012 * k, 0)) for k in range(1, 5)]          # the flare, a short way on
+        L = [0.0]
+        for p0, p1 in zip(path, path[1:]):
+            L.append(L[-1] + (p1 - p0).length)
+        rad = []
+        for l in L:                                    # the radius: even up the pipe, swelling round the bend, flaring at the lip
+            t = max(0.0, (l - h * 0.6) / (L[-1] - h * 0.6))
+            rad.append(r * (1 + 0.55 * t ** 2.2))
+        n = 20
+        rows = []
+        for i, (p0, rr) in enumerate(zip(path, rad)):
+            d = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+            u = d.orthogonal().normalized() if abs(d.x) > 0.9 else Vector((1, 0, 0)).cross(d).normalized()
+            v = d.cross(u)
+            ring = [p0 + rr * (math.cos(2 * math.pi * j / n) * u + math.sin(2 * math.pi * j / n) * v) for j in range(n)]
+            rows.append(ring + [ring[0]])
+        K.grid(node, rows, 'gelcoat_white', out=lambda q: q - min(path, key=lambda pp: (pp - q).length))
+        mouth, rm = path[-1], rad[-1]
+        K.cyl(node, mouth - Vector((0, 0.048, 0)), mouth - Vector((0, 0.002, 0)), rad[-5] * 0.94, 'cowl_red', r2=rm * 0.95, seg=n, caps=False)   # its lining
+        K.cyl(node, mouth - Vector((0, 0.05, 0)), mouth - Vector((0, 0.046, 0)), rad[-5] * 0.94, 'cowl_red', seg=16)                     # dark red inside (the owner)
+
+    def cleat(node, c, yaw, L=0.22):
+        """A horn cleat on the deck at `c` (Blender point), its length at `yaw`: two legs, a bar on them with the
+        horns tapering out fore and aft, and a gap under the horns for the line's turns (the owner)."""
+        d, up = Vector((-math.sin(yaw), math.cos(yaw), 0)), Vector((0, 0, 1))
+        for k in (-1, 1):
+            K.box(node, c + up * 0.019 + d * (0.045 * k), (0.026, 0.038, 0.034), 'teak', bevel=0.006, yaw=yaw, seg=1)
+        top = c + up * 0.046
+        K.cyl(node, top - d * 0.055, top + d * 0.055, 0.015, 'teak', seg=14)
+        for k in (-1, 1):
+            tip = top + d * (L / 2 * k) + up * 0.006
+            K.cyl(node, top + d * (0.055 * k), tip, 0.015, 'teak', r2=0.0065, seg=14, caps=False)
+            K.ball(node, tip, 0.0065, 'teak', seg=10)
 
     # -- the deck: flat across at the sheer, teak, open over the footwell; the transom's top closes it aft --
     def deck_rows(z0, z1, x0f, x1f, n, m):
@@ -746,11 +847,11 @@ def build_body(Ln, col):
     W = j['winches']
 
     def winch(c, up, r):
-        """A self-tailing winch on c, its drum along `up` (a unit Blender vector): base, drum, tailer, top."""
+        """A self-tailing winch on c, its drum along `up` (a unit Blender vector): base, drum, tailer, top, all dull chrome."""
         up = Vector(up)
         K.cyl('fittings', c, c + up * 0.03, r * 1.18, 'stainless', seg=20)
         K.cyl('fittings', c + up * 0.03, c + up * 0.15, r * 0.82, 'stainless', r2=r * 0.72, seg=20)
-        K.cyl('fittings', c + up * 0.15, c + up * 0.19, r, 'dark', seg=20)
+        K.cyl('fittings', c + up * 0.15, c + up * 0.19, r, 'stainless', seg=20)          # all metal, no black tailer (the owner)
         K.cyl('fittings', c + up * 0.19, c + up * 0.22, r * 0.55, 'stainless', r2=r * 0.4, seg=16)
     for sx in (1, -1):
         for zb, x, r in W['top']:
@@ -765,7 +866,7 @@ def build_body(Ln, col):
         # teak cleats, 7 a side on the white tops and the trunk's teak top, set at a slant (the 47/043 plan, the owner)
         for zb, x in [(12.25, 0.87), (10.67, 0.93), (9.65, 1.04), (9.46, 0.89), (7.6, 0.9), (6.73, 0.8), (6.47, 0.72)]:
             y = S(zb) + (H(zb) if zb <= T0 else TH + 0.02)
-            K.box('fittings', P(sx * x, y + 0.025, zb), (0.035, 0.05, 0.22), 'teak', bevel=0.012, yaw=sx * 0.3, seg=1)
+            cleat('fittings', P(sx * x, y, zb), sx * 0.3)
 
     # -- the genoa tracks (the cars are the page's) and the sheet's turning blocks, at their anchors --
     sh = j['sheet']
@@ -1141,7 +1242,7 @@ def export_glb(objs, path, colours=False):
     for o in objs:
         o.select_set(True)
     kw = dict(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_apply=True,
-              export_normals=True, export_texcoords=False, export_materials='EXPORT', export_cameras=False,
+              export_normals=True, export_texcoords=True, export_image_format='JPEG', export_jpeg_quality=80, export_materials='EXPORT', export_cameras=False,
               export_lights=False, export_extras=True, export_animations=False, export_vertex_color='ACTIVE' if colours else 'NONE')
     try:
         bpy.ops.export_scene.gltf(**kw)
@@ -1190,6 +1291,7 @@ def main():
         empties = add_anchors(Ln, J['anchors'], J['anchorNames'], col)
         bake_occlusion(objs)
         weather(objs, Ln)
+        teak_uvs(objs)
 
     if not a.no_glb:
         bpy.context.scene['typon_lines_sha1'] = lines_sha1          # -> the glTF scene's extras

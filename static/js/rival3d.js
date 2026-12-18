@@ -93,12 +93,16 @@ export function parseGlbScene(buf) {
             const part = { node: nd.name, material: json.materials[p.material].name, pos, idx: acc(p.indices), matrix: M };
             if (p.attributes.NORMAL != null) { part.nrm = acc(p.attributes.NORMAL); normal(M, part.nrm); }
             if (p.attributes.COLOR_0 != null) part.col = acc(p.attributes.COLOR_0, 3);
+            if (p.attributes.TEXCOORD_0 != null) part.uv = acc(p.attributes.TEXCOORD_0);
             parts.push(part);
         }
     });
     for (const m of json.materials || []) {
         const pbr = m.pbrMetallicRoughness || {};
         materials[m.name] = { color: (pbr.baseColorFactor || [1, 1, 1, 1]).slice(0, 3), roughness: pbr.roughnessFactor ?? 1, metalness: pbr.metallicFactor ?? 1 };
+        const tex = pbr.baseColorTexture && json.textures[pbr.baseColorTexture.index], img = tex && json.images[tex.source];
+        if (img) { const v = json.bufferViews[img.bufferView];        // an embedded image (Typon's teak planks): its bytes
+            materials[m.name].image = { bytes: new Uint8Array(buf, bin + (v.byteOffset || 0), v.byteLength), mime: img.mimeType }; }
     }
     return { parts, anchors, materials };
 }
