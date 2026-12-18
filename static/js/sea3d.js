@@ -162,65 +162,119 @@ export function makeWake(THREE, { n = 40 } = {}) {
     ribbon.frustumCulled = false;
     g.add(ribbon);
     // the bow wave: a thin band of foam either side of the stem, in the boat's frame (set by the page), white
-    // along the hull and fading out to the water outboard and aft (a solid sheet read as a white wedge from above)
+    // along the hull and fading out to the water outboard and aft (a solid sheet read as a white wedge from
+    // above). The leeward one longer and whiter the more she heels, the windward one less: her lee rail is in it
     const bow = new THREE.Group(); g.add(bow);
-    const bowMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    const bowMats = [1, -1].map(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
         polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { uOp: { value: 0 } },
         vertexShader: 'attribute float a; varying float vA; void main() { vA = a; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: 'uniform float uOp; varying float vA; void main() { gl_FragColor = vec4(0.97, 0.98, 1.0, uOp * vA * vA); }' });
-    for (const sx of [1, -1]) {
+        fragmentShader: 'uniform float uOp; varying float vA; void main() { gl_FragColor = vec4(0.97, 0.98, 1.0, uOp * vA * vA); }' }));
+    const bands = [1, -1].map((sx, i) => {
         const w = new THREE.BufferGeometry();       // stem, then pairs along the hull (inner) and outboard (outer)
         w.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.04, -7.1, sx * 0.55, 0.04, -5.3, sx * 0.35, 0.04, -5.6,
             sx * 1.5, 0.04, -3.0, sx * 1.0, 0.04, -3.6, sx * 2.0, 0.04, -1.0], 3));
         w.setAttribute('a', new THREE.Float32BufferAttribute([1, 0, 0.9, 0, 0.55, 0], 1));
         w.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5]);
-        bow.add(new THREE.Mesh(w, bowMat));
-    }
+        const m = new THREE.Mesh(w, bowMats[i]); m.position.z = -7.1; w.translate(0, 0, 7.1);   // scales from the stem
+        bow.add(m); return m;
+    });
     g.userData.bow = bow;
-    // spray off the bow: droplets thrown up, out and aft from both sides of the stem, falling back under
-    // gravity, each on its own short loop in real time (the vertex shader flies them; tick sets the clock).
-    // More of them, higher, with more speed and wind; none in light air, or when zoomed out (grow)
-    const N = 160, seed = new Float32Array(N * 4 * 4), corner = new Float32Array(N * 4 * 2), six = [];
+    // spray: puffs of mist thrown up and out from the stem, torn aft and downwind by the wind she feels, falling
+    // and spreading as they go (a pool of N, flown here on the CPU in real time). A steady few at speed in a
+    // breeze; bursts when a wave rises fast against the bow (tick's impact), mostly to leeward
+    const N = 600, P = new Float32Array(N * 3), V = new Float32Array(N * 3), age = new Float32Array(N).fill(1), life = new Float32Array(N).fill(1),
+        size = new Float32Array(N), cen = new Float32Array(N * 4 * 3), alp = new Float32Array(N * 4), siz = new Float32Array(N * 4),
+        corner = new Float32Array(N * 4 * 2), seed = new Float32Array(N * 4), six = [];
     for (let i = 0; i < N; i++) {
-        const r = [Math.random(), Math.random(), Math.random(), Math.random()];
-        for (let k = 0; k < 4; k++) { seed.set(r, (i * 4 + k) * 4); corner.set([[-1, -1], [1, -1], [-1, 1], [1, 1]][k], (i * 4 + k) * 2); }
+        const r = Math.random();
+        for (let k = 0; k < 4; k++) { corner.set([[-1, -1], [1, -1], [-1, 1], [1, 1]][k], (i * 4 + k) * 2); seed[i * 4 + k] = r; }
         six.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3);
     }
     const sg = new THREE.BufferGeometry();
-    sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 4 * 3), 3));
-    sg.setAttribute('seed', new THREE.BufferAttribute(seed, 4)); sg.setAttribute('corner', new THREE.BufferAttribute(corner, 2)); sg.setIndex(six);
+    sg.setAttribute('position', new THREE.BufferAttribute(cen, 3)); sg.setAttribute('a', new THREE.BufferAttribute(alp, 1));
+    sg.setAttribute('s', new THREE.BufferAttribute(siz, 1)); sg.setAttribute('corner', new THREE.BufferAttribute(corner, 2));
+    sg.setAttribute('seed', new THREE.BufferAttribute(seed, 1)); sg.setIndex(six);
     const sprayMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-        uniforms: { uTime: { value: 0 }, uAmt: { value: 0 }, uRight: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 1, 0) } },
-        vertexShader: `attribute vec4 seed; attribute vec2 corner; uniform float uTime, uAmt; uniform vec3 uRight, uUp;
-            varying float vA; varying vec2 vC;
+        uniforms: { uRight: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 1, 0) } },
+        vertexShader: `attribute vec2 corner; attribute float a, s, seed; uniform vec3 uRight, uUp; varying float vA; varying vec2 vC; varying float vS;
             void main() {
-                float life = 0.8 + 0.6 * seed.w, t = fract(uTime / life + seed.x), tt = t * life;
-                float side = seed.y < 0.5 ? -1.0 : 1.0, k = 0.5 + 0.8 * uAmt;
-                vec3 p = vec3(side * (0.3 + 0.5 * seed.z), 0.3, -6.7 + 1.4 * seed.z)                    // from the stem, either side
-                    + vec3(side * (1.0 + 2.2 * seed.z), 1.6 + 2.8 * seed.w, 0.8 + 2.4 * fract(seed.y * 7.0)) * k * tt   // out, up, aft
-                    + vec3(0.0, -4.9 * tt * tt, 0.0);
-                p += (uRight * corner.x + uUp * corner.y) * (0.08 + 0.22 * t);                         // spreading as it flies
-                vA = 0.75 * (1.0 - t) * step(fract(seed.z * 13.0), uAmt) * step(-0.2, p.y);
-                vC = corner;
+                vA = a; vC = corner; vS = seed;
+                vec3 p = position + (uRight * corner.x + uUp * corner.y) * s;
                 gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
             }`,
-        fragmentShader: 'varying float vA; varying vec2 vC; void main() { float r = dot(vC, vC); if (r > 1.0) discard; gl_FragColor = vec4(0.96, 0.98, 1.0, vA * (1.0 - r)); }',
+        // a soft, uneven puff: a few lumps of mist, not a disc
+        fragmentShader: `varying float vA; varying vec2 vC; varying float vS;
+            void main() {
+                float r = dot(vC, vC); if (r > 1.0 || vA <= 0.0) discard;
+                float n = 0.55 + 0.45 * sin(vC.x * 3.5 + vS * 40.0) * sin(vC.y * 3.0 - vS * 23.0);
+                gl_FragColor = vec4(vec3(0.97, 0.98, 1.0) * (0.86 + 0.14 * n), vA * pow(1.0 - r, 1.3) * n);   // lumps a little shaded, so it reads on a white hull
+            }`,
     });
     const spray = new THREE.Mesh(sg, sprayMat); spray.frustumCulled = false; bow.add(spray);
     const Y = new THREE.Vector3(0, 1, 0);
-    // tick(time s, view): view = unit vector toward the camera, x east, y up, z south; the droplets face it
-    g.userData.tick = (time, view) => {
-        sprayMat.uniforms.uTime.value = time;
+    let kn = 0, wind = 10, twa = 0, heel = 0, zoomed = false, steady = 0, burst = 0, next = 0, bandsOn = false;
+    // n puffs, k = how hard (0..1), lee = the leeward side (+1 starboard). Upwind the windward bow takes the
+    // seas and the wind carries it back over the deck; reaching, it is thrown off to leeward
+    const emit = (n, k, lee) => {
+        for (let m = 0; m < n; m++) {
+            let i = -1; for (let q = 0; q < N; q++) { const j = (next + q) % N; if (age[j] >= life[j]) { i = j; break; } }
+            if (i < 0) return; next = (i + 1) % N;
+            const to = Math.abs(twa) < 75 ? -lee : lee;
+            const side = Math.random() < (to ? 0.75 : 0.5) ? (to || 1) : -(to || 1), u = Math.random();
+            P.set([side * (0.15 + 0.35 * u), 0.15 + 0.3 * Math.random(), -7.0 + 1.6 * u], i * 3);
+            const up = (1.5 + 4.5 * k) * (0.6 + 0.6 * Math.random());
+            // out and up, and aft at about her speed: the water leaves the stem as she drives through it
+            V.set([side * (1.2 + 3.5 * k) * (0.5 + Math.random()), up, kn * 0.5144 * (0.4 + 0.5 * Math.random()) + 0.5 * Math.random()], i * 3);
+            age[i] = 0; life[i] = 0.7 + 1.0 * k * Math.random() + 0.4 * Math.random(); size[i] = 0.15 + 0.2 * Math.random() + 0.25 * k;
+        }
+    };
+    // tick(time s, view, dt s, slam): view = unit vector toward the camera, x east, y up, z south (the puffs
+    // face it); slam = how fast the water rises at the bow against the hull, over its recent typical rise
+    g.userData.tick = (time, view, dt = 0, slam = 0) => {
         const v = view.clone().applyAxisAngle(Y, -bow.rotation.y), r = Y.clone().cross(v).normalize();
         sprayMat.uniforms.uRight.value.copy(r); sprayMat.uniforms.uUp.value.copy(v.clone().cross(r).normalize());
+        if (!(dt > 0)) return;
+        const a = twa * Math.PI / 180, ms = 0.5144, lee = Math.sin(a) > 0.1 ? -1 : Math.sin(a) < -0.1 ? 1 : 0;
+        // the air past her, in her frame (x starboard, z aft): the true wind, less her own way forward
+        const ax = -Math.sin(a) * wind * ms, az = Math.cos(a) * wind * ms + kn * ms;
+        // she slams going to windward; running, the seas go her way and there is little
+        const blow = Math.min(1, Math.max(0, (wind - 6) / 14)), go = Math.min(1, Math.max(0, (kn - 3) / 5)) * (0.35 + 0.65 * Math.max(0, Math.cos(a)));
+        if (!zoomed) {
+            steady += dt * 50 * go * blow;                    // a fine steady spray at speed in a breeze
+            const hit = Math.max(0, slam - 1.5) * go * (0.3 + 0.7 * blow);
+            if (hit > 0 && burst <= 0) { const k = Math.min(1, hit / 1.5); emit(Math.round(60 + 160 * k), k, lee); burst = 0.35; }
+            burst -= dt;
+            const n = Math.floor(steady); steady -= n; if (n) emit(n, 0.3 * blow, lee);
+        }
+        let live = false;
+        const drag = 1 - Math.exp(-dt * 1.4);
+        for (let i = 0; i < N; i++) {
+            if (age[i] >= life[i]) { alp[i * 4] = alp[i * 4 + 1] = alp[i * 4 + 2] = alp[i * 4 + 3] = 0; continue; }
+            live = true; age[i] += dt;
+            const o = i * 3;
+            V[o] += (ax - V[o]) * drag; V[o + 2] += (az - V[o + 2]) * drag; V[o + 1] -= 7.5 * dt;
+            P[o] += V[o] * dt; P[o + 1] += V[o + 1] * dt; P[o + 2] += V[o + 2] * dt;
+            if (P[o + 1] < -0.1) age[i] = life[i];                // back in the sea
+            const f = Math.min(1, age[i] / life[i]), al = 0.8 * (1 - f) * Math.sqrt(1 - f) * Math.min(1, age[i] * 12), sz = size[i] * (1 + 4.5 * f);
+            for (let k = 0; k < 4; k++) { cen.set(P.subarray(o, o + 3), (i * 4 + k) * 3); alp[i * 4 + k] = al; siz[i * 4 + k] = sz; }
+        }
+        spray.visible = live; bow.visible = bandsOn || live;
+        sg.attributes.position.needsUpdate = sg.attributes.a.needsUpdate = sg.attributes.s.needsUpdate = true;
+        for (const m of bowMats) m.uniforms.uOp.value = Math.max(m.userData.base || 0, m.uniforms.uOp.value - dt * 0.6);
+        if (slam > 1.6 && !zoomed) for (const m of bowMats) m.uniforms.uOp.value = Math.min(0.9, m.uniforms.uOp.value + (slam - 1.6) * go * dt * 3);
     };
-    g.userData.update = (pts, grow = 1, hdg = 0, tws = null) => {
+    g.userData.update = (pts, grow = 1, hdg = 0, tws = null, angle = 0, hl = 0) => {
         bow.rotation.y = -hdg * Math.PI / 180; bow.scale.set(grow, 1, grow);
-        const v = pts.length ? pts[0][2] : 0;
-        sprayMat.uniforms.uAmt.value = Math.min(1, Math.max(0, (v - 5) / 4)) * Math.min(1, Math.max(0.15, ((tws ?? 10) - 8) / 10));
-        spray.visible = grow < 1.5 && sprayMat.uniforms.uAmt.value > 0.01;
-        bowMat.uniforms.uOp.value = Math.min(0.7, Math.max(0, (v - 2) / 7));
-        bow.visible = bowMat.uniforms.uOp.value > 0.01;
+        kn = pts.length ? pts[0][2] : 0; wind = tws ?? 10; twa = angle; heel = hl; zoomed = grow >= 1.5;
+        const op = Math.min(0.7, Math.max(0, (kn - 2) / 7)), h = Math.min(1, Math.abs(heel) / 25);
+        const leeSide = Math.sin(twa * Math.PI / 180) > 0 ? -1 : 1;   // wind from starboard: port is lee
+        [1, -1].forEach((sx, i) => {
+            const lee = sx === leeSide, m = bowMats[i];
+            m.userData.base = op * (lee ? 1 + 0.4 * h : 1 - 0.5 * h);
+            m.uniforms.uOp.value = Math.max(m.uniforms.uOp.value, m.userData.base);
+            bands[i].scale.set(1, 1, lee ? 1 + 0.3 * h : 1 - 0.3 * h);
+        });
+        bandsOn = op > 0.01; bow.visible = bandsOn || spray.visible;
         ribbon.visible = pts.length > 1;
         if (!ribbon.visible) return;
         let age = 0;

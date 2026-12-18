@@ -385,8 +385,13 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   the whole disc fades as you zoom out, leaving the map. The tracks are drawn again on the water
   (ribbons the map's line width), because the map's own lines are under the sea. Each boat has a
   foam wake along its own track for the last 80 s, from the stern, widening and fading with distance
-  and stronger with speed, and a bow wave from about 3 kn. All estimates for the picture: no wave data
-  is logged. Not in the AR dioramas, which can't animate water.
+  and stronger with speed, and a bow wave from about 3 kn, longer and whiter on the lee side as she heels.
+  Spray (`makeWake` in `sea3d.js`, a pool of 600 puffs flown on the CPU in real time): a fine steady spray
+  at speed in a breeze, and bursts when the sea rises fast at the bow against the hull (`windTick` samples
+  `seaHeight` 6.5 m ahead of each boat; a rise over 1.5x her own rms rise of the last 8 s counts, so it
+  fires as often at 1x as at 30x, at any frame rate). Upwind the windward bow throws it and the apparent
+  wind carries it aft over the deck; reaching it goes to leeward; running there is little, blown forward.
+  All estimates for the picture: no wave data is logged. Not in the AR dioramas, which can't animate water.
 - **Typon's pitching:** `tools/race_tracks.py` writes each race's `pitch`, Typon's logged pitch
   ($YXXDR, ~20 Hz) boiled down to its spread and encounter period every 30 s (`sea_state.motion_rows`,
   the same measures as docs/polar.md §8). The page rocks her in real time with two swells of that

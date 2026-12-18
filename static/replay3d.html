@@ -770,7 +770,9 @@ function wakeFor(b, s) {
         if (k === 1) pts[0][2] = kn;
         if (Math.hypot(m[0], m[1]) > half) pts.push([m[0], m[1], kn]);
     }
-    b.wake.userData.update(pts, grow, s.hdg || 0, s.tws ?? wx?.tws);
+    const twd = s.twd ?? wx?.twd, twa = twd == null ? 0 : ((twd - (s.hdg || 0)) % 360 + 540) % 360 - 180;   // + = wind from starboard
+    b.wake.userData.update(pts, grow, s.hdg || 0, s.tws ?? wx?.tws, twa, s.heel || 0);
+    b.hdg = s.hdg || 0;
 }
 // Typon's pitch now: two swells in real time (like the sea), sized and timed from the logged pitch at
 // race time t, so it reads the same at any playback speed. std of a sin + 0.6 sin = 0.825 a.
@@ -1025,8 +1027,15 @@ function windTick(now) {
             const h = seaHeight(x - ox + seaAt[0], z - oz + seaAt[1], now / 1000, seaWx?.twd, seaWx?.tws, seaAmp);
             b.heave = b.heave == null || dt <= 0 ? h : b.heave + (h - b.heave) * (1 - Math.exp(-dt / (0.15 * Math.max(1, pace))));
             b.model.position.y = b.heave; if (b.wake) b.wake.position.y = b.heave;
+            // the water at her bow, against the hull: rising fast there, she slams into it and throws spray
+            const bx = x - ox + seaAt[0] + 6.5 * Math.sin(b.hdg * DEG), bz = z - oz + seaAt[1] - 6.5 * Math.cos(b.hdg * DEG);
+            const hb = seaHeight(bx, bz, now / 1000, seaWx?.twd, seaWx?.tws, seaAmp) - b.heave;
+            const rise = b.hb == null || dt <= 0 ? 0 : (hb - b.hb) / dt; b.hb = hb;
+            // against her own recent rises (8 s), so the biggest few slam at any replay speed or frame rate
+            b.rms = b.rms == null ? Math.max(0.1, Math.abs(rise)) : Math.sqrt(b.rms ** 2 + (rise * rise - b.rms ** 2) * (1 - Math.exp(-dt / 8)));
+            b.slam = rise / Math.max(0.05, b.rms);
         }
-        for (const b of boats) b.wake?.userData.tick(now / 1000, view);   // the spray flies in real time
+        for (const b of boats) b.wake?.userData.tick(now / 1000, view, dt, b.slam || 0);   // the spray flies in real time
     }
     if (on || windWas || own?.at) map.triggerRepaint();      // one more frame after switching the wind off, to clear it
     windWas = on;
