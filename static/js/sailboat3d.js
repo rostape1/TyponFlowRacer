@@ -80,56 +80,93 @@ let teakTex;
 // clew; on the main four batten pockets in from the leech, and faint creases fanning from the clew; the foot
 // greyed by the deck. A canvas, u luff (0) to leech, v foot (0) to head (1); leechU(v) is where the leech is.
 // Browser only, like teakTexture (the AR export keeps plain cloth)
-const sailTex = {};
-function sailTexture(THREE, kind, leechU = () => 1) {
-    if (kind in sailTex) return sailTex[kind];
-    if (typeof document === 'undefined') return (sailTex[kind] = null);
-    const W = 512, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H;
-    const x = c.getContext('2d'), X = u => u * W, Y = v => (1 - v) * H;
+// Typon's sails as worn Dacron: crosscut seams with their stitching, luff, leech and foot tapes, corner patches,
+// batten pockets and clew creases on the main, a greyed foot, soft mottling. Plain pixels (RGBA, top row the
+// head), so the page and the Vision export (export_ar.mjs SAIL_PIXELS) draw the very same cloth.
+export const SAIL_PIXELS = {};                       // kind -> { W, H, px }, once each
+export function sailPixels(kind, leechU = () => 1, W = 512, H = 1024) {
+    if (SAIL_PIXELS[kind]) return SAIL_PIXELS[kind];
+    const px = new Float32Array(W * H * 3).fill(0);
+    for (let i = 0; i < W * H; i++) { px[i * 3] = 251; px[i * 3 + 1] = 250; px[i * 3 + 2] = 246; }
+    const X = u => u * W, Y = v => (1 - v) * H;
     let seed = kind === 'main' ? 11 : 23; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    x.fillStyle = '#fbfaf6'; x.fillRect(0, 0, W, H);
-    for (let i = 0; i < 260; i++) {                                     // mottling: big soft blotches, a few % either way
-        const px = W * rnd(), py = H * rnd(), r = 30 + 90 * rnd(), g = x.createRadialGradient(px, py, 0, px, py, r);
-        const d = rnd() < 0.5 ? '120,112,95' : '255,255,255';
-        g.addColorStop(0, `rgba(${d},${0.025 + 0.03 * rnd()})`); g.addColorStop(1, `rgba(${d},0)`);
-        x.fillStyle = g; x.fillRect(px - r, py - r, 2 * r, 2 * r);
+    const blend = (i, r, g, b, a) => { if (a <= 0) return; const k = i * 3; px[k] += (r - px[k]) * a; px[k + 1] += (g - px[k + 1]) * a; px[k + 2] += (b - px[k + 2]) * a; };
+    for (let n = 0; n < 260; n++) {                                     // mottling: big soft blotches, a few % either way
+        const cx = W * rnd(), cy = H * rnd(), r = 30 + 90 * rnd(), [cr, cg, cb] = rnd() < 0.5 ? [120, 112, 95] : [255, 255, 255], a0 = 0.025 + 0.03 * rnd();
+        for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(H, Math.ceil(cy + r)); y++)
+            for (let x = Math.max(0, Math.floor(cx - r)); x < Math.min(W, Math.ceil(cx + r)); x++) {
+                const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d2 = dx * dx + dy * dy; if (d2 < r * r) blend(y * W + x, cr, cg, cb, a0 * (1 - Math.sqrt(d2) / r));
+            }
     }
-    const line = (pts, w, col) => { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); pts.forEach(([u, v], i) => i ? x.lineTo(X(u), Y(v)) : x.moveTo(X(u), Y(v))); x.stroke(); };
-    const leechAt = v => leechU(v);
+    const mask = new Float32Array(W * H);
+    const stroke = (pts, w, [r, g, b, a]) => {                         // a polyline w px wide, each pixel once
+        const P = pts.map(([u, v]) => [X(u), Y(v)]), h = w / 2 + 0.5;
+        const bx0 = Math.max(0, Math.floor(Math.min(...P.map(p => p[0])) - h)), bx1 = Math.min(W, Math.ceil(Math.max(...P.map(p => p[0])) + h));
+        const by0 = Math.max(0, Math.floor(Math.min(...P.map(p => p[1])) - h)), by1 = Math.min(H, Math.ceil(Math.max(...P.map(p => p[1])) + h));
+        for (let s = 1; s < P.length; s++) {
+            const [x0, y0] = P[s - 1], [x1, y1] = P[s], dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy || 1;
+            for (let y = Math.max(0, Math.floor(Math.min(y0, y1) - h)); y < Math.min(H, Math.ceil(Math.max(y0, y1) + h)); y++)
+                for (let x = Math.max(0, Math.floor(Math.min(x0, x1) - h)); x < Math.min(W, Math.ceil(Math.max(x0, x1) + h)); x++) {
+                    const t = Math.max(0, Math.min(1, ((x + 0.5 - x0) * dx + (y + 0.5 - y0) * dy) / L2));
+                    const ex = x + 0.5 - x0 - t * dx, ey = y + 0.5 - y0 - t * dy, c = Math.max(0, Math.min(1, h - Math.sqrt(ex * ex + ey * ey)));
+                    if (c > mask[y * W + x]) mask[y * W + x] = c;
+                }
+        }
+        for (let y = by0; y < by1; y++) for (let x = bx0; x < bx1; x++) { const i = y * W + x; if (mask[i]) { blend(i, r, g, b, a * mask[i]); mask[i] = 0; } }
+    };
     const panels = kind === 'main' ? 13 : 11;
     for (let k = 1; k < panels; k++) {                                  // crosscut seams, each a little overlap and two stitch rows
-        const v = k / panels + 0.004 * (rnd() - 0.5), pts = [[0, v], [leechAt(v), v]];
-        line(pts, 7, 'rgba(110,100,80,0.07)');
-        line(pts.map(([u, w]) => [u, w + 2.2 / H]), 1, 'rgba(90,85,70,0.22)');
-        line(pts.map(([u, w]) => [u, w - 2.2 / H]), 1, 'rgba(90,85,70,0.22)');
+        const v = k / panels + 0.004 * (rnd() - 0.5), pts = [[0, v], [leechU(v), v]];
+        stroke(pts, 7, [110, 100, 80, 0.07]);
+        stroke(pts.map(([u, q]) => [u, q + 2.2 / H]), 1, [90, 85, 70, 0.22]);
+        stroke(pts.map(([u, q]) => [u, q - 2.2 / H]), 1, [90, 85, 70, 0.22]);
     }
     const edge = [];                                                      // luff, leech, foot tapes
-    for (let i = 0; i <= 40; i++) edge.push([leechAt(i / 40) - 5 / W, i / 40]);
-    line(edge, 9, 'rgba(120,110,90,0.12)');
-    line([[4 / W, 0], [4 / W, 1]], 8, 'rgba(110,100,85,0.16)');
-    line([[0, 5 / H], [leechAt(0), 5 / H]], 10, 'rgba(110,100,85,0.16)');
+    for (let i = 0; i <= 40; i++) edge.push([leechU(i / 40) - 5 / W, i / 40]);
+    stroke(edge, 9, [120, 110, 90, 0.12]);
+    stroke([[4 / W, 0], [4 / W, 1]], 8, [110, 100, 85, 0.16]);
+    stroke([[0, 5 / H], [leechU(0), 5 / H]], 10, [110, 100, 85, 0.16]);
     const patch = (u, v, du, dv, layers) => {                           // corner reinforcement: layers of triangles
-        for (let i = 1; i <= layers; i++) {
-            const f = i / layers; x.fillStyle = 'rgba(140,130,105,0.06)'; x.strokeStyle = 'rgba(100,92,75,0.18)'; x.lineWidth = 1;
-            x.beginPath(); x.moveTo(X(u), Y(v)); x.lineTo(X(u + du * f), Y(v)); x.lineTo(X(u), Y(v + dv * f)); x.closePath(); x.fill(); x.stroke();
+        for (let l = 1; l <= layers; l++) {
+            const f = l / layers, T = [[X(u), Y(v)], [X(u + du * f), Y(v)], [X(u), Y(v + dv * f)]];
+            const xs = T.map(t => t[0]), ys = T.map(t => t[1]);
+            const side = (p, q, x, y) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]);
+            for (let y = Math.max(0, Math.floor(Math.min(...ys))); y < Math.min(H, Math.ceil(Math.max(...ys))); y++)
+                for (let x = Math.max(0, Math.floor(Math.min(...xs))); x < Math.min(W, Math.ceil(Math.max(...xs))); x++) {
+                    const a = side(T[0], T[1], x + 0.5, y + 0.5), b = side(T[1], T[2], x + 0.5, y + 0.5), c = side(T[2], T[0], x + 0.5, y + 0.5);
+                    if ((a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0)) blend(y * W + x, 140, 130, 105, 0.06);
+                }
+            stroke([[u, v], [u + du * f, v], [u, v + dv * f], [u, v]], 1, [100, 92, 75, 0.18]);
         }
     };
     patch(0, 0, 0.12, 0.05, 3); patch(0, 1, 0.12, -0.04, 3);              // tack, head
-    patch(leechAt(0), 0, -0.14, 0.06, 3);                                  // clew
+    patch(leechU(0), 0, -0.14, 0.06, 3);                                   // clew
     if (kind === 'main') {
         for (const [v, len] of [[0.2, 0.16], [0.4, 0.2], [0.6, 0.18], [0.8, 0.14]]) {   // batten pockets, in from the leech
-            const u1 = leechAt(v) - 0.01, u0 = u1 - len;
-            x.fillStyle = 'rgba(255,255,255,0.5)'; x.fillRect(X(u0), Y(v) - 5, X(u1) - X(u0), 10);
-            x.strokeStyle = 'rgba(95,88,72,0.3)'; x.lineWidth = 1.2; x.strokeRect(X(u0), Y(v) - 5, X(u1) - X(u0), 10);
+            const u1 = leechU(v) - 0.01, u0 = u1 - len, y0 = Math.round(Y(v) - 5);
+            for (let y = y0; y < y0 + 10; y++) for (let x = Math.round(X(u0)); x < Math.round(X(u1)); x++) blend(y * W + x, 255, 255, 255, 0.5);
+            stroke([[u0, v + 5 / H], [u1, v + 5 / H], [u1, v - 5 / H], [u0, v - 5 / H], [u0, v + 5 / H]], 1.2, [95, 88, 72, 0.3]);
         }
         for (let i = 0; i < 7; i++) {                                     // faint creases fanning up and forward from the clew
             const a = 0.35 + 0.9 * i / 6 + 0.08 * (rnd() - 0.5), r = 0.25 + 0.3 * rnd();
-            line([[leechAt(0) - 0.05, 0.03], [leechAt(0) - 0.05 - r * Math.cos(a), 0.03 + r * Math.sin(a) * 0.5]], 2, 'rgba(100,95,80,0.05)');
+            stroke([[leechU(0) - 0.05, 0.03], [leechU(0) - 0.05 - r * Math.cos(a), 0.03 + r * Math.sin(a) * 0.5]], 2, [100, 95, 80, 0.05]);
         }
     }
-    const g = x.createLinearGradient(0, H, 0, H * 0.9);                  // the foot greyed by the deck and the crew's hands
-    g.addColorStop(0, 'rgba(90,85,75,0.16)'); g.addColorStop(1, 'rgba(90,85,75,0)');
-    x.fillStyle = g; x.fillRect(0, H * 0.9, W, H * 0.1);
+    for (let y = Math.floor(H * 0.9); y < H; y++) {                       // the foot greyed by the deck and the crew's hands
+        const a = 0.16 * (y + 0.5 - H * 0.9) / (H * 0.1);
+        for (let x = 0; x < W; x++) blend(y * W + x, 90, 85, 75, a);
+    }
+    const out = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) { out[i * 4] = px[i * 3]; out[i * 4 + 1] = px[i * 3 + 1]; out[i * 4 + 2] = px[i * 3 + 2]; out[i * 4 + 3] = 255; }
+    return (SAIL_PIXELS[kind] = { W, H, px: out });
+}
+const sailTex = {};
+function sailTexture(THREE, kind, leechU) {
+    if (kind in sailTex) return sailTex[kind];
+    const { W, H, px } = sailPixels(kind, leechU);
+    if (typeof document === 'undefined') return (sailTex[kind] = null);    // under Node (export_ar.mjs): the pixels alone
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    c.getContext('2d').putImageData(new ImageData(px, W, H), 0, 0);
     const t = new THREE.CanvasTexture(c);
     t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace;
     return (sailTex[kind] = t);
@@ -482,7 +519,7 @@ export function sheetLeadFor(inner, lines = TYPON_LINES) {
 // (tests/test_boat_model.mjs). Its own fixed parts go on `fixed`, a group that is never added (they are cheap to
 // build, and the code stays one path). Without it (rivals, the page's fallback, the AR export), nothing changes.
 export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.stripe, kite = OWN_STYLE.kite, marks = null, label = null, body = null } = {}) {
-    const DEG = Math.PI / 180;
+    const DEG = Math.PI / 180, own = !label;               // Typon (no name on her main): her worn sails
     const g = new THREE.Group();
     // telltales: strips of yarn on a sail, streaming aft from `at` along `dir` (unit, aft along the sail),
     // lying on the sail (normal `n`), on both faces; they flutter in real time (flap)
@@ -883,10 +920,11 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         });
     };
     {
-        const mainMap = !label && sailTexture(THREE, 'main', v => leech(v) / BOOM);
-        const m = label ? M(0x17181c, 'cloth', 0.96) : mainMap ? surface(THREE, 0xf7f4ea, 'cloth', { opacity: 0.93, map: mainMap }) : sailM;
+        const mainMap = !label && sailTexture(THREE, 'main', v => leech(v) / BOOM), worn = !label && own;
+        const m = label ? M(0x17181c, 'cloth', 0.96) : worn ? surface(THREE, 0xf7f4ea, 'cloth', { opacity: 0.93, map: mainMap }) : sailM;
+        if (worn) m.userData.texture = 'sail_main';          // export_ar.mjs: the same cloth in the Vision model
         const main = poly([[0, 0.1, 0.05], ...[0, 0.25, 0.5, 0.75].map(f => [0, 0.1 + f * (MH - 0.1), leech(f)]), [0, MH, 0.05]], m, boom);
-        if (mainMap) {                                         // u along the boom (the leech at leech(v) / BOOM), v up the luff
+        if (worn) {                                         // u along the boom (the leech at leech(v) / BOOM), v up the luff
             const q = main.geometry.attributes.position, uv = [];
             for (let i = 0; i < q.count; i++) uv.push(q.getZ(i) / BOOM, (q.getY(i) - 0.1) / (MH - 0.1));
             main.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -967,9 +1005,10 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         for (let i = 0; i < nv; i++) for (let j = 0; j < nu; j++) { const a = i * (nu + 1) + j, b = a + nu + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
         return mesh(p, ix, m, jib);
     };
-    const jibMap = sailTexture(THREE, 'jib');
-    const jibMesh = grid(0, 1, 12, 10, jibMap ? surface(THREE, 0xf7f4ea, 'cloth', { opacity: 0.93, map: jibMap }) : sailM);
-    if (jibMap) {                                              // u luff to leech, v foot to head, as the grid is laid
+    const jibMap = own && sailTexture(THREE, 'jib'), jibM = own ? surface(THREE, 0xf7f4ea, 'cloth', { opacity: 0.93, map: jibMap }) : sailM;
+    if (own) jibM.userData.texture = 'sail_jib';
+    const jibMesh = grid(0, 1, 12, 10, jibM);
+    if (own) {                                              // u luff to leech, v foot to head, as the grid is laid
         const uv = []; for (let i = 0; i <= 12; i++) for (let j = 0; j <= 10; j++) uv.push(j / 10, i / 12);
         jibMesh.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     }

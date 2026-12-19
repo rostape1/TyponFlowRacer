@@ -288,20 +288,25 @@ def add_wind(stage, looks, path, wind, own, keys, data, P):
 PEOPLE = {"helm": "crew", "trimFwd": "crew", "trimAft": "crew", "trimFwdArms": "trimFwd", "trimAftArms": "trimAft"}
 
 
-def uvs_of(g):
-    """A textured mesh's UVs for USD: glTF's v runs down the image, USD's st up it."""
-    return [(g["uv"][q], 1 - g["uv"][q + 1]) for q in range(0, len(g["uv"]), 2)]
+def uvs_of(g, model):
+    """A textured mesh's UVs for USD, whose st runs up the image: a .glb's image (vDown) has v running down it,
+    the page's own (the sails, three.js flipY) up it already."""
+    down = model["textures"][g["tex"]].get("vDown")
+    return [(g["uv"][q], 1 - g["uv"][q + 1] if down else g["uv"][q + 1]) for q in range(0, len(g["uv"]), 2)]
 
 
 def textured(stage, looks, model, g, key):
     """The material for a mesh that names one of the model's images (export_ar.mjs: model.textures), the image
     written beside the stage once, tinted by the mesh's colour (its key before the ~)."""
     t = model["textures"][g["tex"]]
-    name = g["tex"] + (".jpg" if t["mime"] == "image/jpeg" else ".png")
+    name = g["tex"] + (".png" if t.get("mime") == "image/png" else ".jpg")
     f = os.path.join(os.path.dirname(stage.GetRootLayer().realPath), name)
     if not os.path.exists(f):
-        with open(f, "wb") as fh:
-            fh.write(base64.b64decode(t["data"]))
+        if "rgb" in t:                                # raw pixels (her sails, sailPixels in sailboat3d.js)
+            Image.frombytes("RGB", tuple(t["size"]), base64.b64decode(t["rgb"])).save(f, quality=85)
+        else:
+            with open(f, "wb") as fh:
+                fh.write(base64.b64decode(t["data"]))
     return material(stage, looks, texture=name, finish=g.get("finish", "wood"), tint=key.split("~")[0])
 
 
@@ -333,8 +338,8 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
                 continue                              # sail marks, and her kite's number and eagle, are Typon's alone
             pts = [tuple(g["pos"][j:j + 3]) for j in range(0, len(g["pos"]), 3)]
             nrm = [tuple(g["nrm"][j:j + 3]) for j in range(0, len(g["nrm"]), 3)]
-            if g.get("tex"):                          # Typon's teak: the planks from typon.glb, on its UVs
-                st = uvs_of(g)
+            if g.get("tex") in model.get("textures", {}):   # Typon's teak planks (typon.glb) and worn sails, on their UVs
+                st = uvs_of(g, model)
                 mesh(stage, "%s/m%d" % (x.GetPath(), i), *two_sided(pts, nrm, g["idx"]), textured(stage, looks, model, g, key), uvs=st + st)
                 continue
             mesh(stage, "%s/m%d" % (x.GetPath(), i), *two_sided(pts, nrm, g["idx"]), material(stage, looks, color=color.get(key, key), finish=g.get("finish", "satin")))

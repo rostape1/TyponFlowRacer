@@ -60,8 +60,8 @@ def write_meshes(st, looks, path, meshes, roles=None, finish="satin", part=None,
         f = g.get("finish", finish)
         kind = DETAIL_OF.get((part, f)) if work else None
         p2, n2, i2 = AR.two_sided(pts, nrm, g["idx"])
-        if g.get("tex") and model:                  # Typon's teak: typon.glb's planks on its UVs, as in AR
-            uv = AR.uvs_of(g)
+        if model and g.get("tex") in model.get("textures", {}):   # Typon's teak and sails: the page's images, as in AR
+            uv = AR.uvs_of(g, model)
             AR.mesh(st, "%s/%s" % (path, name), p2, n2, i2, AR.textured(st, looks, model, g, key), uvs=uv + uv)
         elif kind:
             AR.mesh(st, "%s/%s" % (path, name), p2, n2, i2, detailed(st, looks, work, key, f, kind), uvs=[DETAIL[kind]["uv"](p) for p in p2])

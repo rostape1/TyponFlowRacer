@@ -104,7 +104,10 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   on the chart: Typon's 5 m wide, the rivals' 3 m, never under 1.5 mm in the volume.
 - **The sun** where it stood at the middle of the race (`sun` in `<race>.json`: azimuth and elevation from
   NOAA's low-precision formulas in `make_vision.py`), a directional light with shadows; none after dark.
-- **Textures** on the models (not in the AR files, which stay smaller): teak planking with caulked seams on
+- **Typon's textures are the page's** (also in the AR files): her teak planks from `typon.glb` and her worn sails
+  from `sailPixels()` (`sailboat3d.js`), carried by `export_ar.mjs` (`model.textures`, meshes with `tex` and
+  `uv`) and written by `make_ar.py textured()`. One source, so a change on the page reaches the headset.
+- **The rivals' textures** (not in the AR files, which stay smaller): teak planking with caulked seams on
   wood, and sailcloth with panel seams and a laminate scrim on the sails, each a greyscale tile drawn by
   `make_vision.py` (no images in git) plus a normal map, tinted with the mesh's colour through
   `UsdUVTexture`'s `scale`, and mapped by a flat projection in the part's frame. The app tints a textured kite

@@ -62,7 +62,7 @@ function addMesh(meshes, m, pivot) {
         if (!geo.attributes.normal) geo.computeVertexNormals();   // a model's own normals keep its smooth shading
         const pos = geo.attributes.position.array, nrm = geo.attributes.normal.array, col = geo.attributes.color?.array;
         // Typon's teak: the .glb's plank image (TEXTURES) on its UVs, tinted by the vertex colour alone
-        const tex = m.material.userData.texture, uvs = tex && geo.attributes.uv?.array, tint = uvs ? new THREE.Color(1, 1, 1) : m.material.color;
+        const tex = m.material.userData.texture, uvs = tex && geo.attributes.uv?.array, tint = uvs && m.material.userData.untinted ? new THREE.Color(1, 1, 1) : m.material.color;
         for (let v = 0; v < pos.length / 3; v += 3) {             // one triangle at a time, grouped by colour
             const c = col ? new THREE.Color(col[v * 3], col[v * 3 + 1], col[v * 3 + 2]).multiply(tint) : tint;   // as three.js draws vertex colours
             const key = '#' + c.getHexString() + (uvs ? '~' + tex : ''), o = meshes[key] || (meshes[key] = { pos: [], nrm: [], idx: [], opacity: m.material.opacity, finish: m.material.userData.finish || 'satin', ...(uvs && { tex, uv: [] }) });
@@ -101,7 +101,12 @@ function exportModel() {                                     // Typon: the Swan,
     // the kite's sheet: its clew in the kite's frame, then the turning block and winch to starboard (mirrored to the clew's side)
     const spinSheet = { clew: g.userData.spinClew.toArray(), lead: spinLead };
     // the images Typon's meshes name (tex), base64, as typon.glb holds them (the teak's planks, a JPEG)
-    const textures = Object.fromEntries(Object.values(typonScene.materials).filter(m => m.image).map(m => [m.image.name, { mime: m.image.mime, data: Buffer.from(m.image.bytes).toString('base64') }]));
+    const textures = Object.fromEntries(Object.values(typonScene.materials).filter(m => m.image).map(m => [m.image.name, { mime: m.image.mime, data: Buffer.from(m.image.bytes).toString('base64'), vDown: true }]));   // glTF: v runs down the image
+    for (const [kind, { W, H, px }] of Object.entries(SB.SAIL_PIXELS)) {       // her worn sails, as the page draws them (sailPixels)
+        const rgb = Buffer.alloc(W * H * 3);
+        for (let i = 0; i < W * H; i++) { rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2]; }
+        textures['sail_' + kind] = { size: [W, H], rgb: rgb.toString('base64') };
+    }
     return { ...keys(), ownKeys: Object.values(SB.KITE_MARKS).map(hex), parts, textures, sheet: { clew: clew.toArray(), lead: sheetLead, leadInner: sheetLeadInner, innerMax: SB.JIB_INNER_MAX }, mainsheet: main, spinSheet };
 }
 // Typon's kite for the Vision app: the sail with its texture coordinates (in the kite's frame) and its panels
