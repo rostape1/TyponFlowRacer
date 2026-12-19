@@ -57,3 +57,8 @@ tests/.cache/
 
 # tools/build_polar.py scratch output (charts that matter are copied to docs/polar/)
 tools/polar_out/
+
+# crew-motion clips (tools/pose_capture.swift): videos of people stay off the repo; their .pose.json may go in
+/tools/**/*.mov
+/tools/**/*.MOV
+/tools/**/*.mp4

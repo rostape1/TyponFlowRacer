@@ -806,6 +806,30 @@ Agreed with the owner (2026-12), roughly in order; none started unless marked.
 - **Bigger steps, not planned:** a native iPhone app (RealityKit) for AR at the browser's quality;
   Unreal or Unity for film-quality renders of a race to video.
 
+#### Crew motion from video (`tools/pose_capture.swift`, in progress)
+
+The crew figures' moves (grinding, crossing in a tack, trimming, helming, hiking, the finish cheer) are to come
+from real motion: someone acts each one out on video, and Apple's Vision framework finds the 3D body pose in
+every frame (`VNDetectHumanBodyPose3DRequest`, macOS 14+, on the Mac itself: nothing is uploaded).
+
+    swift tools/pose_capture.swift grinding.mov          # -> grinding.pose.json beside the clip
+    swift tools/pose_capture.swift grinding.mov out.json --every 2
+
+The JSON has 17 joints per frame: positions in metres relative to the root (between the hips), where each sits in
+the picture (`uv`, for checking the fit against the video), the pose's confidence and the body height Vision
+used, and Vision's camera matrix (`cam`). A frame with nobody found keeps its time alone. Vision gives one
+confidence for the whole pose, none per joint, and the joints jitter frame to frame: the fitting step smooths them.
+
+Filming, so the pose comes out clean: phone steady (tripod or wedged), landscape, 3-4 m away, the whole body in
+shot head to feet throughout, one person in fitted clothes (foul-weather gear hides the joints), each move twice,
+side-on and from about 45 degrees, at normal speed, standing still for a second at the start and end so it loops.
+Props for the heights: a bucket or chair as the winch, a broom handle for its handle, a stool as the rail.
+
+The clips stay off the repo (they are of people); the `.pose.json` files hold joint positions only. Next: smooth
+each capture, fit it to the crew figures' joints in `sailboat3d.js`, and keep one loop per move, so the page and
+the Vision Pro export play the same motion. Not yet compiled: the tool was written off the Mac, its Vision calls
+checked against open-source code that uses them.
+
 ### Replaying on a Mac, away from the boat
 
 `./play_logs.sh` — serves `~/Documents/typon-nmea-logs` (override with `LOG_DIR=`) at
