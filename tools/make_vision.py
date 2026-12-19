@@ -52,7 +52,7 @@ def package(st, path, out):
     AR.fix_zip_times(out)
 
 
-def write_meshes(st, looks, path, meshes, roles=None, finish="satin", part=None, work=None):
+def write_meshes(st, looks, path, meshes, roles=None, finish="satin", part=None, work=None, model=None):
     for i, (key, g) in enumerate(meshes.items()):
         pts = [tuple(g["pos"][q:q + 3]) for q in range(0, len(g["pos"]), 3)]
         nrm = [tuple(g["nrm"][q:q + 3]) for q in range(0, len(g["nrm"]), 3)]
@@ -60,13 +60,16 @@ def write_meshes(st, looks, path, meshes, roles=None, finish="satin", part=None,
         f = g.get("finish", finish)
         kind = DETAIL_OF.get((part, f)) if work else None
         p2, n2, i2 = AR.two_sided(pts, nrm, g["idx"])
-        if kind:
+        if g.get("tex") and model:                  # Typon's teak: typon.glb's planks on its UVs, as in AR
+            uv = AR.uvs_of(g)
+            AR.mesh(st, "%s/%s" % (path, name), p2, n2, i2, AR.textured(st, looks, model, g, key), uvs=uv + uv)
+        elif kind:
             AR.mesh(st, "%s/%s" % (path, name), p2, n2, i2, detailed(st, looks, work, key, f, kind), uvs=[DETAIL[kind]["uv"](p) for p in p2])
         else:
             AR.mesh(st, "%s/%s" % (path, name), p2, n2, i2, AR.material(st, looks, color=key, finish=f))
 
 
-# ---- surface detail on the models: teak planking and sailcloth, each a greyscale tile (tinted with the
+# ---- surface detail on the models: teak planking (the rivals'; Typon's comes from typon.glb) and sailcloth, each a greyscale tile (tinted with the
 # mesh's own colour through UsdUVTexture's scale) and a normal map, mapped by a flat projection in the part's
 # frame (x starboard, y up, z aft, metres). Drawn here, not shipped as images: a few lines, no binary in git.
 def _wood(n=512, planks=8, seed=1):
@@ -102,7 +105,7 @@ DETAIL = {
     "teak": dict(draw=_wood, metres=0.48, uv=lambda p: (p[0] / 0.48, p[2] / 0.48), bump=3.0),
     "sail": dict(draw=_cloth, metres=1.0, uv=lambda p: ((p[2] + p[0]) / 1.0, p[1] / 1.0), bump=1.5),
 }
-DETAIL_REV = 1       # bump when the tiles or their mapping change, so the models are written again
+DETAIL_REV = 2       # bump when the tiles or their mapping change, so the models are written again
 DETAIL_OF = {("hull", "wood"): "teak", ("boom", "cloth"): "sail", ("jib", "cloth"): "sail", ("spin", "cloth"): "sail"}
 
 
@@ -207,7 +210,7 @@ def write_model(model, out):
         x.AddTranslateOp().Set(Gf.Vec3d(*part["pivot"]))
         panel = part.get("panel")
         meshes = {k: g for k, g in part["meshes"].items() if not (panel and k in model["kiteKeys"])}
-        write_meshes(st, looks, "/Root/" + name, meshes, roles, part=name, work=work)
+        write_meshes(st, looks, "/Root/" + name, meshes, roles, part=name, work=work, model=model)
         if panel:
             write_panel(st, looks, "/Root/%s/own_panels" % name, panel, work)
     package(st, path, out)

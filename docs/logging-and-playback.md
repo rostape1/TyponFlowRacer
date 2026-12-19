@@ -618,8 +618,10 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   - **Teak planks** (`teak_image()`, `teak_uvs()`): one image in the .glb (6 cm planks with black caulking,
     staggered butt joints, grain), laid fore and aft on every teak face by UVs; a cleat takes the middle of a
     plank. The page reads it from the .glb (`parseGlbScene` → `materials[name].image`, `loadTyponBody` decodes
-    it); without it (under Node, a bad image) the teak is its flat colour. The AR and Vision exports still
-    draw the teak flat: carrying the texture there is open work. Horn cleats (`cleat()`: legs, a bar, horns
+    it); without it (a bad image) the teak is its flat colour. AR and Vision take the same image:
+    `export_ar.mjs` keeps the teak's UVs (meshes keyed `#colour~teak`, `tex`, `uv`) and puts the image in
+    `model.textures` (base64); `make_ar.py textured()` writes it beside the stage and tints it by the baked
+    occlusion; `make_vision.py` uses that for Typon (its own drawn planks stay for the rivals). Horn cleats (`cleat()`: legs, a bar, horns
     with a gap under them), the dorade cowls one smooth swept shell, the winches all dull metal (the owner).
   - **After editing a table, rebuild `typon.glb`** and commit it. CI has no Blender, so
     `tests/test_boat_model.mjs` checks the file instead (`P48`). The file records the SHA-1 of the tables it was

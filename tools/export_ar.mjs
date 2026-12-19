@@ -61,14 +61,17 @@ function addMesh(meshes, m, pivot) {
         }
         if (!geo.attributes.normal) geo.computeVertexNormals();   // a model's own normals keep its smooth shading
         const pos = geo.attributes.position.array, nrm = geo.attributes.normal.array, col = geo.attributes.color?.array;
+        // Typon's teak: the .glb's plank image (TEXTURES) on its UVs, tinted by the vertex colour alone
+        const tex = m.material.userData.texture, uvs = tex && geo.attributes.uv?.array, tint = uvs ? new THREE.Color(1, 1, 1) : m.material.color;
         for (let v = 0; v < pos.length / 3; v += 3) {             // one triangle at a time, grouped by colour
-            const c = col ? new THREE.Color(col[v * 3], col[v * 3 + 1], col[v * 3 + 2]).multiply(m.material.color) : m.material.color;   // as three.js draws vertex colours
-            const key = '#' + c.getHexString(), o = meshes[key] || (meshes[key] = { pos: [], nrm: [], idx: [], opacity: m.material.opacity, finish: m.material.userData.finish || 'satin' });
+            const c = col ? new THREE.Color(col[v * 3], col[v * 3 + 1], col[v * 3 + 2]).multiply(tint) : tint;   // as three.js draws vertex colours
+            const key = '#' + c.getHexString() + (uvs ? '~' + tex : ''), o = meshes[key] || (meshes[key] = { pos: [], nrm: [], idx: [], opacity: m.material.opacity, finish: m.material.userData.finish || 'satin', ...(uvs && { tex, uv: [] }) });
             const seen = SHARED.get(o) || SHARED.set(o, new Map()).get(o);    // a corner shared by triangles is written once
             for (let k = 0; k < 3; k++) {
-                const p = pos.slice((v + k) * 3, (v + k) * 3 + 3), n = nrm.slice((v + k) * 3, (v + k) * 3 + 3), id = [...p, ...n].map(x => x.toFixed(5)).join();
+                const p = pos.slice((v + k) * 3, (v + k) * 3 + 3), n = nrm.slice((v + k) * 3, (v + k) * 3 + 3), t = uvs ? uvs.slice((v + k) * 2, (v + k) * 2 + 2) : [];
+                const id = [...p, ...n, ...t].map(x => x.toFixed(5)).join();
                 let i = seen.get(id);
-                if (i === undefined) { i = o.pos.length / 3; seen.set(id, i); o.pos.push(...p); o.nrm.push(...n); }
+                if (i === undefined) { i = o.pos.length / 3; seen.set(id, i); o.pos.push(...p); o.nrm.push(...n); if (uvs) o.uv.push(...t); }
                 o.idx.push(i);
             }
         }
@@ -97,7 +100,9 @@ function exportModel() {                                     // Typon: the Swan,
     // the genoa sheet, drawn by the app: the clew in the jib's frame, then its lead to starboard
     // the kite's sheet: its clew in the kite's frame, then the turning block and winch to starboard (mirrored to the clew's side)
     const spinSheet = { clew: g.userData.spinClew.toArray(), lead: spinLead };
-    return { ...keys(), ownKeys: Object.values(SB.KITE_MARKS).map(hex), parts, sheet: { clew: clew.toArray(), lead: sheetLead, leadInner: sheetLeadInner, innerMax: SB.JIB_INNER_MAX }, mainsheet: main, spinSheet };
+    // the images Typon's meshes name (tex), base64, as typon.glb holds them (the teak's planks, a JPEG)
+    const textures = Object.fromEntries(Object.values(typonScene.materials).filter(m => m.image).map(m => [m.image.name, { mime: m.image.mime, data: Buffer.from(m.image.bytes).toString('base64') }]));
+    return { ...keys(), ownKeys: Object.values(SB.KITE_MARKS).map(hex), parts, textures, sheet: { clew: clew.toArray(), lead: sheetLead, leadInner: sheetLeadInner, innerMax: SB.JIB_INNER_MAX }, mainsheet: main, spinSheet };
 }
 // Typon's kite for the Vision app: the sail with its texture coordinates (in the kite's frame) and its panels
 // as an RGB image, base64 (SB.panelPixels, as the page draws them, in her kite's own colours), so the edges are smooth, not the AR

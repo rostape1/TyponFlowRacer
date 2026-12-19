@@ -11,7 +11,7 @@ the BOE flight tracker's scripts/make_ar.py.
   --no-map: flat water instead of the OpenStreetMap chart; --no-relief: a flat board. For testing only.
 Needs: pip install usd-core pillow. Built by .github/workflows/ar.yml.
 """
-import hashlib, io, json, math, os, random, shutil, struct, sys, tempfile, urllib.request
+import base64, hashlib, io, json, math, os, random, shutil, struct, sys, tempfile, urllib.request
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, UsdUtils, Vt
 
@@ -131,10 +131,11 @@ FINISH = {
 }
 
 
-def material(stage, cache, color=None, texture=None, finish="satin", rough_texture=None):
+def material(stage, cache, color=None, texture=None, finish="satin", rough_texture=None, tint=None):
     """A UsdPreviewSurface: a flat colour, or a texture, with a finish. rough_texture, a greyscale image,
-    sets the roughness point by point (the chart: a sheen on the water, matte land)."""
-    key = (texture or color, finish, rough_texture)
+    sets the roughness point by point (the chart: a sheen on the water, matte land). tint ("#rrggbb"):
+    the texture times that colour, and repeating (Typon's teak planks under their baked occlusion)."""
+    key = (texture or color, finish, rough_texture, tint)
     if key in cache:
         return cache[key]
     path = "/Root/Looks/M%d" % len(cache)
@@ -158,6 +159,10 @@ def material(stage, cache, color=None, texture=None, finish="satin", rough_textu
         return tx
     if texture:
         tx = tex("tex", texture, "rgb", Sdf.ValueTypeNames.Float3)
+        if tint:
+            tx.CreateInput("scale", Sdf.ValueTypeNames.Float4).Set(Gf.Vec4f(*[int(tint[j:j + 2], 16) / 255 for j in (1, 3, 5)], 1))
+            for w in ("wrapS", "wrapT"):
+                tx.CreateInput(w, Sdf.ValueTypeNames.Token).Set("repeat")
         sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).ConnectToSource(tx.ConnectableAPI(), "rgb")
     else:
         rgb = tuple(int(color[j:j + 2], 16) / 255 for j in (1, 3, 5))
@@ -283,6 +288,23 @@ def add_wind(stage, looks, path, wind, own, keys, data, P):
 PEOPLE = {"helm": "crew", "trimFwd": "crew", "trimAft": "crew", "trimFwdArms": "trimFwd", "trimAftArms": "trimAft"}
 
 
+def uvs_of(g):
+    """A textured mesh's UVs for USD: glTF's v runs down the image, USD's st up it."""
+    return [(g["uv"][q], 1 - g["uv"][q + 1]) for q in range(0, len(g["uv"]), 2)]
+
+
+def textured(stage, looks, model, g, key):
+    """The material for a mesh that names one of the model's images (export_ar.mjs: model.textures), the image
+    written beside the stage once, tinted by the mesh's colour (its key before the ~)."""
+    t = model["textures"][g["tex"]]
+    name = g["tex"] + (".jpg" if t["mime"] == "image/jpeg" else ".png")
+    f = os.path.join(os.path.dirname(stage.GetRootLayer().realPath), name)
+    if not os.path.exists(f):
+        with open(f, "wb") as fh:
+            fh.write(base64.b64decode(t["data"]))
+    return material(stage, looks, texture=name, finish=g.get("finish", "wood"), tint=key.split("~")[0])
+
+
 def add_boat(stage, looks, path, boat, model, frames, P, scale):
     """One boat: an Xform keyframed for position, heading, heel and visibility, holding the model's
     parts, of which the boom, jib, spinnaker and crew are keyframed too."""
@@ -311,6 +333,10 @@ def add_boat(stage, looks, path, boat, model, frames, P, scale):
                 continue                              # sail marks, and her kite's number and eagle, are Typon's alone
             pts = [tuple(g["pos"][j:j + 3]) for j in range(0, len(g["pos"]), 3)]
             nrm = [tuple(g["nrm"][j:j + 3]) for j in range(0, len(g["nrm"]), 3)]
+            if g.get("tex"):                          # Typon's teak: the planks from typon.glb, on its UVs
+                st = uvs_of(g)
+                mesh(stage, "%s/m%d" % (x.GetPath(), i), *two_sided(pts, nrm, g["idx"]), textured(stage, looks, model, g, key), uvs=st + st)
+                continue
             mesh(stage, "%s/m%d" % (x.GetPath(), i), *two_sided(pts, nrm, g["idx"]), material(stage, looks, color=color.get(key, key), finish=g.get("finish", "satin")))
     # a rival's name on its main, white, as on the page: one copy that reads right with the boom to starboard,
     # one with it to port (the main is mirrored to leeward), each shown on its own tack

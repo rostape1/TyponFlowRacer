@@ -102,7 +102,7 @@ export function parseGlbScene(buf) {
         materials[m.name] = { color: (pbr.baseColorFactor || [1, 1, 1, 1]).slice(0, 3), roughness: pbr.roughnessFactor ?? 1, metalness: pbr.metallicFactor ?? 1 };
         const tex = pbr.baseColorTexture && json.textures[pbr.baseColorTexture.index], img = tex && json.images[tex.source];
         if (img) { const v = json.bufferViews[img.bufferView];        // an embedded image (Typon's teak planks): its bytes
-            materials[m.name].image = { bytes: new Uint8Array(buf, bin + (v.byteOffset || 0), v.byteLength), mime: img.mimeType }; }
+            materials[m.name].image = { name: img.name, bytes: new Uint8Array(buf, bin + (v.byteOffset || 0), v.byteLength), mime: img.mimeType }; }
     }
     return { parts, anchors, materials };
 }

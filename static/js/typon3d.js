@@ -72,6 +72,8 @@ export function makeTyponBody(THREE, scene) {
         const [c, finish] = TYPON_MATERIALS[name] || [0xff00ff, 'satin'];     // magenta: a material nobody mapped
         const img = scene.bitmaps?.[name] && texture(THREE, scene.bitmaps[name]);                                     // the teak's planks, from the .glb
         const m = wettable(THREE, surface(THREE, img ? 0xffffff : c, finish, { vertexColors, ...(img && { map: img }) }));
+        const im = scene.materials?.[name]?.image;
+        if (im) m.userData.texture = im.name;          // export_ar.mjs: the AR and Vision models take the same image
         if (name === 'navy') { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; }   // the stripes lie just proud of the hull
         return m;
     })();
