@@ -535,7 +535,7 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   hull with dark antifouling, one navy boot stripe with a thin white gap below it, a thin navy cove stripe, an aluminium
   toerail and silver spars, a weathered teak deck (laid planks with black caulking, a canvas texture drawn by `teakTexture()`; the AR export has no canvas and keeps the flat colour), a reverse transom with TYPON on it, bow and stern pulpits, a masthead rig with two spreader sets (cap shrouds, and fore and aft lowers from just under the lower spreaders, from a photo), an
   overlapping genoa with its clew well aft of the mast and low by the rail, cambered so its foot bellies out past the shrouds (sheeted at 13° to the stay close-hauled, from a race photo), its aluminium tracks on both side decks with a car on each, and the leeward sheet from the clew through the car, aft to a black turning block on the side deck by the coaming and forward and up to the primary winch (from a race photo) (the sheet is a line, so not in AR), navy draft stripes, worn Dacron on Typon's sails (`sailPixels()`, plain pixels with no canvas, so `export_ar.mjs` sends the same cloth to the AR and Vision models: off-white
-  mottled cloth, crosscut seams, tapes, corner patches, the main's batten pockets and clew creases, a greyed
+  mottled cloth, seams cut tri-radial as in the race photos (fans from head, clew and tack, a crosscut band between), tapes, corner patches, the main's batten pockets and clew creases, a greyed
   foot; the AR export keeps plain cloth), 59855 high on the main (5×7 pixel
   letters) and her logo above it (`typonLogo()`, traced from a photo of it: the origami swan in outline, part
   hatched, TYPON in outlined letters found as the edge of thick strokes, and SWAN 47 between double rules; the
@@ -607,7 +607,9 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   hatches with blue perspex, the dorade box, deck plates, windlass, two stainless cleats forward and 7 teak cleats a side, two genoa tracks a side, toerail,
   stanchions, lifelines, pulpits with nav lights, the pushpit (along the deck edge and round the stern) with the Lifesling, the vents, the transom ladder, the helm, the traveller
   track; mast, spreaders and standing rigging; and the two stowed poles, each its own node. Contact shadows are
-  baked into its vertex colours (ambient occlusion); the sun, its shadows and the sky stay live.
+  baked into its vertex colours (ambient occlusion); the sun, its shadows and the sky stay live. Metal parts
+  drop it (`makeTyponBody()` leaves the colour off them, so AR and Vision drop it too): multiplied into a
+  reflection it turned the winches black. The `metal` finish is dull chrome, roughness 0.42 and 0.8 metal, for the same reason.
   The code still draws every moving part (boom and main, genoa, sheets and cars, kite with its pole and its sheet
   to a block on the leeward quarter and the aft coaming winch, blooper,
   mainsheet car and tackle, crew, flag, telltales): `makeSailboat({ body })` hangs them on the body.

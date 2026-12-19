@@ -272,9 +272,12 @@ section('the wheel, a part of its own');
   const { W, H, px } = SB.sailPixels('jib'), at = (x, y) => px[(y * W + x) * 4];
   ok('the jib\'s cloth is 512 x 1024 RGBA', W === 512 && H === 1024 && px.length === W * H * 4);
   const row = y => { let t = 0; for (let x = 20; x < W - 40; x++) t += at(x, y); return t / (W - 60); };   // across the sail, so mottling averages out
-  const seamRow = Math.round((1 - 1 / 11) * H), near = Math.min(...[-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6].map(d => row(seamRow + d)));
+  const seamRow = Math.round((1 - 0.36) * H), near = Math.min(...[-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6].map(d => row(seamRow + d)));
   const cloth = (row(seamRow - 25) + row(seamRow + 25)) / 2;
-  ok('a crosscut seam\'s stitching is darker than the cloth beside it', near < cloth - 8, `${near.toFixed(1)} vs ${cloth.toFixed(1)}`);
+  ok('tri-radial: the band\'s crosscut seam is stitched darker than the cloth beside it', near < cloth - 8, `${near.toFixed(1)} vs ${cloth.toFixed(1)}`);
+  const y = Math.round((1 - 0.85) * H), xs = [...Array(W - 60).keys()].map(x => at(x + 20, y)).sort((a, b) => a - b);
+  let dips = 0; for (let x = 21; x < W - 40; x++) if (at(x, y) < xs[xs.length >> 1] - 25 && at(x - 1, y) >= xs[xs.length >> 1] - 25) dips++;
+  ok('tri-radial: the head\'s fan crosses a row high up as 6 seams', dips >= 6 && dips <= 14, `${dips} stitch rows`);
   ok('the foot is greyed', at(256, H - 2) < at(256, H / 2) - 10);
   ok('export_ar.mjs sends the same pixels to the Vision and AR models', /SB\.SAIL_PIXELS/.test(read('tools/export_ar.mjs')));
 }

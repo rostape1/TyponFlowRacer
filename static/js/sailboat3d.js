@@ -114,13 +114,29 @@ export function sailPixels(kind, leechU = () => 1, W = 512, H = 1024) {
         }
         for (let y = by0; y < by1; y++) for (let x = bx0; x < bx1; x++) { const i = y * W + x; if (mask[i]) { blend(i, r, g, b, a * mask[i]); mask[i] = 0; } }
     };
-    const panels = kind === 'main' ? 13 : 11;
-    for (let k = 1; k < panels; k++) {                                  // crosscut seams, each a little overlap and two stitch rows
-        const v = k / panels + 0.004 * (rnd() - 0.5), pts = [[0, v], [leechU(v), v]];
-        stroke(pts, 7, [110, 100, 80, 0.07]);
-        stroke(pts.map(([u, q]) => [u, q + 2.2 / H]), 1, [90, 85, 70, 0.22]);
-        stroke(pts.map(([u, q]) => [u, q - 2.2 / H]), 1, [90, 85, 70, 0.22]);
-    }
+    const seamLine = pts => {                                           // a seam: a little overlap and two stitch rows
+        stroke(pts, 7, [110, 100, 80, 0.08]);
+        for (const s of [-1, 1]) {
+            const Q = pts.map(([u, v], i) => {                          // offset across the seam's own direction
+                const [u0, v0] = pts[Math.max(0, i - 1)], [u1, v1] = pts[Math.min(pts.length - 1, i + 1)];
+                const dx = (u1 - u0) * W, dy = (v1 - v0) * H, L = Math.hypot(dx, dy) || 1;
+                return [u - s * 2.2 * dy / L / W, v + s * 2.2 * dx / L / H];
+            });
+            stroke(Q, 1, [90, 85, 70, 0.24]);
+        }
+    };
+    // tri-radial, as Typon's sails are cut: panels fan out from the head, the clew and the tack, with a band
+    // of crosscut panels across the middle where the three fans meet
+    const LOW = 0.36, HIGH = 0.7, lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const head = [leechU(1) * 0.5, 1], clew = [leechU(0), 0], tack = [0, 0];
+    for (const v of [LOW, HIGH]) seamLine([[0, v], [leechU(v), v]]);
+    for (let k = 1; k < 4; k++) { const v = LOW + (HIGH - LOW) * k / 4; seamLine([[0, v], [leechU(v), v]]); }
+    for (let k = 1; k < 7; k++) seamLine([head, [leechU(HIGH) * k / 7, HIGH]]);          // the head's fan
+    const split = [leechU(0) * 0.42, 0];                                                 // where the clew's and tack's fans meet on the foot
+    seamLine([[leechU(LOW) * 0.42, LOW], split]);
+    for (let k = 1; k < 6; k++) seamLine([clew, lerp([leechU(LOW) * 0.42, LOW], [leechU(LOW), LOW], k / 6)]);   // the clew's fan
+    for (let k = 1; k < 3; k++) seamLine([clew, lerp(split, [leechU(LOW) * 0.42, LOW], k / 3)]);
+    for (let k = 1; k < 3; k++) seamLine([tack, lerp([0, LOW], [leechU(LOW) * 0.42, LOW], k / 3)]);          // the tack's fan
     const edge = [];                                                      // luff, leech, foot tapes
     for (let i = 0; i <= 40; i++) edge.push([leechU(i / 40) - 5 / W, i / 40]);
     stroke(edge, 9, [120, 110, 90, 0.12]);
@@ -370,7 +386,8 @@ const blooperBands = (u, v) => !(v > 0.3 ? Math.floor((1 - v) * 10) % 2 : Math.f
 // reflected in them (the page sets each scene's environment). opts: opacity, map, vertexColors.
 const FINISH = {
     gloss: { roughness: 0.35, clearcoat: 0.3, clearcoatRoughness: 0.1, envMapIntensity: 0.45 },   // topside paint: a sheen, still white
-    metal: { roughness: 0.32, metalness: 1 },                              // spars, rails, winches
+    metal: { roughness: 0.42, metalness: 0.8 },   // spars, rails, winches: dull chrome. Rougher and not quite all metal, so the
+                                                   // sea in the sky map can't turn a winch's drum navy-black (the owner: never black)
     cloth: { roughness: 0.82 }, wood: { roughness: 0.8 }, matte: { roughness: 0.92 },
     satin: { roughness: 0.5 }, glass: { roughness: 0.06 },
     // the navy stripes and lettering: paint as well, but with little of the sky in them. With the topside's

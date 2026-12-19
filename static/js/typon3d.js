@@ -85,10 +85,14 @@ export function makeTyponBody(THREE, scene) {
         geo.setAttribute('position', new THREE.BufferAttribute(p.pos, 3));
         geo.setIndex(new THREE.BufferAttribute(p.idx, 1));
         if (p.nrm) geo.setAttribute('normal', new THREE.BufferAttribute(p.nrm, 3)); else geo.computeVertexNormals();
-        if (p.col) geo.setAttribute('color', new THREE.BufferAttribute(p.col, 3));
+        // metal takes no baked occlusion: it shows what it reflects, and the occlusion's grey multiplied into that
+        // made the winches look black (the owner: dull chrome, never black). Left off the geometry, so the AR and
+        // Vision export (export_ar.mjs, which reads the colour attribute) drops it too
+        const col = TYPON_MATERIALS[p.material]?.[1] !== 'metal' && p.col;
+        if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
         if (p.uv) geo.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2));
         const node = nodes[p.node] ??= (() => { const n = new THREE.Group(); n.name = p.node; g.add(n); return n; })();
-        node.add(new THREE.Mesh(geo, material(p.material, !!p.col)));
+        node.add(new THREE.Mesh(geo, material(p.material, !!col)));
     }
     g.userData.nodes = nodes;
     g.userData.poles = [nodes.pole_stowed_port, nodes.pole_stowed_stbd];   // setSails hides the windward one under the kite
