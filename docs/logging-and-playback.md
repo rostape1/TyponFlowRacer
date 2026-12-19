@@ -659,7 +659,15 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   (zb 10.06, just forward of the back entrance): a steel track with end stops on a white riser, a car that follows the boom (clamped at the track ends), and a
   three-part tackle up to a block under the boom 3.6 m aft of the mast, set in `setSails`. The car and
   tackle are `parts.mainsheet`, left out of the AR export because they could not follow the boom there;
-  the track stays. Stanchions and two
+  the track stays. **Ropes** (the owner: one colour, white-grey, braided): every sheet and the mainsheet is
+  a tube (`ropeTube`) with a 16-plait braid on it (`ropePixels`, u round the rope, v along it), radius and
+  colour from `ROPE` in `sailboat3d.js`. The genoa sheet's lead ends where it meets the primary's drum
+  (`winchWrap(...).entry`, the tangent point seen from the turning block); from there `winchWrap` takes it
+  three turns clockwise round the drum (the winch's stack as `build_boat.py` draws it), up into the
+  self-tailer, over the white top's inner edge and down to a coil on the cockpit bench (`ROPE.COIL`). The
+  wraps are fixed in the hull on both sides, so the AR and Vision models carry them with the braid
+  (`textures.rope`); the moving sheets are `parts.sheets`, left out of the export, which the apps draw.
+  Stanchions and two
   lifelines between the pulpits. From three photos of Typon: the trunk's sides are white with two
   navy bands, the ports in the upper one; the roof tapers forward to a blunt front with angled corners
   just aft of the mast; the open

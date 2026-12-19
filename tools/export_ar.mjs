@@ -89,13 +89,13 @@ const keys = () => ({ loa: SB.LOA, hullKey: hex(HULL), stripeKey: hex(STRIPE), k
 function exportModel() {                                     // Typon: the Swan, her body from Blender as on the page
     const g = SB.makeSailboat(THREE, { hull: HULL, stripe: STRIPE, kite: KITE, marks: MARKS, body: TY.makeTyponBody(THREE, typonScene) });
     g.userData.setSails(0, 0, 0);
-    const { boom, jib, jibAxis, clew, sheetLead, sheetLeadInner, wheel, people, spin, kitePanel, spinLead, mainsheetBlocks, crew, blooper, cheer, mainsheet } = g.userData.parts;
+    const { boom, jib, jibAxis, clew, sheetLead, sheetLeadInner, wheel, people, spin, kitePanel, spinLead, mainsheetBlocks, crew, blooper, cheer, mainsheet, sheets } = g.userData.parts;
     // the blooper is not animated in AR, the cheering crew is the 3D page's finish, and the mainsheet's car
     // and tackle follow the boom: left out. The helm and trimmers are parts of their own (the Vision app
     // moves them across in a tack), the flag stays in crew.
     const [helm, trimFwd, trimAft] = people;
     const trimFwdArms = trimFwd.userData.arms, trimAftArms = trimAft.userData.arms;   // the trimmers' arms swing in the app
-    const parts = exportParts(g, { hull: g, boom, jib, spin, crew, helm, trimFwd, trimAft, trimFwdArms, trimAftArms, ...(wheel ? { wheel } : {}) }, [blooper, cheer, mainsheet]);
+    const parts = exportParts(g, { hull: g, boom, jib, spin, crew, helm, trimFwd, trimAft, trimFwdArms, trimAftArms, ...(wheel ? { wheel } : {}) }, [blooper, cheer, mainsheet, sheets]);
     if (parts.wheel) parts.wheel.axis = [0, 0, 1];                // the wheel turns about the boat's fore-and-aft axis (Take Helm)
     parts.jib.axis = jibAxis.toArray();
     for (const [k, a] of [['trimFwdArms', trimFwdArms], ['trimAftArms', trimAftArms]])
@@ -115,7 +115,12 @@ function exportModel() {                                     // Typon: the Swan,
         for (let i = 0; i < W * H; i++) { rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2]; }
         textures['sail_' + kind] = { size: [W, H], rgb: rgb.toString('base64') };
     }
-    return { ...keys(), ownKeys: Object.values(SB.KITE_MARKS).map(hex), parts, textures, wet: SP.WET_ZONE, sheet: { clew: clew.toArray(), lead: sheetLead, leadInner: sheetLeadInner, innerMax: SB.JIB_INNER_MAX }, mainsheet: main, spinSheet };
+    {                                                         // the ropes' braid (ropePixels), on her winch wraps
+        const { W, H, px } = SB.ropePixels(), rgb = Buffer.alloc(W * H * 3);
+        for (let i = 0; i < W * H; i++) { rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2]; }
+        textures.rope = { size: [W, H], rgb: rgb.toString('base64') };
+    }
+    return { ...keys(), ownKeys: Object.values(SB.KITE_MARKS).map(hex), parts, textures, wet: SP.WET_ZONE, sheet: { clew: clew.toArray(), lead: sheetLead, leadInner: sheetLeadInner, innerMax: SB.JIB_INNER_MAX }, mainsheet: main, spinSheet, rope: { r: SB.ROPE.R, color: hex(SB.ROPE.COLOR) } };
 }
 // Typon's kite for the Vision app: the sail with its texture coordinates (in the kite's frame) and its panels
 // as an RGB image, base64 (SB.panelPixels, as the page draws them, in her kite's own colours), so the edges are smooth, not the AR
@@ -132,7 +137,7 @@ function exportRivalModel(key) {                             // the rivals' J/10
     const P = g.userData.parts;
     g.userData.setSails(0, 0, P.asymKite ? 20 : 0);           // the J/105's kite at rest at a lead of 20
     g.updateMatrixWorld(true);
-    const parts = exportParts(g, { hull: g, boom: P.boom, jib: P.jib, spin: P.spin }, [P.crew]);   // each boat's crew: crewOf
+    const parts = exportParts(g, { hull: g, boom: P.boom, jib: P.jib, spin: P.spin }, [P.crew, P.sheets]);   // each boat's crew: crewOf
     parts.jib.axis = P.jibAxis.clone().transformDirection(P.jibFrame.matrixWorld).toArray();
     return { ...keys(), boomMirror: P.boomMirror, asymKite: P.asymKite, parts };
 }

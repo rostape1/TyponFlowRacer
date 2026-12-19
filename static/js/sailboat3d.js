@@ -160,6 +160,15 @@ export function sailPixels(kind, leechU = () => 1, W = 512, H = 1024) {
     for (let i = 0; i < W * H; i++) { out[i * 4] = px[i * 3]; out[i * 4 + 1] = px[i * 3 + 1]; out[i * 4 + 2] = px[i * 3 + 2]; out[i * 4 + 3] = 255; }
     return (SAIL_PIXELS[kind] = { W, H, px: out });
 }
+let ropeTex;
+function ropeTexture(THREE) {                            // ropePixels on a canvas, repeating; null under Node
+    if (ropeTex !== undefined) return ropeTex;
+    if (typeof document === 'undefined') return (ropeTex = null);
+    const { W, H, px } = ropePixels(), c = document.createElement('canvas'); c.width = W; c.height = H;
+    c.getContext('2d').putImageData(new ImageData(px, W, H), 0, 0);
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return (ropeTex = t);
+}
 const sailTex = {};
 function sailTexture(THREE, kind, leechU) {
     if (kind in sailTex) return sailTex[kind];
@@ -507,7 +516,76 @@ export function typonAnchors(lines = TYPON_LINES) {
 export function sheetLeadFor(inner, lines = TYPON_LINES) {
     const { S, Z } = linesFns(lines), AN = typonAnchors(lines), { LEAD, TBZ } = lines.sheet;
     const x = table(lines.sheet.tracks[inner ? 1 : 0])(LEAD);
-    return [[x, S(LEAD) + 0.09, Z(LEAD)], [AN.sheet_block_stbd[0], AN.sheet_block_stbd[1], Z(TBZ)], AN.primary_winch_stbd];
+    return [[x, S(LEAD) + 0.09, Z(LEAD)], [AN.sheet_block_stbd[0], AN.sheet_block_stbd[1], Z(TBZ)], winchWrap(lines).entry];   // onto the drum
+}
+
+// Ropes (the owner): one colour, white-grey, braided like a 16-plait cover. The sheets and the mainsheet are
+// tubes (ropeTube) with ropePixels' braid on them, u round the rope, v along it (one tile a circumference);
+// the genoa sheets go TURNS times round the primary winches' drums, up into the self-tailer and down to a coil
+// on the cockpit bench (winchWrap). The page, the AR export and the Vision app all draw these.
+export const ROPE = { R: 0.008, COLOR: 0xe4e2dc, N: 8, PX: 128, TURNS: 3, COIL: [0.5, 11.15, 0.1] };   // COIL: [x, zb, radius]
+let ROPE_PX = null;
+// the braid, RGB pixels PX square: N strands each way round the rope, over two under two, grooves between
+export function ropePixels() {
+    if (ROPE_PX) return ROPE_PX;
+    const W = ROPE.PX, N = ROPE.N, px = new Uint8ClampedArray(W * W * 4);
+    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+        const u = (x + 0.5) / W, v = (y + 0.5) / W, a = (u + v) * N, b = (u - v) * N + 64;
+        const top = (Math.floor(a) + Math.floor(b)) % 4 < 2;                              // over two, under two
+        const f = top ? a % 1 : b % 1, ridge = Math.sin(Math.PI * f);                    // across the strand on top
+        const k = 0.8 + 0.2 * Math.pow(ridge, 0.5) - (top ? 0 : 0.03);
+        const i = (y * W + x) * 4; px[i] = px[i + 1] = px[i + 2] = Math.round(255 * k); px[i + 3] = 255;
+    }
+    return (ROPE_PX = { W, H: W, px });
+}
+// a tube along the points: positions, normals, uv (u round, v along in circumferences), triangle indices
+export function ropeTube(pts, r = ROPE.R, sides = 6) {
+    const pos = [], nrm = [], uv = [], idx = [], n = pts.length, C = 2 * Math.PI * r;
+    const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = a => Math.hypot(...a) || 1;
+    const unit = a => { const l = len(a); return [a[0] / l, a[1] / l, a[2] / l]; };
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    let s = 0, side = null;
+    for (let i = 0; i < n; i++) {
+        const t = unit(sub(pts[Math.min(i + 1, n - 1)], pts[Math.max(i - 1, 0)]));
+        if (i) s += len(sub(pts[i], pts[i - 1]));
+        if (!side) side = Math.abs(t[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+        const e1 = unit(cross(t, side)), e2 = cross(t, e1); side = e2;                  // carried along (no twist)
+        for (let k = 0; k <= sides; k++) {
+            const q = 2 * Math.PI * k / sides, d = [0, 1, 2].map(j => Math.cos(q) * e1[j] + Math.sin(q) * e2[j]);
+            pos.push(...pts[i].map((c, j) => c + r * d[j])); nrm.push(...d); uv.push(k / sides, s / C);
+        }
+    }
+    for (let i = 0; i < n - 1; i++) for (let k = 0; k < sides; k++) {
+        const a = i * (sides + 1) + k, b = a + sides + 1;
+        idx.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+    return { pos, nrm, uv, idx };
+}
+// The genoa sheet on the starboard primary, from the turning block: where it meets the drum (entry, the lead's
+// last point), then TURNS turns clockwise seen from above, a half turn up into the self-tailer (the winch's
+// stack as tools/build_boat.py draws it: base 3 cm, drum to 15 cm, tailer to 19 cm), over the white top's
+// inner edge and down to a coil on the bench. Mirrored to port by the caller (there the turns run the other way).
+export function winchWrap(lines = TYPON_LINES) {
+    const { S, Z, CI } = linesFns(lines), AN = typonAnchors(lines), R = ROPE.R, [WX, WZ] = lines.sheet.winch;
+    const r = lines.winches.top.find(([zb]) => zb === WZ)[2], base = S(WZ) + lines.TH + 0.03, cx = WX, cz = Z(WZ);
+    const drum = h => r * (0.82 - 0.1 * (h - 0.03) / 0.12) + R;                        // the drum tapers up
+    const P = AN.sheet_block_stbd, dx = P[0] - cx, dz = P[2] - cz, d = Math.hypot(dx, dz), h0 = 0.05, h1 = h0 + (ROPE.TURNS - 1) * 2.4 * R;
+    // the tangent point whose way round (angle increasing: clockwise from above, x to starboard and the bow -z)
+    // the rope arrives along
+    const q0 = Math.atan2(dz, dx) + Math.acos(drum(h0) / d), at = (q, h, rr = drum(h)) => [cx + rr * Math.cos(q), base + h, cz + rr * Math.sin(q)];
+    const path = [], M = 16 * ROPE.TURNS;
+    for (let k = 0; k <= M; k++) { const f = k / M; path.push(at(q0 + 2 * Math.PI * ROPE.TURNS * f, h0 + (h1 - h0) * f)); }
+    const q1 = q0 + 2 * Math.PI * ROPE.TURNS;
+    for (let k = 1; k <= 8; k++) { const f = k / 8; path.push(at(q1 + Math.PI * f, h1 + (0.17 - h1) * f, drum(h1) + (r * 0.95 - drum(h1)) * f)); }
+    const out = q1 + Math.PI, last = path.at(-1), [CX, CZB, CR] = ROPE.COIL, zEdge = WZ + 0.55, bench = zb => S(zb) + 0.03 + R;
+    path.push([last[0] - 0.05 * Math.sin(out), last[1] + 0.01, last[2] + 0.05 * Math.cos(out)]);   // off the tailer
+    path.push([CI(zEdge) - 0.01, S(zEdge) + lines.TH + R, Z(zEdge)]);               // over the white top's inner edge
+    path.push([CI(zEdge) - 0.06, S(zEdge) + lines.TH - 0.1, Z(zEdge + 0.15)]);      // down the coaming
+    const coil = [];
+    for (let k = 0; k <= 40; k++) { const f = k / 40, q = Math.PI * 0.5 + 2 * Math.PI * 2.5 * f, rr = CR * (1 - 0.5 * f);
+        coil.push([CX + rr * Math.cos(q), bench(CZB), Z(CZB) + rr * Math.sin(q)]); }
+    path.push(...coil);
+    return { entry: path[0], path };
 }
 
 // label: a rival's name, drawn on both sides of the hull and in white on a black main (the page passes it;
@@ -902,22 +980,33 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     add(new THREE.BoxGeometry(2 * TRX, 0.1, 0.12), hullM, [0, TRY - 0.087, Z(TRZ)], fixed);        // the white riser it sits on
     add(new THREE.BoxGeometry(2 * TRX, 0.035, 0.07), steel, [0, TRY - 0.02, Z(TRZ)], fixed);       // the track
     for (const sx of [1, -1]) add(new THREE.BoxGeometry(0.06, 0.06, 0.09), dark, [sx * TRX, TRY - 0.01, Z(TRZ)], fixed);   // its end stops
-    const rope = M(0xd9d4c8, 'cloth'), mainsheet = new THREE.Group(); g.add(mainsheet);
+    const rope = surface(THREE, ROPE.COLOR, 'cloth', { map: ropeTexture(THREE) }), mainsheet = new THREE.Group(); g.add(mainsheet);
+    rope.userData.texture = 'rope';                     // export_ar.mjs: ropePixels in the AR and Vision models
+    // a rope through n points, its tube rebuilt in place (setRope) as the sails move
+    const sheets = new THREE.Group(); g.add(sheets);   // the sheets that follow the sails (the apps draw their own)
+    const ropeLine = (n, parent = sheets) => {
+        const t = ropeTube(Array.from({ length: n }, (_, i) => [0, 0, i])), geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(t.pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(t.nrm, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(t.uv, 2)); geo.setIndex(t.idx);
+        const o = new THREE.Mesh(geo, rope); o.frustumCulled = false; parent.add(o); return o;
+    };
+    const setRope = (o, pts) => {
+        const t = ropeTube(pts), a = o.geometry.attributes;
+        a.position.array.set(t.pos); a.normal.array.set(t.nrm); a.uv.array.set(t.uv);
+        a.position.needsUpdate = a.normal.needsUpdate = a.uv.needsUpdate = true;
+    };
     const car = add(new THREE.BoxGeometry(0.16, 0.05, 0.1), dark, [0, TRY + 0.01, Z(TRZ)], mainsheet);
     // two round black blocks side by side on the car (the owner), the tackle's outer parts to them
     const lowBlocks = [-1, 1].map(sx => add(new THREE.SphereGeometry(0.055, 12, 8), dark, [sx * 0.05, TRY + 0.09, Z(TRZ)], mainsheet)), lowBlock = lowBlocks[0];
     const highBlock = add(new THREE.SphereGeometry(0.075, 8, 6), dark, [0, 0, 0], mainsheet);
-    const parts3 = [-0.025, 0, 0.025].map(() => { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 5), rope); mainsheet.add(r); return r; });
+    const parts3 = [0, 1, 2].map(() => ropeLine(2, mainsheet));
     const setMainsheet = boomRad => {
         const bx = SHEET_AT * Math.sin(boomRad), bz = MAST_Z + SHEET_AT * Math.cos(boomRad), by = GOOSE - 0.15;
         const cx = Math.max(-TRX + 0.1, Math.min(TRX - 0.1, bx));
         car.position.x = cx; lowBlocks.forEach((b, i) => { b.position.x = cx + (i ? 0.05 : -0.05); });
         highBlock.position.set(bx, by, bz);
-        const a = lowBlock.position, d = new THREE.Vector3(bx - cx, by - a.y, bz - a.z), len = d.length(), up = new THREE.Vector3(0, 1, 0);
-        parts3.forEach((r, i) => {
-            r.position.set(cx + [-0.05, 0, 0.05][i] + d.x / 2, a.y + d.y / 2, a.z + d.z / 2);
-            r.scale.set(1, len, 1); r.quaternion.setFromUnitVectors(up, d.clone().normalize());
-        });
+        const a = lowBlock.position;
+        parts3.forEach((r, i) => { const o = [-0.05, 0, 0.05][i]; setRope(r, [[cx + o, a.y, a.z], [bx + o, by, bz]]); });
     };
     {
         const mainMap = !label && sailTexture(THREE, 'main', v => leech(v) / BOOM), worn = !label && own;
@@ -1032,17 +1121,16 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         add(new THREE.BoxGeometry(0.07, 0.06, 0.16), dark, [sx * table(LN.sheet.tracks[1])(LEAD), S(LEAD) + 0.05, Z(LEAD)]);   // and one on the inner track
         add(new THREE.BoxGeometry(0.11, 0.07, 0.2), dark, [sx * TBX, S(TBZ) + 0.035, Z(TBZ)], fixed);   // the turning block
     }
-    const sheetGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12), 3));
-    const sheet = new THREE.Line(sheetGeo, new THREE.LineBasicMaterial({ color: 0x26303d }));
-    sheet.frustumCulled = false; g.add(sheet);
+    const sheet = ropeLine(4);
+    // Typon: the sheets round her primaries, tailed and coiled on the bench (winchWrap), in the hull (and her models)
+    if (body) { const w = winchWrap(LN).path; for (const sx of [1, -1]) setRope(ropeLine(w.length, g), w.map(([x, y, z]) => [sx * x, y, z])); }
     // the sheet's lead to starboard after the clew: the car, the turning block, the primary winch (mirrored to port)
     // (the inner track's car under JIB_INNER_MAX, sheetLeadFor)
     const sheetLead = sheetLeadFor(false), sheetLeadInner = sheetLeadFor(true);
     const setSheet = (side, jibDeg) => {                    // after the genoa has swung: its clew, in the hull's frame
         jib.updateMatrix();
         const c = clew.clone().applyMatrix4(jib.matrix), lead = Math.abs(jibDeg) <= JIB_INNER_MAX ? sheetLeadInner : sheetLead;
-        sheetGeo.attributes.position.array.set([...c.toArray(), ...lead.flatMap(([x, y, z]) => [side * x, y, z])]);
-        sheetGeo.attributes.position.needsUpdate = true;
+        setRope(sheet, [c.toArray(), ...lead.map(([x, y, z]) => [side * x, y, z])]);
     };
 
     // symmetrical spinnaker, banded or solid (kite), on a pole to windward. Built for wind from port (pole to
@@ -1118,14 +1206,12 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const SS = LN.spinSheet, ssBlock = sx => V(sx * (HB(SS.block[0]) - SS.block[1]), S(SS.block[0]) + 0.06, Z(SS.block[0]));
     const ssWinch = LN.winches.top.find(([zb]) => zb === SS.winch);
     const spinLead = [ssBlock(1).toArray(), [ssWinch[1], S(SS.winch) + TH + 0.15, Z(SS.winch)]];   // to starboard: the block, the winch
-    const ssGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
-    const spinSheet = new THREE.Line(ssGeo, new THREE.LineBasicMaterial({ color: 0x26303d })); spinSheet.frustumCulled = false; spinSheet.visible = false; g.add(spinSheet);
+    const spinSheet = ropeLine(3); spinSheet.visible = false;
     for (const sx of [1, -1]) add(new THREE.BoxGeometry(0.1, 0.07, 0.16), dark, ssBlock(sx).toArray(), fixed);   // the turning blocks
     const setSpinSheet = side => {
         spin.updateMatrix();
         const c = g.userData.spinClew.clone().applyMatrix4(spin.matrix), sx = Math.sign(c.x) || side, b = ssBlock(sx);   // the block on the clew's side
-        ssGeo.attributes.position.array.set([...c.toArray(), ...b.toArray(), sx * spinLead[1][0], spinLead[1][1], spinLead[1][2]]);
-        ssGeo.attributes.position.needsUpdate = true;
+        setRope(spinSheet, [c.toArray(), b.toArray(), [sx * spinLead[1][0], spinLead[1][1], spinLead[1][2]]]);
     };
 
     // the blooper (Typon only, dead downwind): a light sail tacked at the stem and flown to leeward outside
@@ -1288,7 +1374,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         poles[0].visible = up !== 1; poles[1].visible = up !== -1;
         bloop.visible = spin.visible && blooper; bloop.scale.x = Math.sign(boomDeg) || 1;   // not in AR
     };
-    g.userData.parts = { boom, jib, jibAxis: axis, clew, sheetLead, sheetLeadInner, wheel, people, spin, kitePanel, spinLead, mainsheetBlocks: [highBlock, lowBlock, TRX - 0.1], crew, blooper: bloop, cheer: g.userData.cheer, mainsheet };   // for the AR export (tools/export_ar.mjs)
+    g.userData.parts = { boom, jib, jibAxis: axis, clew, sheetLead, sheetLeadInner, wheel, people, spin, kitePanel, spinLead, mainsheetBlocks: [highBlock, lowBlock, TRX - 0.1], crew, blooper: bloop, cheer: g.userData.cheer, mainsheet, sheets };   // for the AR export (tools/export_ar.mjs)
     if (body) fixed.traverse(o => o.geometry?.dispose());     // the code's own fixed parts, not drawn
     g.rotation.order = 'YXZ';
     return g;

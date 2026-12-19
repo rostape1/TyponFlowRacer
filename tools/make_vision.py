@@ -270,7 +270,7 @@ def write_model(model, out):
             "boomMirror": bool(model.get("boomMirror")), "asymKite": bool(model.get("asymKite")), "loa": model["loa"],
             "sheet": model.get("sheet"), "mainsheet": model.get("mainsheet"), "spinSheet": model.get("spinSheet"),
             "axes": {k: p["axis"] for k, p in model["parts"].items() if k.endswith("Arms")},
-            "wet": model.get("wet")}
+            "wet": model.get("wet"), "rope": model.get("rope")}
 
 
 def write_extras(race, out):

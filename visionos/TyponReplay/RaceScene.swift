@@ -216,15 +216,15 @@ final class RaceScene {
                 rig.arms.append((e, normalize(SIMD3(Float(ax[0]), Float(ax[1]), Float(ax[2]))), grinds))
             }
             if model.sheet != nil, let frame = jib?.parent {
-                rig.sheets = (0..<2).map { _ in Self.line(segments: 6) }
+                rig.sheets = (0..<2).map { _ in Self.line(segments: 6, rope: model.rope) }
                 rig.handles = (0..<2).map { _ in Self.winchHandle() }
                 for e in rig.sheets + rig.handles { frame.addChild(e) }
             }
             if model.spinSheet != nil, let frame = jib?.parent {
-                let e = Self.line(segments: 4); frame.addChild(e); rig.spinSheet = e
+                let e = Self.line(segments: 4, rope: model.rope); frame.addChild(e); rig.spinSheet = e
             }
             if model.mainsheet != nil, let frame = jib?.parent {
-                rig.mainsheet = (0..<3).map { _ in Self.line(segments: 1, material: Self.mainRope) }
+                rig.mainsheet = (0..<3).map { _ in Self.line(segments: 1, material: Self.mainRope, rope: model.rope) }
                 for e in rig.mainsheet { frame.addChild(e) }
                 let dark = SimpleMaterial(color: UIColor(red: 0.09, green: 0.1, blue: 0.11, alpha: 1), roughness: 0.4, isMetallic: false)
                 rig.mainBlocks = [ModelEntity(mesh: .generateBox(size: [0.16, 0.05, 0.1], cornerRadius: 0.01), materials: [dark])]
@@ -553,9 +553,16 @@ final class RaceScene {
 
     private static let mainRope = SimpleMaterial(color: UIColor(red: 0.85, green: 0.83, blue: 0.78, alpha: 1), roughness: 0.8, isMetallic: false)
     private static let rope = SimpleMaterial(color: UIColor(red: 0.15, green: 0.19, blue: 0.24, alpha: 1), roughness: 0.8, isMetallic: false)
-    private static func line(segments n: Int, material: SimpleMaterial? = nil) -> Entity {
-        let e = Entity(), mesh = MeshResource.generateBox(size: [0.014, 1, 0.014])
-        for _ in 0..<n { e.addChild(ModelEntity(mesh: mesh, materials: [material ?? rope])) }
+    /// A line of n segments: Typon's in her rope (the page's ROPE, model.rope: white-grey, its own thickness;
+    /// the braid itself only on her winch wraps, in the model), a rival's dark
+    private static func line(segments n: Int, material: SimpleMaterial? = nil, rope look: BoatModel.Rope? = nil) -> Entity {
+        let e = Entity()
+        var mesh = MeshResource.generateBox(size: [0.014, 1, 0.014]), mat = material ?? rope
+        if let look, let c = look.rgb {
+            mesh = .generateCylinder(height: 1, radius: Float(look.r))
+            mat = SimpleMaterial(color: UIColor(red: c[0], green: c[1], blue: c[2], alpha: 1), roughness: 0.85, isMetallic: false)
+        }
+        for _ in 0..<n { e.addChild(ModelEntity(mesh: mesh, materials: [mat])) }
         return e
     }
     /// A line through the points, one stretched box a segment.

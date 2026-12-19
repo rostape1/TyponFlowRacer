@@ -60,6 +60,18 @@ public struct BoatModel: Codable, Sendable {
     /// where the spray wets her and how (static/js/spray.js WET_ZONE: DARK, GLOSS...); Typon only. Her wet shell
     /// (prims wetPort and wetStbd in her hull) carries how wet each point gets as its u.
     public let wet: [String: Double]?
+    /// the ropes (static/js/sailboat3d.js ROPE): radius in metres, colour "#rrggbb"; Typon only
+    public var rope: Rope? = nil
+
+    public struct Rope: Codable, Sendable {
+        public let r: Double
+        public let color: String
+        /// the colour as sRGB 0...1, nil if not "#rrggbb"
+        public var rgb: [Double]? {
+            guard color.count == 7, color.first == "#", let v = Int(color.dropFirst(), radix: 16) else { return nil }
+            return [Double((v >> 16) & 255) / 255, Double((v >> 8) & 255) / 255, Double(v & 255) / 255]
+        }
+    }
 
     public struct Sheet: Codable, Sendable {
         public let clew: [Double]

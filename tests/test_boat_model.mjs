@@ -233,6 +233,20 @@ section('genoa lead by apparent wind');
   ok('the inner lead is inboard of the outer', lead[0] < outer[0] - 0.2);
 }
 
+section('ropes: the sheet round the primary');
+{
+  const { winchWrap, sheetLeadFor, ropeTube, ROPE, TYPON_LINES: L, linesFns } = SB, { S, Z } = linesFns(L), w = winchWrap();
+  const [WX, WZ] = L.sheet.winch, r = L.winches.top.find(([zb]) => zb === WZ)[2], base = S(WZ) + L.TH + 0.03;
+  const turns = w.path.slice(0, 16 * ROPE.TURNS + 1), d = q => Math.hypot(q[0] - WX, q[2] - Z(WZ));
+  ok('the lead ends where the wrap starts', sheetLeadFor(false).at(-1).every((v, i) => v === w.entry[i]));
+  ok('the turns lie on the drum (its radius plus the rope\'s)', turns.every(q => d(q) > r * 0.72 && d(q) < r * 0.82 + 2 * ROPE.R), d(turns[0]));
+  ok('between the base and the tailer', turns.every(q => q[1] > base + 0.03 && q[1] < base + 0.15));
+  const P = SB.typonAnchors().sheet_block_stbd, t = [w.path[1][0] - w.path[0][0], w.path[1][2] - w.path[0][2]];
+  ok('it meets the drum along the line from the turning block', (t[0] * (w.entry[0] - P[0]) + t[1] * (w.entry[2] - P[2])) / Math.hypot(...t) / Math.hypot(w.entry[0] - P[0], w.entry[2] - P[2]) > 0.95);
+  const tube = ropeTube(w.path);
+  ok('the tube: a ring of 7 a point, v along in circumferences', tube.pos.length === w.path.length * 7 * 3 && tube.uv.at(-1) > 100);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Take Helm phase 2: the wheel is a part of its own, hung at its hub, so the app can turn it
 section('the wheel, a part of its own');

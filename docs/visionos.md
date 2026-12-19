@@ -204,6 +204,8 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   (the page's, which the export leaves out, so the app draws them as the page does), the mainsheet's three parts
   between them, and the kite's sheet through
   its turning block to the winch (`mainsheet`, `spinSheet` in `models.json`, from the page's own points).
+  The sheets are cylinders in the page's rope colour and thickness (`rope` in `models.json`, from `ROPE`);
+  the braid itself shows on the wraps round her primaries and the coils, which are in her model.
   The wheel turns with the rudder at the helm (Take Helm, below).
 - **Typon's kite** is textured in the Vision model (`own_panels` in the swan's spin): `export_ar.mjs` panelOf
   exports the sail's texture coordinates and its panels as an image (`panelPixels`, the page's own drawing), so

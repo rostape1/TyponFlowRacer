@@ -86,6 +86,12 @@ final class ReplayCoreTests: XCTestCase {
         XCTAssertTrue(p.spinVisible && !p.jibVisible && !p.crewMirror && p.name0Visible)
     }
 
+    func testRopeColour() throws {                                   // the export's "#rrggbb", read
+        let r = try JSONDecoder().decode(BoatModel.Rope.self, from: Data(##"{"r":0.008,"color":"#e4e2dc"}"##.utf8))
+        XCTAssertEqual(r.rgb?[0] ?? 0, 0xe4 / 255.0, accuracy: 1e-9); XCTAssertEqual(r.rgb?[2] ?? 0, 0xdc / 255.0, accuracy: 1e-9)
+        XCTAssertNil(BoatModel.Rope(r: 0.008, color: "white").rgb)
+    }
+
     func testFirstFixZoomSunFollow() throws {
         let fx = try fixture("lightship"), r = fx.race.replay, board = fx.race.board
         let first = try XCTUnwrap(r.firstFix)
