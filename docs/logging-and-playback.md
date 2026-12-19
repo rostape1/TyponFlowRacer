@@ -609,7 +609,7 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   track; mast, spreaders and standing rigging; and the two stowed poles, each its own node. Contact shadows are
   baked into its vertex colours (ambient occlusion); the sun, its shadows and the sky stay live. Metal parts
   drop it (`makeTyponBody()` leaves the colour off them, so AR and Vision drop it too): multiplied into a
-  reflection it turned the winches black. The `metal` finish is dull chrome, roughness 0.42 and 0.8 metal, for the same reason.
+  reflection it turned the winches black. The `metal` finish is dull chrome, roughness 0.42 and 0.8 metal, for the same reason; the aluminium (mast, boom, spreaders, toerail) is softer still, `ALUMINIUM` in `sailboat3d.js`.
   The code still draws every moving part (boom and main, genoa, sheets and cars, kite with its pole and its sheet
   to a block on the leeward quarter and the aft coaming winch, blooper,
   mainsheet car and tackle, crew, flag, telltales): `makeSailboat({ body })` hangs them on the body.

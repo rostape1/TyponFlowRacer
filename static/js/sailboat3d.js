@@ -394,6 +394,9 @@ const FINISH = {
     // sheen a pale sky washed them out to grey on a phone (the owner's note): they must read navy
     stripe: { roughness: 0.7, specularIntensity: 0.15, envMapIntensity: 0.25 },
 };
+// the spars: anodised aluminium, a soft silver, far more matte than the stainless (the owner: aluminium, not black).
+// The AR export reads only the finish name, so AR keeps 'metal' there
+export const ALUMINIUM = { roughness: 0.55, metalness: 0.5 };
 export function surface(THREE, color, finish = 'satin', { opacity = 1, map = null, vertexColors = false } = {}) {
     const f = FINISH[finish] || FINISH.satin, P = f.clearcoat || f.specularIntensity != null ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
     const m = new P({ color, side: THREE.DoubleSide, transparent: opacity < 1, opacity, map, vertexColors, metalness: 0, ...f });
@@ -632,7 +635,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     // finish: what the surface is: its PBR look here (surface()), and the AR export's materials
     const M = (c, finish, o = 1) => surface(THREE, c, finish, { opacity: o });
     const hullM = M(hull, 'gloss'), stripeM = M(stripe, 'stripe'), deckM = M(0xa39a8a, 'wood'), teakM = M(0x8f8371, 'wood'), dark = M(0x26303d, 'satin'),
-        bottomM = M(0x161c2a, 'matte'), steel = M(0xb8c0c8, 'metal'), spar = M(0xc9ced3, 'metal'), sailM = M(0xf7f4ea, 'cloth', 0.93);
+        bottomM = M(0x161c2a, 'matte'), steel = M(0xb8c0c8, 'metal'), spar = Object.assign(M(0xc9ced3, 'metal'), ALUMINIUM), sailM = M(0xf7f4ea, 'cloth', 0.93);
     const markM = marks == null ? null : M(marks, 'cloth');
     const teak = teakTexture(THREE);
     if (teak) for (const [m, k] of [[deckM, 0xf2eee8], [teakM, 0xd8d0c4]]) { m.map = teak; m.color.setHex(k); }   // k: the cockpit sole a shade darker

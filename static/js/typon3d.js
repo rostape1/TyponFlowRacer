@@ -8,7 +8,7 @@
  * is not navigation data, so that fallback is fine; it logs one warning).
  */
 import { parseGlbScene } from './rival3d.js';
-import { surface, OWN_STYLE } from './sailboat3d.js';
+import { surface, OWN_STYLE, ALUMINIUM } from './sailboat3d.js';
 import { WET_ZONE as W } from './spray.js';
 
 const URL_ = 'models/typon.glb';
@@ -77,6 +77,7 @@ export function makeTyponBody(THREE, scene) {
         const m = wettable(THREE, surface(THREE, img ? 0xffffff : c, finish, { vertexColors, ...(img && { map: img }) }));
         const im = scene.materials?.[name]?.image;
         if (im) Object.assign(m.userData, { texture: im.name, untinted: true });   // export_ar.mjs: AR and Vision take the same image (its own colour)
+        if (name === 'aluminium') Object.assign(m, ALUMINIUM);                  // the mast, boom and toerail: as makeSailboat's spars
         if (name === 'navy') { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; }   // the stripes lie just proud of the hull
         return m;
     })();
