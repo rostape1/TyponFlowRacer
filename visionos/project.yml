@@ -23,6 +23,7 @@ targets:
       path: TyponReplay/Info.plist
       properties:
         CFBundleDisplayName: Typon Replay
+        NSHandsTrackingUsageDescription: "Take Helm: hold Typon's wheel with your hands and turn it."
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
           UIApplicationPreferredDefaultSceneSessionRole: UIWindowSceneSessionRoleApplication

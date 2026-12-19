@@ -17,6 +17,8 @@ final class ReplayStore {
     var playback: Playback?
     var stance: Stance = .onboard
     var immersiveOpen = false
+    /// the boat's sound, one for the app (SoundEngine)
+    let sound = SoundEngine()
 
     private let cache: URL = {
         let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("vision", isDirectory: true)

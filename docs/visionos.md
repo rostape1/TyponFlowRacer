@@ -3,8 +3,9 @@
 A native visionOS app (SwiftUI + RealityKit) that plays the race files as a diorama in a volume: the board
 (chart on the land's relief, the Golden Gate Bridge), every boat from the 3D page's own models in its own
 colours, trim, heel, crew and main names, with play, pause, scrub and speed. Started Dec 2026; the owner's
-headset is the target. **Status: phase 1, not yet built on a Mac** — the Swift package compiles and its tests
-pass on Linux; the app's RealityKit and SwiftUI code has not been compiled or run yet.
+headset is the target. **Status:** built and run in the Simulator (Dec 2026); the parts added since are listed
+under [Known gaps and next](#known-gaps-and-next) until they have been seen there. The Swift package's tests
+run on Linux (`swift test`).
 
 ## Architecture: the race logic stays in one place
 
@@ -74,9 +75,12 @@ to port.
 - `visionos/TyponReplay/`: the app. `ReplayStore` (downloads and caches), `RaceListView` (the races),
   `DioramaView` (the volume, 1 x 0.6 x 1 m, the board 0.22 m below its centre; drag turns it; the controls
   in an ornament underneath), `RaceScene` (loads and paints the boats, attaches the extras, applies the
-  poses each frame from `SceneEvents.Update`).
+  poses each frame from `SceneEvents.Update`), `SoundEngine` (the sound, below), `HandGrab` (the hands on
+  the wheel, Take Helm).
 - `visionos/project.yml`: XcodeGen; `TyponReplay.xcodeproj` is generated from it and committed. Change the
-  yml and regenerate (`cd visionos && xcodegen`) rather than editing the project in Xcode.
+  yml and regenerate (`cd visionos && xcodegen`) rather than editing the project in Xcode. `SoundEngine.swift`
+  and `HandGrab.swift` were added to the project by hand, as XcodeGen writes them (no XcodeGen on Linux): a
+  regenerate on the Mac gives the same project.
 
 ## Building and running (on a Mac)
 
@@ -163,7 +167,7 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   `static/js/spray.js` (when the bow slams, how much, which side, each puff's flight, the wetness), held to the
   page by `SprayTests` (fixture `make_spray_fixture.mjs`: regenerate it when `spray.js` changes). Typon only,
   immersed or zoomed in where the waves are drawn; up to 200 puffs as billboards with a soft disc of mist
-  (the page's flipbook is not used). The wetness is computed but not yet drawn.
+  (the page's flipbook is not used). The wetness darkens her bow (Wet bow, below).
 - **The water moves past Typon** at the replay's rate, at most 6 times her real speed (`SeaDrift`, the page's
   `SEA_PACE`), 3x through a slowed tack, still when paused; at 1x (the speed menu's first choice: the race as
   sailed) her real speed: the sea plane is moved under her so its pattern is
@@ -177,9 +181,9 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   Drawn only where the main wave is at least 1-3 cm in the view: at Follow 64x and immersed, not at 16x and
   out. The disc has no ripple normal map: the ripples are as long as the waves and swamped them. The tracks
   and wind arrows rise over the crests. The flat plane is built in code, not `generatePlane`, so its texture
-  coordinates are known (u east, v south). Not yet: foam on the crests and the light through them (they need a
-  shader graph: RealityKit's standard material has no per-point colour). In the simulator the app takes most
-  of a CPU core in a Debug build; not yet measured on the headset.
+  coordinates are known (u east, v south). Foam on the crests: below. Not yet: the light through the crests
+  (it needs a shader graph). In the simulator the app takes most of a CPU core in a Debug build; not yet
+  measured on the headset.
 - **Checking in the simulator** (debug builds only): launch with `-demoRace <id> -demoZoom 64 -demoAt 0.3
   -demoSpeed 10` to open that race, Follow Typon, at 30% of it, playing. With `xcrun simctl launch <sim>
   com.typonflowracer.replay -demoRace BBS2026-R5 …` and `xcrun simctl io <sim> screenshot`, a change can be
@@ -257,13 +261,36 @@ returns to the replay at that moment.
   half her heel (`onboardHeelShare`), about the point on the water under her, eased over ~0.2 s. She stays
   still round you and the wheel where your hand is; the sea and the horizon move. All of the heel tilted the
   horizon 20-30°, hard on the stomach in a headset.
-- **Next:** marks at Typon's rounding points and
-  the times against the fleet (phase 3); a hand-tracking grab (phase 4).
+- **Your hands on the wheel** (phase 4, headset only: the Simulator has no hand tracking, where the pinch
+  still steers): `HandGrab.swift` runs ARKit's hand tracking while immersed (the wearer is asked once,
+  `NSHandsTrackingUsageDescription`). A closed hand (`RimGrab.closed`: index, middle and ring tips within
+  7 cm of the palm) on the rim (`RimGrab.onRim`: within 9 cm of it in the wheel's plane, the rim's radius
+  from the wheel's own size) holds it; the wheel follows the hands round the hub, one or both, by their
+  mean turn (`RimGrip`, each hand the short way round as `WheelGrip`); a hand taking hold or letting go
+  starts the grip again from where the wheel is, so it never jumps. `RimGripTests`.
+- **Next:** phase 3, your times at the marks against the real Typon and the fleet (the course's buoys are
+  drawn, the timing is not built).
+
+## Sound
+
+Vision only (the 3D page has none). `Sound.swift` in ReplayCore: `SoundMix` turns the moment (the apparent
+wind, her speed through the water, the bow's slam from `Spray.slam`, the winch being ground as the sheets
+show it, the genoa shaking) into levels, and `SoundSynth` makes the sounds from noise, so no audio files:
+wind in the rig (gusting, brighter as it blows harder, a whisper at 5 kn apparent, loud at 25), the water
+past the hull (swelling with the waves), a splash when the bow slams (over 2 of the bow's usual spread), the
+winch's ratchet while grinding (14 clicks a second), the genoa flogging as it crosses. The levels ease over
+0.15 s, so nothing clicks. `SoundEngine.swift` plays it through `AVAudioEngine` (one `AVAudioSourceNode`),
+in the ambient category: it mixes with other sound and keeps to the silent setting. The immersive view's
+scene drives it while it is open, otherwise the diorama's at 0.3 of the level. Paused, only the wind. At the
+helm, from the model's speed and wind. **Sound on / off** in the controls. `SoundTests` (levels, loudness,
+full scale, the splash dying away, the ratchet's rate).
 
 ## Known gaps and next
 
 - Compiled and run in the simulator (Dec 2026). Not yet checked there: the sun's light and shadows, the
   textures (that RealityKit honours `UsdUVTexture`'s scale as the tint), Follow Typon.
-- Not yet seen in the simulator: the buoys, tags, finish card, the rivals' crews crossing, the foam and the wet
-  bow.
-- Next: the frame time on the headset (the disc now also works out the foam per point each frame); sound.
+- Not yet seen in the simulator: the bow spray, who's ahead, the buoys, tags, finish card, the rivals' crews
+  crossing, the foam and the wet bow, the sheets in rope colour, the sound. Not yet on the headset: the
+  hands on the wheel.
+- Next: the frame time on the headset (the disc now also works out the foam per point each frame); Take
+  Helm's times at the marks (phase 3); the light through the crests.

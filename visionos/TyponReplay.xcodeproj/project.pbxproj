@@ -16,6 +16,8 @@
 		B77E24112E73984BF9C4316C /* ReplayCore in Frameworks */ = {isa = PBXBuildFile; productRef = D2FD917F7966A506815357B6 /* ReplayCore */; };
 		C9DFF2251DB758D5101EC23E /* ImmersiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B0B3ECE98072386A32F27AD /* ImmersiveView.swift */; };
 		F859249DBC1BBAFBE427ED5F /* DioramaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21E5E9B8C0413E45DA0669DF /* DioramaView.swift */; };
+		5A1C0E7B2F4D9A8B6C3E1D01 /* HandGrab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1C0E7B2F4D9A8B6C3E1D02 /* HandGrab.swift */; };
+		5A1C0E7B2F4D9A8B6C3E1D03 /* SoundEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1C0E7B2F4D9A8B6C3E1D04 /* SoundEngine.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -30,6 +32,8 @@
 		9B0B3ECE98072386A32F27AD /* ImmersiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImmersiveView.swift; sourceTree = "<group>"; };
 		A0C603FAFB677EA4E7288D1C /* Playback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Playback.swift; sourceTree = "<group>"; };
 		AE433E87F174673A0F1B8E87 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		5A1C0E7B2F4D9A8B6C3E1D02 /* HandGrab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandGrab.swift; sourceTree = "<group>"; };
+		5A1C0E7B2F4D9A8B6C3E1D04 /* SoundEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundEngine.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -58,6 +62,8 @@
 			children = (
 				21E5E9B8C0413E45DA0669DF /* DioramaView.swift */,
 				9B0B3ECE98072386A32F27AD /* ImmersiveView.swift */,
+				5A1C0E7B2F4D9A8B6C3E1D04 /* SoundEngine.swift */,
+				5A1C0E7B2F4D9A8B6C3E1D02 /* HandGrab.swift */,
 				AE433E87F174673A0F1B8E87 /* Info.plist */,
 				6E5EA93375AA02F736572F09 /* InstrumentsView.swift */,
 				A0C603FAFB677EA4E7288D1C /* Playback.swift */,
@@ -157,6 +163,8 @@
 				A40001B9BDDD808C5EC4B403 /* RaceScene.swift in Sources */,
 				349D49706336150659EB1214 /* ReplayStore.swift in Sources */,
 				A4AACBD6A44F593F166497C4 /* TyponReplayApp.swift in Sources */,
+				5A1C0E7B2F4D9A8B6C3E1D03 /* SoundEngine.swift in Sources */,
+				5A1C0E7B2F4D9A8B6C3E1D01 /* HandGrab.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

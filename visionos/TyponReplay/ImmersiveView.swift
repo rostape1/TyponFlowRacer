@@ -13,6 +13,8 @@ struct ImmersiveView: View {
     @State private var error: String?
     // the wheel held by a pinch (Take Helm); gesture state, so a cancelled pinch (hand tracking lost) clears it too
     @GestureState private var grip: WheelGrip?
+    // your hands on the wheel's rim (Take Helm, on the headset)
+    @State private var hands = HandGrab()
 
     var body: some View {
         RealityView { content in
@@ -40,9 +42,10 @@ struct ImmersiveView: View {
                 else { grip = WheelGrip(handAngle: a, wheel: helm.wheel) }
             })
         .task(id: store.currentRaceID) { await load() }
+        .task { await hands.run() }
         .onChange(of: store.stance) { _, s in scene?.setStance(s) }
-        .onAppear { store.immersiveOpen = true; store.playback?.slowTacks = true }      // slow through her tacks
-        .onDisappear { store.immersiveOpen = false; store.playback?.slowTacks = false; store.playback?.helm = nil;   // off the boat, off the helm
+        .onAppear { store.immersiveOpen = true; store.sound.immersed = true; store.playback?.slowTacks = true }      // slow through her tacks
+        .onDisappear { store.immersiveOpen = false; store.sound.immersed = false; hands.stop(); store.playback?.slowTacks = false; store.playback?.helm = nil;   // off the boat, off the helm
                         openWindow(id: "races") }   // the race list back (closed on the way in)
     }
 
@@ -51,6 +54,7 @@ struct ImmersiveView: View {
         do {
             let s = try await RaceScene.load(entry, store: store, playback: store.playback, stance: store.stance)
             await Self.lightWithSky(s.root)
+            s.hands = hands
             scene = s; ticker.scene = s
         } catch {
             self.error = error.localizedDescription

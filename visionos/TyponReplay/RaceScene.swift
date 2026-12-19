@@ -27,6 +27,13 @@ final class RaceScene {
     private(set) var wheelEntity: Entity?
     /// Take Helm's session (shared by both views through the clock)
     var helm: HelmSession? { playback.helm }
+    /// the app's sound, fed each frame (playSound); the hands, immersed (steerByHand)
+    var sound: SoundEngine?
+    var hands: HandGrab?
+    private var rimGrip = RimGrip()
+    private var rimRadius: Double?
+    /// what Typon is doing this frame, for the sound: her bow's slam, the winch being ground, the genoa shaking
+    private var ownSlam = 0.0, ownGrinding = false, ownFlog = 0.0
 
     /// Take the helm now: Typon sails from the model, at 1x, her log a ghost. Throws why it cannot here.
     func takeHelm() throws {
@@ -137,6 +144,7 @@ final class RaceScene {
         guard let models = store.models else { throw URLError(.cannotLoadFromNetwork) }
         let race = try await store.race(entry.id)
         let scene = RaceScene(race: race, playback: playback)
+        scene.sound = store.sound
         let board = try await Entity(contentsOf: store.file(entry.id + ".board.usdz", key: entry.boardKey))
         // a box over the board for the drag that turns it (a volume's gestures need an input target)
         let b = race.board, depth = Float(b.half[1] + b.south)
@@ -258,6 +266,37 @@ final class RaceScene {
         apply(seconds: seconds)                                // the boats ride the waves even when paused
         placeBoard(seconds: seconds)
         moveSea()
+        steerByHand()
+        playSound()
+    }
+
+    /// The sound of this moment (ReplayCore SoundMix): the immersive view's when it is open, else the
+    /// diorama's, quieter. Paused, only the wind.
+    private func playSound() {
+        guard let sound, stance != nil || !sound.immersed else { return }
+        let c = playback.clock
+        guard let i = instruments(at: c.t) else { sound.set(SoundMoment(aws: 0, stw: 0)); return }
+        var stw = i.knots ?? 0, twa = i.twa ?? 0, tws = i.tws ?? 0
+        if let h = helm, let w = h.sailing.wind { stw = h.sailing.s.stw; twa = h.sailing.twa; tws = w.tws }
+        let on = c.playing
+        sound.set(SoundMoment(aws: SoundMoment.apparent(tws: tws, twa: twa, stw: stw), stw: on ? stw : 0, slam: on ? ownSlam : 0,
+                              grinding: on && ownGrinding, flog: on ? ownFlog : 0, near: stance != nil ? 1 : 0.3))
+    }
+
+    /// Take Helm, Onboard, on the headset: a fist on the wheel's rim holds it, and the wheel follows your hands
+    /// round the hub (ReplayCore RimGrip), one hand or both. The pinch still works (ImmersiveView).
+    private func steerByHand() {
+        guard let hands, let helm, stance == .onboard, let w = wheelEntity, let parent = w.parent else { rimGrip = RimGrip(); return }
+        if rimRadius == nil {                                          // the rim: half the wheel's width in its own plane
+            let e = w.visualBounds(relativeTo: w).extents
+            rimRadius = Double(max(e.x, e.y)) / 2
+        }
+        var on: [Int: Double] = [:]
+        for (id, p) in hands.fists() {
+            let q = parent.convert(position: p, from: nil) - w.position     // the boat's frame, less the hub
+            if let a = RimGrab.onRim(SIMD3(Double(q.x), Double(q.y), Double(q.z)), radius: rimRadius ?? 0.45) { on[id] = a }
+        }
+        if let set = rimGrip.update(hands: on, wheel: helm.wheel) { helm.grip(set) }
     }
     func play() { playback.clock.play() }
     func pause() { playback.clock.pause() }
@@ -380,6 +419,7 @@ final class RaceScene {
             // the genoa luffs as it crosses the wind: shaking, harder the nearer the centreline (real time, so
             // it shakes in slow motion too)
             let luff = max(max(0, 1 - abs(f.jib) / 10), luffJib) * 0.07 * shake
+            if r.own { ownFlog = p.jibVisible ? max(max(0, 1 - abs(f.jib) / 10), luffJib) : 0 }
             place(r.jib, at: r.model.pivots["jib"], turn: simd_quatf(angle: Float(p.jib + luff), axis: axis), mirror: p.jibMirror)
             r.jib?.isEnabled = p.jibVisible
             place(r.spin, at: r.model.pivots["spin"], turn: simd_quatf(angle: Float(p.spin), axis: [0, 1, 0]), mirror: p.spinSide < 0)
@@ -495,12 +535,14 @@ final class RaceScene {
     private func trimSheets(_ r: Rig, _ f: Frame, t: Double, visible: Bool) {
         guard let sh = r.model.sheet, let jib = r.jib, sh.clew.count == 3, sh.lead.count == 3 else { return }
         for e in r.sheets + r.handles { e.isEnabled = visible }
+        if r.own { ownGrinding = false }
         guard visible else { return }
         let c4 = jib.transform.matrix * SIMD4<Float>(Float(sh.clew[0]), Float(sh.clew[1]), Float(sh.clew[2]), 1)
         let clew = SIMD3(c4.x, c4.y, c4.z), side: Float = f.jib < 0 ? -1 : 1
         let after = r.track.smoothState(at: t + 0.5, t0: race.replay.t0)?.jib, before = r.track.smoothState(at: t - 0.5, t0: race.replay.t0)?.jib
         let rate = r.own && helm != nil ? 0 : after.flatMap { a in before.map { abs(a) - abs($0) } } ?? 0   // at the helm: her log is not you
         let work = sheeting(jib: f.jib, rate: rate)
+        if r.own { ownGrinding = work.grinding }
         func lead(_ s: Float) -> [SIMD3<Float>] { sh.lead(jib: f.jib).map { SIMD3(s * Float($0[0]), Float($0[1]), Float($0[2])) } }
         func sagging(_ to: [SIMD3<Float>], _ sag: Float, sway: Float = 0) -> [SIMD3<Float>] {
             (0..<4).map { k in let u = Float(k) / 4, b = 4 * u * (1 - u); return clew + (to[0] - clew) * u - SIMD3(-sway * b, sag * b, 0) } + to
@@ -832,6 +874,7 @@ final class RaceScene {
     private func stepSpray(seconds: Double, hb: Double, hdg: Double, pose p: BoatPose, y: Float) {
         guard var sp = spray else { return }
         let slam = Spray.slam(&sp.bow, hb: hb, dt: seconds)
+        ownSlam = slam
         let v = ownVel.map { ($0.east * $0.east + $0.south * $0.south).squareRoot() / 0.5144 } ?? 0
         var twa = ((seaWx?.twd ?? hdg) - hdg).truncatingRemainder(dividingBy: 360)
         if twa > 180 { twa -= 360 } else if twa < -180 { twa += 360 }

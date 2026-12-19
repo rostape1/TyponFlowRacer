@@ -6,6 +6,7 @@ import ReplayCore
 struct DioramaView: View {
     let raceID: String?
     @Environment(ReplayStore.self) private var store
+    @State private var soundOn = true
     @State private var scene: RaceScene?
     @State private var error: String?
     @State private var ticker = Ticker()
@@ -134,6 +135,8 @@ struct ControlsView: View {
                     scene.setHeading(.chase); heading = .chase
                     if zoom == 1 { zoom = 16 }                          // chase follows her
                 }
+                Divider().frame(height: 28)
+                choice(soundOn ? "Sound on" : "Sound off", on: soundOn) { soundOn.toggle(); store.sound.on = soundOn }   // the wind, water, winches
             }
             HStack(spacing: 8) {
                 ScrollView(.horizontal) {
