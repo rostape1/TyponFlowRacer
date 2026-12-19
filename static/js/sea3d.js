@@ -18,6 +18,7 @@
  * Units are metres, as in sailboat3d.js. Both are estimates for the picture: the waves come from Typon's
  * logged wind (the page averages it, replay3d.html seaWind), not from the logged pitch.
  */
+import { SPRAY, sprayDrive, burstOf, puff, flyPuff, wetBurst, wetDry } from './spray.js';
 // The wave trains, one table for the shader and for seaHeight (the boats ride the same sea): [heading off the
 // wind (rad), length and height as fractions of the dominant wave's, phase]. Longer and higher as the wind rises.
 export const WAVES = [[0, 1, 1, 0], [0.45, 0.73, 0.7, 1.7], [-0.5, 0.61, 0.6, 4.1], [0.2, 0.37, 0.35, 2.3],
@@ -235,17 +236,12 @@ export function makeWake(THREE, { n = 40 } = {}) {
     const wet = g.userData.wet = [0, 0];               // [port, stbd] 0..1: how wet the spray has left each bow (typon3d.js)
     // n puffs, k = how hard (0..1), lee = the leeward side (+1 starboard). Upwind the windward bow takes the
     // seas and the wind carries it back over the deck; reaching, it is thrown off to leeward
-    const emit = (n, k, lee) => {
+    const emit = (n, k, to) => {                         // n puffs (spray.js puff), into the free slots of the pool
         for (let m = 0; m < n; m++) {
             let i = -1; for (let q = 0; q < N; q++) { const j = (next + q) % N; if (age[j] >= life[j]) { i = j; break; } }
             if (i < 0) return; next = (i + 1) % N;
-            const to = Math.abs(twa) < 75 ? -lee : lee;
-            const side = Math.random() < (to ? 0.75 : 0.5) ? (to || 1) : -(to || 1), u = Math.random();
-            P.set([side * (0.15 + 0.35 * u), 0.15 + 0.3 * Math.random(), -7.0 + 1.6 * u], i * 3);
-            const up = (1.5 + 4.5 * k) * (0.6 + 0.6 * Math.random());
-            // out and up, and aft at about her speed: the water leaves the stem as she drives through it
-            V.set([side * (1.2 + 3.5 * k) * (0.5 + Math.random()), up, kn * 0.5144 * (0.4 + 0.5 * Math.random()) + 0.5 * Math.random()], i * 3);
-            age[i] = 0; life[i] = 0.7 + 1.0 * k * Math.random() + 0.4 * Math.random(); size[i] = 0.15 + 0.2 * Math.random() + 0.25 * k;
+            const f = puff(k, to, kn, Math.random);
+            P.set(f.p, i * 3); V.set(f.v, i * 3); age[i] = 0; life[i] = f.life; size[i] = f.size;
         }
     };
     // tick(time s, view, dt s, slam): view = unit vector toward the camera, x east, y up, z south (the puffs
@@ -254,32 +250,23 @@ export function makeWake(THREE, { n = 40 } = {}) {
         const v = view.clone().applyAxisAngle(Y, -bow.rotation.y), r = Y.clone().cross(v).normalize();
         sprayMat.uniforms.uRight.value.copy(r); sprayMat.uniforms.uUp.value.copy(v.clone().cross(r).normalize());
         if (!(dt > 0)) return;
-        const a = twa * Math.PI / 180, ms = 0.5144, lee = Math.sin(a) > 0.1 ? -1 : Math.sin(a) < -0.1 ? 1 : 0;
-        // the air past her, in her frame (x starboard, z aft): the true wind, less her own way forward
-        const ax = -Math.sin(a) * wind * ms, az = Math.cos(a) * wind * ms + kn * ms;
-        // she slams going to windward; running, the seas go her way and there is little
-        const blow = Math.min(1, Math.max(0, (wind - 6) / 14)), go = Math.min(1, Math.max(0, (kn - 3) / 5)) * (0.35 + 0.65 * Math.max(0, Math.cos(a)));
+        const d = sprayDrive(kn, wind, twa, slam), { ax, az, go } = d;
         if (!zoomed) {
-            steady += dt * 50 * go * blow;                    // a fine steady spray at speed in a breeze
-            const hit = Math.max(0, slam - 1.5) * go * Math.min(1, Math.max(0, (wind - 9) / 8));   // no slamming under ~9 kn
-            if (hit > 0 && burst <= 0) {
-                const k = Math.min(1, hit / 1.5), to = (Math.abs(twa) < 75 ? -lee : lee) || 1;
-                emit(Math.round(60 + 160 * k), k, lee); burst = 0.35;
-                wet[to > 0 ? 1 : 0] = Math.min(1, wet[to > 0 ? 1 : 0] + 0.35 * k); wet[to > 0 ? 0 : 1] = Math.min(1, wet[to > 0 ? 0 : 1] + 0.08 * k);
+            steady += dt * d.steady;                          // a fine steady spray at speed in a breeze
+            if (d.hit > 0 && burst <= 0) {
+                const { k, n } = burstOf(d.hit);
+                emit(n, k, d.to); burst = SPRAY.COOLDOWN; wetBurst(wet, d.to, k);
             }
             burst -= dt;
-            const n = Math.floor(steady); steady -= n; if (n) emit(n, 0.3 * blow, lee);
+            const n = Math.floor(steady); steady -= n; if (n) emit(n, 0.3 * d.blow, d.to);
         }
-        for (let s = 0; s < 2; s++) wet[s] *= Math.exp(-dt / 25);   // drying
+        wetDry(wet, dt);
         let live = false;
-        const drag = 1 - Math.exp(-dt * 1.4);
         for (let i = 0; i < N; i++) {
             if (age[i] >= life[i]) { alp[i * 4] = alp[i * 4 + 1] = alp[i * 4 + 2] = alp[i * 4 + 3] = 0; continue; }
             live = true; age[i] += dt;
             const o = i * 3;
-            V[o] += (ax - V[o]) * drag; V[o + 2] += (az - V[o + 2]) * drag; V[o + 1] -= 7.5 * dt;
-            P[o] += V[o] * dt; P[o + 1] += V[o + 1] * dt; P[o + 2] += V[o + 2] * dt;
-            if (P[o + 1] < -0.1) age[i] = life[i];                // back in the sea
+            if (!flyPuff(P.subarray(o, o + 3), V.subarray(o, o + 3), dt, ax, az)) age[i] = life[i];   // back in the sea
             // the flipbook swells and fades by itself: its quad a steady size; the disc grows and fades here
             const f = Math.min(1, age[i] / life[i]), flip = sprayMat.uniforms.uFlip.value > 0.5;
             const al = flip ? Math.min(1, age[i] * 12) : 0.8 * (1 - f) * Math.sqrt(1 - f) * Math.min(1, age[i] * 12), sz = size[i] * (flip ? 4 + 1.5 * f : 1 + 4.5 * f);

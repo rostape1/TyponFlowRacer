@@ -101,6 +101,7 @@ import { makeSailboat, surface, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, r
 import { makeGoldenGate, GOLDEN_GATE } from './js/landmarks3d.js';
 import { makeWind, WIND_COLOURS } from './js/wind3d.js';
 import { makeSea, makeWake, makeTrackRibbons, seaHeight } from './js/sea3d.js';
+import { SPRAY, slamStep } from './js/spray.js';
 const $ = id => document.getElementById(id);
 const DEG = Math.PI / 180, TZ = 'America/Los_Angeles', OWN = 'Typon';
 
@@ -1028,12 +1029,9 @@ function windTick(now) {
             b.heave = b.heave == null || dt <= 0 ? h : b.heave + (h - b.heave) * (1 - Math.exp(-dt / (0.15 * Math.max(1, pace))));
             b.model.position.y = b.heave; if (b.wake) b.wake.position.y = b.heave;
             // the water at her bow, against the hull: rising fast there, she slams into it and throws spray
-            const bx = x - ox + seaAt[0] + 6.5 * Math.sin(b.hdg * DEG), bz = z - oz + seaAt[1] - 6.5 * Math.cos(b.hdg * DEG);
+            const bx = x - ox + seaAt[0] + SPRAY.AHEAD * Math.sin(b.hdg * DEG), bz = z - oz + seaAt[1] - SPRAY.AHEAD * Math.cos(b.hdg * DEG);
             const hb = seaHeight(bx, bz, now / 1000, seaWx?.twd, seaWx?.tws, seaAmp) - b.heave;
-            const rise = b.hb == null || dt <= 0 ? 0 : (hb - b.hb) / dt; b.hb = hb;
-            // against her own recent rises (8 s), so the biggest few slam at any replay speed or frame rate
-            b.rms = b.rms == null ? Math.max(0.1, Math.abs(rise)) : Math.sqrt(b.rms ** 2 + (rise * rise - b.rms ** 2) * (1 - Math.exp(-dt / 8)));
-            b.slam = rise / Math.max(0.05, b.rms);
+            b.slam = slamStep(b.bowSea ??= {}, hb, dt);      // how fast it rises, against her own recent rises (spray.js)
         }
         for (const b of boats) b.wake?.userData.tick(now / 1000, view, dt, b.slam || 0);   // the spray flies in real time
         if (own.wake) setTyponWet(...own.wake.userData.wet);                  // and wets her where it lands

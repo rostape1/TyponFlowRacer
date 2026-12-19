@@ -75,6 +75,9 @@ final class RaceScene {
     private var winchTurn: Float = 0
     private var booms: [BoomSpring] = []
     private var lastRaceT: Double?
+    /// Typon's bow spray (ReplayCore Spray.swift, the 3D page's spray.js rules): the puffs in her frame turned
+    /// with her heading only, drawn as soft billboards; shown immersed and zoomed in where the waves are drawn
+    private var spray: (root: Entity, sprites: [Entity], pool: SprayPool, bow: Spray.Bow)?
     private let tracks = Entity()
 
     private struct Rig {
@@ -174,6 +177,11 @@ final class RaceScene {
             let jib = boat.findEntity(named: "jib")
             var rig = Rig(boat: boat, model: model, track: race.replay.boats[i], boom: boom, jib: jib,
                           spin: boat.findEntity(named: "spin"), crew: boat.findEntity(named: "crew"), names: names, own: look.own, wake: wake)
+            if look.own {                                                // her bow spray (stepSpray)
+                let sp = Self.makeSpray(count: 200)
+                scene.root.addChild(sp.root)
+                scene.spray = sp
+            }
             if look.own, let w = boat.findEntity(named: "wheel") {        // pinch it to steer (ImmersiveView)
                 w.components.set(CollisionComponent(shapes: [.generateSphere(radius: 0.65)]))
                 w.components.set(InputTargetComponent())
@@ -318,12 +326,19 @@ final class RaceScene {
             let h = seaHeight(x: drift.at.x + dx, z: drift.at.z + dz, t: seaTime, twd: seaWx?.twd, tws: seaWx?.tws) - seaLift(seaWx?.tws)
             // metres, in board units: on the moving surface at its true height; with the sea flat (the whole
             // board, or too far out to see the waves), at the boats' drawn scale, so they still visibly ride
-            let heave = drift.heave(k, toward: h, seconds: seconds, pace: seaPaceNow) * (waveAmp * m + (1 - waveAmp) * p.scale)
+            let hv = drift.heave(k, toward: h, seconds: seconds, pace: seaPaceNow)
+            let heave = hv * (waveAmp * m + (1 - waveAmp) * p.scale)
             r.boat.transform = Transform(scale: SIMD3(repeating: Float(p.scale)),
                                          rotation: simd_quatf(angle: Float(p.yaw), axis: [0, 1, 0]) * simd_quatf(angle: Float(p.roll), axis: [0, 0, 1])
                                             * simd_quatf(angle: Float(pitch), axis: [1, 0, 0]),
                                          translation: [Float(p.x), Float((zoom > 1 ? seaLevel : 0) + heave), Float(p.z)])
-            if r.own { ownMotion = (Double(p.roll), pitch, heave) }
+            if r.own {
+                ownMotion = (Double(p.roll), pitch, heave)
+                // the water at her bow against the hull, rising fast: she slams and throws spray (as the page)
+                let a = f.hdg * .pi / 180
+                let hb = seaHeight(x: drift.at.x + Spray.ahead * sin(a), z: drift.at.z - Spray.ahead * cos(a), t: seaTime, twd: seaWx?.twd, tws: seaWx?.tws) - seaLift(seaWx?.tws) - hv
+                stepSpray(seconds: seconds, hb: hb, hdg: f.hdg, pose: p, y: Float((zoom > 1 ? seaLevel : 0) + heave))
+            }
             r.wake?.isEnabled = stance != nil
             // at the helm, an eased sail luffs: the genoa shakes harder, the main a little
             let shake = (sin(seaTime * 23 + Double(k)) + 0.5 * sin(seaTime * 37))
@@ -677,6 +692,68 @@ final class RaceScene {
         fill.components.set(DirectionalLightComponent(color: .white, intensity: 500))
         fill.look(at: .zero, from: [0.2, 1, 0.3], relativeTo: nil)
         root.addChild(fill)
+    }
+
+    /// One frame of Typon's spray: seconds real time, hb the water's height at her bow, her heading and pose.
+    private func stepSpray(seconds: Double, hb: Double, hdg: Double, pose p: BoatPose, y: Float) {
+        guard var sp = spray else { return }
+        let slam = Spray.slam(&sp.bow, hb: hb, dt: seconds)
+        let v = ownVel.map { ($0.east * $0.east + $0.south * $0.south).squareRoot() / 0.5144 } ?? 0
+        var twa = ((seaWx?.twd ?? hdg) - hdg).truncatingRemainder(dividingBy: 360)
+        if twa > 180 { twa -= 360 } else if twa < -180 { twa += 360 }
+        let close = stance != nil || waveAmp > 0.5                   // the page throws none zoomed out
+        sp.pool.step(dt: seconds, kn: v, wind: seaWx?.tws ?? 0, twa: twa, slam: slam, emit: close)
+        sp.root.isEnabled = close
+        sp.root.transform = Transform(scale: SIMD3(repeating: Float(p.scale)), rotation: simd_quatf(angle: Float(p.yaw), axis: [0, 1, 0]),
+                                      translation: [Float(p.x), y, Float(p.z)])
+        for (i, e) in sp.sprites.enumerated() {
+            guard i < sp.pool.puffs.count else { e.isEnabled = false; continue }
+            let f = sp.pool.puffs[i], g = min(1, f.age / f.life), size = f.size * (1 + 4.5 * g)
+            e.isEnabled = true
+            e.position = SIMD3(Float(f.p.x), Float(f.p.y), Float(f.p.z))
+            e.scale = SIMD3(repeating: Float(2 * size))
+            e.components.set(OpacityComponent(opacity: Float(0.8 * (1 - g) * (1 - g).squareRoot() * min(1, f.age * 12))))
+        }
+        spray = sp
+    }
+
+    /// Typon's spray: a pool of puffs drawn as billboards with a soft, lumpy disc of mist (the page's look
+    /// without its Blender flipbook)
+    private static func makeSpray(count: Int) -> (root: Entity, sprites: [Entity], pool: SprayPool, bow: Spray.Bow) {
+        let root = Entity()
+        var m = UnlitMaterial(color: .white)
+        if let img = puffImage(size: 64), let tex = try? TextureResource.generate(from: img, options: .init(semantic: .color)) {
+            m.color = .init(tint: UIColor(red: 0.97, green: 0.98, blue: 1, alpha: 1), texture: .init(tex))
+        }
+        m.blending = .transparent(opacity: 1.0)
+        let mesh = MeshResource.generatePlane(width: 1, height: 1)
+        let sprites = (0..<count).map { _ -> Entity in
+            let e = ModelEntity(mesh: mesh, materials: [m])
+            e.components.set(BillboardComponent())
+            e.isEnabled = false
+            root.addChild(e)
+            return e
+        }
+        return (root, sprites, SprayPool(), Spray.Bow())
+    }
+
+    /// A soft puff of mist: white, its alpha falling off to the rim in a few lumps (sea3d.js's disc)
+    private static func puffImage(size n: Int) -> CGImage? {
+        var px = [UInt8](repeating: 255, count: n * n * 4)
+        for y in 0..<n {
+            for x in 0..<n {
+                let cx = (Double(x) + 0.5) / Double(n) * 2 - 1, cy = (Double(y) + 0.5) / Double(n) * 2 - 1, r = cx * cx + cy * cy
+                let lumps = 0.55 + 0.45 * sin(cx * 3.5 + 7) * sin(cy * 3.0 - 4)
+                let a = r >= 1 ? 0 : pow(1 - r, 1.3) * lumps
+                let i = (y * n + x) * 4
+                let shade = 0.86 + 0.14 * lumps
+                px[i] = UInt8(255 * shade * a); px[i + 1] = UInt8(255 * shade * a); px[i + 2] = UInt8(255 * shade * a); px[i + 3] = UInt8(255 * a)
+            }
+        }
+        guard let provider = CGDataProvider(data: Data(px) as CFData) else { return nil }
+        return CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4,
+                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
     /// White foam left on the water behind a boat (the particles stay where they are born as she sails on).

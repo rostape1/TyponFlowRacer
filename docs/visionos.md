@@ -143,6 +143,11 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   as she logged it (`pitch` in `<race>.json`, the 3D page's pitchAt, matched to 12 places in a test); the
   rivals pitch on the same swell out of step; a tracker race with no pitch log gets a swell sized by the wind.
   All on real time, so the boats move when paused. Immersed, white foam (particles) trails from each stern.
+- **Bow spray** (`Spray.swift` in ReplayCore, drawn by `RaceScene.stepSpray`): the 3D page's rules from
+  `static/js/spray.js` (when the bow slams, how much, which side, each puff's flight, the wetness), held to the
+  page by `SprayTests` (fixture `make_spray_fixture.mjs`: regenerate it when `spray.js` changes). Typon only,
+  immersed or zoomed in where the waves are drawn; up to 200 puffs as billboards with a soft disc of mist
+  (the page's flipbook is not used). The wetness is computed but not yet drawn.
 - **The water moves past Typon** at the replay's rate, at most 6 times her real speed (`SeaDrift`, the page's
   `SEA_PACE`), 3x through a slowed tack, still when paused; at 1x (the speed menu's first choice: the race as
   sailed) her real speed: the sea plane is moved under her so its pattern is
