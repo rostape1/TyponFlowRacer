@@ -1,0 +1,22 @@
+// Who's ahead of Typon (static/js/ahead.js): the 3D page draws it and export_ar.mjs writes it for the
+// Vision Pro app, so both read this one copy (P20).
+import assert from 'node:assert/strict';
+import { aheadWind, aheadTracked, cumulative } from '../static/js/ahead.js';
+
+const N = 1 / 111320;                                   // a metre of latitude, in degrees
+// upwind in a westerly (from 270°): a rival 300 m west is 300 m up the course, ahead; one east is behind
+const me = { lat: 37.8, lon: -122.45, twd: 270, p: { mode: 'u', spd: 6, twa: 40 } };
+const west = -300 * N / Math.cos(37.8 * Math.PI / 180), rivals = [{ i: 1, lat: 37.8, lon: -122.45 + west }, { i: 2, lat: 37.8, lon: -122.45 - west }];
+const [a, b] = aheadWind(me, rivals);
+assert.ok(Math.abs(a.du - 300) < 1 && Math.abs(b.du + 300) < 1, `up the wind: ${a.du}, ${b.du}`);
+assert.ok(Math.abs(a.dt - 300 / (6 * 0.5144 * Math.cos(40 * Math.PI / 180))) < 0.5, 'seconds at her VMG');
+assert.equal(aheadWind({ ...me, p: { ...me.p, mode: 'd' } }, rivals)[0].du < 0, true, 'downwind it turns round');
+assert.deepEqual(aheadWind({ ...me, p: { ...me.p, mode: 'r' } }, rivals), [], 'nothing on a reach');
+assert.deepEqual(aheadWind(me, [{ i: 1, lat: 37.8 + 2500 * N, lon: -122.45 }]), [], 'nothing past 2 km');
+
+// from a tracker: Typon sails north 1 m/s; a rival on her track 200 m on is 200 s ahead, one 100 m back behind
+const pts = Array.from({ length: 1001 }, (_, k) => ({ t: k, lat: 37.8 + k * N, lon: -122.45 }));
+const tr = aheadTracked(pts, cumulative(pts), 300, pts[300], [{ i: 1, lat: pts[500].lat, lon: -122.45 }, { i: 2, lat: pts[200].lat, lon: -122.45 }], 60);
+assert.ok(Math.abs(tr[0].dt - 200) < 1 && Math.abs(tr[0].du - 200) < 1, `along her track: ${tr[0].dt}`);
+assert.ok(Math.abs(tr[1].dt + 100) < 1, 'behind');
+console.log('ahead: ok');

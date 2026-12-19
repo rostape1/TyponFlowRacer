@@ -102,6 +102,7 @@ import { makeGoldenGate, GOLDEN_GATE } from './js/landmarks3d.js';
 import { makeWind, WIND_COLOURS } from './js/wind3d.js';
 import { makeSea, makeWake, makeTrackRibbons, seaHeight } from './js/sea3d.js';
 import { SPRAY, slamStep } from './js/spray.js';
+import { eastSouth, metres, cumulative, aheadWind, aheadTracked } from './js/ahead.js';
 const $ = id => document.getElementById(id);
 const DEG = Math.PI / 180, TZ = 'America/Los_Angeles', OWN = 'Typon';
 
@@ -624,7 +625,6 @@ function shoot(target, brg, elev, dist) {
 // (raceMoments, the same moments the AR dioramas slow down for), a two-shot when a rival is close, a long
 // low shot with the Golden Gate behind, and otherwise a new angle every 12 s. Roundings and close
 // rivals play at a quarter speed. ----
-const metres = (a, b) => Math.hypot((b[0] - a[0]) * Math.cos(a[1] * DEG), b[1] - a[1]) * 111320;
 const brgTo = (a, b) => (Math.atan2((b[0] - a[0]) * Math.cos(a[1] * DEG), b[1] - a[1]) / DEG + 360) % 360;
 const ROAM = [['Chase', 155, 14, 70], ['Abeam', -90, 5, 90], ['From the bow', 25, 6, 55], ['From above', 200, 32, 170], ['On the water', 125, 2, 45]];
 let moments = [], shot = null, roam = 0;
@@ -757,8 +757,6 @@ function tackClock(me) {
     clockEl.classList.toggle('back', s.tback != null);
     clockEl.classList.toggle('slow', s.tback == null);
 }
-// metres east and south of a point, near enough over a race course
-const eastSouth = (lat0, lon0, lat, lon) => [(lon - lon0) * DEG * 6371000 * Math.cos(lat0 * DEG), -(lat - lat0) * DEG * 6371000];
 // the wake: the boat's own track over the last 80 s, from its stern aft, with the speed along it
 function wakeFor(b, s) {
     const half = (b.model.userData.loa || LOA) / 2 * grow, h = (s.hdg || 0) * DEG, pts = [[-Math.sin(h) * half, Math.cos(h) * half, 0]];
@@ -821,79 +819,38 @@ document.addEventListener('keydown', e => { if (e.code === 'Space' && own && !['
 // had. Only her track within an hour of now, so a rival is not matched to the other leg of a course out and
 // back, and only within 1.5 km of it.
 let ownCum = null;
-const cumulative = pts => pts.reduce((a, p, i) => (a.push(i ? a[i - 1] + metres([pts[i - 1].lon, pts[i - 1].lat], [p.lon, p.lat]) : 0), a), []);
-function alongTrack(ll) {
-    const pts = own.pts, i0 = idxAt(pts, t - 3600), i1 = idxAt(pts, t + 3600), c = Math.cos(ll[1] * DEG);
-    let best = null;
-    for (let i = i0; i < i1; i++) {
-        const a = pts[i], b = pts[i + 1];
-        if (b.t - a.t > RaceTracks.GAP_BREAK_S) continue;
-        const ax = (a.lon - ll[0]) * c * 111320, ay = (a.lat - ll[1]) * 111320, bx = (b.lon - ll[0]) * c * 111320, by = (b.lat - ll[1]) * 111320;
-        const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy, f = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0;
-        const d = Math.hypot(ax + f * dx, ay + f * dy);
-        if (!best || d < best.d) best = { d, t: a.t + f * (b.t - a.t), m: ownCum[i] + f * (ownCum[i + 1] - ownCum[i]) };
+// the tag over a rival, made on first use
+function tagOf(b) {
+    if (!b.tag) {
+        const el = document.createElement('div'); el.className = 'tackclock rival';
+        b.tag = new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, 20], opacityWhenCovered: '1' }).setLngLat(b.at).addTo(map);
     }
-    return best && best.d < 1500 ? best : null;
+    return b.tag;
 }
-function whoAheadTracked(me) {
-    const found = [], on = $('ahead').checked && !fin && me, j = on && idxAt(own.pts, t);
-    const mNow = on && ownCum[j] + (own.pts[j + 1] ? Math.max(0, Math.min(1, (t - own.pts[j].t) / (own.pts[j + 1].t - own.pts[j].t))) * (ownCum[j + 1] - ownCum[j]) : 0);
-    for (const b of boats) {
-        if (b.own) continue;
-        const r = on && b.at && Math.hypot(...eastSouth(me.lat, me.lon, b.at[1], b.at[0]));
-        const k = on && b.at && r < 3000 ? alongTrack(b.at) : null;   // r is false or null without them (null < 3000 is true)
-        if (k) found.push({ b, r, dt: k.t - t, dm: k.m - mNow });
-    }
-    // a tag on the four nearest boats; in the box the six closest in time, and how many are ahead and behind
-    const tagged = new Set(found.slice().sort((x, y) => x.r - y.r).slice(0, 4).map(f => f.b));
-    const line = f => f.b.name + ' ' + Math.round(Math.abs(f.dm)) + ' m ' + (f.dt > 0 ? 'ahead' : 'behind');
-    for (const b of boats) {
-        if (b.own) continue;
-        const f = tagged.has(b) && found.find(x => x.b === b);
-        if (!f) { if (b.tag) b.tag.getElement().hidden = true; continue; }
-        if (!b.tag) {
-            const el = document.createElement('div'); el.className = 'tackclock rival';
-            b.tag = new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, 20], opacityWhenCovered: '1' }).setLngLat(b.at).addTo(map);
-        }
-        const el = b.tag.getElement(); el.hidden = false; b.tag.setLngLat(b.at); el.classList.toggle('lead', f.dt > 0);
-        const a = document.createElement('div'), d = document.createElement('div'); d.className = 'detail';
-        a.textContent = line(f); d.textContent = '≈ ' + mmss(Math.abs(f.dt));         // textContent: P19
-        el.replaceChildren(a, d);
-    }
+// who's ahead (js/ahead.js works it out; here only the drawing): a tag over each rival (from a tracker, the
+// four nearest), and the same in a corner, as they are often off the screen (from a tracker, the six closest in time)
+function whoAhead(me) {
+    const tracked = curRace?.source === 'tracker';
+    const rivals = boats.map((b, i) => !b.own && b.at && { i, lon: b.at[0], lat: b.at[1] }).filter(Boolean);
+    const found = !$('ahead').checked || fin || !me ? []
+        : tracked ? aheadTracked(own.pts, ownCum, t, me, rivals, RaceTracks.GAP_BREAK_S) : aheadWind(me, rivals);
+    const tagged = new Set(found.slice().sort((x, y) => x.r - y.r).slice(0, tracked ? 4 : Infinity).map(f => f.i));
+    const line = f => boats[f.i].name + ' ' + Math.round(Math.abs(f.du)) + ' m ' + (f.du > 0 ? 'ahead' : 'behind');
+    boats.forEach((b, i) => {
+        if (b.own) return;
+        const f = tagged.has(i) && found.find(x => x.i === i);
+        if (!f) { if (b.tag) b.tag.getElement().hidden = true; return; }
+        const el = tagOf(b).getElement(); el.hidden = false; b.tag.setLngLat(b.at); el.classList.toggle('lead', f.du > 0);
+        const a = document.createElement('div'); a.textContent = line(f);              // textContent: P19
+        const d = f.dt == null ? [] : [Object.assign(document.createElement('div'), { className: 'detail', textContent: '≈ ' + mmss(Math.abs(f.dt)) })];
+        el.replaceChildren(a, ...d);
+    });
     const box = $('aheadbox'); box.hidden = !found.length;
     if (!found.length) return;
-    const near = found.slice().sort((x, y) => Math.abs(x.dt) - Math.abs(y.dt)).slice(0, 6).sort((x, y) => y.dt - x.dt);
-    const up = found.filter(f => f.dt > 0).length;
-    box.replaceChildren(Object.assign(document.createElement('div'), { className: 'count', textContent: up + ' ahead, ' + (found.length - up) + ' behind within 3 km' }),
-        ...near.map(f => Object.assign(document.createElement('div'), { className: f.dt > 0 ? 'lead' : 'trail', textContent: line(f) + ' · ' + mmss(Math.abs(f.dt)) })));
-}
-function whoAhead(me) {
-    if (curRace?.source === 'tracker') return whoAheadTracked(me);
-    const mode = me?.p?.mode, on = $('ahead').checked && !fin && (mode === 'u' || mode === 'd') && me.twd != null;
-    const vmg = on && me.p.spd && me.p.twa != null ? Math.abs(me.p.spd * 0.5144 * Math.cos(me.p.twa * DEG)) : null;
-    const rows = [];
-    for (const b of boats) {
-        if (b.own) continue;
-        const [e, so] = on && b.at ? eastSouth(me.lat, me.lon, b.at[1], b.at[0]) : [0, 0];
-        const show = on && b.at && Math.hypot(e, so) < 2000;
-        if (!show) { if (b.tag) b.tag.getElement().hidden = true; continue; }
-        if (!b.tag) {
-            const el = document.createElement('div'); el.className = 'tackclock rival';
-            b.tag = new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, 20], opacityWhenCovered: '1' }).setLngLat(b.at).addTo(map);
-        }
-        // metres up the wind (down it on a run) from Typon to the rival: + = the rival is ahead
-        const w = me.twd * DEG, up = e * Math.sin(w) - so * Math.cos(w), du = mode === 'u' ? up : -up;
-        const el = b.tag.getElement(); el.hidden = false; b.tag.setLngLat(b.at);
-        el.classList.toggle('lead', du > 0);
-        const a = document.createElement('div'), d = document.createElement('div'); d.className = 'detail';
-        a.textContent = b.name + ' ' + Math.round(Math.abs(du)) + ' m ' + (du > 0 ? 'ahead' : 'behind');   // textContent: P19
-        d.textContent = vmg > 0.3 ? '≈ ' + mmss(Math.abs(du) / vmg) : '';
-        el.replaceChildren(a, ...(d.textContent ? [d] : []));
-        rows.push([du, b.name + ' ' + Math.round(Math.abs(du)) + ' m ' + (du > 0 ? 'ahead' : 'behind') + (vmg > 0.3 ? ' · ' + mmss(Math.abs(du) / vmg) : '')]);
-    }
-    // the same in a corner, as the rivals are often off the screen
-    const box = $('aheadbox'); box.hidden = !rows.length;
-    if (rows.length) box.replaceChildren(...rows.sort((x, y) => y[0] - x[0]).map(([du, txt]) => Object.assign(document.createElement('div'), { className: du > 0 ? 'lead' : 'trail', textContent: txt })));
+    const near = found.slice().sort((x, y) => Math.abs(x.dt ?? x.du) - Math.abs(y.dt ?? y.du)).slice(0, tracked ? 6 : Infinity).sort((x, y) => y.du - x.du);
+    const up = found.filter(f => f.du > 0).length;
+    box.replaceChildren(...(tracked ? [Object.assign(document.createElement('div'), { className: 'count', textContent: up + ' ahead, ' + (found.length - up) + ' behind within 3 km' })] : []),
+        ...near.map(f => Object.assign(document.createElement('div'), { className: f.du > 0 ? 'lead' : 'trail', textContent: line(f) + (f.dt == null ? '' : ' · ' + mmss(Math.abs(f.dt))) })));
 }
 $('ahead').onchange = $('tacks').onchange = () => own && setT(t);
 

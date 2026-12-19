@@ -281,6 +281,18 @@ final class RaceScene {
     private var seaLevel: Double { max(1.5 * race.board.metres, 0.0006 / zoom) }
 
     /// Typon's numbers at t: speed over the ground, heel, the true wind's angle and speed.
+    /// Who's ahead of Typon at t, as the 3D page lists it (static/js/ahead.js, written by export_ar.mjs):
+    /// leaders first, each with its name.
+    func ahead(at t: Double) -> (rows: [(name: String, ahead: Ahead)], count: String?) {
+        guard let i = race.boats.firstIndex(where: { $0.own }), i < race.replay.boats.count else { return ([], nil) }
+        let tr = race.replay.boats[i], all = tr.aheadAll(t0: race.replay.t0, at: t)
+        let rows = tr.ahead(t0: race.replay.t0, at: t).compactMap { a in
+            a.boat < race.boats.count ? (race.boats[a.boat].name, a) : nil
+        }
+        let up = all.filter { $0.metres > 0 }.count          // more than it lists: how many each way, as the page says
+        return (rows, all.count > rows.count ? "\(up) ahead, \(all.count - up) behind" : nil)
+    }
+
     func instruments(at t: Double) -> Instruments? {
         guard let i = race.boats.firstIndex(where: { $0.own }), i < race.replay.boats.count else { return nil }
         let tr = race.replay.boats[i], t0 = race.replay.t0

@@ -164,14 +164,30 @@ public struct Track: Codable, Sendable {
     public let frames: [Frame?]
     /// the true wind at the boat (Typon only)
     public let wind: [Wind?]?
+    /// who's ahead of her, as the 3D page shows it (static/js/ahead.js; Typon only); nil when it shows nothing
+    public let ahead: [[Ahead]?]?
 
-    enum CodingKeys: String, CodingKey { case dt, frames, wind }
+    enum CodingKeys: String, CodingKey { case dt, frames, wind, ahead }
+
+    /// Who's ahead at t, from the frame at or before it (they are 2 s apart), as the page lists it: at most
+    /// `most`, the closest in time, leaders first.
+    public func ahead(t0: Double, at t: Double, most: Int = 6) -> [Ahead] {
+        aheadAll(t0: t0, at: t).sorted { abs($0.seconds ?? $0.metres) < abs($1.seconds ?? $1.metres) }
+            .prefix(most).sorted { $0.metres > $1.metres }
+    }
+
+    /// Every rival the page counts at t.
+    public func aheadAll(t0: Double, at t: Double) -> [Ahead] {
+        guard let ahead, t >= t0 else { return [] }
+        let k = Int(((t - t0) / dt).rounded(.down))
+        return k < ahead.count ? ahead[k] ?? [] : []
+    }
 
     /// The time of this boat's first frame on the water.
     public func firstFix(t0: Double) -> Double? { frames.firstIndex { $0 != nil }.map { t0 + Double($0) * dt } }
 
-    public init(dt: Double, frames: [Frame?], wind: [Wind?]? = nil) {
-        self.dt = dt; self.frames = frames; self.wind = wind
+    public init(dt: Double, frames: [Frame?], wind: [Wind?]? = nil, ahead: [[Ahead]?]? = nil) {
+        self.dt = dt; self.frames = frames; self.wind = wind; self.ahead = ahead
     }
 
     public init(from decoder: Decoder) throws {
@@ -179,6 +195,7 @@ public struct Track: Codable, Sendable {
         dt = try c.decode(Double.self, forKey: .dt)
         frames = try c.decode([[Double?]?].self, forKey: .frames).map { $0.flatMap(Frame.init(row:)) }
         wind = try c.decodeIfPresent([[Double]?].self, forKey: .wind)?.map { $0.flatMap(Wind.init(row:)) }
+        ahead = try c.decodeIfPresent([[[Double?]]?].self, forKey: .ahead)?.map { $0?.compactMap(Ahead.init(row:)) }
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -186,6 +203,7 @@ public struct Track: Codable, Sendable {
         try c.encode(dt, forKey: .dt)
         try c.encode(frames.map { $0?.row }, forKey: .frames)
         try c.encodeIfPresent(wind?.map { $0.map { [$0.twd, $0.tws] } }, forKey: .wind)
+        try c.encodeIfPresent(ahead?.map { $0?.map(\.row) }, forKey: .ahead)
     }
 }
 
@@ -212,4 +230,23 @@ public struct Wind: Sendable, Equatable {
     public var twd, tws: Double
     public init(twd: Double, tws: Double) { self.twd = twd; self.tws = tws }
     init?(row r: [Double]) { guard r.count >= 2 else { return nil }; self.init(twd: r[0], tws: r[1]) }
+}
+
+/// A rival against Typon: metres between them (+ = ahead; along the wind, or along her track from a race
+/// tracker) and that in seconds of her sailing, nil when she is barely moving. boat: its index in the race.
+public struct Ahead: Sendable, Equatable {
+    public var boat: Int
+    public var metres: Double
+    public var seconds: Double?
+    public init(boat: Int, metres: Double, seconds: Double?) { self.boat = boat; self.metres = metres; self.seconds = seconds }
+    init?(row r: [Double?]) {
+        guard r.count >= 3, let b = r[0], let m = r[1] else { return nil }
+        self.init(boat: Int(b), metres: m, seconds: r[2])
+    }
+    var row: [Double?] { [Double(boat), metres, seconds] }
+    /// "Wowla 420 m ahead · 2:35", as the page writes it
+    public func line(name: String) -> String {
+        let s = seconds.map { abs($0) }.map { " · \(Int($0) / 60):" + String(format: "%02d", Int($0) % 60) } ?? ""
+        return "\(name) \(Int(abs(metres).rounded())) m \(metres > 0 ? "ahead" : "behind")" + s
+    }
 }

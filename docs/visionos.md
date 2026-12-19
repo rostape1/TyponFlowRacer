@@ -124,8 +124,9 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   the same moments the 3D page slows down for); a button jumps to 30 s before each.
 - **Instruments** (the panel beside the diorama): Typon's speed over the ground (`Track.knots`, from the
   frames either side), heel, the true wind's angle and speed, and her speed through the race as a chart; tap
-  it to go to that moment. Who's ahead is not there yet: the 3D page works it out in its own script, and it
-  belongs in the export (`replayOf`) rather than a Swift copy (`P20`).
+  it to go to that moment. Below the numbers, who's ahead, as the page's corner box: `export_ar.mjs` runs the
+  page's own `static/js/ahead.js` every 2 s and writes Typon's `ahead` rows, `[boat, metres, seconds|null]`
+  (`P20`); `Track.ahead(t0:at:)` picks the six closest in time, leaders first, red ahead and green behind.
 - **Wind arrows**: eight on the water round Typon, blowing the way the true wind at her blows, longer in
   more wind.
 - **Immersed** (`ImmersiveView`, an ImmersiveSpace, full or progressive): the same scene at true size
@@ -246,6 +247,6 @@ returns to the replay at that moment.
 
 - Compiled and run in the simulator (Dec 2026). Not yet checked there: the sun's light and shadows, the
   textures (that RealityKit honours `UsdUVTexture`'s scale as the tint), Follow Typon.
-- No marks, who's ahead or finish card yet; no labels on the boats. The rivals' crews still flip across in one step.
+- No marks or finish card yet; no labels on the boats. The rivals' crews still flip across in one step.
 - Next: foam and colour on the crests (a Reality Composer Pro shader graph on the disc), the frame time on the
   headset; then spray and sound.

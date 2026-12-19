@@ -459,7 +459,8 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   on a run. Two boats on opposite tacks at the same speed keep that difference until they meet, so it is how
   far ahead or behind she would cross if she tacked (or gybed) now; the time is that distance at her VMG now.
   Under each rival and, as rivals are often off the screen, in a box at the bottom left. It assumes equal
-  speeds and a steady wind, and ignores the laylines and the marks: a guide, not a tactician.
+  speeds and a steady wind, and ignores the laylines and the marks: a guide, not a tactician. The working-out
+  is in `js/ahead.js` (`aheadWind`, `aheadTracked`), shared with the Vision Pro export; the page only draws it.
 - **The finish line** (estimated too): 250 m, square to Typon's course over her last 30 s, through where she
   was at the race's finish time (her track can stop short of it, by a minute in R4: carried on at her last
   speed).
@@ -736,7 +737,7 @@ ignored. Everything but the positions is estimated, and the page's note says so:
 - **TWA and heel.** In a foul tide the course over the ground points closer to the wind than a boat sails
   (14–28° on the ebb out of the Gate), so upwind the boat is drawn at no less than 38°, her bow turned off
   her track. Heel from TWA and TWS on a rough curve (about 15° upwind in 7 kn), to leeward.
-- **Who's ahead** (`whoAheadTracked`): not by the wind but along Typon's own track: the nearest place on it
+- **Who's ahead** (`aheadTracked` in `js/ahead.js`): not by the wind but along Typon's own track: the nearest place on it
   (within an hour of now and 1.5 km), when she was or will be there, and how far she sails to it. Her own
   pace, so the tide and the wind she had are in it. Tags on the four nearest boats; the box lists the six
   closest in time and how many within 3 km are ahead and behind. Elapsed time: the two starts (5 min apart

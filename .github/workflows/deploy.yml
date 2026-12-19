@@ -61,6 +61,8 @@ jobs:
 
       - name: Run sea tests (the waves the boats ride, never below the map's water)
         run: node tests/test_sea.mjs
+      - name: Who is ahead (3D page and Vision Pro)
+        run: node tests/test_ahead.mjs
 
       - uses: actions/setup-python@v5
         with:

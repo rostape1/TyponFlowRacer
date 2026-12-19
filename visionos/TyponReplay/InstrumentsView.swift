@@ -22,6 +22,16 @@ struct InstrumentsView: View {
                 row("Wind angle", i?.twa.map { abs($0) }, "%.0f°")
                 row("Wind", i?.tws, "%.1f kn")
             }
+            let ahead = scene.ahead(at: clock.t)
+            if !ahead.rows.isEmpty {                          // the page's corner box: a rival ahead red, behind green
+                VStack(alignment: .leading, spacing: 3) {
+                    if let c = ahead.count { Text(c) }
+                    ForEach(ahead.rows, id: \.ahead.boat) { r in
+                        Text(r.ahead.line(name: r.name)).monospacedDigit()
+                            .foregroundStyle(r.ahead.metres > 0 ? Color(red: 1, green: 0.54, blue: 0.5) : Color(red: 0.56, green: 0.9, blue: 0.66))
+                    }
+                }.font(.callout)
+            }
             Text("Speed through the race").font(.subheadline).foregroundStyle(.secondary)
             Chart {
                 ForEach(scene.profile) { p in

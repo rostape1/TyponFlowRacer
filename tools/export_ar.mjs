@@ -15,6 +15,8 @@ const sbUrl = 'data:text/javascript;base64,' + Buffer.from(read('static/js/sailb
 const SB = await import(sbUrl);
 // the rivals' models (static/js/rival3d.js, static/models/*.glb), as on the page; its import of sailboat3d.js
 // pointed at the same module
+// who's ahead (static/js/ahead.js), its import of sailboat3d.js pointed at the same module
+const AH = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/ahead.js').replace("from './sailboat3d.js'", "from '" + sbUrl + "'")).toString('base64'));
 const RV = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/rival3d.js').replace("from './sailboat3d.js'", "from '" + sbUrl + "'")).toString('base64'));
 const glb = f => { const b = fs.readFileSync(new URL('static/models/' + f, root)); return RV.parseGlb(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 const RIVAL_PARTS = { generic: glb('sailboat.glb'), j105: glb('j105.glb') };
@@ -203,7 +205,7 @@ function exportRace(reg, race) {
         span: clock(start) + ' to ' + clock(end), highlights: time.highlights.map((h, i) => ({ ...h, pos: pos[i] })),
         pitch: race.pitch || null,                    // Typon's logged pitching, [t, spread °, period s] every 30 s
         boats: out, wind, segments, scale: { red: RaceTracks.RED_PCT, green: RaceTracks.GREEN_PCT },
-        replay: replayOf(boats, start, end) };
+        replay: replayOf(boats, start, end, race.source === 'tracker') };
 }
 
 // ---- the Vision Pro app's replay (tools/make_vision.py writes it out): every boat on an even clock in real
@@ -211,17 +213,27 @@ function exportRace(reg, race) {
 // race logic stays here. A frame: [lat, lon, hdg, heel, boom, jib, spin] (spin null with no kite), or null
 // when the boat is not on the water. Typon every 2 s with the true wind at her, [twd, tws], rivals every 5 s.
 const R1 = v => v == null ? null : Math.round(v * 10) / 10, R6 = v => Math.round(v * 1e6) / 1e6;
-function replayOf(boats, start, end) {
-    const t0 = start - 60, t1 = end + 30;
+function replayOf(boats, start, end, tracked) {
+    const t0 = start - 60, t1 = end + 30, own = boats.find(b => b.own), cum = AH.cumulative(own.pts);
     return { t0, t1, boats: boats.map(b => {
-        const dt = b.own ? 2 : 5, frames = [], wind = [];
+        const dt = b.own ? 2 : 5, frames = [], wind = [], ahead = [];
         for (let tt = t0; tt <= t1; tt += dt) {
             const s = SB.stateAt(b.pts, tt, b.own ? 10 : 45, RaceTracks.GAP_BREAK_S);
             frames.push(s && [R6(s.lat), R6(s.lon), R1(s.hdg || 0), R1(s.heel || 0), R1(s.boom), R1(s.jib), R1(s.spin)]);
-            if (b.own) wind.push(s && s.twd != null && s.tws != null ? [Math.round(s.twd), R1(s.tws)] : null);
+            if (!b.own) continue;
+            wind.push(s && s.twd != null && s.tws != null ? [Math.round(s.twd), R1(s.tws)] : null);
+            ahead.push(aheadAt(boats, own, cum, tt, s, tracked));
         }
-        return { dt, frames, ...(b.own ? { wind } : {}) };
+        return { dt, frames, ...(b.own ? { wind, ahead } : {}) };
     }) };
+}
+// who's ahead of Typon at tt, as on the page: [boat index, metres (+ ahead), seconds (to 0.1 s) or null], or null when
+// the page shows nothing (reaching, no wind, no rival near)
+function aheadAt(boats, own, cum, tt, me, tracked) {
+    if (!me || tt > own.pts.at(-1).t) return null;
+    const rivals = boats.map((b, i) => { if (b.own) return null; const s = SB.stateAt(b.pts, tt, 45, RaceTracks.GAP_BREAK_S); return s && { i, lat: s.lat, lon: s.lon }; }).filter(Boolean);
+    const found = tracked ? AH.aheadTracked(own.pts, cum, tt, me, rivals, RaceTracks.GAP_BREAK_S) : AH.aheadWind(me, rivals);
+    return found.length ? found.map(f => [f.i, Math.round(f.du), f.dt == null ? null : R1(f.dt)]) : null;
 }
 
 const index = JSON.parse(read('static/races/index.json'));
