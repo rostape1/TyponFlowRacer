@@ -48,6 +48,9 @@ final class RaceScene {
     private(set) var stance: Stance?
     private var sunLight: Entity?
     private let arrows = Entity()
+    /// the course's buoys (the 3D page's marks), and over each rival its tag: who's ahead, or its name
+    private let buoys = Entity()
+    private var tags: [Int: (e: Entity, text: String)] = [:]
     /// Typon's speed every 10 s through the race, for the profile chart
     let profile: [ProfilePoint]
     /// Follow Typon: how many times larger the board is drawn, centred on her (1: the whole board)
@@ -90,6 +93,8 @@ final class RaceScene {
         let wake: Entity?
         /// Take Helm: the real Typon, see-through, on her logged track (shown only while you sail her)
         var ghost = false
+        /// the boat's index in the race's boats
+        var index = 0
         /// Typon's wheel (a part of its own in her model; nil in a models.json from before), turned at the helm
         var wheel: Entity?
         /// Typon's helm and trimmers, each with its rest pivot and when it goes across in a tack
@@ -177,6 +182,7 @@ final class RaceScene {
             let jib = boat.findEntity(named: "jib")
             var rig = Rig(boat: boat, model: model, track: race.replay.boats[i], boom: boom, jib: jib,
                           spin: boat.findEntity(named: "spin"), crew: boat.findEntity(named: "crew"), names: names, own: look.own, wake: wake)
+            rig.index = i
             if look.own {                                                // her bow spray (stepSpray)
                 let sp = Self.makeSpray(count: 200)
                 scene.root.addChild(sp.root)
@@ -221,6 +227,7 @@ final class RaceScene {
         scene.addSea()
         scene.root.addChild(scene.tracks)
         scene.addArrows()
+        scene.addBuoys()
         if let stance { scene.setStance(stance) }
         scene.apply()
         scene.placeBoard(seconds: nil)
@@ -262,6 +269,7 @@ final class RaceScene {
         boardEntity?.scale = [1, s != nil ? Float(1 / max(race.board.bridgeVex, 1)) : 1, 1]
         // metres from you that shadows are drawn (visionOS: shadowProjection, not maximumDistance)
         sunLight?.components.set(DirectionalLightComponent.Shadow(shadowProjection: .automatic(maximumDistance: s != nil ? 80 : 2), depthBias: 1))
+        placeBuoys()
         apply(); placeBoard(seconds: nil)
     }
 
@@ -273,6 +281,7 @@ final class RaceScene {
         waveAmp = z > 1 ? seaViewAmp(waveInView: seaState(seaWx?.tws).L * z * race.board.metres) : 0
         sizeWaves()
         buildTracks()
+        placeBuoys()
         apply(); placeBoard(seconds: nil); moveSea()
     }
 
@@ -375,6 +384,83 @@ final class RaceScene {
             if r.names.count == 2 { r.names[0].isEnabled = p.name0Visible; r.names[1].isEnabled = !p.name0Visible }
         }
         placeArrows(t: t)
+        placeTags(t: t)
+    }
+
+    // ---- the course and the tags, as the 3D page draws them ----
+
+    /// A buoy 1.8 m tall, banded if two colours (the page's makeMark), with its name over it.
+    private func addBuoys() {
+        for m in race.course?.buoys ?? [] {
+            guard m.at.count == 2 else { continue }
+            let c = m.rgb.map { UIColor(red: CGFloat($0[0]), green: CGFloat($0[1]), blue: CGFloat($0[2]), alpha: 1) }
+            let top = SimpleMaterial(color: c[0], roughness: 0.3, isMetallic: false)
+            let b = Entity()
+            let body = ModelEntity(mesh: .generateCylinder(height: 1.8, radius: 0.72), materials: [top]); body.position.y = 0.75
+            let cap = ModelEntity(mesh: .generateSphere(radius: 0.6), materials: [top]); cap.position.y = 1.65
+            b.addChild(body); b.addChild(cap)
+            if c.count > 1 {
+                let band = ModelEntity(mesh: .generateCylinder(height: 0.5, radius: 0.8), materials: [SimpleMaterial(color: c[1], roughness: 0.3, isMetallic: false)])
+                band.position.y = 0.55; b.addChild(band)
+            }
+            let p = race.board.point(lat: m.at[1], lon: m.at[0])
+            let holder = Entity(); holder.position = [Float(p.x), 0, Float(p.z)]
+            holder.addChild(b)
+            if let l = Self.text(m.label, colour: .white) { l.name = "label"; holder.addChild(l) }
+            buoys.addChild(holder)
+        }
+        root.addChild(buoys)
+        placeBuoys()
+    }
+
+    /// The buoys at the boats' drawn scale (bigger than life on the whole board, as the page's grow), on the sea,
+    /// their names a constant size in the view.
+    private func placeBuoys() {
+        let s = Float(BoatPose.boatScale(race.board, zoom: zoom))      // model metres -> board units, as the boats
+        for h in buoys.children {
+            h.position.y = Float(zoom > 1 ? seaLevel : 0)
+            h.children.first?.scale = SIMD3(repeating: s)
+            if let l = h.findEntity(named: "label") {
+                l.scale = SIMD3(repeating: Float(labelSize / zoom))
+                l.position.y = s * 2.4
+            }
+        }
+    }
+
+    /// a label's letters in the view: 1.2 cm in the diorama, 40 cm round you immersed
+    private var labelSize: Double { stance != nil ? 0.4 : 0.012 }
+
+    /// Over each rival: who's ahead (the page's tag: red ahead, green behind) when the page shows one, otherwise
+    /// its name. Rebuilt only when its words change.
+    private func placeTags(t: Double) {
+        let ahead = Dictionary(ahead(at: t).rows.map { ($0.ahead.boat, $0) }, uniquingKeysWith: { a, _ in a })
+        for r in rigs where !r.own && !r.ghost {
+            let a = ahead[r.index]
+            let words = a.map { $0.ahead.line(name: $0.name) } ?? race.boats[r.index].name
+            guard r.boat.isEnabled else { tags[r.index]?.e.isEnabled = false; continue }
+            if tags[r.index]?.text != words {
+                tags[r.index]?.e.removeFromParent()
+                let colour: UIColor = a.map { $0.ahead.metres > 0 ? UIColor(red: 1, green: 0.54, blue: 0.5, alpha: 1) : UIColor(red: 0.56, green: 0.9, blue: 0.66, alpha: 1) } ?? .white
+                guard let e = Self.text(words, colour: colour) else { continue }
+                root.addChild(e); tags[r.index] = (e, words)
+            }
+            guard let e = tags[r.index]?.e else { continue }
+            e.isEnabled = true
+            e.scale = SIMD3(repeating: Float(labelSize / zoom))
+            e.position = r.boat.position + [0, Float(BoatPose.boatScale(race.board, zoom: zoom) * 22), 0]   // over the masthead
+        }
+    }
+
+    /// Words a unit tall, centred, always facing you.
+    private static func text(_ s: String, colour: UIColor) -> Entity? {
+        let mesh = MeshResource.generateText(s, extrusionDepth: 0.02, font: .systemFont(ofSize: 1, weight: .semibold),
+                                             containerFrame: .zero, alignment: .center, lineBreakMode: .byClipping)
+        let m = ModelEntity(mesh: mesh, materials: [UnlitMaterial(color: colour)])
+        let w = mesh.bounds.extents.x
+        m.position = [-w / 2, 0, 0]
+        let e = Entity(); e.addChild(m)
+        e.components.set(BillboardComponent())
+        return e
     }
 
     /// Typon's crew in a tack: each goes across the cockpit when the boom does, up off the seat on the way.

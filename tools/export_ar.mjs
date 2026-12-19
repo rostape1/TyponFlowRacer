@@ -16,7 +16,10 @@ const SB = await import(sbUrl);
 // the rivals' models (static/js/rival3d.js, static/models/*.glb), as on the page; its import of sailboat3d.js
 // pointed at the same module
 // who's ahead (static/js/ahead.js), its import of sailboat3d.js pointed at the same module
-const AH = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/ahead.js').replace("from './sailboat3d.js'", "from '" + sbUrl + "'")).toString('base64'));
+const AHURL = 'data:text/javascript;base64,' + Buffer.from(read('static/js/ahead.js').replace("from './sailboat3d.js'", "from '" + sbUrl + "'")).toString('base64');
+const AH = await import(AHURL);
+// the course (static/js/course.js): marks, the estimated start and finish lines, the finish card's gaps
+const CO = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/course.js').replace("from './sailboat3d.js'", "from '" + sbUrl + "'").replace("from './ahead.js'", "from '" + AHURL + "'")).toString('base64'));
 const RV = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/rival3d.js').replace("from './sailboat3d.js'", "from '" + sbUrl + "'")).toString('base64'));
 const glb = f => { const b = fs.readFileSync(new URL('static/models/' + f, root)); return RV.parseGlb(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 const RIVAL_PARTS = { generic: glb('sailboat.glb'), j105: glb('j105.glb') };
@@ -178,7 +181,7 @@ function highlightClock(own, start, end) {
     return fn;
 }
 
-function exportRace(reg, race) {
+function exportRace(reg, race, key) {
     const boats = SB.prepareRace(race, reg.fields).filter(b => b.pts.length);
     const own = boats.find(b => b.own);
     if (!own) return null;
@@ -205,7 +208,7 @@ function exportRace(reg, race) {
         span: clock(start) + ' to ' + clock(end), highlights: time.highlights.map((h, i) => ({ ...h, pos: pos[i] })),
         pitch: race.pitch || null,                    // Typon's logged pitching, [t, spread °, period s] every 30 s
         boats: out, wind, segments, scale: { red: RaceTracks.RED_PCT, green: RaceTracks.GREEN_PCT },
-        replay: replayOf(boats, start, end, race.source === 'tracker') };
+        replay: replayOf(boats, start, end, race.source === 'tracker'), course: courseOf(race, boats, key) };
 }
 
 // ---- the Vision Pro app's replay (tools/make_vision.py writes it out): every boat on an even clock in real
@@ -236,6 +239,25 @@ function aheadAt(boats, own, cum, tt, me, tracked) {
     return found.length ? found.map(f => [f.i, Math.round(f.du), f.dt == null ? null : R1(f.dt)]) : null;
 }
 
+// the course as the 3D page draws it (replay3d.html, from static/js/course.js): the marks Typon rounded, the
+// estimated start line (pin, committee boat) and finish line, and the finish card: the review's headline and
+// each rival's gap at the finish, [name, seconds (+ behind us), metres or null]
+const marksOf = key => { try { return JSON.parse(read('static/races/marks-' + key + '.json')).marks || []; } catch { return []; } };
+function courseOf(race, boats, key) {
+    const own = boats.find(b => b.own), gun = race.start / 1000, R5 = ll => ll.map(v => Math.round(v * 1e6) / 1e6);
+    const pos = boats.map(b => { const q = SB.stateAt(b.pts, gun, b.own ? 10 : 45, RaceTracks.GAP_BREAK_S); return q && { lat: q.lat, lon: q.lon }; });
+    if (race.fleet) try {                                // the rest of the fleet, as the page fetches it
+        const f = JSON.parse(read('static/races/' + race.fleet)), [ti, la, lo] = ['t', 'lat', 'lon'].map(k => f.fields.indexOf(k));
+        for (const v of f.vessels) { const q = v.pts.find(p => p[ti] >= gun && p[ti] <= gun + 45); if (q) pos.push({ lat: q[la], lon: q[lo] }); }
+    } catch { /* the line from our boats alone */ }
+    const start = CO.startLineAt(SB.stateAt(own.pts, gun, 30, RaceTracks.GAP_BREAK_S), pos), fin = CO.finishOf(own.pts, race.finish / 1000);
+    let headline = null;
+    try { if (race.review) headline = CO.headlineOf(read('static/' + race.review)); } catch { /* no review */ }
+    return { marks: CO.courseMarks(own.pts, gun, race.finish / 1000, marksOf(key)).map(m => ({ ...m, at: R5(m.at) })),
+        start: start && start.map(R5), finish: fin.line.map(R5),
+        card: { t: race.finish / 1000, headline, rows: CO.finishRows(race, boats, fin.at, RaceTracks.GAP_BREAK_S).map(r => [r.name, Math.round(r.dt), r.m == null ? null : Math.round(r.m / 10) * 10]) } };
+}
+
 const index = JSON.parse(read('static/races/index.json'));
 // the Golden Gate Bridge: its meshes, by colour, and where it stands (make_ar.py fits every board to it)
 function exportBridge() {
@@ -259,7 +281,7 @@ function exportBridge() {
 const races = [];
 for (const g of index.regattas) {
     const reg = JSON.parse(read('static/races/' + g.file));
-    for (const race of reg.races) { const r = exportRace(reg, race); if (r) races.push(r); }
+    for (const race of reg.races) { const r = exportRace(reg, race, g.id); if (r) races.push(r); }
 }
 const swan = exportModel();
 process.stdout.write(JSON.stringify({ seconds: SECONDS, fps: FPS, step: STEP, model: swan,

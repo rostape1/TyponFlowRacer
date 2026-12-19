@@ -103,6 +103,7 @@ import { makeWind, WIND_COLOURS } from './js/wind3d.js';
 import { makeSea, makeWake, makeTrackRibbons, seaHeight } from './js/sea3d.js';
 import { SPRAY, slamStep } from './js/spray.js';
 import { eastSouth, metres, cumulative, aheadWind, aheadTracked } from './js/ahead.js';
+import { brgTo, offset, courseMarks as rounded, startLineAt, finishOf, finishRows, headlineOf } from './js/course.js';
 const $ = id => document.getElementById(id);
 const DEG = Math.PI / 180, TZ = 'America/Los_Angeles', OWN = 'Typon';
 
@@ -445,30 +446,11 @@ async function useRace(regatta, race) {
         b.wake = makeWake(THREE); b.scene.add(b.wake);
         if (b.own) b.scene.add(wind);
     }
-    // the marks: the regatta's course marks (races/marks-<regatta>.json) that Typon rounded: she came within
-    // 200 m and her course turned at least 45° there (over 90 s either side of her closest point), or she
-    // switched between upwind and downwind within 400 m of it (roundings() in sailboat3d.js). They are drawn
-    // in their own colours and named. A switch with no known mark near it (the windward-leeward courses'
-    // temporary marks) gets a yellow buoy where she switched, labelled as an estimate.
+    // the marks Typon rounded (js/course.js courseMarks), in their own colours and named
     for (const m of marks) m.label.remove();
-    const dist = (a, b) => Math.hypot((a.lon - b.lon) * Math.cos(a.lat * DEG), a.lat - b.lat) * 111320;
-    const brg = (a, b) => Math.atan2((b.lon - a.lon) * Math.cos(a.lat * DEG), b.lat - a.lat) / DEG;
-    const known = await courseMarks(regatta.key), turns = roundings(own.pts, race.start / 1000, race.finish / 1000);
-    const sailed = own.pts.filter(p => p.t >= race.start / 1000 && p.t <= race.finish / 1000);
-    const turnedAt = k => {
-        let c = null, cd = Infinity;
-        for (const p of sailed) { const x = dist(p, k); if (x < cd) { cd = x; c = p; } }
-        if (!c || cd > 200) return false;
-        const a = sailed.find(p => p.t >= c.t - 90), b = sailed.findLast(p => p.t <= c.t + 90);
-        return Math.abs(((brg(c, b) - brg(a, c)) + 540) % 360 - 180) >= 45;
-    };
-    const near = known.filter(k => turnedAt(k) || turns.some(({ p }) => dist(p, k) < 400));
-    marks = [...near.map(k => makeMark([k.lon, k.lat], k.color, k.code + ' ' + k.name)),
-        ...turns.filter(({ p }) => !known.some(k => dist(p, k) < 400)).map(({ p }) => makeMark([p.lon, p.lat], 'Y', 'mark (est.)'))];
-    // the start line, estimated: nobody records it, and it moves from race to race (the St. Francis race deck,
-    // a committee boat offshore, off Treasure Island). Square to the wind at the gun, through Typon 5 s after
-    // it, as long as the boats there: the rivals and the AIS fleet within 500 m of her and within 80 m of it. It spans them, plus 40 m each end; the committee boat at the starboard end (right, looking upwind),
-    // the pin to port. The race files begin at the gun, so the boats are seen crossing it, not lining up.
+    marks = rounded(own.pts, race.start / 1000, race.finish / 1000, await courseMarks(regatta.key)).map(m => makeMark(m.at, m.color, m.label));
+    // the start line, estimated (js/course.js startLineAt); the race files begin at the gun, so the boats are
+    // seen crossing it, not lining up
     const gun = race.start / 1000;
     for (const id of ['startline']) { if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id); }
     const ours = own;
@@ -481,17 +463,10 @@ async function useRace(regatta, race) {
         marks.push(makeMark(line[0], 'O', 'start pin (est.)'), makeMark(line[1], 'O', 'committee boat (est.)'));
         setT(t);
     });
-    // the finish, also estimated: square to Typon's course over her last 30 s, through where she was at her
-    // finish time (her track can end a few seconds, or in R4 a minute, before it: carried on at her last
-    // speed), 250 m long
-    {
-        const last = own.pts.at(-1), prev = own.pts.findLast(p => p.t <= last.t - 30) || own.pts[0];
-        const crs = brgTo([prev.lon, prev.lat], [last.lon, last.lat]);
-        const at = offset([last.lon, last.lat], crs, Math.max(0, race.finish / 1000 - last.t) * (last.spd || 6) * 0.5144);
-        finishGeom = { at, crs, line: [offset(at, crs - 90, 125), offset(at, crs + 90, 125)] };
-        finishRibbon = waterLine('finishline', finishGeom.line);
-        marks.push(makeMark(finishGeom.line[0], 'O', 'finish (est.)'), makeMark(finishGeom.line[1], 'O', 'finish (est.)'));
-    }
+    // the finish, also estimated (js/course.js finishOf)
+    finishGeom = finishOf(own.pts, race.finish / 1000);
+    finishRibbon = waterLine('finishline', finishGeom.line);
+    marks.push(makeMark(finishGeom.line[0], 'O', 'finish (est.)'), makeMark(finishGeom.line[1], 'O', 'finish (est.)'));
     // tracks, coloured as on the 2D pages (RaceTracks.colorFor); Typon's drawn wider
     const features = boats.flatMap(b => RaceTracks.segments(b.raw).map(s => ({ type: 'Feature',
         properties: { color: s.color, w: b.own ? 4 : 2.5 },
@@ -538,7 +513,7 @@ async function useRace(regatta, race) {
 }
 
 // [pin, committee boat] as [lon, lat], or null: see the start line in useRace
-async function startLine(race, gun) {
+async function startLine(race, gun) {               // js/course.js startLineAt, with the fleet's file fetched here
     const me = stateAt(own.pts, gun, 30, RaceTracks.GAP_BREAK_S);
     if (!me || me.twd == null) return null;
     const at = (pts, tol) => { const q = stateAt(pts, gun, tol, RaceTracks.GAP_BREAK_S); return q && { lat: q.lat, lon: q.lon }; };
@@ -550,18 +525,7 @@ async function startLine(race, gun) {
             if (q) pos.push({ lat: q[la], lon: q[lo] });
         }
     } catch { /* the line from our boats alone */ }
-    // metres east/north of Typon, then along the wind (u, upwind +) and across it (x, to starboard looking upwind +)
-    const w = me.twd * DEG, c = Math.cos(me.lat * DEG);
-    const ux = Math.sin(w), uy = Math.cos(w);
-    const local = pos.filter(Boolean).map(p => { const e = (p.lon - me.lon) * c * 111320, n = (p.lat - me.lat) * 111320;
-        return { u: e * ux + n * uy, x: e * uy - n * ux, d: Math.hypot(e, n) }; }).filter(p => p.d < 500);
-    // where along the wind: through Typon at the gun, so she starts on time (other classes and spectators crowd the start
-    // area, and the rivals' AIS can be a minute late); the fleet within 80 m of that only widens it
-    const mid = 0;
-    const on = local.filter(p => Math.abs(p.u - mid) < 80);
-    const x0 = Math.min(-60, ...on.map(p => p.x)) - 40, x1 = Math.max(60, ...on.map(p => p.x)) + 40;
-    const end = x => { const e = mid * ux + x * uy, n = mid * uy - x * ux; return [me.lon + e / (c * 111320), me.lat + n / 111320]; };
-    return [end(x0), end(x1)];
+    return startLineAt(me, pos);
 }
 
 // the race file with each boat's minutes before the gun (race_tracks.py's 'pre', when the files have it) put
@@ -582,11 +546,6 @@ function waterLine(id, line) {
 }
 
 // ---- cameras (from the flight tracker, distances scaled to a 14 m boat) ----
-function offset(ll, brg, dist) {
-    const R = 6371008.8, d = dist / R, b = brg * DEG, la = ll[1] * DEG, lo = ll[0] * DEG;
-    const la2 = Math.asin(Math.sin(la) * Math.cos(d) + Math.cos(la) * Math.sin(d) * Math.cos(b));
-    return [(lo + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(la2))) / DEG, la2 / DEG];
-}
 const cam = { ang: 155, elev: 14, dist: 70 };   // chase sits a little off the quarter: dead astern the sails are edge-on
 const follow = () => ['chase', 'side'].includes($('view').value);
 function aim(hdg, ll) {
@@ -625,7 +584,6 @@ function shoot(target, brg, elev, dist) {
 // (raceMoments, the same moments the AR dioramas slow down for), a two-shot when a rival is close, a long
 // low shot with the Golden Gate behind, and otherwise a new angle every 12 s. Roundings and close
 // rivals play at a quarter speed. ----
-const brgTo = (a, b) => (Math.atan2((b[0] - a[0]) * Math.cos(a[1] * DEG), b[1] - a[1]) / DEG + 360) % 360;
 const ROAM = [['Chase', 155, 14, 70], ['Abeam', -90, 5, 90], ['From the bow', 25, 6, 55], ['From above', 200, 32, 170], ['On the water', 125, 2, 45]];
 let moments = [], shot = null, roam = 0;
 function direct(hdg, ll) {
@@ -911,25 +869,12 @@ function endFinale() {
 const headlines = {};
 async function headline(race) {
     if (!race.review) return null;
-    if (!(race.id in headlines)) headlines[race.id] = fetch(race.review).then(r => r.ok ? r.text() : '').then(md => {
-        const m = md.match(/^## Headline\s*\n+\*\*([\s\S]+?)\*\*/m);
-        return m ? m[1].replace(/\s+/g, ' ').replace(/\*/g, '') : null;
-    }).catch(() => null);
+    if (!(race.id in headlines)) headlines[race.id] = fetch(race.review).then(r => r.ok ? r.text() : '').then(headlineOf).catch(() => null);
     return headlines[race.id];
 }
 async function finishCard() {
     const race = curRace, tok = finToken, el = $('finish');
-    const finT = race.finish / 1000, at = finishGeom.at, here = (b, tt) => { const q = stateAt(b.pts, tt, b.own ? 10 : 60, RaceTracks.GAP_BREAK_S); return q && [q.lon, q.lat]; };
-    const rows = [];
-    for (const name of new Set([...Object.keys(race.finishes || {}), ...boats.filter(b => !b.own).map(b => b.name)])) {
-        const b = boats.find(x => !x.own && x.name === name);
-        let tf = race.finishes?.[name] != null ? race.finishes[name] / 1000 : null;
-        if (tf == null && b) { const l = b.pts.at(-1); if (metres([l.lon, l.lat], at) < 400) tf = l.t; }
-        if (tf == null) continue;
-        const p = b && (tf < finT ? here(own, tf) : here(b, finT));
-        rows.push({ name, tf, dt: tf - finT, m: p && metres(p, at) });
-    }
-    rows.sort((a, b) => a.tf - b.tf);
+    const finT = race.finish / 1000, rows = finishRows(race, boats, finishGeom.at, RaceTracks.GAP_BREAK_S);
     const h = await headline(race);
     if (tok !== finToken) return;                          // played, sought or another race meanwhile
     const x = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };

@@ -95,6 +95,65 @@ public struct RaceFile: Codable, Sendable {
     public let highlights: [Highlight]?
     /// Typon's logged pitching, [t, spread degrees, encounter period s] every 30 s; nil where not logged
     public let pitch: [[Double]]?
+    /// the marks Typon rounded, the estimated start and finish lines and the finish card (static/js/course.js)
+    public let course: Course?
+}
+
+/// The course as the 3D page draws it. Positions are [lon, lat].
+public struct Course: Codable, Sendable {
+    public let marks: [Mark]
+    /// [pin, committee boat], nil when the wind at the gun is unknown
+    public let start: [[Double]]?
+    public let finish: [[Double]]
+    public let card: FinishCard
+
+    /// Every buoy the page draws: the marks, then the start's and finish's ends, orange and labelled as estimates.
+    public var buoys: [Mark] {
+        marks + (start.map { s in [Mark(at: s[0], color: "O", label: "start pin (est.)"), Mark(at: s[1], color: "O", label: "committee boat (est.)")] } ?? [])
+            + finish.map { Mark(at: $0, color: "O", label: "finish (est.)") }
+    }
+}
+
+/// A buoy: where, its colours (Y yellow, O orange, R red, G green; two letters = banded, top first), its name.
+public struct Mark: Codable, Sendable, Equatable {
+    public let at: [Double]
+    public let color: String
+    public let label: String
+    public init(at: [Double], color: String, label: String) { self.at = at; self.color = color; self.label = label }
+    /// the buoy's colours as sRGB, top first (the page's BUOY), yellow for a letter it does not know
+    public var rgb: [[Double]] {
+        let k: [Character: [Double]] = ["Y": [0.96, 0.77, 0], "O": [1, 0.48, 0], "R": [0.78, 0.06, 0.18], "G": [0.12, 0.54, 0.24]]
+        return color.map { k[$0] ?? k["Y"]! }
+    }
+}
+
+/// The card shown at the finish: the review's headline and each rival's gap, earliest finisher first.
+public struct FinishCard: Codable, Sendable {
+    /// our finish, Unix seconds
+    public let t: Double
+    public let headline: String?
+    public let rows: [Row]
+
+    /// A rival at the finish: seconds (- ahead of us), and metres apart when one crossed (rivals with AIS only).
+    public struct Row: Codable, Sendable, Equatable {
+        public let name: String
+        public let seconds: Double
+        public let metres: Double?
+        public init(name: String, seconds: Double, metres: Double?) { self.name = name; self.seconds = seconds; self.metres = metres }
+        public init(from decoder: Decoder) throws {           // [name, seconds, metres | null]
+            var c = try decoder.unkeyedContainer()
+            name = try c.decode(String.self); seconds = try c.decode(Double.self); metres = try c.decodeIfPresent(Double.self)
+        }
+        public func encode(to encoder: Encoder) throws {
+            var c = encoder.unkeyedContainer()
+            try c.encode(name); try c.encode(seconds); try c.encode(metres)
+        }
+        /// "ahead 14:55", as the page writes it
+        public var gap: String {
+            let s = Int(abs(seconds))
+            return (seconds < 0 ? "ahead " : "behind ") + "\(s / 60):" + String(format: "%02d", s % 60)
+        }
+    }
 }
 
 /// A moment worth jumping to.

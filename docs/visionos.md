@@ -127,6 +127,12 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   it to go to that moment. Below the numbers, who's ahead, as the page's corner box: `export_ar.mjs` runs the
   page's own `static/js/ahead.js` every 2 s and writes Typon's `ahead` rows, `[boat, metres, seconds|null]`
   (`P20`); `Track.ahead(t0:at:)` picks the six closest in time, leaders first, red ahead and green behind.
+- **The course** (`RaceFile.course`, from the page's own `static/js/course.js` run in `export_ar.mjs`): the
+  marks Typon rounded as buoys in their colours (banded if two), the estimated start and finish ends in
+  orange, each named over it; drawn at the boats' scale, the names a constant size in the view. Over each
+  rival its tag: who's ahead in the page's colours when the page shows one, otherwise its name. Past
+  Typon's finish the instruments panel shows the page's finish card: the review's headline and each
+  rival's gap on the water.
 - **Wind arrows**: eight on the water round Typon, blowing the way the true wind at her blows, longer in
   more wind.
 - **Immersed** (`ImmersiveView`, an ImmersiveSpace, full or progressive): the same scene at true size
@@ -247,6 +253,6 @@ returns to the replay at that moment.
 
 - Compiled and run in the simulator (Dec 2026). Not yet checked there: the sun's light and shadows, the
   textures (that RealityKit honours `UsdUVTexture`'s scale as the tint), Follow Typon.
-- No marks or finish card yet; no labels on the boats. The rivals' crews still flip across in one step.
+- The rivals' crews still flip across in one step. The buoys, tags and finish card are not yet seen in the simulator.
 - Next: foam and colour on the crests (a Reality Composer Pro shader graph on the disc), the frame time on the
   headset; then spray and sound.

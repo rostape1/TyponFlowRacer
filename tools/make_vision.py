@@ -16,7 +16,8 @@ static/races/vision/ on the website, where the app downloads them:
                                    frame, built to port) and name0/name1 (the name on the main, in the boom's
                                    frame: name0 reads right with the boom to starboard, name1 to port)
   <race>.json                      the race: label, the board's projection, each boat's look, and the replay
-                                   (every boat on an even clock: export_ar.mjs replayOf)
+                                   (every boat on an even clock: export_ar.mjs replayOf), and the course
+                                   (static/js/course.js: marks, start and finish lines, the finish card)
   index.json                       the races, newest first, with keys for the app's cached copies of their 3D
                                    files (board_key, extras_key; models.json has the models' key)
 
@@ -295,7 +296,9 @@ def main(src, out_dir, offline=False, relief=True):
                # the start, each bear-away and round-up, the finish: the jump buttons (the 3D page's slow motion)
                "highlights": [{"label": h["label"], "t": h["mid"]} for h in race["highlights"]],
                # Typon's logged pitching, [t, spread deg, encounter period s] every 30 s (none for tracker races)
-               "pitch": race.get("pitch")}
+               "pitch": race.get("pitch"),
+               # the marks Typon rounded, the estimated start and finish lines, the finish card (course.js)
+               "course": race.get("course")}
         with open(board[1], "w") as f:
             json.dump(doc, f, separators=(",", ":"))
         index.append({"id": rid, "label": race["label"], "day": race["day"], "start": race["replay"]["t0"] + 60,

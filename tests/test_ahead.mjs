@@ -1,7 +1,8 @@
 // Who's ahead of Typon (static/js/ahead.js): the 3D page draws it and export_ar.mjs writes it for the
 // Vision Pro app, so both read this one copy (P20).
 import assert from 'node:assert/strict';
-import { aheadWind, aheadTracked, cumulative } from '../static/js/ahead.js';
+import { aheadWind, aheadTracked, cumulative, metres } from '../static/js/ahead.js';
+import { startLineAt, finishOf, headlineOf, brgTo } from '../static/js/course.js';
 
 const N = 1 / 111320;                                   // a metre of latitude, in degrees
 // upwind in a westerly (from 270°): a rival 300 m west is 300 m up the course, ahead; one east is behind
@@ -19,4 +20,14 @@ const pts = Array.from({ length: 1001 }, (_, k) => ({ t: k, lat: 37.8 + k * N, l
 const tr = aheadTracked(pts, cumulative(pts), 300, pts[300], [{ i: 1, lat: pts[500].lat, lon: -122.45 }, { i: 2, lat: pts[200].lat, lon: -122.45 }], 60);
 assert.ok(Math.abs(tr[0].dt - 200) < 1 && Math.abs(tr[0].du - 200) < 1, `along her track: ${tr[0].dt}`);
 assert.ok(Math.abs(tr[1].dt + 100) < 1, 'behind');
-console.log('ahead: ok');
+
+// the course (static/js/course.js), shared the same way. Start: square to the wind through Typon, the committee
+// boat to starboard looking upwind (in a westerly, north of her), at least 100 m each side
+const [pin, cb] = startLineAt(me, []);
+assert.ok(cb[1] > me.lat && pin[1] < me.lat && Math.abs(cb[0] - me.lon) < 1e-9, 'committee boat to starboard');
+assert.ok(Math.abs(metres(pin, cb) - 200) < 1, `start line ${metres(pin, cb)} m`);
+// finish: 250 m, square to her last 30 s (north here), through her last point
+const f = finishOf(pts, 1000);
+assert.ok(Math.abs(metres(...f.line) - 250) < 1 && Math.abs(f.crs) < 0.5 && Math.abs(brgTo(...f.line) - 90) < 0.5, 'finish line');
+assert.equal(headlineOf('# R1\n\n## Headline\n\n**5th of 5,\n28 min *behind*.** More.'), '5th of 5, 28 min behind.');
+console.log('ahead, course: ok');

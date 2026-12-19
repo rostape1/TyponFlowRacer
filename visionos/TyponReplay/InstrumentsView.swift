@@ -32,6 +32,7 @@ struct InstrumentsView: View {
                     }
                 }.font(.callout)
             }
+            if let card = scene.race.course?.card, clock.t >= card.t { finish(card) }
             Text("Speed through the race").font(.subheadline).foregroundStyle(.secondary)
             Chart {
                 ForEach(scene.profile) { p in
@@ -58,6 +59,25 @@ struct InstrumentsView: View {
             }
             .frame(width: 340, height: 150)
         }
+    }
+
+    /// The 3D page's finish card: the review's headline and each rival's gap, on the water, elapsed time.
+    private func finish(_ card: FinishCard) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Finish · " + card.t.formatted).font(.headline)
+            if let h = card.headline { Text(h).font(.callout.bold()).fixedSize(horizontal: false, vertical: true) }
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
+                ForEach(card.rows, id: \.name) { r in
+                    GridRow {
+                        Text(r.name)
+                        Text(r.gap).monospacedDigit()
+                            .foregroundStyle(r.seconds < 0 ? Color(red: 1, green: 0.54, blue: 0.5) : Color(red: 0.56, green: 0.9, blue: 0.66))
+                        Text(r.metres.map { "\(Int($0)) m" } ?? "").monospacedDigit().foregroundStyle(.secondary)
+                    }
+                }
+            }.font(.callout)
+        }
+        .frame(width: 340, alignment: .leading)
     }
 
     private func row(_ name: String, _ value: Double?, _ format: String) -> some View {
@@ -124,4 +144,12 @@ struct HelmPanel: View {
         }
     }
 
+}
+
+private extension Double {
+    /// Unix seconds as the race's local clock time, "2:13:27 PM"
+    var formatted: String {
+        let f = DateFormatter(); f.dateFormat = "h:mm:ss a"; f.timeZone = TimeZone(identifier: "America/Los_Angeles")
+        return f.string(from: Date(timeIntervalSince1970: self))
+    }
 }
