@@ -1,6 +1,6 @@
 {
  "version": 1,
- "key": "cc103f78cc31a996",
+ "key": "a2d74139533d9eee",
  "models": {
   "swan": {
    "pivots": {
@@ -152,6 +152,16 @@
      0,
      0.955336489125606
     ]
+   },
+   "wet": {
+    "Z0": 3,
+    "Z1": -5.5,
+    "Y0": -0.2,
+    "Y1": 0.9,
+    "TOP0": 1.5,
+    "TOP1": 2.5,
+    "DARK": 0.22,
+    "GLOSS": 0.06
    }
   },
   "generic": {
@@ -188,7 +198,8 @@
    "sheet": null,
    "mainsheet": null,
    "spinSheet": null,
-   "axes": {}
+   "axes": {},
+   "wet": null
   },
   "j105": {
    "pivots": {
@@ -224,7 +235,8 @@
    "sheet": null,
    "mainsheet": null,
    "spinSheet": null,
-   "axes": {}
+   "axes": {},
+   "wet": null
   }
  }
 }

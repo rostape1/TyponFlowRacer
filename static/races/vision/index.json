@@ -8,7 +8,7 @@
    "start": 1789930200,
    "boats": 3,
    "board_key": "3c151921a4359401",
-   "extras_key": "c548836cc68e6970"
+   "extras_key": "b56dcd0b0bde6c5a"
   },
   {
    "id": "BBS2026-R5",
@@ -17,7 +17,7 @@
    "start": 1789848000,
    "boats": 2,
    "board_key": "1ddf16a3a5cd49e7",
-   "extras_key": "e976d79fe15c2b76"
+   "extras_key": "a4126c04da71ce87"
   },
   {
    "id": "BBS2026-R4",
@@ -26,7 +26,7 @@
    "start": 1789844400,
    "boats": 2,
    "board_key": "786fcabcd8c1fd19",
-   "extras_key": "e976d79fe15c2b76"
+   "extras_key": "a4126c04da71ce87"
   },
   {
    "id": "BBS2026-R3",
@@ -35,7 +35,7 @@
    "start": 1789764000,
    "boats": 2,
    "board_key": "47271b75a562d51e",
-   "extras_key": "e976d79fe15c2b76"
+   "extras_key": "a4126c04da71ce87"
   },
   {
    "id": "BBS2026-R2",
@@ -44,7 +44,7 @@
    "start": 1789757100,
    "boats": 2,
    "board_key": "5a9f5622bb73d22a",
-   "extras_key": "e976d79fe15c2b76"
+   "extras_key": "a4126c04da71ce87"
   },
   {
    "id": "BBS2026-R1",
@@ -53,7 +53,7 @@
    "start": 1789664700,
    "boats": 2,
    "board_key": "4bb922e76d285f59",
-   "extras_key": "e976d79fe15c2b76"
+   "extras_key": "a4126c04da71ce87"
   },
   {
    "id": "trk-2026-04-25",
@@ -62,7 +62,7 @@
    "start": 1777136100,
    "boats": 18,
    "board_key": "2d5d5a463be1efcc",
-   "extras_key": "9843fe5ec5ad6f54"
+   "extras_key": "c2b0695e1bdace58"
   },
   {
    "id": "trk-2025-04-19",
@@ -71,7 +71,7 @@
    "start": 1745081400,
    "boats": 19,
    "board_key": "a7ea2e48808d5fe6",
-   "extras_key": "c5d9103baf40c997"
+   "extras_key": "331b5adaa7b15336"
   }
  ]
 }
