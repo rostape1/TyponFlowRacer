@@ -50,6 +50,8 @@ final class RaceScene {
     private let arrows = Entity()
     /// the course's buoys (the 3D page's marks), and over each rival its tag: who's ahead, or its name
     private let buoys = Entity()
+    /// Typon's wet shell, [port, starboard] (wetShell): faded in as the spray wets her
+    private var wetShell: [ModelEntity] = []
     private var tags: [Int: (e: Entity, text: String)] = [:]
     /// Typon's speed every 10 s through the race, for the profile chart
     let profile: [ProfilePoint]
@@ -183,10 +185,19 @@ final class RaceScene {
             var rig = Rig(boat: boat, model: model, track: race.replay.boats[i], boom: boom, jib: jib,
                           spin: boat.findEntity(named: "spin"), crew: boat.findEntity(named: "crew"), names: names, own: look.own, wake: wake)
             rig.index = i
+            // a rival's crew one person at a time (p0 the helm, then the seated crew): each goes across in a tack,
+            // the crew a little apart and the helm with the boom, as Typon's
+            if !look.own, let crew = rig.crew {
+                for k in 0..<6 {
+                    guard let e = crew.findEntity(named: "p\(k)") else { break }
+                    rig.people.append((e, e.position, k == 0 ? 0 : -0.9 + 0.6 * Double(k - 1)))
+                }
+            }
             if look.own {                                                // her bow spray (stepSpray)
                 let sp = Self.makeSpray(count: 200)
                 scene.root.addChild(sp.root)
                 scene.spray = sp
+                scene.wetShell = Self.wetShell(boat, model)
             }
             if look.own, let w = boat.findEntity(named: "wheel") {        // pinch it to steer (ImmersiveView)
                 w.components.set(CollisionComponent(shapes: [.generateSphere(radius: 0.65)]))
@@ -373,7 +384,7 @@ final class RaceScene {
             r.jib?.isEnabled = p.jibVisible
             place(r.spin, at: r.model.pivots["spin"], turn: simd_quatf(angle: Float(p.spin), axis: [0, 1, 0]), mirror: p.spinSide < 0)
             r.spin?.isEnabled = p.spinVisible
-            r.crew?.scale = [p.crewMirror ? -1 : 1, 1, 1]
+            if r.own || r.people.isEmpty { r.crew?.scale = [p.crewMirror ? -1 : 1, 1, 1] }   // a rival's people cross one by one (crossTack)
             if !r.people.isEmpty { crossTack(r, f, t: t) }
             if let w = r.wheel {                                       // the wheel: as you set it at the helm, still in the replay
                 w.orientation = simd_quatf(angle: Float(wheelAngle(r.own ? helm?.wheel ?? 0 : 0)), axis: [0, 0, 1])
@@ -669,6 +680,9 @@ final class RaceScene {
         // map's ripples are as long as the waves and swamp them)
         var plain = m
         plain.normal = .init()
+        if let ramp = Self.foamRamp(), let tex = try? TextureResource.generate(from: ramp, options: .init(semantic: .color)) {
+            plain.baseColor = .init(tint: .white, texture: .init(tex))     // the sea's colour, whitening with the foam
+        }
         if let sf = try? SeaSurface(material: plain) { surface = sf; root.addChild(sf.entity) }
     }
 
@@ -715,6 +729,21 @@ final class RaceScene {
         m.textureCoordinateTransform.scale = [Float(2 * b.half[0] / tile), Float(2 * b.half[1] / tile)]
         seaMaterial = m
         sea.model?.materials = [m]
+    }
+
+    /// 64 x 1: the sea's colour (the plane's tint) at u = 0 to the foam's white (Foam.white) at u = 1; grey:
+    /// black to white instead (the wet shell's opacity).
+    static func foamRamp(grey: Bool = false) -> CGImage? {
+        let sea: [Double] = grey ? [0, 0, 0] : [0.10, 0.27, 0.34], top = grey ? 1.0 : Foam.white, n = 64
+        var px = [UInt8](repeating: 255, count: n * 4)
+        for i in 0..<n {
+            let f = Double(i) / Double(n - 1)
+            for c in 0..<3 { px[i * 4 + c] = UInt8(((sea[c] + (top - sea[c]) * f) * 255).rounded()) }
+        }
+        guard let provider = CGDataProvider(data: Data(px) as CFData) else { return nil }
+        return CGImage(width: n, height: 1, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4,
+                       space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
     /// A tileable normal map of a few crossing wave trains (whole numbers of waves across the tile, so its
@@ -812,7 +841,36 @@ final class RaceScene {
             e.scale = SIMD3(repeating: Float(2 * size))
             e.components.set(OpacityComponent(opacity: Float(0.8 * (1 - g) * (1 - g).squareRoot() * min(1, f.age * 12))))
         }
+        // where it lands she darkens and shines, then dries (the page's setTyponWet): the shell's own opacity is
+        // how wet each point gets, this how wet that side is now
+        let dark = rigs.first(where: \.own)?.model.wet?["DARK"] ?? 0.22
+        for (s, e) in wetShell.enumerated() {
+            let o = dark * sp.pool.wet[s]
+            e.isEnabled = o > 0.004
+            e.components.set(OpacityComponent(opacity: Float(o)))
+        }
         spray = sp
+    }
+
+    /// Typon's wet shell from her model (make_vision.py write_wet), [port, starboard]: black and glossy, its
+    /// opacity from a ramp along u (how wet each point gets); hidden until the spray wets her.
+    private static func wetShell(_ boat: Entity, _ model: BoatModel) -> [ModelEntity] {
+        let shells = ["wetPort", "wetStbd"].compactMap { n in boat.findEntity(named: n).flatMap { Self.firstModel($0) } }
+        guard shells.count == 2, let ramp = foamRamp(grey: true),
+              let tex = try? TextureResource.generate(from: ramp, options: .init(semantic: .raw)) else { shells.forEach { $0.isEnabled = false }; return [] }
+        var m = PhysicallyBasedMaterial()
+        m.baseColor = .init(tint: .black)
+        m.roughness = .init(floatLiteral: Float(model.wet?["GLOSS"] ?? 0.06))
+        m.specular = 1
+        m.blending = .transparent(opacity: .init(scale: 1, texture: .init(tex)))
+        for e in shells { e.model?.materials = e.model?.materials.map { _ in m } ?? [m]; e.isEnabled = false }
+        return shells
+    }
+
+    private static func firstModel(_ e: Entity) -> ModelEntity? {
+        if let m = e as? ModelEntity, m.model != nil { return m }
+        for c in e.children { if let m = firstModel(c) { return m } }
+        return nil
     }
 
     /// Typon's spray: a pool of puffs drawn as billboards with a soft, lumpy disc of mist (the page's look
@@ -997,8 +1055,8 @@ final class SeaSurface {
     }
 
     /// at: the sea's point under Typon (metres); amp: how much of the waves' height shows; edgeDrop: how far
-    /// under the surface's mean the flat plane is (metres), which the disc's edge comes down to; uv0: her place
-    /// on the plane's texture, uvPerMetre its texture units per metre east and south.
+    /// under the surface's mean the flat plane is (metres), which the disc's edge comes down to. Each point's u
+    /// is its foam (0...1), for the material's ramp (RaceScene.foamRamp); uv0 and uvPerMetre are no longer used.
     func update(at: (x: Double, z: Double), t: Double, twd: Double?, tws: Double?, amp: Double, edgeDrop: Double,
                 uv0: (u: Double, v: Double), uvPerMetre: (Double, Double)) {
         let R = Self.radius
@@ -1011,9 +1069,13 @@ final class SeaSurface {
                 let px = x + p.dx, pz = z + p.dz, py = p.h - (1 - fade) * edgeDrop
                 var n = SIMD3<Float>(Float(-p.slopeX), 1, Float(-p.slopeZ)); n = normalize(n)
                 let tg = normalize(SIMD3<Float>(1, Float(p.slopeX), 0)), bt = normalize(SIMD3<Float>(0, Float(p.slopeZ), 1))
+                // white water on the crests (sea3d.js seaFoam, as the page's shader): u runs along the material's
+                // ramp from the sea's colour to foam
+                let sx = at.x + x, sz = at.z + z
+                let full = seaHeight(x: sx, z: sz, t: t, twd: twd, tws: tws) - seaLift(tws)
+                let foam = seaFoam(jac: p.jac, h: full, x: sx, z: sz, tws: tws) * amp
                 out[i] = Vertex(x: Float(px), y: Float(py), z: Float(pz), nx: n.x, ny: n.y, nz: n.z, tx: tg.x, ty: tg.y, tz: tg.z,
-                                bx: bt.x, by: bt.y, bz: bt.z,
-                                u: Float(uv0.u + px * uvPerMetre.0), v: Float(uv0.v + pz * uvPerMetre.1))
+                                bx: bt.x, by: bt.y, bz: bt.z, u: Float(foam), v: 0.5)
             }
         }
     }

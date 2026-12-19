@@ -150,6 +150,15 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   as she logged it (`pitch` in `<race>.json`, the 3D page's pitchAt, matched to 12 places in a test); the
   rivals pitch on the same swell out of step; a tracker race with no pitch log gets a swell sized by the wind.
   All on real time, so the boats move when paused. Immersed, white foam (particles) trails from each stern.
+- **Foam on the crests** (`seaFold`, `seaFoam` and `Foam` in `Sea.swift`, from `sea3d.js` `FOAM`, held by
+  `SeaTests`): where the disc folds at a crest from about 12 kn, and white caps. The disc works it out per
+  point each frame and puts it in the point's u, which runs along a ramp from the sea's colour to white
+  (`RaceScene.foamRamp`). The page builds its shader's foam from the same `FOAM` table.
+- **Wet bow** (`spray.js` `WET_ZONE`): `make_vision.py` writes a shell over her bow, `wetPort` and `wetStbd`
+  in her hull, 3 mm out, its u how wet each point gets; the app draws it black and glossy, see-through by a
+  ramp along u, and fades each side with `SprayPool.wet` times `DARK`. The page's shader reads the same zone.
+- **Rivals' crews** cross one at a time in a tack, as Typon's (`crewCrossing`): `export_ar.mjs` `peopleOf`
+  writes each person apart (`R<i>/crew/p<k>` in the extras), the helm with the boom and the crew a little apart.
 - **Bow spray** (`Spray.swift` in ReplayCore, drawn by `RaceScene.stepSpray`): the 3D page's rules from
   `static/js/spray.js` (when the bow slams, how much, which side, each puff's flight, the wetness), held to the
   page by `SprayTests` (fixture `make_spray_fixture.mjs`: regenerate it when `spray.js` changes). Typon only,
@@ -253,6 +262,6 @@ returns to the replay at that moment.
 
 - Compiled and run in the simulator (Dec 2026). Not yet checked there: the sun's light and shadows, the
   textures (that RealityKit honours `UsdUVTexture`'s scale as the tint), Follow Typon.
-- The rivals' crews still flip across in one step. The buoys, tags and finish card are not yet seen in the simulator.
-- Next: foam and colour on the crests (a Reality Composer Pro shader graph on the disc), the frame time on the
-  headset; then spray and sound.
+- Not yet seen in the simulator: the buoys, tags, finish card, the rivals' crews crossing, the foam and the wet
+  bow.
+- Next: the frame time on the headset (the disc now also works out the foam per point each frame); sound.

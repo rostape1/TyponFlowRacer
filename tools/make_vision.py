@@ -13,7 +13,7 @@ static/races/vision/ on the website, where the app downloads them:
   <race>.board.usdz                the race's board: chart on the land's relief, edge, Golden Gate Bridge; no
                                    boats (make_ar.build with boats=False). Rebuilt only when its inputs change.
   <race>.extras.usdz               per rival (prim R<i>, i its index in the race's boats): crew (in the boat's
-                                   frame, built to port) and name0/name1 (the name on the main, in the boom's
+                                   frame, built to port; each person a prim p<k>, so each goes across in a tack) and name0/name1 (the name on the main, in the boom's
                                    frame: name0 reads right with the boom to starboard, name1 to port)
   <race>.json                      the race: label, the board's projection, each boat's look, and the replay
                                    (every boat on an even clock: export_ar.mjs replayOf), and the course
@@ -199,6 +199,54 @@ def write_panel(st, looks, path, panel, work):
     AR.mesh(st, path, p2, n2, i2, AR.material(st, looks, texture="kite.png", finish="cloth"), uvs=uv + uv)
 
 
+# ---- Typon's wet shell: where the spray wets her (spray.js WET_ZONE, as the page's shader): a copy of her hull
+# and deck there, 3 mm out along the normals, one per side (wetPort, wetStbd), u = how wet each point gets
+# (0...1). The app draws it dark and glossy, more see-through the drier she is; written fully see-through, so
+# an app that does not know it draws nothing.
+def _smooth(e0, e1, x):
+    t = min(max((x - e0) / (e1 - e0), 0.0), 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def wet_weight(W, x, y, z):
+    return _smooth(W["Z0"], W["Z1"], z) * _smooth(W["Y0"], W["Y1"], y) * (1 - _smooth(W["TOP0"], W["TOP1"], y))
+
+
+def wet_shell(meshes, W, out=0.003):
+    sides = {"wetPort": ([], [], [], []), "wetStbd": ([], [], [], [])}   # points, normals, uvs, indices
+    seen = {}
+    for gid, g in enumerate(meshes.values()):
+        P, N, I = g["pos"], g["nrm"], g["idx"]
+        for t in range(0, len(I), 3):
+            tri = I[t:t + 3]
+            ws = [wet_weight(W, *P[3 * k:3 * k + 3]) for k in tri]
+            if max(ws) < 0.02:
+                continue
+            side = "wetStbd" if sum(P[3 * k] for k in tri) > 0 else "wetPort"
+            pts, nrm, uvs, idx = sides[side]
+            for k, w in zip(tri, ws):                  # each of her points once a side
+                key = (side, gid, k)
+                if key not in seen:
+                    n = N[3 * k:3 * k + 3]
+                    seen[key] = len(pts)
+                    pts.append(tuple(P[3 * k + j] + out * n[j] for j in range(3))); nrm.append(tuple(n)); uvs.append((w, 0.5))
+                idx.append(seen[key])
+    return sides
+
+
+def write_wet(st, path, part, W):
+    mat = UsdShade.Material.Define(st, path + "/wetLook")
+    sh = UsdShade.Shader.Define(st, path + "/wetLook/s")
+    sh.CreateIdAttr("UsdPreviewSurface")
+    sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(0, 0, 0))
+    sh.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(W["GLOSS"])
+    sh.CreateInput("opacity", Sdf.ValueTypeNames.Float).Set(0.0)
+    mat.CreateSurfaceOutput().ConnectToSource(sh.ConnectableAPI(), "surface")
+    for name, (pts, nrm, uvs, idx) in wet_shell(part["meshes"], W).items():
+        if idx:
+            AR.mesh(st, "%s/%s" % (path, name), pts, nrm, idx, mat, uvs=uvs)
+
+
 def write_model(model, out):
     """A boat model in its rest pose, each part an Xform at its pivot (the part's meshes are relative to it)."""
     work = tempfile.mkdtemp(prefix="vision-")
@@ -214,12 +262,15 @@ def write_model(model, out):
         write_meshes(st, looks, "/Root/" + name, meshes, roles, part=name, work=work, model=model)
         if panel:
             write_panel(st, looks, "/Root/%s/own_panels" % name, panel, work)
+        if name == "hull" and model.get("wet"):
+            write_wet(st, "/Root/hull", part, model["wet"])
     package(st, path, out)
     shutil.rmtree(work, ignore_errors=True)
     return {"pivots": {k: p["pivot"] for k, p in model["parts"].items()}, "jibAxis": model["parts"]["jib"]["axis"],
             "boomMirror": bool(model.get("boomMirror")), "asymKite": bool(model.get("asymKite")), "loa": model["loa"],
             "sheet": model.get("sheet"), "mainsheet": model.get("mainsheet"), "spinSheet": model.get("spinSheet"),
-            "axes": {k: p["axis"] for k, p in model["parts"].items() if k.endswith("Arms")}}
+            "axes": {k: p["axis"] for k, p in model["parts"].items() if k.endswith("Arms")},
+            "wet": model.get("wet")}
 
 
 def write_extras(race, out):
@@ -230,7 +281,13 @@ def write_extras(race, out):
         if b["own"]:
             continue
         UsdGeom.Xform.Define(st, "/Root/R%d" % i)
-        if b.get("crew"):
+        if b.get("people"):                         # one prim a person (p0, p1, ...), so each goes across in a tack
+            UsdGeom.Xform.Define(st, "/Root/R%d/crew" % i)
+            for k, person in enumerate(b["people"]):
+                x = UsdGeom.Xform.Define(st, "/Root/R%d/crew/p%d" % (i, k))
+                x.AddTranslateOp().Set(Gf.Vec3d(*person["at"]))
+                write_meshes(st, looks, "/Root/R%d/crew/p%d" % (i, k), person["meshes"], finish="cloth")
+        elif b.get("crew"):
             UsdGeom.Xform.Define(st, "/Root/R%d/crew" % i)
             write_meshes(st, looks, "/Root/R%d/crew" % i, b["crew"], finish="cloth")
         for j, meshes in enumerate(b.get("mainName") or []):
@@ -279,7 +336,7 @@ def main(src, out_dir, offline=False, relief=True):
             print("%s: board unchanged" % board[0])
         else:
             proj = AR.build(data, race, board[0], offline, relief, boats=False)
-        extras_key = digest([[b.get("crew"), b.get("mainName")] for b in race["boats"]] + [VERSION])
+        extras_key = digest([[b.get("crew"), b.get("people"), b.get("mainName")] for b in race["boats"]] + [VERSION])
         extras = os.path.join(out_dir, rid + ".extras.usdz")
         if prev and prev.get("extras_key") == extras_key and os.path.exists(extras):
             print("%s: unchanged" % extras)

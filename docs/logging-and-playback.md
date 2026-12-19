@@ -369,7 +369,8 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
 - **Sea and wakes** (`js/sea3d.js`): a disc of water 350 m across around Typon, over the map's flat
   water. Its surface moves: seven Gerstner wave trains running downwind (`WAVES`, one table for the shader
   and for `seaHeight`), longer and higher as the true wind rises (about 0.2 m crest to mean in 20 kn),
-  sharp crests with white water where they fold from about 12 kn, white caps, the sky reflected more at
+  sharp crests with white water where they fold from about 12 kn, white caps (the `FOAM` table and `seaFoam`,
+  shared with the Vision Pro app), the sky reflected more at
   low angles and the sun's glint. The disc is a mesh of rings close together near Typon. It is raised by
   its deepest possible trough (`seaLift`), because where it dipped under the map's flat water the map's
   depth cut jagged holes in it; each boat and its wake are lifted onto the wave under them
@@ -396,7 +397,8 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   (`blender -b --python-exit-code 1 -P tools/spray_flipbook.py -- --out DIR`; it renders outside the repo,
   to be looked at before it is copied in). Without the image the puffs are soft discs drawn in the shader.
   Spray wets her: each burst adds to a wetness per side (`makeWake`'s `userData.wet`, [port, stbd], drying
-  over ~25 s), and `setTyponWet` (`typon3d.js`) darkens and glosses her body's surfaces forward on that side.
+  over ~25 s), and `setTyponWet` (`typon3d.js`) darkens and glosses her body's surfaces forward on that side,
+  up to her deck fittings and not the rig (`WET_ZONE` in `spray.js`, shared with the Vision Pro app's wet shell).
   Bursts need a breeze (none under ~9 kn).
   All estimates for the picture: no wave data is logged. Not in the AR dioramas, which can't animate water.
 - **Typon's pitching:** `tools/race_tracks.py` writes each race's `pitch`, Typon's logged pitch

@@ -75,7 +75,7 @@ final class ReplayCoreTests: XCTestCase {
         // north is -z, east is +x
         XCTAssertLessThan(board.point(lat: 37.9, lon: -122.5).z, mid.z)
         XCTAssertGreaterThan(board.point(lat: 37.8, lon: -122.4).x, mid.x)
-        let model = BoatModel(pivots: [:], jibAxis: [0, 1, 0], boomMirror: true, asymKite: true, loa: 10.5, sheet: nil, mainsheet: nil, spinSheet: nil, axes: nil)
+        let model = BoatModel(pivots: [:], jibAxis: [0, 1, 0], boomMirror: true, asymKite: true, loa: 10.5, sheet: nil, mainsheet: nil, spinSheet: nil, axes: nil, wet: nil)
         var f = Frame(lat: 37.8, lon: -122.5, hdg: 90, heel: 15, boom: -20, jib: -12, spin: nil)
         var p = BoatPose(frame: f, model: model, board: board)
         XCTAssertEqual(p.yaw, -.pi / 2, accuracy: 1e-9)

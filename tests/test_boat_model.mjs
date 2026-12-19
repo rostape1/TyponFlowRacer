@@ -191,7 +191,7 @@ section('typon3d.js: loading the model fails loudly, so the page can fall back t
 {
   const src = read('static/js/typon3d.js');
   const rvUrl = 'data:text/javascript;base64,' + Buffer.from(read('static/js/rival3d.js').replace("from './sailboat3d.js'", `from '${sbUrl}'`)).toString('base64');
-  const T3 = await import('data:text/javascript;base64,' + Buffer.from(src.replace("from './sailboat3d.js'", `from '${sbUrl}'`).replace("from './rival3d.js'", `from '${rvUrl}'`)).toString('base64'));
+  const T3 = await import('data:text/javascript;base64,' + Buffer.from(src.replace("from './sailboat3d.js'", `from '${sbUrl}'`).replace("from './rival3d.js'", `from '${rvUrl}'`).replace("from './spray.js'", `from 'data:text/javascript;base64,${Buffer.from(read('static/js/spray.js')).toString('base64')}'`)).toString('base64'));
   const realFetch = globalThis.fetch;
   const rejects = async (label, fetchImpl, want) => {
     globalThis.fetch = fetchImpl;

@@ -57,6 +57,9 @@ public struct BoatModel: Codable, Sendable {
     public let spinSheet: Sheet?
     /// the axis each of the trimmers' arms swings about (across the shoulders), by part name
     public let axes: [String: [Double]]?
+    /// where the spray wets her and how (static/js/spray.js WET_ZONE: DARK, GLOSS...); Typon only. Her wet shell
+    /// (prims wetPort and wetStbd in her hull) carries how wet each point gets as its u.
+    public let wet: [String: Double]?
 
     public struct Sheet: Codable, Sendable {
         public let clew: [Double]

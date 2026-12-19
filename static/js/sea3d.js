@@ -40,6 +40,32 @@ export function seaHeight(x, z, t, twd, tws, amp = 1) {
     }
     return h * amp + seaLift(tws, amp);
 }
+// White water: where the surface bunches at a crest (the Gerstner fold, jac < J0, all foam by J1) from TWS
+// knots (full over SPAN more, at most MAX), broken into streaks; and white caps on the highest crests (h over
+// CAP0..CAP1 of CAP_H times the wave height) from CAP_TWS. One table for the page's shader and the Vision app.
+export const FOAM = { J0: 0.82, J1: 0.55, TWS: 12, SPAN: 10, MAX: 0.85, STREAK: 0.45, CAP0: 0.75, CAP1: 1.0, CAP_H: 2.2, CAP_TWS: 13, CAP_SPAN: 9, CAP_MAX: 0.8, WHITE: 0.95 };
+const sstep = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+// how much foam (0...1, before the page's uAmp) at x east, z south: jac the surface's fold there (seaFold), h the
+// height of the waves at full size over the mean (seaHeight less seaLift)
+export function seaFoam(jac, h, x, z, tws) {
+    const F = FOAM, A = seaState(tws).A, w = tws ?? 8;
+    const streak = 0.5 + 0.5 * Math.sin((x * 1.7 + z * 2.3) * 1.3 + h * 9) * Math.sin((-x * 2.1 + z * 1.1) * 0.9);
+    const foam = sstep(F.J0, F.J1, jac) * clamp((w - F.TWS) / F.SPAN, 0, F.MAX) * (1 - F.STREAK + F.STREAK * streak);
+    return Math.max(foam, sstep(F.CAP0, F.CAP1, h / (A * F.CAP_H)) * clamp((w - F.CAP_TWS) / F.CAP_SPAN, 0, F.CAP_MAX));
+}
+// the surface's fold (the vertex shader's jac): 1 flat, under 1 where the Gerstner waves bunch it at a crest
+export function seaFold(x, z, t, twd, tws, amp = 1) {
+    const { L, A } = seaState(tws), dir = ((twd ?? 240) + 180) * Math.PI / 180;
+    let jac = 1;
+    for (const [off, lk, ak, ph] of WAVES) {
+        const k = 2 * Math.PI / (L * lk), a = dir + off;
+        const q = Math.min(0.6 / (k * A * ak * WAVES.length), 1.5) * A * ak * amp;
+        jac -= q * k * Math.sin(k * (Math.sin(a) * x - Math.cos(a) * z) - Math.sqrt(G * k) * t + ph);
+    }
+    return jac;
+}
+const g3 = v => v.toFixed(3);
 const WAVE_GLSL = `
 uniform vec4 uWaves[${WAVES.length}];
 uniform float uTime, uWind, uDir, uL, uA, uAmp;
@@ -96,9 +122,9 @@ void main() {
     col += vec3(1.0, 0.97, 0.9) * spec * 1.4;
     // white water where the surface bunches at a crest (the Gerstner fold), from about 12 knots, broken up
     float streak = 0.5 + 0.5 * sin(dot(vW, vec2(1.7, 2.3)) * 1.3 + h * 9.0) * sin(dot(vW, vec2(-2.1, 1.1)) * 0.9);
-    float foam = smoothstep(0.82, 0.55, vJ) * clamp((tws - 12.0) / 10.0, 0.0, 0.85) * (0.55 + 0.45 * streak);
-    foam = max(foam, smoothstep(0.75, 1.0, h / (uA * 2.2)) * clamp((tws - 13.0) / 9.0, 0.0, 0.8));   // white caps
-    col = mix(col, vec3(0.95), foam * uAmp);
+    float foam = smoothstep(${g3(FOAM.J0)}, ${g3(FOAM.J1)}, vJ) * clamp((tws - ${g3(FOAM.TWS)}) / ${g3(FOAM.SPAN)}, 0.0, ${g3(FOAM.MAX)}) * (${g3(1 - FOAM.STREAK)} + ${g3(FOAM.STREAK)} * streak);
+    foam = max(foam, smoothstep(${g3(FOAM.CAP0)}, ${g3(FOAM.CAP1)}, h / (uA * ${g3(FOAM.CAP_H)})) * clamp((tws - ${g3(FOAM.CAP_TWS)}) / ${g3(FOAM.CAP_SPAN)}, 0.0, ${g3(FOAM.CAP_MAX)}));   // white caps (FOAM, seaFoam)
+    col = mix(col, vec3(${g3(FOAM.WHITE)}), foam * uAmp);
     gl_FragColor = vec4(col, 0.92 * (1.0 - smoothstep(0.55, 1.0, vR)) * (1.0 - smoothstep(0.3, 1.2, px)));   // gone when zoomed out
 }`;
 

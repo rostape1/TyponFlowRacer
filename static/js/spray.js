@@ -7,6 +7,11 @@
  * Frames: the boat's, metres, x starboard, y up, z aft (the stem at z -7). twa in degrees, + wind from starboard.
  */
 export const SPRAY = { DRAG: 1.4, GRAVITY: 7.5, COOLDOWN: 0.35, DRY: 25, STEADY: 50, RMS_S: 8, AHEAD: 6.5 };
+// Where the spray wets her (Typon's frame, metres: x starboard, y up, z aft, the bow at z -7): forward more than
+// aft (Z0 dry, Z1 all wet), the side it came over, less low on the topsides (Y0 dry, Y1 all wet), and nothing over
+// her deck fittings (TOP0..TOP1 fading out: the spray does not reach up the rig). Wet: DARK darker, roughness down
+// to GLOSS. The page's shader (typon3d.js) and the Vision app's wet shell (make_vision.py) both read these.
+export const WET_ZONE = { Z0: 3.0, Z1: -5.5, Y0: -0.2, Y1: 0.9, TOP0: 1.5, TOP1: 2.5, DARK: 0.22, GLOSS: 0.06 };
 
 // The water at the bow against the hull: st = { hb, rms } carried frame to frame (start {}); hb = the sea's height
 // AHEAD m before the stem less her heave. Returns slam: how fast it rises, over her own recent rises (an rms over

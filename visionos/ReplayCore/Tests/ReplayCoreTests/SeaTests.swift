@@ -8,11 +8,23 @@ import XCTest
 final class SeaTests: XCTestCase {
     struct Sample: Decodable { let x, z, t: Double; let twd, tws: Double?; let amp, h: Double }
     struct State: Decodable { let tws: Double?; let L, A, lift: Double }
-    struct Fixture: Decodable { let waves: [[Double]]; let states: [State]; let samples: [Sample] }
+    struct FoamSample: Decodable { let x, z, t, twd, tws, amp, jac, h, foam: Double }
+    struct Fixture: Decodable { let waves: [[Double]]; let states: [State]; let samples: [Sample]; let foam: [FoamSample]; let white: Double }
 
     func fixture() throws -> Fixture {
         let url = try XCTUnwrap(Bundle.module.url(forResource: "sea", withExtension: "json", subdirectory: "Fixtures"))
         return try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
+    }
+
+    /// The white water on the crests: the fold and the foam as the page's shader works them out (sea3d.js).
+    func testSameFoamAsThePage() throws {
+        let f = try fixture()
+        XCTAssertEqual(f.white, Foam.white)
+        for s in f.foam {
+            XCTAssertEqual(seaFold(x: s.x, z: s.z, t: s.t, twd: s.twd, tws: s.tws, amp: s.amp), s.jac, accuracy: 1e-9)
+            XCTAssertEqual(seaFoam(jac: s.jac, h: s.h, x: s.x, z: s.z, tws: s.tws), s.foam, accuracy: 1e-9)
+        }
+        XCTAssertGreaterThan(f.foam.filter { $0.foam > 0.05 }.count, 10)            // the fixture has some foam in it
     }
 
     func testSameWavesAsThePage() throws {

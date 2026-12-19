@@ -24,7 +24,10 @@ const RV = await import('data:text/javascript;base64,' + Buffer.from(read('stati
 const glb = f => { const b = fs.readFileSync(new URL('static/models/' + f, root)); return RV.parseGlb(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 const RIVAL_PARTS = { generic: glb('sailboat.glb'), j105: glb('j105.glb') };
 // Typon's body from Blender (static/models/typon.glb), built as the page builds it (static/js/typon3d.js)
-const TY = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/typon3d.js').replace("from './rival3d.js'", "from 'data:text/javascript;base64," + Buffer.from(read('static/js/rival3d.js').replace("from './sailboat3d.js'", "from '" + sbUrl + "'")).toString('base64') + "'").replace("from './sailboat3d.js'", "from '" + sbUrl + "'")).toString('base64'));
+// the spray's numbers (static/js/spray.js): where the spray wets her, for the Vision app's wet shell
+const SPRAY_URL = 'data:text/javascript;base64,' + Buffer.from(read('static/js/spray.js')).toString('base64');
+const SP = await import(SPRAY_URL);
+const TY = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/typon3d.js').replace("from './spray.js'", "from '" + SPRAY_URL + "'").replace("from './rival3d.js'", "from 'data:text/javascript;base64," + Buffer.from(read('static/js/rival3d.js').replace("from './sailboat3d.js'", "from '" + sbUrl + "'")).toString('base64') + "'").replace("from './sailboat3d.js'", "from '" + sbUrl + "'")).toString('base64'));
 const typonScene = (b => RV.parseGlbScene(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)))(fs.readFileSync(new URL('static/models/typon.glb', root)));
 const RaceTracks = vm.runInNewContext(read('static/js/race-tracks.js') + ';RaceTracks');
 const WIND = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/wind3d.js')).toString('base64'));
@@ -112,7 +115,7 @@ function exportModel() {                                     // Typon: the Swan,
         for (let i = 0; i < W * H; i++) { rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2]; }
         textures['sail_' + kind] = { size: [W, H], rgb: rgb.toString('base64') };
     }
-    return { ...keys(), ownKeys: Object.values(SB.KITE_MARKS).map(hex), parts, textures, sheet: { clew: clew.toArray(), lead: sheetLead, leadInner: sheetLeadInner, innerMax: SB.JIB_INNER_MAX }, mainsheet: main, spinSheet };
+    return { ...keys(), ownKeys: Object.values(SB.KITE_MARKS).map(hex), parts, textures, wet: SP.WET_ZONE, sheet: { clew: clew.toArray(), lead: sheetLead, leadInner: sheetLeadInner, innerMax: SB.JIB_INNER_MAX }, mainsheet: main, spinSheet };
 }
 // Typon's kite for the Vision app: the sail with its texture coordinates (in the kite's frame) and its panels
 // as an RGB image, base64 (SB.panelPixels, as the page draws them, in her kite's own colours), so the edges are smooth, not the AR
@@ -153,6 +156,19 @@ function crewOf(key, name) {
     P.crew.traverse(m => m.isMesh && m.geometry.attributes.position?.count && addMesh(meshes, m, pivot));
     return meshes;
 }
+// the same crew one person at a time, for the Vision app to move each across in a tack: [{ at, meshes }], at
+// the person's place in the crew's frame, the meshes in the person's own
+function peopleOf(key, name) {
+    const g = RV.makeRival(THREE, RIVAL_PARTS[key], key, { name, hull: HULL, stripe: STRIPE, kite: KITE });
+    const P = g.userData.parts;
+    g.userData.setSails(1, 1, null); g.updateMatrixWorld(true);
+    const c0 = P.crew.getWorldPosition(new THREE.Vector3());
+    return P.crew.children.map(person => {
+        const meshes = {}, pv = person.getWorldPosition(new THREE.Vector3());
+        person.traverse(m => m.isMesh && m.geometry.attributes.position?.count && addMesh(meshes, m, pv.toArray()));
+        return { at: pv.clone().sub(c0).toArray().map(v => Math.round(v * 1e4) / 1e4), meshes };
+    });
+}
 
 // ---- the clock: slow motion through the start, each bear-away and round-up (upwind becoming
 // downwind and back, from the race file's scoring mode) and the finish ----
@@ -188,7 +204,7 @@ function exportRace(reg, race, key) {
     const start = race.start / 1000, end = race.finish / 1000, time = highlightClock(own, start, end);
     let r = 0;
     const out = boats.map(b => ({ name: b.name, own: b.own, model: b.own ? 'swan' : RV.rivalModelFor(b.name),
-        ...(b.own ? {} : { mainName: mainName(RV.rivalModelFor(b.name), b.name), crew: crewOf(RV.rivalModelFor(b.name), b.name) }),
+        ...(b.own ? {} : { mainName: mainName(RV.rivalModelFor(b.name), b.name), crew: crewOf(RV.rivalModelFor(b.name), b.name), people: peopleOf(RV.rivalModelFor(b.name), b.name) }),
         ...(st => ({ colour: st.name, hull: hex(st.hull), stripe: hex(st.stripe), kite: st.kite.map(hex), marks: st.marks == null ? null : hex(st.marks) }))(SB.styleFor(b.own, b.own ? 0 : r++)),
         frames: [] }));
     const wind = [];                                 // the true wind at Typon, [twd, tws], for the wind arrows

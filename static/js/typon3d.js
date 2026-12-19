@@ -9,6 +9,7 @@
  */
 import { parseGlbScene } from './rival3d.js';
 import { surface, OWN_STYLE } from './sailboat3d.js';
+import { WET_ZONE as W } from './spray.js';
 
 const URL_ = 'models/typon.glb';
 
@@ -46,6 +47,7 @@ export async function loadTyponBody() {
 // lands (forward, on that side) her surfaces darken and gloss, then dry. One uniform for all her materials
 const WET = { value: null };
 export function setTyponWet(port, stbd) { WET.value?.set(port, stbd); }
+const f = v => v.toFixed(3);                        // a GLSL float
 function wettable(THREE, m) {
     WET.value ??= new THREE.Vector2();
     m.customProgramCacheKey = () => 'typon-wet';
@@ -53,10 +55,11 @@ function wettable(THREE, m) {
         sh.uniforms.uWet = WET;
         sh.vertexShader = 'uniform vec2 uWet; varying float vWet;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
             // forward more than aft (the bow at z -7), the side the spray came over; less low on the topsides
-            vWet = (position.x > 0.0 ? uWet.y : uWet.x) * smoothstep(3.0, -5.5, position.z) * smoothstep(-0.2, 0.9, position.y);`);
+            vWet = (position.x > 0.0 ? uWet.y : uWet.x) * smoothstep(${f(W.Z0)}, ${f(W.Z1)}, position.z) * smoothstep(${f(W.Y0)}, ${f(W.Y1)}, position.y)
+                * (1.0 - smoothstep(${f(W.TOP0)}, ${f(W.TOP1)}, position.y));`);
         sh.fragmentShader = 'varying float vWet;\n' + sh.fragmentShader
-            .replace('#include <color_fragment>', '#include <color_fragment>\n    diffuseColor.rgb *= 1.0 - 0.22 * vWet;')
-            .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n    roughnessFactor = mix(roughnessFactor, 0.06, 0.85 * vWet);');
+            .replace('#include <color_fragment>', `#include <color_fragment>\n    diffuseColor.rgb *= 1.0 - ${f(W.DARK)} * vWet;`)
+            .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n    roughnessFactor = mix(roughnessFactor, ${f(W.GLOSS)}, 0.85 * vWet);`);
     };
     return m;
 }

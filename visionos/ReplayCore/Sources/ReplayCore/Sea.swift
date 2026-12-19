@@ -93,6 +93,8 @@ public struct SeaDrift: Sendable {
 /// no seaLift: the surface's mean is 0), and the slope of the height there (for the normal), metres.
 public struct SeaPoint: Sendable, Equatable {
     public var dx, h, dz, slopeX, slopeZ: Double
+    /// the surface's fold (the vertex shader's jac): 1 flat, under 1 where it bunches at a crest
+    public var jac: Double = 1
 }
 
 /// The surface at x east, z south (metres in the sea's frame), as the page's vertex shader moves it: sharp
@@ -113,8 +115,30 @@ public func seaSurface(x: Double, z: Double, t: Double, twd: Double?, tws: Doubl
         let q = min(0.6 / (k * A * w[2] * n), 1.5) * a, c = cos(ph)
         p.dx += q * dx * c; p.dz += q * dz * c; p.h += a * sin(ph)
         p.slopeX += a * k * c * dx; p.slopeZ += a * k * c * dz
+        p.jac -= q * k * sin(ph)
     }
     return p
+}
+
+/// The fold at a point (sea3d.js seaFold).
+public func seaFold(x: Double, z: Double, t: Double, twd: Double?, tws: Double?, amp: Double = 1) -> Double {
+    seaSurface(x: x, z: z, t: t, twd: twd, tws: tws, amp: amp).jac
+}
+
+/// White water (sea3d.js FOAM and seaFoam): where the surface folds at a crest from 12 knots, in streaks, and
+/// white caps on the highest crests from 13. jac: the fold there; h: the waves' height at full size, less seaLift.
+public enum Foam {
+    public static let j0 = 0.82, j1 = 0.55, tws = 12.0, span = 10.0, most = 0.85, streak = 0.45
+    public static let cap0 = 0.75, cap1 = 1.0, capH = 2.2, capTws = 13.0, capSpan = 9.0, capMost = 0.8
+    /// the foam's colour, as the page mixes toward it
+    public static let white = 0.95
+}
+
+public func seaFoam(jac: Double, h: Double, x: Double, z: Double, tws: Double?) -> Double {
+    let A = seaState(tws).A, w = tws ?? 8
+    let streak = 0.5 + 0.5 * sin((x * 1.7 + z * 2.3) * 1.3 + h * 9) * sin((-x * 2.1 + z * 1.1) * 0.9)
+    let foam = smoothstep(Foam.j0, Foam.j1, jac) * min(max((w - Foam.tws) / Foam.span, 0), Foam.most) * (1 - Foam.streak + Foam.streak * streak)
+    return max(foam, smoothstep(Foam.cap0, Foam.cap1, h / (A * Foam.capH)) * min(max((w - Foam.capTws) / Foam.capSpan, 0), Foam.capMost))
 }
 
 /// The waves fade out toward the disc's edge (r: distance from its centre / its radius), as the page's.
