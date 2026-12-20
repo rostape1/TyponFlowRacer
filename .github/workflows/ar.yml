@@ -16,6 +16,7 @@ on:
       - 'static/models/**'
       - 'static/js/landmarks3d.js'
       - 'static/js/wind3d.js'
+      - 'static/js/sky3d.js'
       - 'static/js/race-tracks.js'
       - 'tools/export_ar.mjs'
       - 'tools/make_ar.py'

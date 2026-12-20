@@ -104,6 +104,8 @@ public struct RaceFile: Codable, Sendable {
     public let replay: Replay
     /// the sun at the middle of the race, [azimuth clockwise from north, elevation], degrees (make_vision.py sun)
     public let sun: [Double]?
+    /// the sky the boats reflect aboard (sky3d.js visionSky, the page's sky): nil in older files
+    public let sky: Sky?
     /// the tracks, coloured by % of ORC (as painted on the chart), for the ribbons drawn when zoomed in
     public let segments: [Segment]?
     /// the start, each bear-away and round-up, the finish
@@ -172,6 +174,15 @@ public struct FinishCard: Codable, Sendable {
 }
 
 /// A moment worth jumping to.
+/// An equirectangular sky, w x h, linear RGB row by row from the top; the sun's azimuth in the middle column
+public struct Sky: Codable, Sendable {
+    public let cover: Double
+    public let w: Int
+    public let h: Int
+    public let rgb: [Float]
+    public var valid: Bool { w > 0 && h > 0 && rgb.count == w * h * 3 }
+}
+
 public struct Highlight: Codable, Sendable, Hashable {
     public let label: String
     /// Unix seconds

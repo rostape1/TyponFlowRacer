@@ -99,6 +99,7 @@ import { makeRival, loadRivalModel, rivalModelFor } from './js/rival3d.js';
 import { loadTyponBody, makeTyponBody, setTyponWet } from './js/typon3d.js';
 import { makeSailboat, surface, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, raceMoments, roundings, manoeuvres, speedAt, idxAt } from './js/sailboat3d.js';
 import { makeGoldenGate, GOLDEN_GATE } from './js/landmarks3d.js';
+import { sunAt, skyEquirect, threeDir } from './js/sky3d.js';
 import { makeWind, WIND_COLOURS } from './js/wind3d.js';
 import { makeSea, makeWake, makeTrackRibbons, seaHeight } from './js/sea3d.js';
 import { SPRAY, slamStep } from './js/spray.js';
@@ -205,23 +206,13 @@ $('minion').addEventListener('change', () => { $('mini').hidden = !$('minion').c
 
 // ---- the sun, where it was at the race's time: it lights the boats, the bridge, the sea's glint and the
 // hills' shading. Low-precision solar position (the Astronomical Almanac's, good to about 0.1°): alt and az
-// in radians, az clockwise from north.
-function sunAt(sec, lat, lon) {
-    const d = sec / 86400 - 10957.5;                                   // days since J2000.0
-    const g = (357.529 + 0.98560028 * d) * DEG, q = 280.459 + 0.98564736 * d;
-    const L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * DEG, e = (23.439 - 0.00000036 * d) * DEG;
-    const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L));
-    const H = ((280.46061837 + 360.98564736629 * d) + lon) * DEG - ra, la = lat * DEG;   // GMST + longitude - RA
-    const alt = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(H));
-    const az = Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(la) - Math.sin(la) * Math.cos(H));
-    return { alt, az };
-}
+// in radians, az clockwise from north (sky3d.js sunAt).
 // ---- the weather then: hourly cloud cover from Open-Meteo's history (ERA5 and the like, about 25 km
 // cells), fetched when a race loads. Overcast greys the sky and dims the sun; low cloud, which is how the Bay's
 // fog shows up there, brings the haze in close. Not the Pi's weather downloader: that one only has forecasts.
 // Fails quietly to a clear sky and says so in the note.
 let clouds = null;      // { t: [s], all: [0..1], low: [0..1] }
-const SKY_CLEAR = ['#6fa8ee', '#e6eefa', '#eef3fa'], SKY_GREY = ['#98a3ae', '#d3d9df', '#d8dde2'];
+const SKY_CLEAR = ['#3d66b3', '#a9c6e4', '#c6d8ea'], SKY_GREY = ['#98a3ae', '#d3d9df', '#d8dde2'];   // clear: sky3d.js SKY, the owner's photos
 function seriesAt(arr, sec) {
     if (!clouds) return 0;
     const i = Math.max(0, Math.min(clouds.t.length - 2, Math.floor((sec - clouds.t[0]) / 3600)));
@@ -254,27 +245,19 @@ async function loadWeather(race, lat, lon) {
     } catch (e) { console.warn('race weather:', e.message); return null; }
 }
 const sunLights = [];                     // every scene's DirectionalLight, so the sun moves them all
-// The sky the models reflect (their materials are physically based: sailboat3d.js surface()): a gradient from
-// a blue zenith to a pale horizon, the sea's colour below, and the sun, prefiltered into an environment map.
-// Made on the first frame (it needs the renderer) and again when the sun moves; grey under cloud.
+// The sky the models reflect (their materials are physically based: sailboat3d.js surface()): sky3d.js's sky, the
+// same as the Vision app's, with the sun and the race's broken cloud, prefiltered into an environment map. Made on
+// the first frame (it needs the renderer) and again when the sun moves or the cloud changes.
 const AMBIENT = 0.35;                     // a little flat light besides the sky's
 let envMap = null, envDirty = true;
-const skyScene = new THREE.Scene(), skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide,
-    uniforms: { uSun: { value: new THREE.Vector3(0, 1, 0) }, uCloud: { value: 0 } },
-    vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec3 vD; uniform vec3 uSun; uniform float uCloud;
-        void main() {
-            vec3 d = normalize(vD); float h = d.y;
-            vec3 zen = mix(vec3(0.30, 0.52, 0.80), vec3(0.62, 0.66, 0.70), uCloud), hor = vec3(0.84, 0.88, 0.91), sea = vec3(0.10, 0.22, 0.28);
-            vec3 c = h > 0.0 ? mix(hor, zen, pow(h, 0.6)) : mix(hor, sea, pow(-h, 0.4));
-            c = pow(c, vec3(2.2));                                   // the colours above are sRGB; light is linear
-            c += vec3(1.0, 0.92, 0.8) * pow(max(dot(d, normalize(uSun)), 0.0), 400.0) * 40.0 * (1.0 - 0.8 * uCloud);   // the sun
-            gl_FragColor = vec4(c, 1.0);
-        }` });
-skyScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), skyMat));
+const sky = { sun: [0, 1, 0], cloud: 0 };
 function refreshEnv() {
+    const W = 256, H = 128, rgb = skyEquirect(W, H, sky.sun, sky.cloud, threeDir), px = new Float32Array(W * H * 4);
+    for (let i = 0; i < W * H; i++) { px.set(rgb.subarray(i * 3, i * 3 + 3), i * 4); px[i * 4 + 3] = 1; }
+    const tex = new THREE.DataTexture(px, W, H, THREE.RGBAFormat, THREE.FloatType);
+    tex.mapping = THREE.EquirectangularReflectionMapping; tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
     const pm = new THREE.PMREMGenerator(renderer), old = envMap;
-    envMap = pm.fromScene(skyScene, 0, 0.1, 100).texture; pm.dispose(); old?.dispose();
+    envMap = pm.fromEquirectangular(tex).texture; pm.dispose(); tex.dispose(); old?.dispose();
     for (const sc of [bridge, ...boats.map(b => b.scene), ...marks.map(m => m.scene)]) if (sc) sc.environment = envMap;
     envDirty = false;
 }
@@ -298,8 +281,8 @@ function placeSun(sec, lat, lon) {
     sea.userData.setSun(dir);
     const deg = (az / DEG + 360) % 360;
     if (sunAz == null || Math.abs(deg - sunAz) > 1) { sunAz = deg; map.setPaintProperty('shade', 'hillshade-illumination-direction', deg); envDirty = true; }
-    skyMat.uniforms.uSun.value.copy(dir);
-    const cl = cloudAt(sec); if (Math.abs(cl - skyMat.uniforms.uCloud.value) > 0.05) { skyMat.uniforms.uCloud.value = cl; envDirty = true; }
+    if (Math.hypot(dir.x - sky.sun[0], dir.y - sky.sun[1], dir.z - sky.sun[2]) > 0.017) { sky.sun = dir.toArray(); envDirty = true; }
+    const cl = cloudAt(sec); if (Math.abs(cl - sky.cloud) > 0.05) { sky.cloud = cl; envDirty = true; }
 }
 
 // ---- three.js layer: one scene per boat, each drawn at its own position ----

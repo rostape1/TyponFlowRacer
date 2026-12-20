@@ -30,6 +30,7 @@ const SP = await import(SPRAY_URL);
 const TY = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/typon3d.js').replace("from './spray.js'", "from '" + SPRAY_URL + "'").replace("from './rival3d.js'", "from 'data:text/javascript;base64," + Buffer.from(read('static/js/rival3d.js').replace("from './sailboat3d.js'", "from '" + sbUrl + "'")).toString('base64') + "'").replace("from './sailboat3d.js'", "from '" + sbUrl + "'")).toString('base64'));
 const typonScene = (b => RV.parseGlbScene(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)))(fs.readFileSync(new URL('static/models/typon.glb', root)));
 const RaceTracks = vm.runInNewContext(read('static/js/race-tracks.js') + ';RaceTracks');
+const SKY = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/sky3d.js')).toString('base64'));
 const WIND = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/wind3d.js')).toString('base64'));
 const LM = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/landmarks3d.js')).toString('base64'));
 
@@ -303,6 +304,22 @@ const races = [];
 for (const g of index.regattas) {
     const reg = JSON.parse(read('static/races/' + g.file));
     for (const race of reg.races) { const r = exportRace(reg, race, g.id); if (r) races.push(r); }
+}
+// the Vision app's sky (sky3d.js, as the page's): at the sun's height and the cloud cover half way through each race,
+// the cloud from Open-Meteo's history as the page fetches it; clear, and said so, if that fails
+for (const r of races) {
+    const own = r.replay.boats.find(b => b.frames.some(Boolean)), at = own?.frames.find(Boolean);
+    if (!at) continue;
+    const mid = (r.replay.t0 + r.replay.t1) / 2, day = new Date(mid * 1000).toISOString().slice(0, 10);
+    let cover = 0;
+    try {
+        const u = 'https://archive-api.open-meteo.com/v1/archive?latitude=' + at[0].toFixed(3) + '&longitude=' + at[1].toFixed(3)
+            + '&start_date=' + day + '&end_date=' + day + '&hourly=cloud_cover&timezone=GMT';
+        const res = await fetch(u); if (!res.ok) throw new Error('HTTP ' + res.status);
+        const h = (await res.json()).hourly, v = h.cloud_cover[new Date(mid * 1000).getUTCHours()];
+        if (v == null) throw new Error('no hour'); cover = v / 100;
+    } catch (e) { console.error(r.id + ': no cloud cover (' + e.message + '), a clear sky'); }
+    r.sky = { cover, ...SKY.visionSky(SKY.sunAt(mid, at[0], at[1]).alt, cover) };
 }
 const swan = exportModel();
 process.stdout.write(JSON.stringify({ seconds: SECONDS, fps: FPS, step: STEP, model: swan,

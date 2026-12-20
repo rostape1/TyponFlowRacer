@@ -53,7 +53,7 @@ struct ImmersiveView: View {
         guard let id = store.currentRaceID, let entry = store.races.first(where: { $0.id == id }) else { return }
         do {
             let s = try await RaceScene.load(entry, store: store, playback: store.playback, stance: store.stance)
-            await Self.lightWithSky(s.root)
+            await Self.lightWithSky(s.root, race: s.race)
             s.hands = hands
             scene = s; ticker.scene = s
         } catch {
@@ -73,19 +73,40 @@ struct ImmersiveView: View {
         return e
     }
 
-    /// Everything lit by this sky rather than the system's default room: the water reflects it (bluer
-    /// overhead, pale toward the horizon) and the boats take its colour in their shade. The sun stays the
-    /// directional light.
-    private static func lightWithSky(_ root: Entity) async {
-        guard let img = skyImage(width: 64, sea: true), let env = try? await EnvironmentResource(equirectangular: img) else { return }
+    /// Everything lit by the race's sky (the page's: sky3d.js, the sun and the race's cloud in it, from the race file)
+    /// rather than the system's default room: the water and the hulls reflect it. The image has the sun's azimuth in
+    /// its middle column, which RealityKit puts ahead (-z), so the light is turned to face the sun. Older files
+    /// without a sky get the plain gradient. The sun stays the directional light too.
+    private static func lightWithSky(_ root: Entity, race: RaceFile) async {
+        var env: EnvironmentResource?
+        if let sky = race.sky, sky.valid, let img = floatImage(sky) { env = try? await EnvironmentResource(equirectangular: img) }
+        if env == nil, let img = skyImage(width: 64, sea: true) { env = try? await EnvironmentResource(equirectangular: img) }
+        guard let env else { return }
         let light = Entity()
         light.components.set(ImageBasedLightComponent(source: .single(env), intensityExponent: 0))
+        if race.sky != nil, let sun = race.sun, sun.count == 2 {
+            let d = toSun(azimuth: sun[0], elevation: 0)
+            light.look(at: SIMD3<Float>(Float(d.x), 0, Float(d.z)), from: .zero, relativeTo: nil)
+        }
         root.addChild(light)
         func receive(_ e: Entity) {
             if e.components.has(ModelComponent.self) { e.components.set(ImageBasedLightReceiverComponent(imageBasedLight: light)) }
             for c in e.children { receive(c) }
         }
         receive(root)
+    }
+
+    /// The race file's sky as a floating-point image (it keeps the sun's full brightness)
+    private static func floatImage(_ sky: Sky) -> CGImage? {
+        var px = [Float](repeating: 1, count: sky.w * sky.h * 4)
+        for i in 0..<(sky.w * sky.h) { for c in 0..<3 { px[i * 4 + c] = sky.rgb[i * 3 + c] } }
+        let data = px.withUnsafeBufferPointer { Data(buffer: $0) }
+        guard let provider = CGDataProvider(data: data as CFData),
+              let space = CGColorSpace(name: CGColorSpace.extendedLinearSRGB) else { return nil }
+        let info = CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.floatComponents.rawValue
+            | CGBitmapInfo.byteOrder32Little.rawValue)
+        return CGImage(width: sky.w, height: sky.h, bitsPerComponent: 32, bitsPerPixel: 128, bytesPerRow: sky.w * 16,
+                       space: space, bitmapInfo: info, provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
     /// The sky from top to bottom. For the dome, the same both ways from the horizon in the middle, so it reads

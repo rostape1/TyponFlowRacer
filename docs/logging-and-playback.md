@@ -431,8 +431,8 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   lights on the bow pulpit; two aluminium spinnaker poles stowed on the side decks, and the windward one leaves
   the deck while the kite is up. Telltales flutter on the genoa luff (red) and the main leech (green).
 - **Materials, light and shadow:** physically based materials (`surface()` in `sailboat3d.js`: gloss,
-  metal, cloth, wood, matte, satin, glass) lit by an environment map rendered from a gradient sky with the
-  sun in it (PMREM, refreshed when the sun or the cloud cover moves), and neutral tone mapping, which keeps
+  metal, cloth, wood, matte, satin, glass) lit by an environment map of `sky3d.js`'s sky (colours from the owner's photos of the Gate, the sun in a wide
+  glare, broken cloud by the race's cloud cover that hides the sun when it passes; shared with the Vision app; PMREM, refreshed when the sun or the cloud cover moves), and neutral tone mapping, which keeps
   the white hull white. Each boat's sun light casts real shadows, onto the boat and, through a shadow-only
   plane, onto the water; the shadow box grows with the zoom scale. MapLibre's canvas is created with
   `antialias: true`, since three.js's own flag does nothing on a shared GL context. Bloom and screen-space
@@ -526,7 +526,7 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   formula, checked against sunrise and solar noon at the Gate): it moves every scene's light, the sea's glint
   and the hills' shading, and goes weaker and warmer when low. Looking into it, the sails are backlit.
 - **The weather of the day**: hourly cloud cover and low cloud from Open-Meteo's history
-  (`archive-api.open-meteo.com`, about 25 km cells), fetched when a race loads. Cloud greys the sky and dims the
+  (`archive-api.open-meteo.com`, about 25 km cells), fetched when a race loads. Cloud breaks up the reflected sky (`sky3d.js` `cloudAt`) and dims the
   sun; the low cloud is in the note only (the haze stays thin, above). Not the forecast downloader (`data-loader.js` has
   only the next 49 h), and not cached by `sw.js` (its Open-Meteo rule is the exact host `api.open-meteo.com`).
   If the fetch fails the sky is clear and the note says so.
