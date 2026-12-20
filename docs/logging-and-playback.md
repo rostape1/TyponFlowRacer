@@ -370,7 +370,9 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   water. Its surface moves: seven Gerstner wave trains running downwind (`WAVES`, one table for the shader
   and for `seaHeight`), longer and higher as the true wind rises (about 0.2 m crest to mean in 20 kn),
   sharp crests with white water where they fold from about 12 kn, white caps (the `FOAM` table and `seaFoam`,
-  shared with the Vision Pro app), the sky reflected more at
+  shared with the Vision Pro app; the streaks summed from three crossing sines, as multiplying two drew boxes),
+  twelve short ripples for the sparkle (`RIPPLES`: whole waves across 40 m in lengths and directions that never
+  line up, as two had drawn a grid; the Vision app's normal map draws the same), the sky reflected more at
   low angles and the sun's glint. The disc is a mesh of rings close together near Typon. It is raised by
   its deepest possible trough (`seaLift`), because where it dipped under the map's flat water the map's
   depth cut jagged holes in it; each boat and its wake are lifted onto the wave under them

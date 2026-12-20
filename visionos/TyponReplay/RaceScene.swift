@@ -707,7 +707,7 @@ final class RaceScene {
         m.baseColor = .init(tint: UIColor(red: 0.10, green: 0.27, blue: 0.34, alpha: 1))
         m.roughness = 0.12
         m.metallic = 0.0
-        if let img = Self.waveNormals(size: 256), let tex = try? TextureResource.generate(from: img, options: .init(semantic: .normal)) {
+        if let img = Self.waveNormals(size: 512), let tex = try? TextureResource.generate(from: img, options: .init(semantic: .normal)) {
             m.normal = .init(texture: .init(tex))
         }
         // the plane drawn here rather than generatePlane, so its texture coordinates are known: u east, v south,
@@ -795,8 +795,9 @@ final class RaceScene {
                        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
-    /// A tileable normal map of a few crossing wave trains (whole numbers of waves across the tile, so its
-    /// edges meet).
+    /// A tileable normal map of a few crossing wave trains and the page's short ripples (`ripples`, sea3d.js
+    /// RIPPLES), all whole numbers of waves across the tile so its edges meet, at lengths and angles that never
+    /// line up, so no grid shows.
     private static func waveNormals(size n: Int) -> CGImage? {
         let waves: [(Double, Double, Double, Double)] = [(3, 1, 0.5, 0.3), (2, -3, 0.35, 1.7), (5, 2, 0.2, 2.9),
                                                          (-4, 5, 0.15, 0.8), (7, -2, 0.1, 4.1), (1, 6, 0.12, 5.3)]
@@ -804,12 +805,16 @@ final class RaceScene {
         for y in 0..<n {
             for x in 0..<n {
                 let u = Double(x) / Double(n), v = Double(y) / Double(n)
-                var gx = 0.0, gy = 0.0
+                var gx = 0.0, gy = 0.0, rx = 0.0, ry = 0.0
                 for (kx, ky, a, ph) in waves {
                     let c = a * 2 * .pi * cos(2 * .pi * (kx * u + ky * v) + ph)
                     gx += c * kx; gy += c * ky
                 }
-                var nx = -gx * 0.02, ny = -gy * 0.02, nz = 1.0
+                for r in ripples {                                       // slope 2 pi x steepness, at a middling wind
+                    let k = (r[0] * r[0] + r[1] * r[1]).squareRoot(), c = 2 * .pi * rippleSteep * 0.6 * cos(2 * .pi * (r[0] * u + r[1] * v) + r[2]) / k
+                    rx += c * r[0]; ry += c * r[1]
+                }
+                var nx = -gx * 0.02 - rx, ny = -gy * 0.02 - ry, nz = 1.0
                 let l = (nx * nx + ny * ny + nz * nz).squareRoot()
                 nx /= l; ny /= l; nz /= l
                 let i = (y * n + x) * 4

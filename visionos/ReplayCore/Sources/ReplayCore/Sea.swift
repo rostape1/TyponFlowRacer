@@ -136,7 +136,7 @@ public enum Foam {
 
 public func seaFoam(jac: Double, h: Double, x: Double, z: Double, tws: Double?) -> Double {
     let A = seaState(tws).A, w = tws ?? 8
-    let streak = 0.5 + 0.5 * sin((x * 1.7 + z * 2.3) * 1.3 + h * 9) * sin((-x * 2.1 + z * 1.1) * 0.9)
+    let streak = 0.5 + (sin((x * 1.7 + z * 2.3) * 1.3 + h * 9) + sin((-x * 2.1 + z * 1.1) * 0.9) + sin((x * 0.6 - z * 2.4) * 1.1)) / 6
     let foam = smoothstep(Foam.j0, Foam.j1, jac) * min(max((w - Foam.tws) / Foam.span, 0), Foam.most) * (1 - Foam.streak + Foam.streak * streak)
     return max(foam, smoothstep(Foam.cap0, Foam.cap1, h / (A * Foam.capH)) * min(max((w - Foam.capTws) / Foam.capSpan, 0), Foam.capMost))
 }
@@ -177,3 +177,9 @@ public func seaDisc(radius: Double, rings: Int, segments: Int) -> (points: [[Dou
     }
     return (pts, tri, gap)
 }
+
+/// The short ripples over the waves (sea3d.js RIPPLES, test_sea.mjs keeps the two the same): [x, z, phase],
+/// whole waves across a 40 m tile, x east and z south; height = rippleSteep x length
+public let rippleTile = 40.0, rippleSteep = 0.011
+public let ripples: [[Double]] = [[7, 3, 0.6], [-5, 8, 3.3], [11, -4, 1.9], [-9, -7, 4.6], [13, 6, 2.2], [4, -14, 5.7], [-16, 5, 0.4],
+    [17, 11, 3.9], [-6, 19, 1.1], [22, -9, 2.8], [-25, -3, 5.1], [8, 27, 0.9]]

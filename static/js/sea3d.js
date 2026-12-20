@@ -24,6 +24,12 @@ import { SPRAY, sprayDrive, burstOf, puff, flyPuff, wetBurst, wetDry } from './s
 export const WAVES = [[0, 1, 1, 0], [0.45, 0.73, 0.7, 1.7], [-0.5, 0.61, 0.6, 4.1], [0.2, 0.37, 0.35, 2.3],
     [-0.25, 0.29, 0.3, 5.2], [0.7, 0.21, 0.2, 0.9], [-0.8, 0.17, 0.18, 3.8]];
 const G = 9.81;
+// The short ripples over the waves (the sun's sparkle), in every direction: [x, z] whole waves across a 40 m tile
+// (x east, z south), so the Vision app's normal map (RaceScene.waveNormals) tiles without a seam; 5 m down to 1.4 m,
+// with lengths and directions that never line up, so no grid shows. Height a = RIPPLE_STEEP x length, by the wind.
+export const RIPPLE_TILE = 40, RIPPLE_STEEP = 0.011;
+export const RIPPLES = [[7, 3, 0.6], [-5, 8, 3.3], [11, -4, 1.9], [-9, -7, 4.6], [13, 6, 2.2], [4, -14, 5.7], [-16, 5, 0.4],
+    [17, 11, 3.9], [-6, 19, 1.1], [22, -9, 2.8], [-25, -3, 5.1], [8, 27, 0.9]];
 // the dominant wave from the true wind: ~7 m long and 0.13 m high (crest to mean) in 10 kn, 12 m and 0.18 m in 20
 export const seaState = tws => { const f = Math.min(1.2, Math.max(0.15, (tws ?? 8) / 20)); return { L: 3 + 9 * f, A: 0.05 + 0.13 * f }; };
 // How far the sea is raised over the map's flat water, so its deepest trough stays above it (the map's depth
@@ -50,7 +56,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // height of the waves at full size over the mean (seaHeight less seaLift)
 export function seaFoam(jac, h, x, z, tws) {
     const F = FOAM, A = seaState(tws).A, w = tws ?? 8;
-    const streak = 0.5 + 0.5 * Math.sin((x * 1.7 + z * 2.3) * 1.3 + h * 9) * Math.sin((-x * 2.1 + z * 1.1) * 0.9);
+    const streak = 0.5 + (Math.sin((x * 1.7 + z * 2.3) * 1.3 + h * 9) + Math.sin((-x * 2.1 + z * 1.1) * 0.9) + Math.sin((x * 0.6 - z * 2.4) * 1.1)) / 6;   // summed, not multiplied: no boxes
     const foam = sstep(F.J0, F.J1, jac) * clamp((w - F.TWS) / F.SPAN, 0, F.MAX) * (1 - F.STREAK + F.STREAK * streak);
     return Math.max(foam, sstep(F.CAP0, F.CAP1, h / (A * F.CAP_H)) * clamp((w - F.CAP_TWS) / F.CAP_SPAN, 0, F.CAP_MAX));
 }
@@ -108,9 +114,9 @@ void main() {
     float tws = uWind, f = clamp(tws / 20.0, 0.15, 1.2);
     vec2 s = vec2(0.0); float h = 0.0;
     for (int i = 0; i < ${WAVES.length}; i++) wave(vW, uDir + uWaves[i].x, uL * uWaves[i].y, uA * uWaves[i].z, uWaves[i].w, s, h);
-    vec2 s2 = vec2(0.0); float h2 = 0.0;                          // short ripples, for sparkle
-    wave(vW, uDir + 0.9,   1.1, 0.012 * f, 0.6, s2, h2);
-    wave(vW, uDir - 1.1,   0.8, 0.010 * f, 3.3, s2, h2);
+    vec2 s2 = vec2(0.0); float h2 = 0.0;                          // short ripples, for sparkle (RIPPLES)
+${RIPPLES.map(([x, z, ph]) => { const len = RIPPLE_TILE / Math.hypot(x, z);
+    return `    wave(vW, ${g3(Math.atan2(x, -z))}, ${g3(len)}, ${g3(RIPPLE_STEEP * len)} * f, ${g3(ph)}, s2, h2);`; }).join('\n')}
     vec3 n = normalize(vec3(-(s.x + s2.x), 1.0, -(s.y + s2.y)));
     vec3 v = normalize(uView);
     float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
@@ -121,7 +127,7 @@ void main() {
     float spec = pow(max(dot(reflect(-v, n), normalize(uSun)), 0.0), 180.0);
     col += vec3(1.0, 0.97, 0.9) * spec * 1.4;
     // white water where the surface bunches at a crest (the Gerstner fold), from about 12 knots, broken up
-    float streak = 0.5 + 0.5 * sin(dot(vW, vec2(1.7, 2.3)) * 1.3 + h * 9.0) * sin(dot(vW, vec2(-2.1, 1.1)) * 0.9);
+    float streak = 0.5 + (sin(dot(vW, vec2(1.7, 2.3)) * 1.3 + h * 9.0) + sin(dot(vW, vec2(-2.1, 1.1)) * 0.9) + sin(dot(vW, vec2(0.6, -2.4)) * 1.1)) / 6.0;
     float foam = smoothstep(${g3(FOAM.J0)}, ${g3(FOAM.J1)}, vJ) * clamp((tws - ${g3(FOAM.TWS)}) / ${g3(FOAM.SPAN)}, 0.0, ${g3(FOAM.MAX)}) * (${g3(1 - FOAM.STREAK)} + ${g3(FOAM.STREAK)} * streak);
     foam = max(foam, smoothstep(${g3(FOAM.CAP0)}, ${g3(FOAM.CAP1)}, h / (uA * ${g3(FOAM.CAP_H)})) * clamp((tws - ${g3(FOAM.CAP_TWS)}) / ${g3(FOAM.CAP_SPAN)}, 0.0, ${g3(FOAM.CAP_MAX)}));   // white caps (FOAM, seaFoam)
     col = mix(col, vec3(${g3(FOAM.WHITE)}), foam * uAmp);
