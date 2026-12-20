@@ -601,6 +601,7 @@ check a recording is growing: no log, no analysis (Swiftsure 29–30 Aug 2026 ha
    python3 tools/sea_state.py              # pitch cache for the new races (no --cache after adding races)
    python3 tools/race_review.py --race R1 --regatta <id>   # per race: legs, rivals, rating vs sailing
    python3 tools/upwind_insights.py        # the §9 analyses across every regatta
+   python3 tools/race_tide.py              # the tide map: NOAA's current model per race hour, scaled to our log
    ```
    The calibration is refitted from all logs every run, so new data also refines the old numbers;
    expect the BBS figures to move by a point or two.

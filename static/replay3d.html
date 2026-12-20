@@ -80,6 +80,7 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
     <input type="range" id="seek" min="0" max="1" step="1" value="0" disabled aria-label="Time">
     <label>Speed <select id="speed"><option>1</option><option>5</option><option>10</option><option selected>30</option><option>60</option><option>120</option></select>×</label>
     <label title="The true wind, as arrows drifting downwind around Typon, coloured by strength: pale blue in light air, navy around 13 kn, red from 20 kn"><input type="checkbox" id="wind" checked> Wind <span id="windkey" aria-hidden="true"><b></b><small>0</small><small>21+ kn</small></span></label>
+    <label title="The tide on the water: NOAA's current model for that hour, scaled to the current Typon measured, as arrows coloured by strength: pale teal under ½ kn, green ~1, yellow 2, red 3 kn"><input type="checkbox" id="tide" checked> Tide</label>
     <label title="Upwind and downwind: how far each rival is ahead or behind Typon along the wind, which is where she would cross it if she tacked or gybed now (both boats at the same speed)"><input type="checkbox" id="ahead" checked> Who's ahead</label>
     <label title="Each tack and gybe: how long to get back to speed, the speed lost, and roughly how many boat lengths it cost"><input type="checkbox" id="tacks" checked> Tack stats</label>
     <label title="A 2D overview of the race in the top right corner"><input type="checkbox" id="minion" checked> 2D map</label>
@@ -101,6 +102,7 @@ import { makeSailboat, surface, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, r
 import { makeGoldenGate, GOLDEN_GATE } from './js/landmarks3d.js';
 import { sunAt, skyEquirect, threeDir } from './js/sky3d.js';
 import { makeWind, WIND_COLOURS } from './js/wind3d.js';
+import { tideArrows, TIDE_COLOURS } from './js/tide.js';
 import { makeSea, makeWake, makeTrackRibbons, seaHeight } from './js/sea3d.js';
 import { SPRAY, slamStep } from './js/spray.js';
 import { eastSouth, metres, cumulative, aheadWind, aheadTracked } from './js/ahead.js';
@@ -383,13 +385,40 @@ map.on('load', () => map.addLayer({ id: 'three', type: 'custom', renderingMode: 
         // buffer is too coarse at a distance, and the whole keel and rudder showed above the sea, the boat
         // seeming to float. (The camera's world matrix is the identity, so the plane is in the scene's own metres.)
         renderer.clippingPlanes = WATERLINE;
-        for (const b of boats) if (b.at) {
+        for (const b of boats) if (b.at && b.scene) {
             camera.projectionMatrix = main.clone().multiply(new THREE.Matrix4().fromArray(map.transform.getMatrixForModel(b.at, 0)));
             WATERLINE[0].constant = 0.02 - (b.heave || 0);      // the cut rides the wave under her (windTick)
             renderer.render(b.scene, camera);
         }
         renderer.clippingPlanes = [];
     } }));
+
+// ---- the tide (tools/race_tide.py, js/tide.js): arrows on the map, redrawn every 2 race minutes ----
+let tide = null, tideShown = null;
+async function loadTide(id) {
+    tide = null; tideShown = null;
+    if (map.getLayer('tide')) map.removeLayer('tide');
+    if (map.getSource('tide')) map.removeSource('tide');
+    const r = await fetch(`races/tide/${id}.json`).catch(() => null);
+    if (!r?.ok || curRace?.id !== id) { $('tide').parentElement.title = 'No tide map for this race'; return; }
+    tide = await r.json();
+    map.addSource('tide', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'tide', type: 'line', source: 'tide', layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': ['interpolate', ['linear'], ['get', 'kn'], ...TIDE_COLOURS.flat()], 'line-width': 2.5, 'line-opacity': 0.9 } }, 'tracks');
+    drawTide();
+}
+function drawTide() {
+    if (!tide || !map.getSource('tide')) return;
+    // sized on the screen: an arrow every ~40 px, 22 px long per knot, whatever the zoom
+    const mpp = 40075016.686 * Math.cos(map.getCenter().lat * DEG) / (512 * 2 ** map.getZoom());
+    const every = Math.max(1, Math.round(40 * mpp / (tide.step * 111320)));
+    const on = $('tide').checked, key = on ? `${Math.round(t / 120)}/${every}/${Math.round(Math.log2(mpp) * 4)}` : null;
+    if (key === tideShown) return;
+    tideShown = key;
+    map.getSource('tide').setData(on ? tideArrows(tide, Math.round(t / 120) * 120, { every, perKnot: 22 * mpp }) : { type: 'FeatureCollection', features: [] });
+}
+$('tide').addEventListener('change', drawTide);
+map.on('zoomend', drawTide);
 
 // ---- loading ----
 async function useRace(regatta, race) {
@@ -466,6 +495,7 @@ async function useRace(regatta, race) {
     if (['free', 'top'].includes($('view').value)) map.fitBounds(bb, { padding: 40, pitch: 50, duration: 0 });
     const s = $('seek'); s.min = own.pts[0].t; s.max = own.pts.at(-1).t; s.disabled = false; $('play').disabled = false;
     pitchRows = race.pitch || null;
+    loadTide(race.id);
     // one short line under the chart: what is measured and what is estimated
     $('note').textContent = race.source === 'tracker'
         ? 'From the race tracker: every boat\'s position every 30 s. Speed and course over the ground; the wind from Open-Meteo, '
@@ -630,6 +660,7 @@ handlers();
 // ---- playback ----
 function setT(tt) {
     t = Math.max(own.pts[0].t, Math.min(own.pts.at(-1).t, tt));
+    drawTide();
     // move the camera first: the boats' size comes from the zoom, and on a race's first frame the map is
     // still at its opening zoom, so they were drawn ~100x and the chase camera sat inside a hull
     const o = stateAt(own.pts, t, 10, RaceTracks.GAP_BREAK_S);
@@ -642,7 +673,7 @@ function setT(tt) {
     for (const b of boats) {
         const s = stateAt(b.pts, t, b.own ? 10 : 45, RaceTracks.GAP_BREAK_S);   // RaceTracks.NOW_TOL_S: own every 5 s, AIS every ~30 s
         b.at = s && [s.lon, s.lat];
-        if (!s) continue;
+        if (!s || !b.model) continue;                     // a rival's model can still be loading
         b.model.rotation.set(b.own ? b.model.rotation.x : 0, -(s.hdg || 0) * DEG, -(s.heel || 0) * DEG);   // pitch: windTick
         b.model.userData.setSails(s.boom, s.jib, s.spin, s.blooper);
         b.model.scale.setScalar(grow); shadowsFor(b);

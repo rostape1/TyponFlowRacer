@@ -533,6 +533,18 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   only the next 49 h), and not cached by `sw.js` (its Open-Meteo rule is the exact host `api.open-meteo.com`).
   If the fetch fails the sky is clear and the note says so.
 - Online only: MapLibre and three.js come from cdnjs and are not in `sw.js`'s `ASSETS`.
+- **The tide** (the **Tide** box): arrows on the map under the boats, coloured by strength (pale teal under
+  ½ kn, green ~1, yellow 2, red 3 kn), an arrow every ~40 px and 22 px long per knot whatever the zoom, redrawn
+  every 2 race minutes. From `static/races/tide/<race id>.json`, written by `tools/race_tide.py`: NOAA's SF Bay
+  model (SFBOFS) for each hour of the race, from its archive on AWS (the nowcast file of the cycle at or after the
+  hour; each file's own time is checked), regridded by the live pipeline's `fetch_sfbofs.py` at 200 m over the
+  boats' tracks, in knots × 100, ~150 KB for a 7-hour race. Each ~57 MB file is fetched once into
+  `TIDE_CACHE` (outside the repo) and shared by races on the same day. The model shows where the tide is
+  stronger; Typon's log says how strong: where her instrument rows carry the measured current
+  (`race_tracks.py` inst `[heel, hdg, cur_e, cur_n]`, a Mac rerun), the file's `fit.k` scales the model to it
+  (least squares along her track, held to 0.5–2, with the rms misfit before and after). `static/js/tide.js`
+  reads it (`tideAt`, `tideArrows`), for the routing next. A tracker race has no measured current: the model
+  as it is. Not on Vision yet.
 - **Her B&G display** (from a photo): on the starboard vent box, a narrow black unit with three LCD windows
   and black bands between them: **AWS** (apparent wind from the logged true wind and her speed), **POLAR**
   (her % of ORC then; the race file's `pct`) in place of the real unit's depth, and **BSP**. `DISPLAY` and

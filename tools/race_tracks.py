@@ -147,14 +147,17 @@ def own_frame(g):
 
 
 def own_inst(g, pts):
-    """[heel, heading] per own-track point (same order as pts), for the race page's instrument strip.
-    Heel is signed as logged (+ starboard); heading magnetic-corrected as in the grid."""
+    """[heel, heading, current east, current north] per own-track point (same order as pts), for the race
+    page's instrument strip and the tide map's check against the model (tools/race_tide.py).
+    Heel is signed as logged (+ starboard); heading magnetic-corrected as in the grid; the current in knots,
+    measured (GPS minus through-water, CURRENT_SMOOTH_S mean, own_frame)."""
     out = []
     for p in pts:
         t = p[0]
-        h = g.heel.get(t, np.nan) if t in g.index else np.nan
-        d = g.hdg.get(t, np.nan) if t in g.index else np.nan
-        out.append([round(float(h), 1) if np.isfinite(h) else None, round(float(d)) % 360 if np.isfinite(d) else None])
+        v = [g[k].get(t, np.nan) if t in g.index else np.nan for k in ('heel', 'hdg', 'cur_e', 'cur_n')]
+        f = [np.isfinite(x) for x in v]
+        out.append([round(float(v[0]), 1) if f[0] else None, round(float(v[1])) % 360 if f[1] else None,
+                    round(float(v[2]), 2) if f[2] else None, round(float(v[3]), 2) if f[3] else None])
     return out
 
 
@@ -361,11 +364,11 @@ def main():
             continue
         doc = dict(series=reg['id'], name=reg['name'], generated=pd.Timestamp.now().strftime('%Y-%m-%d'),
                    fields=FIELDS, timezone=regattas._load()['timezone'],
-                   inst_fields=['heel', 'hdg'],
+                   inst_fields=['heel', 'hdg', 'cur_e', 'cur_n'],
                    note='pct = % of the boat\'s own ORC certificate: VMG upwind (u) and downwind (d), speed on a '
                         'reach (r); null = tack/gybe or no data. twa through the water, tws at 10 m; tgt_twa/tgt_spd = ORC '
                         'target angle (beat/gybe; null on a reach, where the course sets it) and speed. Rivals: AIS, '
-                        'scored with Typon\'s current and wind. Typon inst = [heel, hdg] per point. fleet = the '
+                        'scored with Typon\'s current and wind. Typon inst = [heel, hdg, current east, north kn] per point. fleet = the '
                         'race\'s <id>-fleet.json (other AIS vessels, unscored); review = its narrative, if any; pitch = '
                         'Typon\'s pitching, [t s, spread deg, encounter period s] every 30 s, if logged. '
                         'tools/race_tracks.py, docs/polar.md §7.',

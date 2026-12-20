@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { aheadWind, aheadTracked, cumulative, metres } from '../static/js/ahead.js';
 import { startLineAt, finishOf, headlineOf, brgTo } from '../static/js/course.js';
+import { tideAt, tideArrows } from '../static/js/tide.js';
 
 const N = 1 / 111320;                                   // a metre of latitude, in degrees
 // upwind in a westerly (from 270°): a rival 300 m west is 300 m up the course, ahead; one east is behind
@@ -30,4 +31,16 @@ assert.ok(Math.abs(metres(pin, cb) - 200) < 1, `start line ${metres(pin, cb)} m`
 const f = finishOf(pts, 1000);
 assert.ok(Math.abs(metres(...f.line) - 250) < 1 && Math.abs(f.crs) < 0.5 && Math.abs(brgTo(...f.line) - 90) < 0.5, 'finish line');
 assert.equal(headlineOf('# R1\n\n## Headline\n\n**5th of 5,\n28 min *behind*.** More.'), '5th of 5, 28 min behind.');
-console.log('ahead, course: ok');
+// the tide (static/js/tide.js, tools/race_tide.py's files): a 3×3 grid, 0.01° apart, two hours; east 1 kn then
+// 3 kn, so 2 kn half way; the north-east corner is land (0/0)
+const land = a => a.map((v, i) => i === 8 ? 0 : v);
+const tide = { bounds: { south: 37.8, west: -122.5 }, step: 0.01, nx: 3, ny: 3, hours: [0, 3600],
+    u: [land(Array(9).fill(100)), land(Array(9).fill(300))], v: [Array(9).fill(0), Array(9).fill(0)] };
+assert.ok(Math.abs(tideAt(tide, 1800, 37.805, -122.495).e - 2) < 1e-9, 'half way between the hours');
+assert.equal(tideAt(tide, 1800, 37.815, -122.485), null, 'a corner on land');
+assert.equal(tideAt(tide, 3601, 37.805, -122.495), null, 'after the last hour');
+assert.ok(Math.abs(tideAt({ ...tide, fit: { k: 1.5 } }, 0, 37.805, -122.495).e - 1.5) < 1e-9, 'scaled to the measured current');
+const ar = tideArrows(tide, 0, { every: 1, perKnot: 100 }).features;
+const [[tail, tip]] = ar[0].geometry.coordinates;
+assert.ok(ar.length === 1 && tip[0] > tail[0] && tip[1] === tail[1], 'one arrow, pointing east, with the current');
+console.log('ahead, course, tide: ok');
