@@ -1102,11 +1102,28 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const axis = head.clone().sub(tack).normalize();
     const h = head.clone().sub(tack), clew = V(0, S(8.8) + 0.45 - tack.y, MAST_Z + 2.4 - tack.z);
     const JH = V(h.x, h.y - 0.3, h.z);                       // the genoa's head, a little below the stay's top
+    // On the inner lead the clew is inboard of the shrouds, so the foot has to wrap round their outside, as the real
+    // sail does, never pass through them. Checked once at the tightest sheeting (JIB_INNER_MIN): where a point of the sail
+    // is inside a starboard shroud at its height, it is pushed out past it, the push fading fore and aft of the wire.
+    const shrouds = [[[1.85, DECK, MAST_Z + 0.2], ...spr.map(([y, w]) => [w, y, MAST_Z]), [0, TOP - 0.3, MAST_Z]],
+        ...[-0.75, 0.8].map(dz => [[1.55, DECK, MAST_Z + dz], [0.1, spr[0][0] - 0.05, MAST_Z]])];
+    const q9 = new THREE.Quaternion().setFromAxisAngle(axis, JIB_INNER_MIN * DEG), out9 = V(1, 0, 0).applyQuaternion(q9.clone().invert());
+    const wrapShrouds = p => {
+        const w = p.clone().applyQuaternion(q9).add(tack);
+        let push = 0;
+        for (const s of shrouds) for (let k = 0; k + 1 < s.length; k++) {
+            const [a, b] = [s[k], s[k + 1]];
+            if (w.y < a[1] || w.y > b[1]) continue;
+            const f = (w.y - a[1]) / (b[1] - a[1]), xs = a[0] + (b[0] - a[0]) * f, zs = a[2] + (b[2] - a[2]) * f;
+            push = Math.max(push, (xs + 0.16 - w.x) * Math.exp(-(((w.z - zs) / 1.1) ** 2)));
+        }
+        return push > 0 ? p.addScaledVector(out9, push) : p;
+    };
     const sailAt = (v, u, off = 0) => {                       // v up the luff 0..1, u luff to leech 0..1
         const lu = JH.clone().multiplyScalar(v), le = clew.clone().lerp(JH, v);
         const p = lu.clone().lerp(le, u);
         p.x += (0.2 - 0.1 * v) * le.distanceTo(lu) * 6.75 * u * (1 - u) * (1 - u) + off;
-        return p;
+        return wrapShrouds(p);
     };
     const grid = (v0, v1, nv, nu, m, off = 0) => {            // a patch of the sail as a mesh
         const p = [], ix = [];
@@ -1411,13 +1428,14 @@ export const BLOOPER_TWA = 170;   // Typon's blooper up at this TWA and above (t
 // The genoa inside the lifelines (the owner): under this apparent wind angle its sheet leads through the car on
 // the inner track and the clew sits over it, 9-10.5° off the centre line; from it out, the outer track
 export const JIB_INSIDE_AWA = 50;
+export const JIB_INNER_MIN = 9;           // the tightest the genoa is sheeted (trimFor); its foot is wrapped round the shrouds there
 export const JIB_INNER_MAX = 11;          // a genoa angle at or under this is on the inner lead (setSheet, the app)
 // the apparent wind angle by the bow from the true wind angle and speed and the boat's speed (no leeway)
 export const awaOf = (twa, tws, spd) => Math.atan2(tws * Math.sin(twa * DEG), tws * Math.cos(twa * DEG) + spd) / DEG;
 export function trimFor(twa, awa = null) {
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const inside = awa != null && awa < JIB_INSIDE_AWA;
-    return { boom: clamp(4 + (twa - 35) * 0.6, 3, 80), jib: inside ? clamp(9 + (awa - 30) * 0.075, 9, 10.5) : clamp(13 + (twa - 35) * 0.3, 13, 45),
+    return { boom: clamp(4 + (twa - 35) * 0.6, 3, 80), jib: inside ? clamp(JIB_INNER_MIN + (awa - 30) * 0.075, JIB_INNER_MIN, 10.5) : clamp(13 + (twa - 35) * 0.3, 13, 45),
         spin: twa >= SPIN_TWA ? clamp((180 - twa) * 0.6, 0, 45) : null,   // dead downwind: straight ahead
         blooper: twa >= BLOOPER_TWA };
 }

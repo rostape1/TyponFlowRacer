@@ -234,6 +234,8 @@ returns to the replay at that moment.
   from 50° out, the outer track and the old angles. `prepareRace` works out the apparent angle from each
   point's TWA, TWS and speed (`awaOf`), so the replay, the AR files and the app all follow it; the app picks
   the sheet's lead by the genoa's angle (`Sheet.lead(jib:)`, inner at 11° or less).
+  The clew is then inboard of the shrouds, so the genoa's foot is wrapped round their outside (`wrapShrouds`, worked
+  out once at 9°, `JIB_INNER_MIN`): the sail's mesh carries it, so the page, AR and the app all show it.
 - **The trim losses are estimates** (`TrimLoss.estimates`, one table): we log no sheet positions. The panel says so.
 - **The guidance** (`HelmRules.swift`): the Helm tab's rules on the model's numbers, no correction chain, fed
   as the Helm tab feeds itself: one sample per 0.2 s, circular means of the signed angles, a tack only after
