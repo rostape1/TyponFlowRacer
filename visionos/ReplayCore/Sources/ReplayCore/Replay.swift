@@ -55,7 +55,7 @@ extension Track {
         guard let wind, let (i, f) = slot(t, t0: t0), i + 1 < wind.count || f == 0 else { return nil }
         guard let a = wind[i] else { return nil }
         guard i + 1 < wind.count, let b = wind[i + 1] else { return a }
-        return Wind(twd: angLerp(a.twd, b.twd, f), tws: lerp(a.tws, b.tws, f))
+        return Wind(twd: angLerp(a.twd, b.twd, f), tws: lerp(a.tws, b.tws, f), pct: a.pct.flatMap { p in b.pct.map { lerp(p, $0, f) } } ?? a.pct)
     }
 }
 

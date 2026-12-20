@@ -210,4 +210,11 @@ final class TackTests: XCTestCase {
         XCTAssert(peak > 20.5 && peak < 26, "\(peak)")                 // over -20 a little, then back
         XCTAssertEqual(s.angle!, -20, accuracy: 0.2)
     }
+
+    func testDisplayValues() {      // sailboat3d.js displayValues(6.1, 15.1, 42, 83): AWS 20.05298...
+        let v = displayValues(spd: 6.1, tws: 15.1, twa: 42, pct: 83)
+        XCTAssertEqual(v["AWS"]!, 20.05298331294986, accuracy: 1e-9)
+        XCTAssertEqual(v["POLAR"], 83); XCTAssertEqual(v["BSP"], 6.1)
+        XCTAssertNil(displayValues(spd: nil, tws: 15, twa: 40, pct: nil)["AWS"])
+    }
 }

@@ -533,6 +533,13 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   only the next 49 h), and not cached by `sw.js` (its Open-Meteo rule is the exact host `api.open-meteo.com`).
   If the fetch fails the sky is clear and the note says so.
 - Online only: MapLibre and three.js come from cdnjs and are not in `sw.js`'s `ASSETS`.
+- **Her B&G display** (from a photo): on the starboard vent box, a narrow black unit with three LCD windows
+  and black bands between them: **AWS** (apparent wind from the logged true wind and her speed), **POLAR**
+  (her % of ORC then; the race file's `pct`) in place of the real unit's depth, and **BSP**. `DISPLAY` and
+  `drawDisplay()` in `sailboat3d.js` set its size, layout and colours (the numbers big and bold, outlined so
+  they stay thick where no bold monospace font exists); `displayValues()` gives the numbers. The page draws it
+  on a canvas, redrawn only when a shown number changes. The export makes it a part (`display`) and carries
+  `DISPLAY` in models.json, so the Vision app draws the same face (`RaceScene.displayImage`).
 - **Typon's looks** follow two photos of her (sailing, and from astern in the travel lift): white
   hull with dark antifouling, one navy boot stripe with a thin white gap below it, a thin navy cove stripe, an aluminium
   toerail and silver spars, a weathered teak deck (laid planks with black caulking, a canvas texture drawn by `teakTexture()`; the AR export has no canvas and keeps the flat colour), a reverse transom with TYPON on it, bow and stern pulpits, a masthead rig with two spreader sets (cap shrouds, and fore and aft lowers from just under the lower spreaders, from a photo), an

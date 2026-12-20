@@ -90,6 +90,8 @@ final class RaceScene {
     /// Typon's bow spray (ReplayCore Spray.swift, the 3D page's spray.js rules): the puffs in her frame turned
     /// with her heading only, drawn as soft billboards; shown immersed and zoomed in where the waves are drawn
     private var spray: (root: Entity, sprites: [Entity], pool: SprayPool, bow: Spray.Bow)?
+    /// Typon's B&G display (sailboat3d.js DISPLAY, drawDisplay): its screen, redrawn when a number changes
+    private var display: (screen: ModelEntity, spec: Display, texture: TextureResource, shown: String)?
     private let tracks = Entity()
 
     private struct Rig {
@@ -206,6 +208,14 @@ final class RaceScene {
                 scene.root.addChild(sp.root)
                 scene.spray = sp
                 scene.wetShell = Self.wetShell(boat, model)
+            }
+            if look.own, let spec = model.display, let part = boat.findEntity(named: "display"),
+               let img = Self.displayImage(spec, [:]), let tex = try? TextureResource.generate(from: img, options: .init(semantic: .color)) {
+                var m = UnlitMaterial(); m.color = .init(tint: .white, texture: .init(tex))
+                let screen = ModelEntity(mesh: .generatePlane(width: Float(spec.sw), height: Float(spec.sh)), materials: [m])
+                screen.position = [0, 0, Float(spec.d / 2 + 0.0015)]
+                part.addChild(screen)
+                scene.display = (screen, spec, tex, "")
             }
             if look.own, let w = boat.findEntity(named: "wheel") {        // pinch it to steer (ImmersiveView)
                 w.components.set(CollisionComponent(shapes: [.generateSphere(radius: 0.65)]))
@@ -405,6 +415,7 @@ final class RaceScene {
                                          translation: [Float(p.x), Float((zoom > 1 ? seaLevel : 0) + heave), Float(p.z)])
             if r.own {
                 ownMotion = (Double(p.roll), pitch, heave)
+                updateDisplay(hdg: f.hdg, t: t, t0: t0)
                 // the water at her bow against the hull, rising fast: she slams and throws spray (as the page)
                 let a = f.hdg * .pi / 180
                 let hb = seaHeight(x: drift.at.x + Spray.ahead * sin(a), z: drift.at.z - Spray.ahead * cos(a), t: seaTime, twd: seaWx?.twd, tws: seaWx?.tws) - seaLift(seaWx?.tws) - hv
@@ -949,6 +960,47 @@ final class RaceScene {
     }
 
     /// A soft puff of mist: white, its alpha falling off to the rim in a few lumps (sea3d.js's disc)
+    /// Her display's numbers now: her speed through the water (at the helm, the model's), the true wind, % of ORC
+    private func updateDisplay(hdg: Double, t: Double, t0: Double) {
+        guard let d = display else { return }
+        let spd = helm.map { $0.sailing.s.stw } ?? ownVel.map { ($0.east * $0.east + $0.south * $0.south).squareRoot() / 0.514444 }
+        let w = rigs.first { $0.own }?.track.wind(at: t, t0: t0)
+        let vals = displayValues(spd: spd, tws: w?.tws, twa: w.map { abs(wrap180($0.twd - hdg)) }, pct: helm.map { $0.view?.polarPct } ?? w?.pct)
+        let key = d.spec.rows.map { r in vals[r.k].map { String(format: "%.\(r.dp)f", $0) } ?? "--" }.joined(separator: "|")
+        guard key != d.shown, let img = Self.displayImage(d.spec, vals) else { return }
+        try? d.texture.replace(withImage: img, options: .init(semantic: .color))
+        display?.shown = key
+    }
+
+    /// The display's face, as the page's drawDisplay: black, a window per row with black bands between,
+    /// its name and unit small, the number big, bold and outlined, right-aligned
+    static func displayImage(_ d: Display, _ vals: [String: Double]) -> CGImage? {
+        let w = 128.0, h = w * d.sh / d.sw
+        let f = UIGraphicsImageRendererFormat(); f.scale = 2
+        let colour = { (hex: String) -> UIColor in
+            let v = UInt32(hex.dropFirst(), radix: 16) ?? 0
+            return UIColor(red: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
+        }
+        let lcd = colour(d.lcd), ink = colour(d.ink)
+        return UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: f).image { ctx in
+            UIColor.black.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+            let n = Double(d.rows.count), band = h * d.band, rh = (h - band * (n - 1)) / n
+            for (i, r) in d.rows.enumerated() {
+                let y = Double(i) * (rh + band)
+                lcd.setFill(); ctx.fill(CGRect(x: 0, y: y, width: w, height: rh))
+                let small: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: rh * d.label), .foregroundColor: ink]
+                (r.k as NSString).draw(at: CGPoint(x: w * 0.06, y: y + rh * 0.05), withAttributes: small)
+                let u = r.unit as NSString
+                u.draw(at: CGPoint(x: w * 0.94 - u.size(withAttributes: small).width, y: y + rh * 0.05), withAttributes: small)
+                let font = UIFont.monospacedSystemFont(ofSize: rh * d.num, weight: .bold)
+                let big: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: ink, .strokeColor: ink,
+                                                          .strokeWidth: -d.stroke / d.num * 100]    // % of the font size; negative: filled too
+                let t = (vals[r.k].map { String(format: "%.\(r.dp)f", $0) } ?? "--") as NSString
+                t.draw(at: CGPoint(x: w * 0.95 - t.size(withAttributes: big).width, y: y + rh * 0.97 - font.ascender), withAttributes: big)
+            }
+        }.cgImage
+    }
+
     private static func puffImage(size n: Int) -> CGImage? {
         var px = [UInt8](repeating: 255, count: n * n * 4)
         for y in 0..<n {

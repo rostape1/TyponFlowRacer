@@ -97,7 +97,7 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js';
 import { makeRival, loadRivalModel, rivalModelFor } from './js/rival3d.js';
 import { loadTyponBody, makeTyponBody, setTyponWet } from './js/typon3d.js';
-import { makeSailboat, surface, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, raceMoments, roundings, manoeuvres, speedAt, idxAt } from './js/sailboat3d.js';
+import { makeSailboat, surface, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, raceMoments, roundings, manoeuvres, speedAt, idxAt, displayValues } from './js/sailboat3d.js';
 import { makeGoldenGate, GOLDEN_GATE } from './js/landmarks3d.js';
 import { sunAt, skyEquirect, threeDir } from './js/sky3d.js';
 import { makeWind, WIND_COLOURS } from './js/wind3d.js';
@@ -647,7 +647,7 @@ function setT(tt) {
         b.model.userData.setSails(s.boom, s.jib, s.spin, s.blooper);
         b.model.scale.setScalar(grow); shadowsFor(b);
         wakeFor(b, s);
-        if (b.own) me = s;
+        if (b.own) { me = s; b.model.userData.setDisplay?.(displayValues(s.p?.spd, s.p?.tws, s.p?.twa, s.p?.pct)); }   // her B&G display
     }
     wx = me && { twd: me.twd, tws: me.tws };
     seaWx = me && seaWind(t);

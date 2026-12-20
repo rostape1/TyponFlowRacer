@@ -978,6 +978,34 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     // ---- the moving parts, on the boat itself from here on (fixed parts below pass `fixed`) ----
     host = g;
     if (body) { g.add(body); poles[0] = body.userData.poles[1]; poles[1] = body.userData.poles[0]; }   // [stbd, port], as built above
+    // Typon's B&G display on the aft face of the starboard vent box (the owner's photo), over the glb's plain glass:
+    // a black bezel, a grey-green screen; the page draws the race's numbers on it (setDisplay), the Vision app its own
+    let display = null;
+    if (body && own) {
+        const zf = Z(DISPLAY.face), out = Math.sign(Z(DISPLAY.face + 1) - zf);
+        display = new THREE.Group(); display.name = 'display';
+        display.position.set(DISPLAY.x, S(8.0) + LN.TH + DISPLAY.y, zf + out * DISPLAY.d / 2); display.rotation.y = out > 0 ? 0 : Math.PI;
+        g.add(display);
+        display.add(new THREE.Mesh(new THREE.BoxGeometry(DISPLAY.w, DISPLAY.h, DISPLAY.d), surface(THREE, 0x1a1c1e, 'satin')));
+        const side = (DISPLAY.glass[0] - DISPLAY.w) / 2 + 0.004;       // the glb's wider glass, covered white either side
+        for (const sx of [1, -1]) {
+            const p = new THREE.Mesh(new THREE.BoxGeometry(side, DISPLAY.glass[1] + 0.006, DISPLAY.d), hullM);
+            p.position.x = sx * (DISPLAY.w + side) / 2; display.add(p);
+        }
+        const screen = new THREE.Mesh(new THREE.PlaneGeometry(DISPLAY.sw, DISPLAY.sh), new THREE.MeshBasicMaterial({ color: 0x8e9a90, toneMapped: false }));
+        screen.position.z = DISPLAY.d / 2 + 0.001; display.add(screen);
+        if (typeof document !== 'undefined') {                    // the page: the numbers drawn on a canvas
+            const cv = document.createElement('canvas'); cv.width = 128; cv.height = 184;
+            const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+            screen.material.map = tex; screen.material.color.set(0xffffff);
+            let was = '';
+            g.userData.setDisplay = vals => {
+                const key = DISPLAY.rows.map(({ k, dp }) => vals[k] == null ? '-' : vals[k].toFixed(dp)).join();
+                if (key === was) return; was = key;
+                drawDisplay(cv.getContext('2d'), cv.width, cv.height, vals); tex.needsUpdate = true;
+            };
+        }
+    }
     // the body's wheel on a pivot at its hub, so it can turn (Take Helm) and the export makes it a part
     let wheel = null;
     if (body?.userData.nodes?.wheel) {
@@ -1411,7 +1439,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         poles[0].visible = up !== 1; poles[1].visible = up !== -1;
         bloop.visible = spin.visible && blooper; bloop.scale.x = Math.sign(boomDeg) || 1;   // not in AR
     };
-    g.userData.parts = { boom, jib, jibAxis: axis, clew, sheetLead, sheetLeadInner, wheel, people, spin, kitePanel, spinLead, mainsheetBlocks: [highBlock, lowBlock, TRX - 0.1], crew, blooper: bloop, cheer: g.userData.cheer, mainsheet, sheets };   // for the AR export (tools/export_ar.mjs)
+    g.userData.parts = { boom, jib, jibAxis: axis, clew, sheetLead, sheetLeadInner, wheel, people, spin, kitePanel, spinLead, mainsheetBlocks: [highBlock, lowBlock, TRX - 0.1], crew, blooper: bloop, cheer: g.userData.cheer, mainsheet, sheets, display };   // for the AR export (tools/export_ar.mjs)
     if (body) fixed.traverse(o => o.geometry?.dispose());     // the code's own fixed parts, not drawn
     g.rotation.order = 'YXZ';
     return g;
@@ -1428,6 +1456,37 @@ export const BLOOPER_TWA = 170;   // Typon's blooper up at this TWA and above (t
 // The genoa inside the lifelines (the owner): under this apparent wind angle its sheet leads through the car on
 // the inner track and the clew sits over it, 9-10.5° off the centre line; from it out, the outer track
 export const JIB_INSIDE_AWA = 50;
+// Typon's B&G display (makeSailboat): three small displays stacked in one black frame on the starboard vent box's
+// aft face (zb, over the glb's glass), metres; as on the boat but polar performance (% of the ORC target speed)
+// where she shows depth (the race files have no depth). The Vision app takes the rows and colours from here
+// through the export (export_ar.mjs model.display).
+export const DISPLAY = { x: 0.55, y: 0.11, face: 8.191, w: 0.13, h: 0.18, d: 0.014, sw: 0.115, sh: 0.165, glass: [0.18, 0.12],
+    rows: [{ k: 'AWS', unit: 'kt', dp: 1 }, { k: 'POLAR', unit: '%', dp: 0 }, { k: 'BSP', unit: 'kt', dp: 1 }], lcd: '#8e9a90', ink: '#14181a', band: 0.07,
+    label: 0.18, num: 0.86, stroke: 0.04 };   // text heights and the numbers' outline (thickens them where no bold font exists), fractions of a window's height
+/** The display's numbers from a moment of the race: knots and % of ORC; AWS from the true wind and the boat's speed. */
+export function displayValues(spd, tws, twa, pct) {
+    const aws = spd == null || tws == null || twa == null ? null
+        : Math.sqrt(tws * tws + spd * spd + 2 * tws * spd * Math.cos(twa * DEG));
+    return { AWS: aws, POLAR: pct ?? null, BSP: spd ?? null };
+}
+/** The screen on a 2D canvas context, w x h px: black, with a window per row (black bands between), in each a
+ * small label and unit and a big number. */
+export function drawDisplay(c, w, h, vals) {
+    c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
+    const n = DISPLAY.rows.length, band = h * DISPLAY.band, rh = (h - band * (n - 1)) / n;
+    DISPLAY.rows.forEach(({ k, unit, dp }, i) => {
+        const y = i * (rh + band);
+        c.fillStyle = DISPLAY.lcd; c.fillRect(0, y, w, rh);
+        c.fillStyle = DISPLAY.ink;
+        c.font = `bold ${Math.round(rh * DISPLAY.label)}px sans-serif`; c.textBaseline = 'top';
+        c.textAlign = 'left'; c.fillText(k, w * 0.06, y + rh * 0.05);
+        c.textAlign = 'right'; c.fillText(unit, w * 0.94, y + rh * 0.05);
+        c.font = `bold ${Math.round(rh * DISPLAY.num)}px monospace`; c.textBaseline = 'alphabetic';
+        const t = vals[k] == null ? '--' : vals[k].toFixed(dp);
+        c.lineWidth = rh * DISPLAY.stroke; c.strokeStyle = DISPLAY.ink; c.lineJoin = 'round';
+        c.strokeText(t, w * 0.95, y + rh * 0.97); c.fillText(t, w * 0.95, y + rh * 0.97);
+    });
+}
 export const JIB_INNER_MIN = 9;           // the tightest the genoa is sheeted (trimFor); its foot is wrapped round the shrouds there
 export const JIB_INNER_MAX = 11;          // a genoa angle at or under this is on the inner lead (setSheet, the app)
 // the apparent wind angle by the bow from the true wind angle and speed and the boat's speed (no leeway)

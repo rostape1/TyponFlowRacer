@@ -35,6 +35,32 @@ public struct ModelsFile: Codable, Sendable {
     public let models: [String: BoatModel]
 }
 
+public struct Display: Codable, Sendable {
+    public struct Row: Codable, Sendable { public let k: String; public let unit: String; public let dp: Int }
+    public let rows: [Row]
+    public let lcd: String
+    public let ink: String
+    /// the black band between rows, a fraction of the screen's height
+    public let band: Double
+    /// text heights, fractions of a window's height (the numbers bold)
+    public let label: Double
+    public let num: Double
+    /// the numbers' outline width, thickening them
+    public let stroke: Double
+    public let sw: Double
+    public let sh: Double
+    public let d: Double
+}
+
+/// The display's numbers (sailboat3d.js displayValues): knots and % of ORC; AWS from the true wind and the boat's speed
+public func displayValues(spd: Double?, tws: Double?, twa: Double?, pct: Double?) -> [String: Double] {
+    var v: [String: Double] = [:]
+    if let spd { v["BSP"] = spd }
+    if let pct { v["POLAR"] = pct }
+    if let spd, let tws, let twa { v["AWS"] = (tws * tws + spd * spd + 2 * tws * spd * cos(twa * .pi / 180)).squareRoot() }
+    return v
+}
+
 /// One boat model (models/<key>.usdz): where its parts turn, and how its main and kite move.
 public struct BoatModel: Codable, Sendable {
     /// part name (hull, boom, jib, spin, crew) -> its pivot in the boat's frame, metres: x starboard, y up, bow -z
@@ -60,6 +86,9 @@ public struct BoatModel: Codable, Sendable {
     /// where the spray wets her and how (static/js/spray.js WET_ZONE: DARK, GLOSS...); Typon only. Her wet shell
     /// (prims wetPort and wetStbd in her hull) carries how wet each point gets as its u.
     public let wet: [String: Double]?
+    /// Typon's B&G display (sailboat3d.js DISPLAY): the part "display", its screen sw x sh in front of its face
+    /// (d deep), each row [label, unit], LCD and ink colours; nil for the rivals and older files
+    public var display: Display? = nil
     /// the ropes (static/js/sailboat3d.js ROPE): radius in metres, colour "#rrggbb"; Typon only
     public var rope: Rope? = nil
 
@@ -313,8 +342,10 @@ public struct Frame: Sendable, Equatable {
 /// The true wind: from (degrees), knots.
 public struct Wind: Sendable, Equatable {
     public var twd, tws: Double
-    public init(twd: Double, tws: Double) { self.twd = twd; self.tws = tws }
-    init?(row r: [Double]) { guard r.count >= 2 else { return nil }; self.init(twd: r[0], tws: r[1]) }
+    /// Typon's % of ORC then (her display's POLAR row), where scored
+    public var pct: Double? = nil
+    public init(twd: Double, tws: Double, pct: Double? = nil) { self.twd = twd; self.tws = tws; self.pct = pct }
+    init?(row r: [Double]) { guard r.count >= 2 else { return nil }; self.init(twd: r[0], tws: r[1], pct: r.count > 2 ? r[2] : nil) }
 }
 
 /// A rival against Typon: metres between them (+ = ahead; along the wind, or along her track from a race

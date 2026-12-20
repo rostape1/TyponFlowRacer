@@ -252,6 +252,10 @@ returns to the replay at that moment.
 - **Fixtures:** `node visionos/ReplayCore/make_helm_fixture.mjs > visionos/ReplayCore/Tests/ReplayCoreTests/Fixtures/helm.json`;
   regenerate after `build_polar.py --write-js` or a rule change in `helm-logic.js` (`docs/helm.md`).
 - **Checking in the Simulator:** `-demoRace <id> -demoAt 0.3 -demoHelm YES` goes aboard and takes the helm.
+- **The display** (Typon's B&G on the starboard vent box): a part of its own; the app puts a screen on it drawn
+  from models.json's `display` (the page's `DISPLAY`) with AWS, POLAR % and BSP, redrawn when a number changes.
+  Speed is her logged speed (at the helm, the model's), POLAR the replay's `pct` per wind row (at the helm, the
+  helm guide's `polarPct`). Needs the new `swan.usdz` and replays (AR build + publish). Not checked on a headset yet.
 - **The wheel** (phase 2): a part of its own (the Blender body's `wheel` node round the `wheel_hub` anchor,
   `TYPON_LINES.wheel`; the page hangs it on a pivot there, `setWheel`; the export makes it a part with
   `axis` [0, 0, 1]). At the helm it turns with your steering, half a turn each way at full lock (a whole turn
