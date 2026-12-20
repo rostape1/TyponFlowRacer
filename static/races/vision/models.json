@@ -1,6 +1,6 @@
 {
  "version": 1,
- "key": "923257608b350a23",
+ "key": "d4a3484fecb22c80",
  "models": {
   "swan": {
    "pivots": {
@@ -58,6 +58,11 @@
      0,
      1.6349868073878626,
      5.56
+    ],
+    "display": [
+     0.55,
+     1.7967018469656992,
+     0.9080000000000007
     ]
    },
    "jibAxis": [
@@ -166,6 +171,34 @@
    "rope": {
     "r": 0.008,
     "color": "#e4e2dc"
+   },
+   "display": {
+    "rows": [
+     {
+      "k": "AWS",
+      "unit": "kt",
+      "dp": 1
+     },
+     {
+      "k": "POLAR",
+      "unit": "%",
+      "dp": 0
+     },
+     {
+      "k": "BSP",
+      "unit": "kt",
+      "dp": 1
+     }
+    ],
+    "lcd": "#8e9a90",
+    "ink": "#14181a",
+    "band": 0.07,
+    "label": 0.18,
+    "num": 0.86,
+    "stroke": 0.04,
+    "sw": 0.115,
+    "sh": 0.165,
+    "d": 0.014
    }
   },
   "generic": {
@@ -204,7 +237,8 @@
    "spinSheet": null,
    "axes": {},
    "wet": null,
-   "rope": null
+   "rope": null,
+   "display": null
   },
   "j105": {
    "pivots": {
@@ -242,7 +276,8 @@
    "spinSheet": null,
    "axes": {},
    "wet": null,
-   "rope": null
+   "rope": null,
+   "display": null
   }
  }
 }
