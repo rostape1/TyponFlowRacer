@@ -7,7 +7,7 @@ import XCTest
 final class LaylineTests: XCTestCase {
     struct LL: Decodable { let lat, lon: Double }
     struct Line: Decodable { let mark: LL; let twd: Double; let side: Int; let twa, speed, tMark, tNow, maxS, stepS: Double; let pts: [[Double]]; let partial, blocked: Bool; let still: Bool? }
-    struct Count: Decodable { let line: Int; let boat, inside: LL; let cogDeg, sogKn: Double; let kind, state, text: String; let s: Double? }
+    struct Count: Decodable { let line: Int; let boat, inside: LL; let cogDeg, sogKn: Double; let kind, state, text: String; let s, m: Double? }
     struct Mode: Decodable { let brg, twd, beat, gybe: Double; let mode: String }
     struct Fixture: Decodable { let lines: [Line]; let countdowns: [Count]; let modes: [Mode] }
 
@@ -41,6 +41,7 @@ final class LaylineTests: XCTestCase {
                                 inside: (c.inside.lat, c.inside.lon), kind: c.kind)
             XCTAssertEqual(got.state, c.state); XCTAssertEqual(got.text, c.text)
             if let s = c.s { XCTAssertEqual(got.s ?? .nan, s, accuracy: 1e-6) } else { XCTAssertNil(got.s) }
+            if let m = c.m { XCTAssertEqual(got.m ?? .nan, m, accuracy: 1e-6) } else { XCTAssertNil(got.m) }
         }
     }
 

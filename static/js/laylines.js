@@ -67,10 +67,14 @@ export function laylines(o) {
         inside: offset(o.mark, mode === 'up' ? o.twd + 180 : o.twd, 100), tMark: tMark, source: o.source };
 }
 
+/** A distance for the panel: metres to the nearest 10 under 1000 m, else nautical miles to a tenth. */
+export function fmtDist(m) { return m < 995 ? Math.round(m / 10) * 10 + ' m' : (m / 1852).toFixed(1) + ' nm'; }
+
 /** m:ss */
 export function fmt(s) { const r = Math.round(s), m = Math.floor(r / 60), x = r - 60 * m; return m + ':' + (x < 10 ? '0' : '') + x; }
 
-/** The countdown to the other tack's layline: { state: 'tack' | 'now' | 'over' | 'none', s, text }. */
+/** The countdown to the other tack's layline: { state: 'tack' | 'now' | 'over' | 'lay' | 'none', s, m, text }:
+ *  s seconds at her speed over the ground, m metres (to the line, or past it when over). */
 export function countdown(o) {
     const kind = o.kind || 'TACK', v = o.sogKn * K, B = o.boat;
     const P = o.line.map(p => local(B, p[0], p[1])), I = local(B, o.inside.lat, o.inside.lon);
@@ -84,10 +88,10 @@ export function countdown(o) {
         const t = Math.max(0, Math.min(1, -(a[0] * dx + a[1] * dy) / L2)), ex = a[0] + t * dx, ey = a[1] + t * dy, d = Math.hypot(ex, ey);
         if (d < best) { best = d; sgn = cross(a, c, [0, 0]) >= 0 ? 1 : -1; }
     }
-    if (!isFinite(best)) return { state: 'none', s: null, text: '' };
+    if (!isFinite(best)) return { state: 'none', s: null, m: null, text: '' };
     const d = best * sgn * ref;
-    if (Math.abs(d) <= 15 || (v > 0 && Math.abs(d) / v <= 3)) return { state: 'now', s: 0, text: kind + ' NOW' };
-    if (d < -15) return v > 0.05 ? { state: 'over', s: -d / v, text: 'OVERSTOOD +' + fmt(-d / v) } : { state: 'over', s: null, text: 'OVERSTOOD' };
+    if (Math.abs(d) <= 15 || (v > 0 && Math.abs(d) / v <= 3)) return { state: 'now', s: 0, m: Math.abs(d), text: kind + ' NOW' };
+    if (d < -15) return v > 0.05 ? { state: 'over', s: -d / v, m: -d, text: 'OVERSTOOD +' + fmt(-d / v) + ' · ' + fmtDist(-d) } : { state: 'over', s: null, m: -d, text: 'OVERSTOOD · ' + fmtDist(-d) };
     // ahead along the course over the ground: the nearest crossing of the line
     const ux = Math.sin(o.cogDeg * DEG), uy = Math.cos(o.cogDeg * DEG);
     let hit = Infinity;
@@ -97,11 +101,11 @@ export function countdown(o) {
         const t = (a[0] * ey - a[1] * ex) / den, u = (a[0] * uy - a[1] * ux) / den;
         if (t > 0 && u >= 0 && u <= 1 && t < hit) hit = t;
     }
-    if (!(v > 0.05)) return { state: 'none', s: null, text: '' };
+    if (!(v > 0.05)) return { state: 'none', s: null, m: null, text: '' };
     // her course passes within 50 m of the mark before any other crossing: she is on her own layline, fetching
     // it, not due to tack (the ray through the mark itself can slip between two pieces of the line)
     const tm = ux * P[0][0] + uy * P[0][1], off = Math.abs(ux * P[0][1] - uy * P[0][0]);
-    if (tm > 0 && off < 50 && !(hit < tm - 50)) return { state: 'lay', s: tm / v, text: 'ON THE LAYLINE' };
-    if (!isFinite(hit)) return { state: 'none', s: null, text: '' };
-    return { state: 'tack', s: hit / v, text: kind + ' in ' + fmt(hit / v) };
+    if (tm > 0 && off < 50 && !(hit < tm - 50)) return { state: 'lay', s: tm / v, m: tm, text: 'ON THE LAYLINE' };
+    if (!isFinite(hit)) return { state: 'none', s: null, m: null, text: '' };
+    return { state: 'tack', s: hit / v, m: hit, text: kind + ' in ' + fmt(hit / v) + ' · ' + fmtDist(hit) };
 }

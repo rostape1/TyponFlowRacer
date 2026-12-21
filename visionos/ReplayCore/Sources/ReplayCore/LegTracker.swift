@@ -62,7 +62,7 @@ public func laylineView(boat: (lat: Double, lon: Double), cog: Double, sog: Doub
     let brg = (atan2(-bx, -by) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360), dist = hypot(bx, by)
     let up = polar.targets(tws: wind.tws, up: true), down = polar.targets(tws: wind.tws, up: false)
     let mode = legHalf(brgToMark: brg, twd: wind.twd)
-    let none = Countdown(state: "none", s: nil, text: "")
+    let none = Countdown(state: "none", s: nil, m: nil, text: "")
     guard mode != .reach else { return LaylineView(mode: mode, port: nil, stbd: nil, countdown: none, source: source) }
     let tg = mode == .up ? up : down, vmg = tg.speed * abs(cos(tg.twa * .pi / 180)) * 0.514444
     let tMark = t + min(maxS, vmg > 0 ? dist / vmg : maxS)

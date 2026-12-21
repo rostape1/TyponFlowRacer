@@ -135,7 +135,7 @@ final class HelmSession {
         if v.countdown.state == "tack", let sec = v.countdown.s {
             recent.append((t, sec)); recent.removeAll { $0.t < t - 3 }
             let mean = recent.map { $0.s + ($0.t - t) }.reduce(0, +) / Double(recent.count)   // each brought to now
-            countdownText = (v.mode == .up ? "TACK" : "GYBE") + " in " + fmtLL(max(0, mean))
+            countdownText = (v.mode == .up ? "TACK" : "GYBE") + " in " + fmtLL(max(0, mean)) + (v.countdown.m.map { " · " + fmtDistLL($0) } ?? "")
         } else {
             recent = []; countdownText = v.countdown.text
         }

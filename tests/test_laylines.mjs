@@ -1,7 +1,7 @@
 // Laylines (static/js/laylines.js): sign conventions, the tide bending the line, the countdown, the leg's mode.
 // Each check names what it pins. Mark at 37.82, -122.44; wind from 270 (west), beat 40 at 6 kn.
 import assert from 'node:assert/strict';
-import { legMode, layline, laylines, countdown, fmt } from '../static/js/laylines.js';
+import { legMode, layline, laylines, countdown, fmt, fmtDist } from '../static/js/laylines.js';
 
 const M = { lat: 37.82, lon: -122.44 }, DEG = Math.PI / 180, K = 0.514444;
 const xy = p => [(p[1] - M.lon) * 111320 * Math.cos(M.lat * DEG), (p[0] - M.lat) * 111320];       // metres east, north of the mark
@@ -78,13 +78,14 @@ const line = (side, current = none, o = {}) => layline({ mark: M, twd: 270, side
     const c = at(1500, 0);
     assert.equal(c.state, 'tack');
     assert.ok(Math.abs(c.s - dist / (6 * K)) < 2, `${c.s.toFixed(1)} s, want ${(dist / (6 * K)).toFixed(1)}`);
-    assert.match(c.text, /^TACK in \d+:\d\d$/);
+    assert.match(c.text, /^TACK in \d+:\d\d · \d+ m$/);   // and how far, so a slower boat still sees it close
+    assert.ok(Math.abs(c.m - dist) < 6, `${c.m} m to the line, want ${dist.toFixed(0)}`);
     // 10 m inside the line, square to it: TACK NOW
     const n = [-Math.cos(130 * DEG), Math.sin(130 * DEG)];   // the normal toward the north-east (inside)
     const q = (s, d) => [s * u[0] + d * n[0], s * u[1] + d * n[1]];
     assert.equal(at(...q(800, 10)).text, 'TACK NOW');
     const o = at(...q(800, -100));
-    assert.equal(o.state, 'over'); assert.match(o.text, /^OVERSTOOD \+\d+:\d\d$/);
+    assert.equal(o.state, 'over'); assert.match(o.text, /^OVERSTOOD \+\d+:\d\d · 100 m$/);
     const par = at(...q(800, 300), 130);
     assert.equal(par.state, 'none'); assert.equal(par.text, ''); assert.equal(par.s, null);
     assert.equal(countdown({ boat: ll(1500, 0), cogDeg: 230, sogKn: 6, line: L, inside, kind: 'GYBE' }).text.slice(0, 4), 'GYBE');
@@ -121,4 +122,5 @@ const line = (side, current = none, o = {}) => layline({ mark: M, twd: 270, side
 }
 assert.equal(fmt(80), '1:20');
 assert.equal(fmt(5), '0:05');
+assert.equal(fmtDist(517), '520 m'); assert.equal(fmtDist(2400), '1.3 nm');
 console.log('all passed');

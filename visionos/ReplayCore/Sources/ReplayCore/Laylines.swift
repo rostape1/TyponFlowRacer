@@ -53,6 +53,11 @@ public func layline(mark: (lat: Double, lon: Double), twd: Double, side: Int, tw
     return Layline(pts: pts, partial: partial, blocked: blocked)
 }
 
+/// A distance for the panel: metres to the nearest 10 under 1000 m, else nautical miles to a tenth.
+public func fmtDistLL(_ m: Double) -> String {
+    m < 995 ? "\(Int((m / 10).rounded(.toNearestOrAwayFromZero)) * 10) m" : String(format: "%.1f nm", m / 1852)
+}
+
 /// m:ss
 public func fmtLL(_ s: Double) -> String {
     let r = Int((s).rounded(.toNearestOrAwayFromZero)), m = r / 60, x = r - 60 * m
@@ -60,8 +65,9 @@ public func fmtLL(_ s: Double) -> String {
 }
 
 public struct Countdown: Sendable, Equatable {
-    public let state: String          // "tack", "now", "over", "none"
+    public let state: String          // "tack", "now", "over", "lay", "none"
     public let s: Double?
+    public let m: Double?             // metres to the line (past it when over)
     public let text: String
 }
 
@@ -87,11 +93,11 @@ public func countdown(boat: (lat: Double, lon: Double), cog: Double, sog: Double
             if d < best { best = d; sgn = cross(a, c, (0, 0)) >= 0 ? 1 : -1 }
         }
     }
-    if !best.isFinite { return Countdown(state: "none", s: nil, text: "") }
+    if !best.isFinite { return Countdown(state: "none", s: nil, m: nil, text: "") }
     let d = best * sgn * ref
-    if abs(d) <= 15 || (v > 0 && abs(d) / v <= 3) { return Countdown(state: "now", s: 0, text: kind + " NOW") }
+    if abs(d) <= 15 || (v > 0 && abs(d) / v <= 3) { return Countdown(state: "now", s: 0, m: abs(d), text: kind + " NOW") }
     if d < -15 {
-        return v > 0.05 ? Countdown(state: "over", s: -d / v, text: "OVERSTOOD +" + fmtLL(-d / v)) : Countdown(state: "over", s: nil, text: "OVERSTOOD")
+        return v > 0.05 ? Countdown(state: "over", s: -d / v, m: -d, text: "OVERSTOOD +" + fmtLL(-d / v) + " · " + fmtDistLL(-d)) : Countdown(state: "over", s: nil, m: -d, text: "OVERSTOOD · " + fmtDistLL(-d))
     }
     let ux = sin(cog * DEG), uy = cos(cog * DEG)
     var hit = Double.infinity
@@ -103,11 +109,11 @@ public func countdown(boat: (lat: Double, lon: Double), cog: Double, sog: Double
             if t > 0 && u >= 0 && u <= 1 && t < hit { hit = t }
         }
     }
-    if !(v > 0.05) { return Countdown(state: "none", s: nil, text: "") }
+    if !(v > 0.05) { return Countdown(state: "none", s: nil, m: nil, text: "") }
     // her course passes within 50 m of the mark before any other crossing: she is on her own layline, fetching
     // it, not due to tack (the ray through the mark itself can slip between two pieces of the line)
     let tm = ux * P[0].0 + uy * P[0].1, off = abs(ux * P[0].1 - uy * P[0].0)
-    if tm > 0 && off < 50 && !(hit < tm - 50) { return Countdown(state: "lay", s: tm / v, text: "ON THE LAYLINE") }
-    if !hit.isFinite { return Countdown(state: "none", s: nil, text: "") }
-    return Countdown(state: "tack", s: hit / v, text: kind + " in " + fmtLL(hit / v))
+    if tm > 0 && off < 50 && !(hit < tm - 50) { return Countdown(state: "lay", s: tm / v, m: tm, text: "ON THE LAYLINE") }
+    if !hit.isFinite { return Countdown(state: "none", s: nil, m: nil, text: "") }
+    return Countdown(state: "tack", s: hit / v, m: hit, text: kind + " in " + fmtLL(hit / v) + " · " + fmtDistLL(hit))
 }

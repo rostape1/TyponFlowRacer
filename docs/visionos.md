@@ -258,7 +258,8 @@ returns to the replay at that moment.
   does not, and the panel says so.
 - **Laylines** (2026-12-21; design `docs/superpowers/specs/2026-12-21-laylines-design.md`, plan beside it): the
   two laylines to the next mark on the water (port tack red, starboard green; `LaylineEntity.swift`) and the
-  countdown onto the other tack under the guidance ("TACK in 1:20", "TACK NOW", "OVERSTOOD +0:15", and "ON
+  countdown onto the other tack under the guidance ("TACK in 1:20 · 520 m": the time at her speed over the ground,
+  so slowing down lengthens it, and the distance, which only closes; "TACK NOW", "OVERSTOOD +0:15 · 40 m", and "ON
   THE LAYLINE" when her course already fetches the mark; GYBE downwind), with the tide's source in small type
   ("tide", "tide missing on part of the line", "no tide: straight lines"). Every leg here is a beat or a run
   (`legHalf`: which half of the wind the mark is in), so the lines stay when she has overstood or the tide has
