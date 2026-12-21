@@ -44,4 +44,20 @@ final class ChartTests: XCTestCase {
         XCTAssertEqual(trail.count, 61)
         XCTAssertEqual(trail.last!.lat, 37.8 + 500 * 1e-5, accuracy: 1e-9)             // t = 1000 is frame 500
     }
+
+    /// Her track on the chart (review fixes): a point only when she has moved, the last 10 minutes of race time,
+    /// started again after a seek back or a jump.
+    func testTrailIgnoresPausesAndSeeks() {
+        var tr = ChartTrail()
+        for k in 0..<60 { tr.add(lat: 37.8, lon: -122.45, t: 100) }            // paused a minute: one point, not 60
+        XCTAssertEqual(tr.points.count, 1)
+        for k in 1...100 { tr.add(lat: 37.8 + Double(k) * 1e-4, lon: -122.45, t: 100 + Double(k) * 10) }   // 11 m every 10 s
+        XCTAssertEqual(tr.points.count, 61)                                         // the last 600 s
+        tr.add(lat: 37.8, lon: -122.45, t: 500)                                    // a seek back
+        XCTAssertEqual(tr.points.count, 1)
+        tr.add(lat: 37.9, lon: -122.45, t: 510)                                    // a jump of 11 km in 10 s
+        XCTAssertEqual(tr.points.count, 1)
+        tr.add(lat: 37.9 + 0.004, lon: -122.45, t: 630)                            // 445 m in 120 s at 120x: honest, kept
+        XCTAssertEqual(tr.points.count, 2)
+    }
 }

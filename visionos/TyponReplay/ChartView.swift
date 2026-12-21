@@ -30,14 +30,17 @@ struct ChartState {
     var marks: [Mark] = []
     var next: Leg?
     var port: [(lat: Double, lon: Double)] = [], stbd: [(lat: Double, lon: Double)] = []
+    var t = 0.0                           // race time, for her track
 
     @MainActor init(scene: RaceScene) {
         let race = scene.race, t = scene.clock.t
+        self.t = t
         var all = chartBoats(looks: race.boats, tracks: race.replay.boats, t0: race.replay.t0, t: t)
-        if let h = scene.helm, let i = all.firstIndex(where: { $0.own }) {
-            let f = h.sailing.frame(), real = all[i]
-            all[i] = ChartBoat(name: real.name, lat: f.lat, lon: f.lon, hdg: f.hdg, own: true)
-            ghost = real
+        if let h = scene.helm {
+            // at the helm your boat is where the model has her, even where her log has a gap; the log is the ghost
+            let f = h.sailing.frame(), name = race.boats.first { $0.own }?.name ?? "Typon"
+            if let i = all.firstIndex(where: { $0.own }) { ghost = all[i]; all.remove(at: i) }
+            all.append(ChartBoat(name: name, lat: f.lat, lon: f.lon, hdg: f.hdg, own: true))
             next = h.nextMark
             if let v = h.laylines {
                 port = v.port?.pts.map { ($0.lat, $0.lon) } ?? []
@@ -46,6 +49,7 @@ struct ChartState {
         } else {
             next = race.course?.legs?.first { $0.t > t }
         }
+        if let n = next, n.at.count != 2 { next = nil }                      // a malformed leg: none, not a crash
         boats = all.filter { $0.own } + all.filter { !$0.own }
         marks = race.course?.marks ?? []
     }
@@ -99,35 +103,42 @@ struct ChartView: UIViewRepresentable {
         if let g = state.ghost { pin(g.lat, g.lon, .ghost, nil, hdg: g.hdg) }
         for b in state.boats { pin(b.lat, b.lon, b.own ? .own : .rival, b.own ? nil : b.name, hdg: b.hdg) }
         // her track: where she was drawn, the last 10 minutes (once a second)
-        if let own = state.boats.first(where: { $0.own }) {
-            c.trail.append(.init(latitude: own.lat, longitude: own.lon))
-            if c.trail.count > 600 { c.trail.removeFirst(c.trail.count - 600) }
-            if let last = c.trail.dropLast().last, abs(last.latitude - own.lat) > 0.01 || abs(last.longitude - own.lon) > 0.01 { c.trail = [c.trail.last!] }   // a seek: start again
-        }
+        if let own = state.boats.first(where: { $0.own }) { c.trail.add(lat: own.lat, lon: own.lon, t: state.t) }   // ChartTrail: moved, race time, seeks
         for (pts, name) in [(state.port, "port"), (state.stbd, "stbd")] where pts.count >= 2 {
             let line = MKPolyline(coordinates: pts.map { .init(latitude: $0.lat, longitude: $0.lon) }, count: pts.count); line.title = name
             map.addOverlay(line, level: .aboveLabels)
         }
-        if c.trail.count >= 2 { let line = MKPolyline(coordinates: c.trail, count: c.trail.count); line.title = "trail"; map.addOverlay(line, level: .aboveLabels) }
+        if c.trail.points.count >= 2 {
+            let pts = c.trail.points.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
+            let line = MKPolyline(coordinates: pts, count: pts.count); line.title = "trail"; map.addOverlay(line, level: .aboveLabels)
+        }
         // follow her and the next mark, unless a pinch or drag happened in the last 15 s
         guard Date() > c.userUntil, let own = state.boats.first(where: { $0.own }) else { return }
         var fit = [(lat: own.lat, lon: own.lon)]
         if let n = state.next { fit.append((n.at[1], n.at[0])) }
         if let r = chartRegion(fit: fit) {
-            c.moving = true
             map.setRegion(MKCoordinateRegion(center: .init(latitude: r.lat, longitude: r.lon),
                                              span: .init(latitudeDelta: r.latSpan, longitudeDelta: r.lonSpan)), animated: c.placed)
-            c.placed = true; c.moving = false
+            c.placed = true
         }
     }
 
     final class Coordinator: NSObject, MKMapViewDelegate {
-        var trail: [CLLocationCoordinate2D] = []
+        var trail = ChartTrail()
         var userUntil = Date.distantPast
-        var moving = false, placed = false
+        var placed = false
 
+        // Only a finger on the map counts as the user (MapKit also moves it by itself, e.g. when it is first laid
+        // out, and that must not pause the following): a pan or pinch recognizer under way. The 15 s run from
+        // when the gesture ends, so a long drag is never snapped back mid-way.
+        private func touched(_ v: UIView) -> Bool {
+            (v.gestureRecognizers ?? []).contains { [.began, .changed].contains($0.state) } || v.subviews.contains { touched($0) }
+        }
         func mapView(_ map: MKMapView, regionWillChangeAnimated animated: Bool) {
-            if !moving { userUntil = Date().addingTimeInterval(15) }                 // the user moved it: leave it be a while
+            if touched(map) { userUntil = .distantFuture }
+        }
+        func mapView(_ map: MKMapView, regionDidChangeAnimated animated: Bool) {
+            if userUntil == .distantFuture { userUntil = Date().addingTimeInterval(15) }   // the gesture is over: leave it be a while
         }
 
         func mapView(_ map: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {

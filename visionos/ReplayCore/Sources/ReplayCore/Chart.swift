@@ -47,3 +47,22 @@ public func chartRegion(fit points: [(lat: Double, lon: Double)], margin: Double
 public func chartTrail(_ track: Track, t0: Double, until t: Double, seconds: Double = 600, every: Double = 10) -> [(lat: Double, lon: Double)] {
     stride(from: t - seconds, through: t + 1e-9, by: every).compactMap { tt in track.state(at: tt, t0: t0).map { ($0.lat, $0.lon) } }
 }
+
+/// Her track as the chart draws it: a point only when she has moved 2 m or more, the last 10 minutes of race
+/// time, started again after a seek back or a jump (over 300 m, faster than 10 m/s: a seek forward; at 120x a second
+/// of replay covers more than 300 m honestly). The chart is refreshed
+/// every wall-clock second, paused or not; a point per refresh made a paused track all one spot.
+public struct ChartTrail: Sendable {
+    public private(set) var points: [(lat: Double, lon: Double)] = []
+    private var times: [Double] = []
+    public init() {}
+    public mutating func add(lat: Double, lon: Double, t: Double, seconds: Double = 600) {
+        if let p = points.last, let pt = times.last {
+            let d = hypot((lon - p.lon) * 111_320 * cos(lat * .pi / 180), (lat - p.lat) * 111_320)
+            if t < pt || (d > 300 && d > 10 * (t - pt)) { points = []; times = [] }   // a seek: faster than ~20 kn
+            else if d < 2 { return }
+        }
+        points.append((lat, lon)); times.append(t)
+        while let first = times.first, first < t - seconds - 1e-9 { times.removeFirst(); points.removeFirst() }
+    }
+}
