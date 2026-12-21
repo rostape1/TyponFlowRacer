@@ -158,6 +158,10 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   `SeaTests`): where the disc folds at a crest from about 12 kn, and white caps. The disc works it out per
   point each frame and puts it in the point's u, which runs along a ramp from the sea's colour to white
   (`RaceScene.foamRamp`). The page builds its shader's foam from the same `FOAM` table.
+- **Drifting foam** (`seaDrift` and `DriftFoam` in `Sea.swift`, from `sea3d.js` `DRIFT_FOAM`, held by
+  `SeaTests`): the streaks that stay with the water, so the boat is seen to move at 1x. In `ReplayCore` and
+  tested, but **not drawn yet**: `RaceScene` still takes only `seaFoam`. Its streaks are 3 to 7 m apart and its
+  lace a metre or two, so check the disc's point spacing before adding it to the per-point u.
 - **Wet bow** (`spray.js` `WET_ZONE`): `make_vision.py` writes a shell over her bow, `wetPort` and `wetStbd`
   in her hull, 3 mm out, its u how wet each point gets; the app draws it black and glossy, see-through by a
   ramp along u, and fades each side with `SprayPool.wet` times `DARK`. The page's shader reads the same zone.

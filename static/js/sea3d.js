@@ -60,6 +60,22 @@ export function seaFoam(jac, h, x, z, tws) {
     const foam = sstep(F.J0, F.J1, jac) * clamp((w - F.TWS) / F.SPAN, 0, F.MAX) * (1 - F.STREAK + F.STREAK * streak);
     return Math.max(foam, sstep(F.CAP0, F.CAP1, h / (A * F.CAP_H)) * clamp((w - F.CAP_TWS) / F.CAP_SPAN, 0, F.CAP_MAX));
 }
+// Drifting foam: the streaks and patches old white water leaves on the sea, lying along the wind. Unlike the waves
+// they stay with the water (drifting downwind at DRIFT of the wind's speed, the wind drift), so the boat sails past
+// them at her own speed: the cue that she is moving at 1x, when every wave runs at about her speed (the owner,
+// 2026-12-21: "at 1x the boat looks like it's standing still"). From TWS knots, more over SPAN, at most MAX white.
+// Sums of sines only (as seaFoam's streaks), so the Vision app's copy can agree to the digit. One table for both.
+export const DRIFT_FOAM = { TWS: 6, SPAN: 14, MAX: 0.75, DRIFT: 0.03, S0: 0.55, S1: 0.75, P0: 0.3, P1: 0.6, L0: 0.35, L1: 0.6, EVOLVE: 0.01 };
+export function seaDrift(x, z, t, twd, tws) {
+    const F = DRIFT_FOAM, w = tws ?? 8, dir = ((twd ?? 240) + 180) * Math.PI / 180, dx = Math.sin(dir), dz = -Math.cos(dir);
+    const amt = clamp((w - F.TWS) / F.SPAN, 0, 1) * F.MAX;
+    if (!(amt > 0)) return 0;
+    const v = F.DRIFT * w * 0.5144 * t, al = (x * dx + z * dz) - v, ac = -x * dz + z * dx;   // along and across the wind, in the water's frame
+    const st = 0.5 + (Math.sin(ac * 0.93 + al * 0.11) + Math.sin(ac * 1.71 - al * 0.07 + 2.1) + Math.sin(ac * 0.47 + al * 0.05 + 4.3)) / 6;   // long thin streaks
+    const ev = F.EVOLVE * t, pa = 0.5 + (Math.sin(al * 0.061 + ac * 0.037 + ev) + Math.sin(-al * 0.043 + ac * 0.071 + 1.3 - ev) + Math.sin(al * 0.029 - ac * 0.053 + 3.7 + 0.7 * ev)) / 6;   // in patches that form and fade
+    const la = 0.5 + (Math.sin(al * 0.83 + ac * 2.9) + Math.sin(-al * 1.37 + ac * 1.9 + 1.1) + Math.sin(al * 0.51 - ac * 3.7 + 2.3)) / 6;   // broken into lace, a metre or two
+    return amt * sstep(F.S0, F.S1, st) * sstep(F.P0, F.P1, pa) * sstep(F.L0, F.L1, la);
+}
 // the surface's fold (the vertex shader's jac): 1 flat, under 1 where the Gerstner waves bunch it at a crest
 export function seaFold(x, z, t, twd, tws, amp = 1) {
     const { L, A } = seaState(tws), dir = ((twd ?? 240) + 180) * Math.PI / 180;
@@ -130,6 +146,18 @@ ${RIPPLES.map(([x, z, ph]) => { const len = RIPPLE_TILE / Math.hypot(x, z);
     float streak = 0.5 + (sin(dot(vW, vec2(1.7, 2.3)) * 1.3 + h * 9.0) + sin(dot(vW, vec2(-2.1, 1.1)) * 0.9) + sin(dot(vW, vec2(0.6, -2.4)) * 1.1)) / 6.0;
     float foam = smoothstep(${g3(FOAM.J0)}, ${g3(FOAM.J1)}, vJ) * clamp((tws - ${g3(FOAM.TWS)}) / ${g3(FOAM.SPAN)}, 0.0, ${g3(FOAM.MAX)}) * (${g3(1 - FOAM.STREAK)} + ${g3(FOAM.STREAK)} * streak);
     foam = max(foam, smoothstep(${g3(FOAM.CAP0)}, ${g3(FOAM.CAP1)}, h / (uA * ${g3(FOAM.CAP_H)})) * clamp((tws - ${g3(FOAM.CAP_TWS)}) / ${g3(FOAM.CAP_SPAN)}, 0.0, ${g3(FOAM.CAP_MAX)}));   // white caps (FOAM, seaFoam)
+    {   // drifting foam with the water, along the wind (DRIFT_FOAM, seaDrift): fine, so it fades out zoomed out
+        vec2 dw = vec2(sin(uDir), -cos(uDir));
+        float al = dot(vW, dw) - ${g3(DRIFT_FOAM.DRIFT)} * tws * 0.5144 * uTime, ac = -vW.x * dw.y + vW.y * dw.x;
+        float st = 0.5 + (sin(ac * 0.93 + al * 0.11) + sin(ac * 1.71 - al * 0.07 + 2.1) + sin(ac * 0.47 + al * 0.05 + 4.3)) / 6.0;
+        float ev = ${g3(DRIFT_FOAM.EVOLVE)} * uTime;
+        float pa = 0.5 + (sin(al * 0.061 + ac * 0.037 + ev) + sin(-al * 0.043 + ac * 0.071 + 1.3 - ev) + sin(al * 0.029 - ac * 0.053 + 3.7 + 0.7 * ev)) / 6.0;
+        float drift = clamp((tws - ${g3(DRIFT_FOAM.TWS)}) / ${g3(DRIFT_FOAM.SPAN)}, 0.0, 1.0) * ${g3(DRIFT_FOAM.MAX)}
+            * smoothstep(${g3(DRIFT_FOAM.S0)}, ${g3(DRIFT_FOAM.S1)}, st) * smoothstep(${g3(DRIFT_FOAM.P0)}, ${g3(DRIFT_FOAM.P1)}, pa);
+        float la = 0.5 + (sin(al * 0.83 + ac * 2.9) + sin(-al * 1.37 + ac * 1.9 + 1.1) + sin(al * 0.51 - ac * 3.7 + 2.3)) / 6.0;
+        drift *= mix(1.0, smoothstep(${g3(DRIFT_FOAM.L0)}, ${g3(DRIFT_FOAM.L1)}, la), 1.0 - smoothstep(0.15, 0.5, px));   // the lace, where it can be seen
+        foam = max(foam, drift * (1.0 - smoothstep(0.4, 1.5, px)));
+    }
     col = mix(col, vec3(${g3(FOAM.WHITE)}), foam * uAmp);
     gl_FragColor = vec4(col, 0.92 * (1.0 - smoothstep(0.55, 1.0, vR)) * (1.0 - smoothstep(0.3, 1.2, px)));   // gone when zoomed out
 }`;

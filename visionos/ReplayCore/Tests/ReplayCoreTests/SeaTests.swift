@@ -9,7 +9,8 @@ final class SeaTests: XCTestCase {
     struct Sample: Decodable { let x, z, t: Double; let twd, tws: Double?; let amp, h: Double }
     struct State: Decodable { let tws: Double?; let L, A, lift: Double }
     struct FoamSample: Decodable { let x, z, t, twd, tws, amp, jac, h, foam: Double }
-    struct Fixture: Decodable { let waves: [[Double]]; let states: [State]; let samples: [Sample]; let foam: [FoamSample]; let white: Double }
+    struct DriftSample: Decodable { let x, z, t: Double; let twd, tws: Double?; let drift: Double }
+    struct Fixture: Decodable { let waves: [[Double]]; let states: [State]; let samples: [Sample]; let foam: [FoamSample]; let drift: [DriftSample]; let white: Double }
 
     func fixture() throws -> Fixture {
         let url = try XCTUnwrap(Bundle.module.url(forResource: "sea", withExtension: "json", subdirectory: "Fixtures"))
@@ -25,6 +26,13 @@ final class SeaTests: XCTestCase {
             XCTAssertEqual(seaFoam(jac: s.jac, h: s.h, x: s.x, z: s.z, tws: s.tws), s.foam, accuracy: 1e-9)
         }
         XCTAssertGreaterThan(f.foam.filter { $0.foam > 0.05 }.count, 10)            // the fixture has some foam in it
+    }
+
+    /// The drifting foam, which stays with the water: the same as the page's at 300 points.
+    func testSameDriftingFoamAsThePage() throws {
+        let f = try fixture()
+        for s in f.drift { XCTAssertEqual(seaDrift(x: s.x, z: s.z, t: s.t, twd: s.twd, tws: s.tws), s.drift, accuracy: 1e-9) }
+        XCTAssertGreaterThan(f.drift.filter { $0.drift > 0.05 }.count, 10)          // the fixture has some in it
     }
 
     func testSameWavesAsThePage() throws {

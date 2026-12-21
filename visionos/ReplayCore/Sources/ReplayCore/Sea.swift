@@ -141,6 +141,26 @@ public func seaFoam(jac: Double, h: Double, x: Double, z: Double, tws: Double?) 
     return max(foam, smoothstep(Foam.cap0, Foam.cap1, h / (A * Foam.capH)) * min(max((w - Foam.capTws) / Foam.capSpan, 0), Foam.capMost))
 }
 
+/// Drifting foam (sea3d.js DRIFT_FOAM and seaDrift): the streaks old white water leaves, lying along the wind and
+/// staying with the water (drifting downwind at `drift` of the wind's speed), so the boat sails past them at her own
+/// speed: what makes her look under way at 1x. From `tws` knots, more over `span`, at most `most` white.
+public enum DriftFoam {
+    public static let tws = 6.0, span = 14.0, most = 0.75, drift = 0.03
+    public static let s0 = 0.55, s1 = 0.75, p0 = 0.3, p1 = 0.6, l0 = 0.35, l1 = 0.6, evolve = 0.01
+}
+
+public func seaDrift(x: Double, z: Double, t: Double, twd: Double?, tws: Double?) -> Double {
+    let F = DriftFoam.self, w = tws ?? 8, dir = ((twd ?? 240) + 180) * Double.pi / 180, dx = sin(dir), dz = -cos(dir)
+    let amt = min(max((w - F.tws) / F.span, 0), 1) * F.most
+    if !(amt > 0) { return 0 }
+    let v = F.drift * w * 0.5144 * t, al = (x * dx + z * dz) - v, ac = -x * dz + z * dx
+    let st = 0.5 + (sin(ac * 0.93 + al * 0.11) + sin(ac * 1.71 - al * 0.07 + 2.1) + sin(ac * 0.47 + al * 0.05 + 4.3)) / 6
+    let ev = F.evolve * t
+    let pa = 0.5 + (sin(al * 0.061 + ac * 0.037 + ev) + sin(-al * 0.043 + ac * 0.071 + 1.3 - ev) + sin(al * 0.029 - ac * 0.053 + 3.7 + 0.7 * ev)) / 6
+    let la = 0.5 + (sin(al * 0.83 + ac * 2.9) + sin(-al * 1.37 + ac * 1.9 + 1.1) + sin(al * 0.51 - ac * 3.7 + 2.3)) / 6
+    return amt * smoothstep(F.s0, F.s1, st) * smoothstep(F.p0, F.p1, pa) * smoothstep(F.l0, F.l1, la)
+}
+
 /// The waves fade out toward the disc's edge (r: distance from its centre / its radius), as the page's.
 public func seaEdgeFade(_ r: Double) -> Double { 1 - smoothstep(0.35, 0.8, r) }
 

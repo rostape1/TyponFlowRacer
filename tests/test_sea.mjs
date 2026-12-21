@@ -1,7 +1,7 @@
 // The 3D replay's sea (static/js/sea3d.js): the boats ride the same waves the shader draws, and the sea never
 // dips below the map's flat water (where the map's depth would cut holes in it).
 import assert from 'node:assert/strict';
-import { seaHeight, seaLift, seaState, WAVES, RIPPLES, RIPPLE_STEEP, RIPPLE_TILE } from '../static/js/sea3d.js';
+import { seaHeight, seaLift, seaState, seaDrift, DRIFT_FOAM, WAVES, RIPPLES, RIPPLE_STEEP, RIPPLE_TILE } from '../static/js/sea3d.js';
 import { readFileSync } from 'node:fs';
 import { visionSky } from '../static/js/sky3d.js';
 
@@ -33,5 +33,20 @@ assert.ok(WAVES.every(w => w.length === 4));
     const [x, y, sun] = brightest(visionSky(30 * Math.PI / 180));
     assert.ok(Math.abs(x - 31.5) <= 1 && Math.abs(y - 10.7) <= 1, `the sun at column ${x}, row ${y}`);
     assert.ok(brightest(visionSky(30 * Math.PI / 180, 1))[2] < sun / 4, 'overcast: the sun behind the cloud');
+}
+// The drifting foam (seaDrift): it stays with the water, so the boat sails past it at her own speed (the owner: at 1x
+// she looked parked, every wave running at about her speed). None in a calm; some in a breeze; carried downwind only
+// at the wind drift; and the shader draws the very same streaks (its expressions are seaDrift's, one source file).
+{
+    const pts = Array.from({ length: 4000 }, (_, i) => [((i * 7919) % 400) - 200, ((i * 104729) % 400) - 200]);
+    assert.ok(pts.every(([x, z]) => seaDrift(x, z, 100, 240, DRIFT_FOAM.TWS - 0.5) === 0), 'no drifting foam under DRIFT_FOAM.TWS');
+    const share = tws => pts.filter(([x, z]) => seaDrift(x, z, 100, 240, tws) > 0.05).length / pts.length;
+    assert.ok(share(20) > 0.1 && share(20) < 0.5, `20 kn: ${(share(20) * 100).toFixed(0)}% of the water has drifting foam`);
+    // over 2 s the pattern moves with the water: downwind (wind from 270, so toward +x) by the wind drift, not with the waves
+    const tws = 20, v = DRIFT_FOAM.DRIFT * tws * 0.5144, d = (dx, t) => pts.reduce((s, [x, z]) => s + Math.abs(seaDrift(x + dx, z, 100 + t, 270, tws) - seaDrift(x, z, 100, 270, tws)), 0);
+    assert.ok(d(v * 2, 2) < 0.05 * d(3, 0), `drifts at ${v.toFixed(2)} m/s: ${d(v * 2, 2).toFixed(3)} vs ${d(3, 0).toFixed(3)} for a 3 m shift`);
+    const src = readFileSync(new URL('../static/js/sea3d.js', import.meta.url), 'utf8');
+    for (const e of ['sin(ac * 0.93 + al * 0.11)', 'sin(al * 0.061 + ac * 0.037 + ev)', 'sin(al * 0.51 - ac * 3.7 + 2.3)'])
+        assert.equal(src.split(e).length - 1, 2, `the shader and seaDrift share ${e}`);
 }
 console.log('all passed');
