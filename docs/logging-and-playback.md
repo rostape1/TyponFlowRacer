@@ -401,7 +401,17 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   Spray wets her: each burst adds to a wetness per side (`makeWake`'s `userData.wet`, [port, stbd], drying
   over ~25 s), and `setTyponWet` (`typon3d.js`) darkens and glosses her body's surfaces forward on that side,
   up to her deck fittings and not the rig (`WET_ZONE` in `spray.js`, shared with the Vision Pro app's wet shell).
+  On this page only (not yet in the Vision app), her teak takes water heeled past `WET_DECK_HEEL` (22°, the
+  owner, `sea3d.js`): a burst then wets the teak forward on the side it came over, and her lee rail in the sea
+  wets the outer side deck along its length; wet teak goes much darker (45%) than wet paint and dries over
+  ~35 s. While she sails, the lower half of her topsides is wet and beaded with drops (a procedural pattern in
+  `typon3d.js`), the lee side more as she heels; it wets in seconds and dries over a minute or so once she stops.
+  Flying drops instead of the mist puffs were tried on 2026-12-18 and dropped in the merge: at 1 to 3 cm they
+  were too small to see from the follow camera.
   Bursts need a breeze (none under ~9 kn).
+  Light on the boats (the owner, 2026-12-18): the sun carries most of it (`SUN`), the sky (`SKY_ON_BOATS`, the
+  scene's environment intensity) and a flat fill (`AMBIENT`) the shade, so the sails' and rig's shadows read on
+  the deck without going black.
   All estimates for the picture: no wave data is logged. Not in the AR dioramas, which can't animate water.
 - **Typon's pitching:** `tools/race_tracks.py` writes each race's `pitch`, Typon's logged pitch
   ($YXXDR, ~20 Hz) boiled down to its spread and encounter period every 30 s (`sea_state.motion_rows`,
@@ -554,14 +564,15 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   `DISPLAY` in models.json, so the Vision app draws the same face (`RaceScene.displayImage`).
 - **Typon's looks** follow two photos of her (sailing, and from astern in the travel lift): white
   hull with dark antifouling, one navy boot stripe with a thin white gap below it, a thin navy cove stripe, an aluminium
-  toerail and silver spars, a weathered teak deck (laid planks with black caulking, a canvas texture drawn by `teakTexture()`; the AR export has no canvas and keeps the flat colour), a reverse transom with TYPON on it, bow and stern pulpits, a masthead rig with two spreader sets (cap shrouds, and fore and aft lowers from just under the lower spreaders, from a photo), an
-  overlapping genoa with its clew well aft of the mast and low by the rail, cambered so its foot bellies out past the shrouds (sheeted at 13° to the stay close-hauled, from a race photo), its aluminium tracks on both side decks with a car on each, and the leeward sheet from the clew through the car, aft to a black turning block on the side deck by the coaming and forward and up to the primary winch (from a race photo) (the sheet is a line, so not in AR), navy draft stripes, worn Dacron on Typon's sails (`sailPixels()`, plain pixels with no canvas, so `export_ar.mjs` sends the same cloth to the AR and Vision models: off-white
+  toerail and silver spars (the boom and mast matte and worn, `wornSparTexture()`: scratches, oxidation, rubbed bands where gear sits; the mast's on the .glb's own UVs, material `mast`), a weathered teak deck (laid planks with black caulking, a canvas texture drawn by `teakTexture()`; the AR export has no canvas and keeps the flat colour), a reverse transom with TYPON on it, bow and stern pulpits, a masthead rig with two spreader sets (cap shrouds, and fore and aft lowers from just under the lower spreaders, from a photo), an
+  overlapping genoa with its clew well aft of the mast and low by the rail, cambered, its belly growing from a flat foot to full a sixth of the way up (`JIB_FLAT_FOOT`), and twisted a little open toward the head (`JIB_TWIST`). Close-hauled (under `JIB_INSIDE_AWA` apparent) it is sheeted at `JIB_UPWIND` (13.5°) on the outer track, its clew at the rail just inside the lifelines, and its foot runs along the deck inside the lifelines and outside the shrouds (`footShift`, blended out up the luff by `JIB_FOOT_BLEND`), so the shrouds and spreaders pass inside the sail; it touches the upper spreader and the shrouds from outside and clears the lower spreader by about 16 cm (the owner, 2026-12-18; spreaders in `TYPON_LINES.spreaders`, one copy for the page and Blender; the Vision app's `trimFor` in `Sailing.swift` mirrors the angle, its fixture from `make_helm_fixture.mjs`). Off the wind it bellies out past the lifelines, its aluminium tracks on both side decks with a car on each, and the leeward sheet from the clew through the car, aft to a black turning block on the side deck by the coaming and forward and up to the primary winch (from a race photo) (the sheet is a line, so not in AR), navy draft stripes, worn Dacron on Typon's sails (`sailPixels()`, plain pixels with no canvas, so `export_ar.mjs` sends the same cloth to the AR and Vision models: off-white
   mottled cloth, seams cut tri-radial as in the race photos (fans from head, clew and tack, a crosscut band between), tapes, corner patches, the main's batten pockets and clew creases, a greyed
-  foot; the AR export keeps plain cloth), 59855 high on the main (5×7 pixel
-  letters) and her logo above it (`typonLogo()`, traced from a photo of it: the origami swan in outline, part
+  foot, and on the page only a small North Sails mark on the genoa up from the tack, drawn on the canvas (the owner; it reads mirrored from the far side); the AR export keeps plain cloth), 59855 high on the main (smooth stroke
+  letters, `lettering()`) and her logo above it (`typonLogo()`, traced from a photo of it: the origami swan in outline, part
   hatched, TYPON in outlined letters found as the edge of thick strokes, and SWAN 47 between double rules; the
   swan faces the bow on both sides), and TYPON on the transom and on both sides amidships in smooth stroked
-  letters; all of it but the teak built as geometry, so the AR export needs no textures. The masthead (19.0 m) and the
+  letters, the swan from her logo under the name on the transom, part hidden by the ladder (the Blender body,
+  from `typonSwan()`; the owner, 2026-12-18); all of it but the teak built as geometry, so the AR export needs no textures. The masthead (19.0 m) and the
   boom (1.55 m above the sheer) come from Typon's ORC certificate (BAS, P).
 - **Crew and flag** (from a race photo of Typon, reference only): a helmsman standing aft of the wheel
   to windward, and two trimmers sitting on the windward coaming by the genoa winch, in grey jackets, dark

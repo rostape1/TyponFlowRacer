@@ -221,10 +221,10 @@ section('typon3d.js: loading the model fails loudly, so the page can fall back t
 // inner track, the sheet led through the inner car; from there out, the outer track and the old angles.
 section('genoa lead by apparent wind');
 {
-  const { trimFor, awaOf, JIB_INSIDE_AWA, JIB_INNER_MAX, TYPON_LINES, sheetLeadFor } = SB;
+  const { trimFor, awaOf, JIB_INSIDE_AWA, JIB_INNER_MAX, JIB_UPWIND, TYPON_LINES, sheetLeadFor } = SB;
   eq('the rule is 50° apparent', JIB_INSIDE_AWA, 50);
-  ok('close-hauled (TWA 40, AWA 28): in to 9-10.5°', trimFor(40, 28).jib >= 9 && trimFor(40, 28).jib <= 10.5, JSON.stringify(trimFor(40, 28)));
-  ok('just under 50° apparent: still inside', trimFor(75, 49.9).jib <= JIB_INNER_MAX);
+  ok('close-hauled (TWA 40, AWA 28): the clew at the rail, JIB_UPWIND to +0.3°', trimFor(40, 28).jib >= JIB_UPWIND && trimFor(40, 28).jib <= JIB_UPWIND + 0.3, JSON.stringify(trimFor(40, 28)));
+  ok('just under 50° apparent: still close-hauled', trimFor(75, 49.9).jib <= JIB_UPWIND + 0.3);
   ok('50° apparent and over: outside, the old angle', trimFor(75, 50).jib === trimFor(75).jib && trimFor(75, 50).jib > JIB_INNER_MAX);
   ok('no apparent angle known: the old angle', trimFor(40).jib === 13 + 5 * 0.3);
   ok('awaOf: 12 kn at 40° true, 6.5 kn boat speed is about 27° apparent', Math.abs(awaOf(40, 12, 6.5) - 26.7) < 1, awaOf(40, 12, 6.5));

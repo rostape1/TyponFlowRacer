@@ -229,13 +229,14 @@ returns to the replay at that moment.
   kite up; eased (95% in 8 s up, 4 s down). The rudder turns her at 0.07°/s per degree per knot (a 1.5 kn
   floor, so she turns at a stop). Heel is her own logged heel at that angle and wind, scaled by speed, plus
   0.6° per degree over-sheeted. The crew hoist the kite after 15 s past TWA 110 and drop it 10 s after.
-- **The genoa inside the lifelines** (the owner): under 50° apparent (`JIB_INSIDE_AWA` in `sailboat3d.js`,
-  `jibInsideAWA` here) it is sheeted in to 9-10.5° through the car on the inner track, the clew over it;
-  from 50° out, the outer track and the old angles. `prepareRace` works out the apparent angle from each
+- **The genoa close-hauled** (the owner, 2026-12-18): under 50° apparent (`JIB_INSIDE_AWA` in `sailboat3d.js`,
+  `jibInsideAWA` here) it is sheeted at 13.5° (`JIB_UPWIND`, `jibUpwind` here) to 13.8°, its clew at the rail
+  just inside the lifelines; from 50° out, the old angles. `prepareRace` works out the apparent angle from each
   point's TWA, TWS and speed (`awaOf`), so the replay, the AR files and the app all follow it; the app picks
-  the sheet's lead by the genoa's angle (`Sheet.lead(jib:)`, inner at 11° or less).
-  The clew is then inboard of the shrouds, so the genoa's foot is wrapped round their outside (`wrapShrouds`, worked
-  out once at 9°, `JIB_INNER_MIN`): the sail's mesh carries it, so the page, AR and the app all show it.
+  the sheet's lead by the genoa's angle (`Sheet.lead(jib:)`, inner at 11° or less, so close-hauled it is now
+  the outer track). The foot runs along the deck inside the lifelines and outside the shrouds (`footShift`),
+  flat at the foot and twisted open up the luff (`JIB_FLAT_FOOT`, `JIB_TWIST`): the sail's mesh carries it, so
+  the page, AR and the app all show it. This replaced the 9° inner lead with its foot wrapped round the shrouds.
 - **The trim losses are estimates** (`TrimLoss.estimates`, one table): we log no sheet positions. The panel says so.
 - **The guidance** (`HelmRules.swift`): the Helm tab's rules on the model's numbers, no correction chain, fed
   as the Helm tab feeds itself: one sample per 0.2 s, circular means of the signed angles, a tack only after

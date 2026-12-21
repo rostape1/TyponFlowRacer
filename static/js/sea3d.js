@@ -175,6 +175,8 @@ export function makeSea(THREE, { radius = 350 } = {}) {
     return sea;
 }
 
+export const WET_DECK_HEEL = 22;   // heeled past this (degrees), water comes aboard and her teak gets wet (the owner)
+
 // the spray flipbook (tools/spray_flipbook.py, rendered in Blender): loaded once, shared by every boat's spray;
 // none outside a browser, and if it is missing the puffs stay soft discs
 let atlasP;
@@ -265,7 +267,11 @@ export function makeWake(THREE, { n = 40 } = {}) {
     sprayAtlas(THREE)?.then(t => { sprayMat.uniforms.uAtlas.value = t; sprayMat.uniforms.uFlip.value = 1; }, () => {});
     const Y = new THREE.Vector3(0, 1, 0);
     let kn = 0, wind = 10, twa = 0, heel = 0, zoomed = false, steady = 0, burst = 0, next = 0, bandsOn = false;
-    const wet = g.userData.wet = [0, 0];               // [port, stbd] 0..1: how wet the spray has left each bow (typon3d.js)
+    // how wet she is, 0..1 (typon3d.js setTyponWet): [port, stbd] her bows from the spray (spray.js, shared with
+    // the Vision app), then, on this page only, her teak, which takes water only heeled past WET_DECK_HEEL (the
+    // owner): [port, stbd] forward where spray comes aboard, [port, stbd] along the lee rail where the sea washes
+    // over it; then [port, stbd] the lower half of her topsides, wet and beaded while she sails (the owner)
+    const wet = g.userData.wet = [0, 0, 0, 0, 0, 0, 0, 0];
     // n puffs, k = how hard (0..1), lee = the leeward side (+1 starboard). Upwind the windward bow takes the
     // seas and the wind carries it back over the deck; reaching, it is thrown off to leeward
     const emit = (n, k, to) => {                         // n puffs (spray.js puff), into the free slots of the pool
@@ -288,11 +294,22 @@ export function makeWake(THREE, { n = 40 } = {}) {
             if (d.hit > 0 && burst <= 0) {
                 const { k, n } = burstOf(d.hit);
                 emit(n, k, d.to); burst = SPRAY.COOLDOWN; wetBurst(wet, d.to, k);
+                if (Math.abs(heel) > WET_DECK_HEEL) { const s = (d.to || 1) > 0 ? 3 : 2; wet[s] = Math.min(1, wet[s] + 0.5 * k + 0.2); }   // over the bow onto the teak
             }
             burst -= dt;
             const n = Math.floor(steady); steady -= n; if (n) emit(n, 0.3 * d.blow, d.to);
         }
         wetDry(wet, dt);
+        // heeled past it, her lee rail is in the water: the more, the faster the side deck wets
+        if (Math.abs(heel) > WET_DECK_HEEL && kn > 2) { const s = heel > 0 ? 5 : 4; wet[s] = Math.min(1, wet[s] + dt * 0.4 * Math.min(1, (Math.abs(heel) - WET_DECK_HEEL) / 6)); }
+        for (let s = 2; s < 6; s++) wet[s] *= Math.exp(-dt / 35);   // the teak dries slower than paint
+        {   // her topsides: wet in seconds once she moves, drying over a minute or so once she stops
+            const way = Math.min(1, Math.max(0, (kn - 1) / 4)), h = Math.min(1, Math.abs(heel) / 25), leeS = heel > 0 ? 7 : 6;
+            for (const s of [6, 7]) {
+                const want = way * (s === leeS ? 0.75 + 0.25 * h : 0.75 - 0.35 * h);
+                wet[s] += (want - wet[s]) * (1 - Math.exp(-dt / (want > wet[s] ? 3 : 70)));
+            }
+        }
         let live = false;
         for (let i = 0; i < N; i++) {
             if (age[i] >= life[i]) { alp[i * 4] = alp[i * 4 + 1] = alp[i * 4 + 2] = alp[i * 4 + 3] = 0; continue; }

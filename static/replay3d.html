@@ -92,6 +92,15 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
 </section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.24.0/maplibre-gl.min.js"></script>
 <script src="js/race-tracks.js"></script>
+<script>
+// Fail visibly (CLAUDE.md): if the page's module, one of its imports, or a race load fails, say so on screen
+// instead of leaving "Loading the race list…" up forever (seen in Safari, 2026-12-18)
+(() => {
+    const say = t => { const m = document.getElementById('msg'); if (m && /^Loading/.test(m.textContent)) m.textContent = t; };
+    addEventListener('error', e => (!e.target || e.target === window || e.target.tagName === 'SCRIPT') && say('The page could not start: ' + (e.message || ((e.target && e.target.src) ? e.target.src + ' did not load' : 'a script failed'))), true);
+    addEventListener('unhandledrejection', e => say('Could not load this race: ' + ((e.reason && e.reason.message) || e.reason)));
+})();
+</script>
 <script type="module">
 // Data: static/races/<regatta>.json from tools/race_tracks.py, the same files race.html plays, so this
 // page is static and works on GitHub Pages. Layout and cameras follow the BOE flight tracker's replay3d.html.
@@ -250,7 +259,11 @@ const sunLights = [];                     // every scene's DirectionalLight, so 
 // The sky the models reflect (their materials are physically based: sailboat3d.js surface()): sky3d.js's sky, the
 // same as the Vision app's, with the sun and the race's broken cloud, prefiltered into an environment map. Made on
 // the first frame (it needs the renderer) and again when the sun moves or the cloud changes.
-const AMBIENT = 0.35;                     // a little flat light besides the sky's
+// the light's balance (the owner: shadows on deck too faint in sun): the sun carries most of it, the sky and a
+// little flat fill the shade, about a quarter of the sunlit side on a clear day, as in life
+const AMBIENT = 0.22;                     // a little flat light besides the sky's (was 0.35)
+const SKY_ON_BOATS = 0.75;                // the sky's light on the boats (scene.environmentIntensity; was 1)
+const SUN = 3.3;                          // the sun at full (was 2.2)
 let envMap = null, envDirty = true;
 const sky = { sun: [0, 1, 0], cloud: 0 };
 function refreshEnv() {
@@ -439,8 +452,8 @@ async function useRace(regatta, race) {
     typonBody ??= await loadTyponBody().catch(e => (console.warn('typon model:', e.message), false));
     for (const b of boats) {
         b.scene = new THREE.Scene();
-        b.scene.add(new THREE.AmbientLight(0xffffff, AMBIENT)); b.scene.environment = envMap;
-        const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(-0.4, 1, -0.3); d.userData.full = 2.2; sunLights.push(d); b.scene.add(d);
+        b.scene.add(new THREE.AmbientLight(0xffffff, AMBIENT)); b.scene.environment = envMap; b.scene.environmentIntensity = SKY_ON_BOATS;
+        const d = new THREE.DirectionalLight(0xffffff, SUN); d.position.set(-0.4, 1, -0.3); d.userData.full = SUN; sunLights.push(d); b.scene.add(d);
         // sun shadows: the boat on itself (sails on the deck) and on the water, caught by an invisible plane
         // (the sea is another scene). The light's box follows the boat's size (grow); see shadowsFor
         d.castShadow = true; d.shadow.mapSize.setScalar(b.own ? 2048 : 1024); d.shadow.bias = -0.0004; d.shadow.normalBias = 0.04; d.shadow.radius = 3;   // a softer edge (PCF)
@@ -559,6 +572,7 @@ function waterLine(id, line) {
 }
 
 // ---- cameras (from the flight tracker, distances scaled to a 14 m boat) ----
+const CAM_MIN = 8;   // the follow cameras come in to 8 m from her (the owner: more zoom; was 25)
 const cam = { ang: 155, elev: 14, dist: 70 };   // chase sits a little off the quarter: dead astern the sails are edge-on
 const follow = () => ['chase', 'side'].includes($('view').value);
 function aim(hdg, ll) {
@@ -647,13 +661,13 @@ handlers();
         if (ptrs.size === 1) { cam.ang = (cam.ang - (e.clientX - x) * 0.4) % 360; cam.elev = Math.max(1, Math.min(80, cam.elev + (e.clientY - y) * 0.25)); }
         else if (ptrs.size === 2) {
             const [a, b] = [...ptrs.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]);
-            if (pinch) cam.dist = Math.max(25, Math.min(4000, cam.dist * pinch / dd)); pinch = dd;
+            if (pinch) cam.dist = Math.max(CAM_MIN, Math.min(4000, cam.dist * pinch / dd)); pinch = dd;
         }
         redraw();
     });
     const up = e => { ptrs.delete(e.pointerId); pinch = 0; };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', e => { if (!follow()) return; e.preventDefault(); cam.dist = Math.max(25, Math.min(4000, cam.dist * Math.pow(1.0015, e.deltaY))); redraw(); }, { passive: false });
+    el.addEventListener('wheel', e => { if (!follow()) return; e.preventDefault(); cam.dist = Math.max(CAM_MIN, Math.min(4000, cam.dist * Math.pow(1.0015, e.deltaY))); redraw(); }, { passive: false });
     el.style.touchAction = 'none';
 }
 
