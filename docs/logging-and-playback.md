@@ -459,7 +459,8 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   buildings extruded to their mapped heights from zoom 12, so the city has a skyline. If those tiles fail, the
   page falls back to the flat OpenStreetMap raster (a visibly different map, and a console warning).
 - **The course** (marks, the estimated start and finish lines, the finish card's gaps) is worked out in
-  `js/course.js`, shared with the Vision Pro export; the page only draws it.
+  `js/course.js`, shared with the Vision Pro export; the page only draws it. `courseLegs` gives the marks in
+  the order Typon rounded them, one per rounding, for the Vision app's laylines (docs/visionos.md).
 - **The start line** (estimated; nobody records it, and it moves from race to race): white dashes on the water
   square to the wind at the gun, through Typon at the gun (so she always starts on time: the owner's call,
   since the real line is unknown), as long as the rivals and the AIS fleet near her then (within 500 m of her

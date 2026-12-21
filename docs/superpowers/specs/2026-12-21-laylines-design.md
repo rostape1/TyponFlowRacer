@@ -1,6 +1,6 @@
 # Laylines and the tack countdown: Vision Pro first, then the boat
 
-Status: design (2026-12-21), approach C chosen by the owner. Builds on Take Helm (`2026-12-15-take-helm-design.md`,
+Status: Part 1 (core + Vision Pro) built on branch `laylines` (2026-12-21); Part 2 (the boat) not started. Approach C chosen by the owner. Builds on Take Helm (`2026-12-15-take-helm-design.md`,
 `docs/visionos.md`), the Helm tab (`docs/helm.md`) and the race files' tide (`static/js/tide.js`, `tools/race_tide.py`).
 
 ## Why

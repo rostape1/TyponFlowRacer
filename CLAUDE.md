@@ -354,6 +354,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 | `js/nmea-store.js` | NMEA state manager (EventTarget), ring buffers, true-wind computation |
 | `js/nmea-client.js` | Live WebSocket to `/nmea`, or file replay with speed control |
 | `js/race-tracks.js` | Replay's race picker: tracks coloured by % of ORC, the live race box, hover/click-to-jump — [docs/logging-and-playback.md](docs/logging-and-playback.md) |
+| `js/laylines.js` | Laylines to a mark bent by the tide, and the countdown to the tack or gybe; pure, copied in the Vision app's `Laylines.swift` (`P20`). Take Helm uses it; the boat's Map view and Helm tab are next — [docs/visionos.md](docs/visionos.md) |
 | `js/sailing-charts.js` | Charts view: 8 gauges + Chart.js time-series |
 | `js/competitor-labels.js` | Leaflet tooltips: distance/speed/bearing relative to Typon |
 | `js/radar-view.js` | Radar tab: polar plot, canvas rings, DOM labels, manual zoom 0.25–32nm |
@@ -416,6 +417,7 @@ SQLite schema they use (`vessels`, `positions`, WAL mode) is superseded in the b
 | `tests/test_helm.mjs` | Helm tab: Python↔JS parity of the calibration chain, target angle and polar (fixture from `build_polar.py --write-js`, `P20`), every rule and boundary, the engine (fail-visible states, banner hold, tack/reach detection, replay seek), heel sign on a real log line. Mutation-tested. In CI. |
 | `tests/test_boat_model.mjs` | Typon's 3D model: `TYPON_LINES` and `typonAnchors()`, `boat_lines.mjs`, `parseGlbScene` (nested transforms, vertex colours, empty nodes; the rival models golden), and `typon.glb` against the tables: size, beam, draft, nodes, budgets, every attachment point within 1 cm (`P48`), the load failing loudly. Mutation-checked. In CI. |
 | `tests/test_ahead.mjs` | Who's ahead (`ahead.js`), the course (`course.js`) and the tide (`tide.js`), shared by the 3D page and the Vision Pro export: up/down the wind, nothing on a reach or past 2 km, along the track from a tracker; the start and finish lines, the review's headline. Mutation-checked. In CI. |
+| `tests/test_laylines.mjs` | The laylines (`laylines.js`): straight with no tide, pushed upstream by a current, the tide at the time she gets there, a current stronger than the boat, no tide off the grid, the leg's mode with the 0/360 wrap, every countdown state. Mutation-checked. In CI. |
 | `tests/test_sea.mjs` | The 3D replay's sea (`sea3d.js`): `seaHeight` never below the map's water (`seaLift`), real waves at every wind, flat when faded. Mutation-checked. In CI. |
 | `tests/test_route.mjs` | End-to-end route runs against live SFBOFS + Open-Meteo. Prints ETA/distance/avg/ratio per variant, ~13s for four. **Use this instead of screenshots for router work.** Not in CI (network). |
 | `pi/test_boat_server.sh` | Curl smoke test against a running Pi: proxy byte-parity, local fallback, SSRF rejection, `X-Cache` MISS→HIT, `/nmea` upgrade. Not in CI (live server). |
@@ -432,9 +434,10 @@ node tests/test_helm.mjs           # Helm tab rules + Python parity
 node tests/test_boat_model.mjs     # boat tables, typon.glb, attachment points
 node tests/test_sea.mjs            # the 3D replay's waves (boats ride them, never below the map) and its sky
 node tests/test_ahead.mjs          # who's ahead, the course and the tide, the page's and the Vision app's
+node tests/test_laylines.mjs       # laylines bent by the tide, and the tack countdown
 ```
 
-CI runs all eleven in `deploy.yml`'s `test` job, plus `py_compile` on the Pi/root Python and `bash -n`
+CI runs all twelve in `deploy.yml`'s `test` job, plus `py_compile` on the Pi/root Python and `bash -n`
 on the boat shell scripts.
 
 **26 of the 49 pitfalls are mechanically enforced** — a test fails if you undo the fix. Those are
