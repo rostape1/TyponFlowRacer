@@ -256,6 +256,11 @@ returns to the replay at that moment.
   (`Sailing.current`, from `ReplayStore.tide`: `races/tide/<id>.json` on the website, `Tide.swift` a copy of
   `tide.js` held by `TideTests`), as it carried Typon over the ground. With no tide file (tracker races) it
   does not, and the panel says so.
+- **"Wowla tacked"** (2026-12-21): a short orange note above the race title on the controls when a rival tacks or
+  gybes, for about 6 s of real time at any replay speed. A turn is the wind changing sides on her and staying
+  changed 20 s each side, judged against Typon's logged wind (the only wind in the race files); a tack when the
+  new side is under 90° off the wind, else a gybe (`Turns.swift` `turnEvents`, found once per race,
+  `TurnTests`). Typon herself is not announced. `-demoChart NO` (debug) opens a race without the chart window.
 - **The chart window** (2026-12-21; design `docs/superpowers/specs/2026-12-21-minimap-design.md`): a window of its
   own (`ChartWindow`, id `chart`), so you move it by its bar and resize it from a corner, in the replay and at
   the helm; it opens with the race, closing it closes the chart, the controls' **Map** button opens it again

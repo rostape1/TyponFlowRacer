@@ -65,6 +65,9 @@ struct DioramaView: View {
             scene = s; ticker.scene = s; shown = s.clock
             store.currentRaceID = raceID; store.playback = s.playback     // the immersive view joins this clock
             store.chartScene = s
+            #if DEBUG
+            if UserDefaults.standard.object(forKey: "demoChart") != nil { store.chartOpen = UserDefaults.standard.bool(forKey: "demoChart") }   // -demoChart NO
+            #endif
             if store.chartOpen { openWindow(id: "chart") }                  // the chart, in its own window
             #if DEBUG
             // -demoZoom 64 -demoAt 0.3 -demoSpeed 10: Follow Typon at that zoom, at that fraction of the race, playing
@@ -107,6 +110,14 @@ struct ControlsView: View {
 
     var body: some View {
         VStack(spacing: 10) {
+            // "Wowla tacked": each rival's tack or gybe for about 6 s of real time at any replay speed (Turns.swift)
+            let recent = scene.turns.filter { $0.t <= clock.t && $0.t > clock.t - 6 * max(clock.speed, 1) }
+            if !recent.isEmpty {
+                Text(recent.map { "\($0.name) \($0.kind)" }.joined(separator: " · "))
+                    .font(.subheadline.bold()).padding(.horizontal, 12).padding(.vertical, 4)
+                    .background(.orange.opacity(0.85), in: Capsule()).foregroundStyle(.black)
+                    .transition(.opacity)
+            }
             Text(scene.race.label).font(.headline)
             HStack(spacing: 16) {
                 Button {

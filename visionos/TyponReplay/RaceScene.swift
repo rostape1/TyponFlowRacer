@@ -12,6 +12,8 @@ import ReplayCore
 final class RaceScene {
     let root = Entity()
     let race: RaceFile
+    /// the rivals' tacks and gybes, for the controls' short note (Turns.swift), found once
+    lazy var turns: [TurnEvent] = turnEvents(looks: race.boats, tracks: race.replay.boats, t0: race.replay.t0)
     /// the clock, shared with the other view of the same race (the diorama and the immersive view)
     let playback: Playback
     var clock: ReplayClock { playback.clock }
