@@ -6,7 +6,6 @@ import ReplayCore
 struct DioramaView: View {
     let raceID: String?
     @Environment(ReplayStore.self) private var store
-    @State private var soundOn = true
     @State private var scene: RaceScene?
     @State private var error: String?
     @State private var ticker = Ticker()
@@ -91,6 +90,7 @@ struct ControlsView: View {
     @State private var zoom: Double = 1               // the view the buttons show as chosen
     @State private var heading: Heading = .windUp
     @State private var helmWhy: String?               // why Take Helm could not start here
+    @State private var soundOn = true                 // the Sound button (it lived in DioramaView, out of this view's scope; P52)
     private static let speeds: [Double] = [1, 10, 30, 60, 120, 300]   // 1x: as sailed, the water past her at her real speed
     /// the whole board, or Follow Typon at a zoom
     private static let zooms: [Double] = [1, 4, 16, 64]

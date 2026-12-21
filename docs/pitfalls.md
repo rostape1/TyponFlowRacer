@@ -974,6 +974,23 @@ Rules:
 - A visual cue and the guidance must come from the same numbers; if one is an estimate for the replay, gate it
   off where the other is live.
 
+## App code written where it can't be compiled broke the Vision Pro build [P52]
+
+Doc-only.
+
+`ReplayCore` is a Foundation-only package, so its tests run anywhere (`swift test`, Linux too), but the app target
+(`visionos/TyponReplay/`, SwiftUI and RealityKit) only compiles in Xcode on a Mac. Two app edits made where it could
+not be built reached `main` uncompiled: a `@State` moved out of the view that used it (`soundOn`), and
+`m.specular = 1` where RealityKit wants its own type. Every test was green and the app did not build; found on
+2026-12-21 only because a Simulator check was run.
+
+Rules:
+
+- **After any change to `visionos/TyponReplay/`, build the app on a Mac before pushing:**
+  `cd visionos && xcodebuild -project TyponReplay.xcodeproj -scheme TyponReplay -destination 'generic/platform=visionOS Simulator' build`.
+  Green `ReplayCore` tests say nothing about the app target.
+- A session that cannot build it (cloud, Linux) says so in its commit message, so the next Mac session builds first.
+
 ## Adding a pitfall
 
 Writeup goes here under a new `## <one-line title> [Pnn]` heading with the next unused number.

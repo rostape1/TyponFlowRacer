@@ -938,7 +938,7 @@ final class RaceScene {
         var m = PhysicallyBasedMaterial()
         m.baseColor = .init(tint: .black)
         m.roughness = .init(floatLiteral: Float(model.wet?["GLOSS"] ?? 0.06))
-        m.specular = 1
+        m.specular = .init(floatLiteral: 1)     // the material's own type: a bare 1 does not compile
         m.blending = .transparent(opacity: .init(scale: 1, texture: .init(tex)))
         for e in shells { e.model?.materials = e.model?.materials.map { _ in m } ?? [m]; e.isEnabled = false }
         return shells
