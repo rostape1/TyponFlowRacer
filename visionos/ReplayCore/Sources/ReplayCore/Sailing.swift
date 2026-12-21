@@ -7,15 +7,19 @@ import Foundation
 
 /// The page's sail trim for a true wind angle (sailboat3d.js trimFor), degrees off the centre line; held to it
 /// by SailingTests (Fixtures/helm.json, P20).
-/// Under jibInsideAWA apparent (awa given), the genoa is in on the inner track, inside the lifelines.
+/// Under jibInsideAWA apparent (awa given), the genoa is close-hauled: its clew at the rail, just inside the lifelines
+/// (the page's JIB_UPWIND).
 public func trimFor(twa: Double, awa: Double? = nil) -> (boom: Double, jib: Double, spin: Double?) {
     let c = { (v: Double, a: Double, b: Double) in min(max(v, a), b) }
-    let jib = awa.map { $0 < jibInsideAWA } == true ? c(9 + (awa! - 30) * 0.075, 9, 10.5) : c(13 + (twa - 35) * 0.3, 13, 45)
+    let jib = awa.map { $0 < jibInsideAWA } == true ? c(jibUpwind + (awa! - 30) * 0.015, jibUpwind, jibUpwind + 0.3) : c(13 + (twa - 35) * 0.3, 13, 45)
     return (c(4 + (twa - 35) * 0.6, 3, 80), jib, twa >= spinTWA ? c((180 - twa) * 0.6, 0, 45) : nil)
 }
 
 /// The page's JIB_INSIDE_AWA: under this apparent wind angle the genoa is sheeted inside the lifelines.
 public let jibInsideAWA = 50.0
+
+/// The page's JIB_UPWIND: the genoa's angle close-hauled, degrees off the centre line.
+public let jibUpwind = 13.5
 
 /// The page's spinnaker angle (sailboat3d.js SPIN_TWA): the kite goes up at this TWA and above.
 public let spinTWA = 110.0

@@ -41,17 +41,6 @@ export const RIVAL_STYLES = [
     { hull: 0xf4f6f9, stripe: 0x1c1c1e, kite: [0x5dade2, 0x5dade2], name: 'white hull, light blue kite' },
     { hull: 0xf4f6f9, stripe: 0xb22222, kite: [0x27ae60, 0x27ae60], name: 'white hull, green kite' },
 ];
-// 5x7 pixel letters for the sail marks: only the characters used
-const FONT = {
-    T: ['11111', '00100', '00100', '00100', '00100', '00100', '00100'],
-    Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100'],
-    P: ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
-    O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
-    N: ['10001', '11001', '10101', '10011', '10001', '10001', '10001'],
-    5: ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
-    9: ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
-    8: ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
-};
 // Typon's spinnaker panels (from a race photo of her, reference only): u across 0..1, v foot to head;
 // true = red. A red panel down from the head, a white band (sail number and eagle, clear of the red), then red below with
 // white edges and a white chevron pointing up.
@@ -80,6 +69,39 @@ let teakTex;
 // clew; on the main four batten pockets in from the leech, and faint creases fanning from the clew; the foot
 // greyed by the deck. A canvas, u luff (0) to leech, v foot (0) to head (1); leechU(v) is where the leech is.
 // Browser only, like teakTexture (the AR export keeps plain cloth)
+// The spars (the owner: more matte, some wear): dull anodised aluminium, faint scratches along them, dull
+// blotches of oxidation, and rubbed bands where gear sits (bands: [v, half-width], v along the spar 0..1). A
+// canvas, u round the tube, v along it, multiplied over the spar's own colour; browser only (the AR export
+// keeps the plain colour, with the matte finish). The boom's here; the mast's in typon3d.js (on the .glb's UVs)
+export function wornSparTexture(THREE, bands, H = 1024, seed = 7) {
+    if (typeof document === 'undefined') return null;
+    const W = 128, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'), rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, n = H / 1024;
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H);
+    for (let i = 0; i < 90 * n; i++) {                                    // oxidation: soft dull blotches
+        const px = W * rnd(), py = H * rnd(), r = 8 + 40 * rnd(), g = x.createRadialGradient(px, py, 0, px, py, r);
+        g.addColorStop(0, `rgba(95,92,85,${0.05 + 0.08 * rnd()})`); g.addColorStop(1, 'rgba(95,92,85,0)');
+        x.fillStyle = g; x.fillRect(px - r, py - r, 2 * r, 2 * r);
+    }
+    for (let i = 0; i < 160 * n; i++) {                                   // scratches, mostly along the spar
+        const px = W * rnd(), py = H * rnd(), l = 10 + 70 * rnd(), a = (rnd() - 0.5) * 0.25;
+        x.strokeStyle = rnd() < 0.6 ? `rgba(255,255,255,${0.25 + 0.3 * rnd()})` : `rgba(70,70,70,${0.08 + 0.1 * rnd()})`;
+        x.lineWidth = 0.6 + rnd(); x.beginPath(); x.moveTo(px, py); x.lineTo(px + l * Math.sin(a), py + l * Math.cos(a)); x.stroke();
+    }
+    for (const [v, w] of bands) {                                         // rubbed bands
+        const g = x.createLinearGradient(0, (1 - v - w) * H, 0, (1 - v + w) * H);
+        g.addColorStop(0, 'rgba(80,80,78,0)'); g.addColorStop(0.5, 'rgba(80,80,78,0.18)'); g.addColorStop(1, 'rgba(80,80,78,0)');
+        x.fillStyle = g; x.fillRect(0, (1 - v - w) * H, W, 2 * w * H);
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    return t;
+}
+export const SPAR_WORN = 0xc4c9ce;   // the worn spars' colour (boom and mast)
+let boomM;
+function boomMaterial(THREE) {        // the boom: rubbed by the vang, the mainsheet bail and the outhaul
+    return (boomM ??= surface(THREE, SPAR_WORN, 'spar_worn', { map: wornSparTexture(THREE, [[0.12, 0.03], [0.6, 0.05], [0.97, 0.03]]) }));
+}
+
 const sailTex = {};
 function sailTexture(THREE, kind, leechU = () => 1) {
     if (kind in sailTex) return sailTex[kind];
@@ -96,13 +118,21 @@ function sailTexture(THREE, kind, leechU = () => 1) {
     }
     const line = (pts, w, col) => { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); pts.forEach(([u, v], i) => i ? x.lineTo(X(u), Y(v)) : x.moveTo(X(u), Y(v))); x.stroke(); };
     const leechAt = v => leechU(v);
-    const panels = kind === 'main' ? 13 : 11;
-    for (let k = 1; k < panels; k++) {                                  // crosscut seams, each a little overlap and two stitch rows
-        const v = k / panels + 0.004 * (rnd() - 0.5), pts = [[0, v], [leechAt(v), v]];
-        line(pts, 7, 'rgba(110,100,80,0.07)');
-        line(pts.map(([u, w]) => [u, w + 2.2 / H]), 1, 'rgba(90,85,70,0.22)');
-        line(pts.map(([u, w]) => [u, w - 2.2 / H]), 1, 'rgba(90,85,70,0.22)');
-    }
+    // tri-radial panels (the owner: Typon's sails are radial, no horizontal seams): seams fan out from the head,
+    // the clew and the tack to a mid-sail seam that slopes up to the leech; each seam a little overlap and two
+    // stitch rows, offset across the seam in pixels
+    const seam = (a, b) => {
+        const ax = X(a[0]), ay = Y(a[1]), bx = X(b[0]), by = Y(b[1]), l = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / l, ny = (bx - ax) / l;
+        const ln = (o, w, col) => { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.moveTo(ax + nx * o, ay + ny * o); x.lineTo(bx + nx * o, by + ny * o); x.stroke(); };
+        ln(0, 7, 'rgba(110,100,80,0.07)'); ln(2.2, 1, 'rgba(90,85,70,0.22)'); ln(-2.2, 1, 'rgba(90,85,70,0.22)');
+    };
+    const mid = t => { const v = 0.46 + 0.14 * t; return [t * leechAt(v), v]; };   // the mid seam, luff (t 0) to leech (t 1)
+    for (let i = 0; i < 12; i++) seam(mid(i / 12), mid((i + 1) / 12));
+    const head = kind === 'main' ? 8 : 7, clewN = kind === 'main' ? 7 : 6, tackN = 3, T0 = 0.32;   // T0: where the tack's fan gives way to the clew's
+    for (let k = 1; k < head; k++) seam([0, 1], mid(k / head));
+    for (let k = 1; k < clewN; k++) seam([leechAt(0), 0], mid(T0 + (1 - T0) * k / clewN));
+    for (let k = 1; k <= tackN; k++) seam([0, 0], mid(T0 * k / (tackN + 1)));
+    seam([0, 0], mid(T0)); seam([leechAt(0), 0], mid(T0));                // where the two lower fans meet
     const edge = [];                                                      // luff, leech, foot tapes
     for (let i = 0; i <= 40; i++) edge.push([leechAt(i / 40) - 5 / W, i / 40]);
     line(edge, 9, 'rgba(120,110,90,0.12)');
@@ -116,6 +146,16 @@ function sailTexture(THREE, kind, leechU = () => 1) {
     };
     patch(0, 0, 0.12, 0.05, 3); patch(0, 1, 0.12, -0.04, 3);              // tack, head
     patch(leechAt(0), 0, -0.14, 0.06, 3);                                  // clew
+    if (kind === 'jib') {                                                  // the sailmaker's mark, small, up from the tack (the owner)
+        const cx = X(0.17), cy = Y(0.07), r = 7, blue = '#1f5fae';          // about 0.25 m across on the genoa (the owner)
+        x.save(); x.beginPath(); x.arc(cx, cy, r, 0, 2 * Math.PI); x.fillStyle = blue; x.fill();
+        x.beginPath(); x.arc(cx, cy, r * 0.84, 0, 2 * Math.PI); x.fillStyle = '#ffffff'; x.fill(); x.clip();
+        x.fillStyle = blue; x.fillRect(cx - r, cy - r * 0.2, 2 * r, r * 0.4);  // the band across, with the name
+        x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.font = `bold ${Math.round(r * 0.62)}px Helvetica, Arial, sans-serif`; x.fillText('N', cx, cy - r * 0.5); x.fillText('S', cx, cy + r * 0.52);
+        x.fillStyle = '#ffffff'; x.font = `bold ${Math.max(2, r * 0.19)}px Helvetica, Arial, sans-serif`; x.fillText('NORTH SAILS', cx, cy + 0.5);
+        x.restore();
+    }
     if (kind === 'main') {
         for (const [v, len] of [[0.2, 0.16], [0.4, 0.2], [0.6, 0.18], [0.8, 0.14]]) {   // batten pockets, in from the leech
             const u1 = leechAt(v) - 0.01, u0 = u1 - len;
@@ -164,7 +204,7 @@ function teakTexture(THREE) {
 }
 
 // smooth lettering for the hull and the flag: each letter strokes in a box 0.7 wide and 1 high (x right,
-// y up), drawn as quads of width wd, letters h high; same [y, z] quads and dir as text(). Shared with
+// y up), drawn as quads of width wd, letters h high; [y, z] quads; dir -1 reads toward the bow. Shared with
 // rival3d.js for the rivals' names
 const ARC_DEG = Math.PI / 180;
 const arc = (cx, cy, rx, ry, a0, a1, n = 10) => Array.from({ length: n + 1 }, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * ARC_DEG; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
@@ -227,9 +267,9 @@ export const lettering = (str, h, wd, zc, yBase, dir) => {   // a space, or a ch
 // part hatched, over TYPON in outlined letters and SWAN 47 between double rules. As [y, x] quads in the
 // photo's pixels, y up, the box 1370 wide and 1105 high; the swan turned to face +x (the bow, on the main)
 export const LOGO_W = 1370, LOGO_H = 1105;
-let logoQuads;
-export function typonLogo() {
-    if (logoQuads) return logoQuads;
+// the logo's swan alone, as polylines of [y, x] in the logo's pixels: swan (drawn 9 px wide) and its hatching (5 px).
+// Shared with the Blender body, which puts the bird on the transom under her name (tools/build_boat.py)
+export function typonSwan() {
     const sw = ([x, y]) => [1130 - y, 1015 - x];               // the swan, traced at 1:1, mirrored
     const swan = [[[38, 165], [80, 25], [185, 28], [275, 105], [182, 345]], [[38, 165], [145, 75], [185, 28]],
         [[145, 75], [160, 128]], [[20, 335], [215, 72]], [[20, 335], [105, 525], [525, 598], [322, 292], [182, 345], [105, 525]],
@@ -239,6 +279,12 @@ export function typonLogo() {
         const xs = Q.flatMap((a, i) => { const b = Q[(i + 1) % 4]; return (a[1] - y) * (b[1] - y) < 0 ? [a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1])] : []; });
         if (xs.length === 2) hatch.push([[Math.min(...xs) + 6, y], [Math.max(...xs) - 6, y]].map(sw));
     }
+    return { swan, hatch };
+}
+let logoQuads;
+export function typonLogo() {
+    if (logoQuads) return logoQuads;
+    const { swan, hatch } = typonSwan();
     // TYPON: the edge of strokes 45 px wide, found as the zero line of their distance (flat tops and feet)
     const R = 22, HX = 282, HY = 221;
     // each letter's strokes as boxes: square ends R past a polyline's ends and sharp corners, a disc at each
@@ -325,6 +371,7 @@ const blooperBands = (u, v) => !(v > 0.3 ? Math.floor((1 - v) * 10) % 2 : Math.f
 const FINISH = {
     gloss: { roughness: 0.35, clearcoat: 0.3, clearcoatRoughness: 0.1, envMapIntensity: 0.45 },   // topside paint: a sheen, still white
     metal: { roughness: 0.32, metalness: 1 },                              // spars, rails, winches
+    spar_worn: { roughness: 0.65, metalness: 0.55 },                       // the boom: matte, worn anodising (the owner)
     cloth: { roughness: 0.82 }, wood: { roughness: 0.8 }, matte: { roughness: 0.92 },
     satin: { roughness: 0.5 }, glass: { roughness: 0.06 },
     // the navy stripes and lettering: paint as well, but with little of the sky in them. With the topside's
@@ -401,6 +448,8 @@ export const TYPON_LINES = {
     cockpit: { FWH: 0.27, FWD: 0.45, CI: [[8.5, 0.66], [9.3, 0.77], [12.4, 0.77], [12.85, 0.72], [13.2, 0.6], [13.45, 0.3], [13.55, 0]] },
     FW0: 32, FW1: 38,
     MAST_ZB: 6.45, BAS: 1.55, MASTHEAD: 19.0, TRZ: 10.06,
+    // the spreaders: [height up the mast 0..1, half-length m]; a few inches in from the first guess (the owner), the genoa touching them from outside close-hauled
+    spreaders: [[0.36, 1.17], [0.68, 0.73]],
     // keel and rudder: NACA foils, root chord [lead, trail] at height y0 (inside the hull), tip chord at y1, thickness th0 -> th1
     keel: { root: [5.0, 8.72], tip: [7.89, 9.57], y0: -0.72, y1: -2.33, th0: 0.44, th1: 0.22 },
     // the skeg ahead of the rudder (S&S construction plan; Typon has it, hard-stand photo): its bottom [zb, y], from
@@ -783,7 +832,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     // rig: a masthead sloop with two spreader sets, cap shrouds, fore and aft lowers, forestay and backstay
     const MAST_Z = AN.mast_foot[2], DECK = AN.mast_foot[1], TOP = AN.masthead[1], GOOSE = AN.gooseneck[1];
     add(new THREE.CylinderGeometry(0.09, 0.13, TOP - DECK, 8), spar, [0, (TOP + DECK) / 2, MAST_Z]);
-    const spr = [[DECK + 0.36 * (TOP - DECK), 1.25], [DECK + 0.68 * (TOP - DECK), 0.8]];
+    const spr = LN.spreaders.map(([f, w]) => [DECK + f * (TOP - DECK), w]);
     for (const [y, w] of spr) add(new THREE.BoxGeometry(2 * w, 0.06, 0.14), spar, [0, y, MAST_Z]);
     const wire = pts => fixed.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x26303d })));
     for (const x of [1, -1]) wire([V(x * 1.85, DECK, MAST_Z + 0.2), ...spr.map(([y, w]) => V(x * w, y, MAST_Z)), V(0, TOP - 0.3, MAST_Z)]);
@@ -821,23 +870,6 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const quads = (x, qs, parent, m) => quadsOn(parent, V(x, 0, 0), V(0, 0, 1), V(0, 1, 0), qs, m);
     const stripes = (pairs, w) => pairs.map(([a, b]) =>      // chordwise draft stripes, luff point a to leech point b
         [[a[1] - w / 2, a[2]], [b[1] - w / 2, b[2]], [a[1] + w / 2, a[2]], [b[1] + w / 2, b[2]]]);
-    const text = (str, px, zc, yBase, dir) => {              // FONT pixels, runs merged; dir -1 = reads toward the bow
-        const out = [], gl = [...str].map(ch => FONT[ch]), w = (gl.reduce((n, f) => n + f[0].length + 1, 0) - 1) * px;
-        let x0 = 0;
-        for (const f of gl) {
-            f.forEach((row, r) => {
-                for (let c = 0; c < row.length; c++) {
-                    if (row[c] !== '1' || row[c - 1] === '1') continue;
-                    let e = c; while (row[e + 1] === '1') e++;
-                    const za = zc + dir * (-w / 2 + (x0 + c) * px), zb = zc + dir * (-w / 2 + (x0 + e + 1) * px);
-                    const y0 = yBase + (f.length - 1 - r) * px, y1 = y0 + px;
-                    out.push([[y0, za], [y0, zb], [y1, za], [y1, zb]]);
-                }
-            });
-            x0 += f[0].length + 1;
-        }
-        return out;
-    };
 
 
     // ---- the moving parts, on the boat itself from here on (fixed parts below pass `fixed`) ----
@@ -855,7 +887,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const boom = new THREE.Group(); boom.position.set(0, GOOSE, MAST_Z); g.add(boom);
     const BOOM = 5.4, MH = TOP - GOOSE - 0.4;
     // a rounded section, deeper than wide (the owner: not a square box)
-    const bm = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, BOOM, 16).rotateX(Math.PI / 2).scale(0.07, 0.095, 1), spar); bm.position.z = BOOM / 2; boom.add(bm);
+    const bm = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, BOOM, 16).rotateX(Math.PI / 2).scale(0.07, 0.095, 1), boomMaterial(THREE)); bm.position.z = BOOM / 2; boom.add(bm);
     const leech = f => (BOOM - 0.1) * (1 - f) + 0.6 * Math.sin(Math.PI * f) + 0.05;   // leech z at height fraction f
     // the mainsheet traveller (from photos of Typon): a track across the bridge deck, just forward of the
     // back entrance, its car under the boom; the mainsheet a three-part tackle from
@@ -914,7 +946,7 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         const mid = f => (0.05 + leech(f)) / 2, yf = f => 0.1 + f * (MH - 0.1);
         for (const s of [1, -1]) quads(s * 0.03, [
             ...stripes([at(0.3), at(0.5)], 0.12),
-            ...text('59855', 0.08, mid(0.6), yf(0.6), -s),
+            ...lettering('59855', 0.56, 0.075, mid(0.6), yf(0.6), -s),   // smooth strokes, as high as the 5x7 pixel letters were (the owner)
         ], boom);
         // her logo, in the space her name and a pixel swan had: as high, and at most 80% of the chord at its foot
         const y0 = yf(0.73), k = Math.min((yf(0.79) + 0.8 - y0) / LOGO_H, 0.8 * (leech(0.73) - 0.05) / LOGO_W), zc = mid(0.76);
@@ -955,11 +987,26 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const axis = head.clone().sub(tack).normalize();
     const h = head.clone().sub(tack), clew = V(0, S(8.8) + 0.45 - tack.y, MAST_Z + 2.4 - tack.z);
     const JH = V(h.x, h.y - 0.3, h.z);                       // the genoa's head, a little below the stay's top
+    // the foot along the deck (the owner): sheeted close-hauled (JIB_UPWIND), the foot runs just inside the
+    // lifelines from the tack to the clew, outside the shrouds, instead of the straight line between them, so the
+    // shrouds and spreaders pass inside the sail. Where it lies, as a shift in the sail's own frame, blended out
+    // up the luff (JIB_FOOT_BLEND)
+    const toBoat = new THREE.Quaternion().setFromAxisAngle(axis, JIB_UPWIND * Math.PI / 180), toSail = toBoat.clone().invert();
+    const footShift = u => {
+        const c = clew.clone().multiplyScalar(u), b = c.clone().applyQuaternion(toBoat).add(tack);
+        const zb = b.z + LN.LOA / 2, inside = zb > 0.3 ? HB(Math.min(LN.LOA, zb)) - 0.08 - 0.08 : 0;   // 8 cm in from the lifelines
+        if (!(inside > b.x)) return V(0, 0, 0);
+        b.x = inside; return b.sub(tack).applyQuaternion(toSail).sub(c);
+    };
     const sailAt = (v, u, off = 0) => {                       // v up the luff 0..1, u luff to leech 0..1
         const lu = JH.clone().multiplyScalar(v), le = clew.clone().lerp(JH, v);
         const p = lu.clone().lerp(le, u);
-        p.x += (0.2 - 0.1 * v) * le.distanceTo(lu) * 6.75 * u * (1 - u) * (1 - u) + off;
-        return p;
+        const b = Math.min(1, v / JIB_FOOT_BLEND); p.addScaledVector(footShift(u), 1 - b * b * (3 - 2 * b));
+        const t = Math.min(1, v / JIB_FLAT_FOOT), foot = t * t * (3 - 2 * t);   // the foot flat (the owner): upwind it runs inside the lifelines
+        p.x += (0.2 - 0.1 * v) * foot * le.distanceTo(lu) * 6.75 * u * (1 - u) * (1 - u) + off;
+        // twist: none at the foot, opening up the luff, so close-hauled her leech lies on the spreader tips from
+        // outside (the owner); about the stay, the way the sail swings
+        return p.applyAxisAngle(axis, (JIB_TWIST[0] * v + JIB_TWIST[1] * v * v) * Math.PI / 180);
     };
     const grid = (v0, v1, nv, nu, m, off = 0) => {            // a patch of the sail as a mesh
         const p = [], ix = [];
@@ -1266,13 +1313,17 @@ export const BLOOPER_TWA = 170;   // Typon's blooper up at this TWA and above (t
 // The genoa inside the lifelines (the owner): under this apparent wind angle its sheet leads through the car on
 // the inner track and the clew sits over it, 9-10.5° off the centre line; from it out, the outer track
 export const JIB_INSIDE_AWA = 50;
-export const JIB_INNER_MAX = 11;          // a genoa angle at or under this is on the inner lead (setSheet, the app)
+export const JIB_UPWIND = 13.5;          // the genoa close-hauled: its clew at the rail, just inside the lifelines (the owner)
+export const JIB_FOOT_BLEND = 0.2;       // the foot's run along the deck blends into the sail's own shape this far up the luff
+export const JIB_TWIST = [3, 6];          // the genoa's twist in degrees at v up the luff: [0] * v + [1] * v * v
+export const JIB_FLAT_FOOT = 0.17;       // the genoa's belly grows from nothing at the foot to full this far up the luff (0..1)
+export const JIB_INNER_MAX = 11;         // a genoa angle at or under this is on the inner lead (setSheet, the app)
 // the apparent wind angle by the bow from the true wind angle and speed and the boat's speed (no leeway)
 export const awaOf = (twa, tws, spd) => Math.atan2(tws * Math.sin(twa * DEG), tws * Math.cos(twa * DEG) + spd) / DEG;
 export function trimFor(twa, awa = null) {
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const inside = awa != null && awa < JIB_INSIDE_AWA;
-    return { boom: clamp(4 + (twa - 35) * 0.6, 3, 80), jib: inside ? clamp(9 + (awa - 30) * 0.075, 9, 10.5) : clamp(13 + (twa - 35) * 0.3, 13, 45),
+    return { boom: clamp(4 + (twa - 35) * 0.6, 3, 80), jib: inside ? clamp(JIB_UPWIND + (awa - 30) * 0.015, JIB_UPWIND, JIB_UPWIND + 0.3) : clamp(13 + (twa - 35) * 0.3, 13, 45),
         spin: twa >= SPIN_TWA ? clamp((180 - twa) * 0.6, 0, 45) : null,   // dead downwind: straight ahead
         blooper: twa >= BLOOPER_TWA };
 }

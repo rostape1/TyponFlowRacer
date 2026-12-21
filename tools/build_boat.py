@@ -126,6 +126,7 @@ MATERIALS = {
     'dark': (0x26303d, 0.5, 0.0), 'glass': (0x1b2430, 0.05, 0.0),
     'teak_sole': (0x8f8371, 0.85, 0.0), 'perspex': (0x24357a, 0.1, 0.0), 'red_lens': (0xd0141e, 0.2, 0.0), 'green_lens': (0x1aa53a, 0.2, 0.0),
     'cowl_red': (0x6e1018, 0.5, 0.0),
+    'mast': (0xc4c9ce, 0.65, 0.55),                               # matte, worn anodising (the owner), as the boom
 }
 
 
@@ -191,6 +192,9 @@ def material(name):
     return m
 
 
+MAST_UV = None                                                    # set where the mast is built
+
+
 def teak_uvs(objs):
     """UVs for every teak face: the planks run fore and aft (Blender y), across in x; a side face takes them
     along its own length, by the axis it faces most."""
@@ -199,7 +203,8 @@ def teak_uvs(objs):
         for u in list(me.uv_layers):                                  # only the teak's own: no stray maps in the .glb
             me.uv_layers.remove(u)
         idx = [i for i, ms in enumerate(me.materials) if ms and ms.name.startswith('teak')]
-        if not idx:
+        mast = [i for i, ms in enumerate(me.materials) if ms and ms.name == 'mast']
+        if not idx and not mast:
             continue
         uv = me.uv_layers.new(name='UVMap')
         uv.active = uv.active_render = True
@@ -207,10 +212,14 @@ def teak_uvs(objs):
         for poly in me.polygons:
             n = abs(poly.normal.x), abs(poly.normal.y), abs(poly.normal.z)
             for li in poly.loop_indices:
+                c = M @ me.vertices[me.loops[li].vertex_index].co
+                if poly.material_index in mast:                       # round the mast (u) and up it (v), for its wear
+                    y0, z0, z1 = MAST_UV
+                    uv.data[li].uv = (math.atan2(c.y - y0, c.x) / (2 * math.pi) + 0.5, (c.z - z0) / (z1 - z0))
+                    continue
                 if poly.material_index not in idx:
                     uv.data[li].uv = (0.0, 0.0)
                     continue
-                c = M @ me.vertices[me.loops[li].vertex_index].co
                 a, b = (c.x, c.y) if n[2] >= max(n[0], n[1]) else (c.z, c.y) if n[0] >= n[1] else (c.x, c.z)
                 # a cleat (in fittings) is one piece of wood: along the middle of a plank, never across a seam
                 uv.data[li].uv = (0.5 / PLANKS if o.name == 'fittings' else a / (PLANK * PLANKS), b / TILE_L)
@@ -552,22 +561,26 @@ def build_stripes(Ln, col, font):
     me = text_mesh('TYPON', 0.24, font, outline=0.006)
     yc = 0.86
     add(*map_mesh(me, lambda u, v, w: B(u, yc + v, Ln.Z(Ln.trZ(u, yc + v)) + 0.012 + w)))
-    # the logo under it: an outlined mark, a parallelogram and a wing (from the travel-lift photo)
-    lg = [(-0.09, 0.0), (0.05, 0.0), (0.1, 0.07), (-0.04, 0.07), (-0.09, 0.0), (0.0, 0.035), (0.1, 0.07)]
-    yl = 0.62
-    for (u0, v0), (u1, v1) in zip(lg, lg[1:]):
-        n = 4
-        base = len(verts)
-        for (u, v) in ((u0, v0), (u1, v1)):
-            for k in range(n):
-                a = 2 * math.pi * k / n
-                du, dv = -(v1 - v0), (u1 - u0)
-                l = math.hypot(du, dv)
-                ox, oy, oz = 0.005 * math.cos(a) * du / l, 0.005 * math.cos(a) * dv / l, 0.005 * math.sin(a)
-                x, y = u + ox, yl + v + oy
-                verts.append(B(x, y, Ln.Z(Ln.trZ(x, y)) + 0.012 + oz))
-        for k in range(n):
-            faces.append((base + k, base + (k + 1) % n, base + n + (k + 1) % n, base + n + k))
+    # her bird under it (the owner): the swan from her logo (sailboat3d.js typonSwan, the one on the main), its
+    # lines as thin tubes laid on the transom's curved face, 0.25 m high, centred, so the ladder hides some of it
+    k, top, xc = 0.25 / 573, 0.82, 710                       # the swan spans y 532..1105 and x 425..995 in the logo's pixels
+    def tube_line(pts, r, n=4):
+        for (u0, v0), (u1, v1) in zip(pts, pts[1:]):
+            du, dv = -(v1 - v0), (u1 - u0)
+            l = math.hypot(du, dv) or 1.0
+            base = len(verts)
+            for (u, v) in ((u0, v0), (u1, v1)):
+                for q in range(n):
+                    a = 2 * math.pi * q / n
+                    x, y = u + r * math.cos(a) * du / l, v + r * math.cos(a) * dv / l
+                    verts.append(B(x, y, Ln.Z(Ln.trZ(x, y)) + 0.012 + r * math.sin(a)))
+            for q in range(n):
+                faces.append((base + q, base + (q + 1) % n, base + n + (q + 1) % n, base + n + q))
+    to_transom = lambda line: [((x - xc) * k, top - (1105 - y) * k) for y, x in line]
+    for line in Ln.swan['swan']:
+        tube_line(to_transom(line), 0.0045)
+    for line in Ln.swan['hatch']:
+        tube_line(to_transom(line), 0.0025)
     # her small name, on each side under the cove stripe: reads aft to forward on starboard, forward to aft on port
     nm = pt['name']
     me = text_mesh('TYPON', nm['h'] * 1.35, font)          # the font's caps are ~0.74 of its size
@@ -994,14 +1007,16 @@ def build_body(Ln, col):
         v.co.x *= 0.085
         v.co.y *= 0.13
     bmesh.ops.translate(bm, vec=Pm(0, (TOP + MB - 0.1) / 2), verts=bm.verts)
-    K._from_bm('rig', bm, 'aluminium')
+    global MAST_UV                                                 # its axis and ends in Blender's frame, for teak_uvs
+    MAST_UV = (Pm(0, 0).y, Pm(0, MB - 0.1).z, Pm(0, TOP).z)
+    K._from_bm('rig', bm, 'mast')
     # the winch on the mast, starboard: its base on the mast's side (the section's half-width there, 0.085 m at the
     # foot, tapering to 62% at the head), a centimetre into it so no light shows between (it stood 3.5 cm off)
     mside, mh = W['mast']
     wy = S(MZ) + H(MZ) + mh
     half = 0.085 * (1 - 0.38 * (wy - (MB - 0.1)) / (TOP - MB + 0.1))
     winch(Pm(mside * (half - 0.01), wy), (mside, 0, 0), 0.06)
-    spr = [(DECK + 0.36 * (TOP - DECK), 1.25), (DECK + 0.68 * (TOP - DECK), 0.8)]
+    spr = [(DECK + f * (TOP - DECK), w) for f, w in j['spreaders']]   # TYPON_LINES.spreaders, one copy (P20)
     for y, w in spr:
         for sx in (1, -1):
             K.box('rig', Pm(sx * w / 2, y, 0.03), (w, 0.035, 0.1), 'aluminium', bevel=0.012)
@@ -1262,6 +1277,7 @@ def main():
     lines_sha1 = hashlib.sha1(r.stdout.encode()).hexdigest()   # what the file was built from (P48; the test checks it)
     Ln = Lines(J['lines'])
     Ln.anchors = J['anchors']
+    Ln.swan = J['swan']                                       # the logo's bird, for the transom
 
     bpy.ops.wm.read_factory_settings(use_empty=True)          # no default cube, camera or light
     col = bpy.data.collections.new('typon')

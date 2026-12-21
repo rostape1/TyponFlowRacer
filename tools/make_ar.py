@@ -122,6 +122,7 @@ def two_sided(pts, nrm, idx):
 FINISH = {
     "gloss": dict(roughness=0.25, clearcoat=1.0, clearcoatRoughness=0.08),   # topside paint
     "metal": dict(roughness=0.3, metallic=1.0),                               # aluminium spars, rails
+    "spar_worn": dict(roughness=0.65, metallic=0.55),                         # the boom: matte, worn anodising
     "cloth": dict(roughness=0.9),                                              # sails, kites
     "wood": dict(roughness=0.85),                                              # teak
     "matte": dict(roughness=0.9),                                              # antifouling, concrete

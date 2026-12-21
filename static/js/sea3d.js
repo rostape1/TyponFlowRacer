@@ -142,14 +142,7 @@ export function makeSea(THREE, { radius = 350 } = {}) {
     return sea;
 }
 
-// the spray flipbook (tools/spray_flipbook.py, rendered in Blender): loaded once, shared by every boat's spray;
-// none outside a browser, and if it is missing the puffs stay soft discs
-let atlasP;
-function sprayAtlas(THREE) {
-    if (atlasP !== undefined || typeof document === 'undefined') return atlasP;
-    return (atlasP = new THREE.TextureLoader().loadAsync(new URL('../textures/spray_atlas.png', import.meta.url).href)
-        .then(t => { t.colorSpace = THREE.SRGBColorSpace; return t; }));
-}
+export const WET_DECK_HEEL = 22;   // heeled past this (degrees), water comes aboard and her teak gets wet (the owner)
 
 // one boat's wake: a foam ribbon behind the stern along its track, and a bow wave on each side
 export function makeWake(THREE, { n = 40 } = {}) {
@@ -188,11 +181,14 @@ export function makeWake(THREE, { n = 40 } = {}) {
         bow.add(m); return m;
     });
     g.userData.bow = bow;
-    // spray: puffs of mist thrown up and out from the stem, torn aft and downwind by the wind she feels, falling
-    // and spreading as they go (a pool of N, flown here on the CPU in real time). A steady few at speed in a
-    // breeze; bursts when a wave rises fast against the bow (tick's impact), mostly to leeward
-    const N = 600, P = new Float32Array(N * 3), V = new Float32Array(N * 3), age = new Float32Array(N).fill(1), life = new Float32Array(N).fill(1),
-        size = new Float32Array(N), cen = new Float32Array(N * 4 * 3), alp = new Float32Array(N * 4), siz = new Float32Array(N * 4), fr = new Float32Array(N * 4),
+    // spray: water thrown up and out from the stem as drops (the owner: beads of water, not clouds), and a few
+    // clumps of white water among them; torn aft and downwind by the wind she feels, falling at g (a pool of N,
+    // flown here on the CPU in real time). A steady few at speed in a breeze; bursts when a wave rises fast
+    // against the bow (tick's impact), mostly to leeward. Each drop is drawn stretched along its path, as a
+    // camera catches flying water
+    const N = 3000, P = new Float32Array(N * 3), V = new Float32Array(N * 3), age = new Float32Array(N).fill(1), life = new Float32Array(N).fill(1),
+        size = new Float32Array(N), clump = new Uint8Array(N), cen = new Float32Array(N * 4 * 3), vel = new Float32Array(N * 4 * 3),
+        alp = new Float32Array(N * 4), siz = new Float32Array(N * 4), kind = new Float32Array(N * 4),
         corner = new Float32Array(N * 4 * 2), seed = new Float32Array(N * 4), six = [];
     for (let i = 0; i < N; i++) {
         const r = Math.random();
@@ -202,57 +198,64 @@ export function makeWake(THREE, { n = 40 } = {}) {
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(cen, 3)); sg.setAttribute('a', new THREE.BufferAttribute(alp, 1));
     sg.setAttribute('s', new THREE.BufferAttribute(siz, 1)); sg.setAttribute('corner', new THREE.BufferAttribute(corner, 2));
-    sg.setAttribute('seed', new THREE.BufferAttribute(seed, 1)); sg.setAttribute('fr', new THREE.BufferAttribute(fr, 1)); sg.setIndex(six);
+    sg.setAttribute('seed', new THREE.BufferAttribute(seed, 1)); sg.setAttribute('vel', new THREE.BufferAttribute(vel, 3));
+    sg.setAttribute('kind', new THREE.BufferAttribute(kind, 1)); sg.setIndex(six);
     const sprayMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-        uniforms: { uRight: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uAtlas: { value: null }, uFlip: { value: 0 } },
-        vertexShader: `attribute vec2 corner; attribute float a, s, seed, fr; uniform vec3 uRight, uUp; varying float vA; varying vec2 vC; varying float vS, vF;
+        uniforms: { uView: { value: new THREE.Vector3(0, 0, 1) }, uUp: { value: new THREE.Vector3(0, 1, 0) } },
+        // stretched along the drop's path across the screen: its size across, plus its path in 1/40 s along
+        vertexShader: `attribute vec2 corner; attribute vec3 vel; attribute float a, s, seed, kind; uniform vec3 uView, uUp;
+            varying float vA, vS, vK; varying vec2 vC;
             void main() {
-                vA = a; vC = corner; vS = seed; vF = fr;
-                vec3 p = position + (uRight * corner.x + uUp * corner.y) * s;
+                vA = a; vC = corner; vS = seed; vK = kind;
+                vec3 w = vel - dot(vel, uView) * uView; float l = length(w);
+                vec3 d = l > 0.01 ? w / l : uUp, x = normalize(cross(uView, d));
+                vec3 p = position + x * corner.x * s + d * corner.y * (s + l * 0.025 * (1.0 - kind));
                 gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
             }`,
-        // a soft, uneven puff: a few lumps of mist, not a disc
-        // with the flipbook (tools/spray_flipbook.py), each puff plays its 64 frames over its life, mirrored for
-        // half of them; without it, a soft lumpy disc
-        fragmentShader: `varying float vA; varying vec2 vC; varying float vS, vF; uniform sampler2D uAtlas; uniform float uFlip;
+        // a drop: clear water, bright where it catches the sky, darker at its rim; a clump: lumpy white water
+        fragmentShader: `varying float vA, vS, vK; varying vec2 vC;
             void main() {
                 if (vA <= 0.0) discard;
-                if (uFlip > 0.5) {
-                    float i = min(floor(vF * 64.0), 63.0);
-                    vec2 q = vC * 0.5 + 0.5; if (vS > 0.5) q.x = 1.0 - q.x;
-                    vec4 c = texture2D(uAtlas, vec2((mod(i, 8.0) + q.x) / 8.0, 1.0 - (floor(i / 8.0) + 1.0 - q.y) / 8.0));
-                    gl_FragColor = vec4(c.rgb * vec3(0.97, 0.98, 1.0), c.a * vA); return;
-                }
                 float r = dot(vC, vC); if (r > 1.0) discard;
-                float n = 0.55 + 0.45 * sin(vC.x * 3.5 + vS * 40.0) * sin(vC.y * 3.0 - vS * 23.0);
-                gl_FragColor = vec4(vec3(0.97, 0.98, 1.0) * (0.86 + 0.14 * n), vA * pow(1.0 - r, 1.3) * n);   // lumps a little shaded, so it reads on a white hull
+                if (vK > 0.5) {
+                    float n = 0.5 + 0.5 * sin(vC.x * 5.0 + vS * 40.0) * sin(vC.y * 4.0 - vS * 23.0);
+                    if (r > 0.45 + 0.55 * n) discard;
+                    gl_FragColor = vec4(vec3(0.94, 0.96, 0.98) * (0.88 + 0.12 * n), vA * 0.9); return;
+                }
+                float hi = smoothstep(0.5, 0.0, length(vC - vec2(-0.3, 0.35)));
+                gl_FragColor = vec4(mix(vec3(0.72, 0.8, 0.86), vec3(1.0), 0.45 + 0.55 * hi), vA * (0.55 + 0.45 * smoothstep(1.0, 0.6, r)));
             }`,
     });
     const spray = new THREE.Mesh(sg, sprayMat); spray.frustumCulled = false; bow.add(spray);
-    sprayAtlas(THREE)?.then(t => { sprayMat.uniforms.uAtlas.value = t; sprayMat.uniforms.uFlip.value = 1; }, () => {});
     const Y = new THREE.Vector3(0, 1, 0);
     let kn = 0, wind = 10, twa = 0, heel = 0, zoomed = false, steady = 0, burst = 0, next = 0, bandsOn = false;
-    const wet = g.userData.wet = [0, 0];               // [port, stbd] 0..1: how wet the spray has left each bow (typon3d.js)
+    // how wet she is, 0..1 (typon3d.js setTyponWet): [port, stbd] her bows from the spray, then her teak, which
+    // only takes water heeled past WET_DECK_HEEL (the owner): [port, stbd] forward where spray comes aboard,
+    // [port, stbd] along the lee rail where the sea washes over it; then [port, stbd] the lower half of her
+    // topsides, wet and beaded while she sails (the owner), the lee side more as she heels
+    const wet = g.userData.wet = [0, 0, 0, 0, 0, 0, 0, 0];
     // n puffs, k = how hard (0..1), lee = the leeward side (+1 starboard). Upwind the windward bow takes the
     // seas and the wind carries it back over the deck; reaching, it is thrown off to leeward
     const emit = (n, k, lee) => {
         for (let m = 0; m < n; m++) {
-            let i = -1; for (let q = 0; q < N; q++) { const j = (next + q) % N; if (age[j] >= life[j]) { i = j; break; } }
-            if (i < 0) return; next = (i + 1) % N;
+            const i = next; next = (next + 1) % N;            // the oldest drop goes first
             const to = Math.abs(twa) < 75 ? -lee : lee;
             const side = Math.random() < (to ? 0.75 : 0.5) ? (to || 1) : -(to || 1), u = Math.random();
+            const c = clump[i] = Math.random() < 0.12 ? 1 : 0;
             P.set([side * (0.15 + 0.35 * u), 0.15 + 0.3 * Math.random(), -7.0 + 1.6 * u], i * 3);
-            const up = (1.5 + 4.5 * k) * (0.6 + 0.6 * Math.random());
+            const up = (1.5 + 4.5 * k) * (0.5 + 0.8 * Math.random()) * (c ? 0.6 : 1);
             // out and up, and aft at about her speed: the water leaves the stem as she drives through it
-            V.set([side * (1.2 + 3.5 * k) * (0.5 + Math.random()), up, kn * 0.5144 * (0.4 + 0.5 * Math.random()) + 0.5 * Math.random()], i * 3);
-            age[i] = 0; life[i] = 0.7 + 1.0 * k * Math.random() + 0.4 * Math.random(); size[i] = 0.15 + 0.2 * Math.random() + 0.25 * k;
+            V.set([side * (1.2 + 3.5 * k) * (0.4 + 1.1 * Math.random()) * (c ? 0.6 : 1), up, kn * 0.5144 * (0.4 + 0.5 * Math.random()) + 0.5 * Math.random()], i * 3);
+            age[i] = 0;
+            life[i] = c ? 0.35 + 0.4 * Math.random() : 0.8 + 1.0 * k * Math.random() + 0.4 * Math.random();
+            size[i] = c ? 0.07 + 0.08 * Math.random() + 0.06 * k : 0.012 + 0.022 * Math.random() * Math.random();
         }
     };
     // tick(time s, view, dt s, slam): view = unit vector toward the camera, x east, y up, z south (the puffs
     // face it); slam = how fast the water rises at the bow against the hull, over its recent typical rise
     g.userData.tick = (time, view, dt = 0, slam = 0) => {
         const v = view.clone().applyAxisAngle(Y, -bow.rotation.y), r = Y.clone().cross(v).normalize();
-        sprayMat.uniforms.uRight.value.copy(r); sprayMat.uniforms.uUp.value.copy(v.clone().cross(r).normalize());
+        sprayMat.uniforms.uView.value.copy(v); sprayMat.uniforms.uUp.value.copy(v.clone().cross(r).normalize());
         if (!(dt > 0)) return;
         const a = twa * Math.PI / 180, ms = 0.5144, lee = Math.sin(a) > 0.1 ? -1 : Math.sin(a) < -0.1 ? 1 : 0;
         // the air past her, in her frame (x starboard, z aft): the true wind, less her own way forward
@@ -260,33 +263,43 @@ export function makeWake(THREE, { n = 40 } = {}) {
         // she slams going to windward; running, the seas go her way and there is little
         const blow = Math.min(1, Math.max(0, (wind - 6) / 14)), go = Math.min(1, Math.max(0, (kn - 3) / 5)) * (0.35 + 0.65 * Math.max(0, Math.cos(a)));
         if (!zoomed) {
-            steady += dt * 50 * go * blow;                    // a fine steady spray at speed in a breeze
+            steady += dt * 220 * go * blow;                    // a fine steady spray at speed in a breeze
             const hit = Math.max(0, slam - 1.5) * go * Math.min(1, Math.max(0, (wind - 9) / 8));   // no slamming under ~9 kn
             if (hit > 0 && burst <= 0) {
                 const k = Math.min(1, hit / 1.5), to = (Math.abs(twa) < 75 ? -lee : lee) || 1;
-                emit(Math.round(60 + 160 * k), k, lee); burst = 0.35;
+                emit(Math.round(300 + 900 * k), k, lee); burst = 0.35;
                 wet[to > 0 ? 1 : 0] = Math.min(1, wet[to > 0 ? 1 : 0] + 0.35 * k); wet[to > 0 ? 0 : 1] = Math.min(1, wet[to > 0 ? 0 : 1] + 0.08 * k);
+                if (Math.abs(heel) > WET_DECK_HEEL) wet[to > 0 ? 3 : 2] = Math.min(1, wet[to > 0 ? 3 : 2] + 0.5 * k + 0.2);   // over the bow onto the teak
             }
             burst -= dt;
             const n = Math.floor(steady); steady -= n; if (n) emit(n, 0.3 * blow, lee);
         }
-        for (let s = 0; s < 2; s++) wet[s] *= Math.exp(-dt / 25);   // drying
+        // heeled past it, her lee rail is in the water: the more, the faster the side deck wets
+        if (Math.abs(heel) > WET_DECK_HEEL && kn > 2) { const s = heel > 0 ? 5 : 4; wet[s] = Math.min(1, wet[s] + dt * 0.4 * Math.min(1, (Math.abs(heel) - WET_DECK_HEEL) / 6)); }
+        for (let s = 0; s < 6; s++) wet[s] *= Math.exp(-dt / (s < 2 ? 25 : 35));   // drying; teak dark for a while
+        {   // her topsides: wet in seconds once she moves, drying over a minute or so once she stops
+            const way = Math.min(1, Math.max(0, (kn - 1) / 4)), h = Math.min(1, Math.abs(heel) / 25), leeS = heel > 0 ? 7 : 6;
+            for (const s of [6, 7]) {
+                const want = way * (s === leeS ? 0.75 + 0.25 * h : 0.75 - 0.35 * h);
+                wet[s] += (want - wet[s]) * (1 - Math.exp(-dt / (want > wet[s] ? 3 : 70)));
+            }
+        }
         let live = false;
         const drag = 1 - Math.exp(-dt * 1.4);
         for (let i = 0; i < N; i++) {
-            if (age[i] >= life[i]) { alp[i * 4] = alp[i * 4 + 1] = alp[i * 4 + 2] = alp[i * 4 + 3] = 0; continue; }
+            if (age[i] >= life[i]) { if (alp[i * 4]) alp[i * 4] = alp[i * 4 + 1] = alp[i * 4 + 2] = alp[i * 4 + 3] = 0; continue; }
             live = true; age[i] += dt;
-            const o = i * 3;
-            V[o] += (ax - V[o]) * drag; V[o + 2] += (az - V[o + 2]) * drag; V[o + 1] -= 7.5 * dt;
+            const o = i * 3, dr = clump[i] ? drag : drag * 0.5;   // a drop carries; a clump of foam is torn by the wind
+            V[o] += (ax - V[o]) * dr; V[o + 2] += (az - V[o + 2]) * dr; V[o + 1] -= 9.8 * dt;
             P[o] += V[o] * dt; P[o + 1] += V[o + 1] * dt; P[o + 2] += V[o + 2] * dt;
             if (P[o + 1] < -0.1) age[i] = life[i];                // back in the sea
-            // the flipbook swells and fades by itself: its quad a steady size; the disc grows and fades here
-            const f = Math.min(1, age[i] / life[i]), flip = sprayMat.uniforms.uFlip.value > 0.5;
-            const al = flip ? Math.min(1, age[i] * 12) : 0.8 * (1 - f) * Math.sqrt(1 - f) * Math.min(1, age[i] * 12), sz = size[i] * (flip ? 4 + 1.5 * f : 1 + 4.5 * f);
-            for (let k = 0; k < 4; k++) { cen.set(P.subarray(o, o + 3), (i * 4 + k) * 3); alp[i * 4 + k] = al; siz[i * 4 + k] = sz; fr[i * 4 + k] = f; }
+            const f = Math.min(1, age[i] / life[i]);
+            const al = Math.min(1, age[i] * 20) * (f > 0.75 ? (1 - f) * 4 : 1), sz = size[i] * (clump[i] ? 1 + 1.5 * f : 1);   // a clump spreads as it breaks up
+            for (let k = 0; k < 4; k++) { const q = (i * 4 + k) * 3; cen.set(P.subarray(o, o + 3), q); vel.set(V.subarray(o, o + 3), q);
+                alp[i * 4 + k] = al; siz[i * 4 + k] = sz; kind[i * 4 + k] = clump[i]; }
         }
         spray.visible = live; bow.visible = bandsOn || live;
-        sg.attributes.position.needsUpdate = sg.attributes.a.needsUpdate = sg.attributes.s.needsUpdate = sg.attributes.fr.needsUpdate = true;
+        sg.attributes.position.needsUpdate = sg.attributes.a.needsUpdate = sg.attributes.s.needsUpdate = sg.attributes.vel.needsUpdate = sg.attributes.kind.needsUpdate = true;
         for (const m of bowMats) m.uniforms.uOp.value = Math.max(m.userData.base || 0, m.uniforms.uOp.value - dt * 0.6);
         if (slam > 1.6 && !zoomed) for (const m of bowMats) m.uniforms.uOp.value = Math.min(0.9, m.uniforms.uOp.value + (slam - 1.6) * go * dt * 3);
     };

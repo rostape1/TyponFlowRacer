@@ -10,4 +10,4 @@ const root = new URL('..', import.meta.url);
 // static/ has no package.json, so import the browser module from its source rather than its path
 const SB = await import('data:text/javascript;base64,' + fs.readFileSync(new URL(SRC, root)).toString('base64'));
 
-process.stdout.write(JSON.stringify({ lines: SB.TYPON_LINES, anchors: SB.typonAnchors(), anchorNames: SB.ANCHOR_NAMES, source: SRC }, null, 1) + '\n');
+process.stdout.write(JSON.stringify({ lines: SB.TYPON_LINES, anchors: SB.typonAnchors(), anchorNames: SB.ANCHOR_NAMES, swan: SB.typonSwan(), source: SRC }, null, 1) + '\n');
