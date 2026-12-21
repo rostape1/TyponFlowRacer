@@ -21,6 +21,13 @@ struct TyponReplayApp: App {
         .windowStyle(.volumetric)
         .defaultSize(width: 1.0, height: 0.6, depth: 1.0, in: .meters)
 
+        // the chart (ChartView.swift): its own window, so you can move it out of the way and resize it
+        WindowGroup(id: "chart") {
+            ChartWindow()
+                .environment(store)
+        }
+        .defaultSize(width: 520, height: 520)
+
         // the race at true size round you, at Typon's helm or behind her (ImmersiveView)
         ImmersiveSpace(id: "aboard") {
             ImmersiveView()

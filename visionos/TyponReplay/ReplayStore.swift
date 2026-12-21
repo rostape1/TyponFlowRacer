@@ -19,6 +19,8 @@ final class ReplayStore {
     var immersiveOpen = false
     /// the chart panel (ChartView.swift): open until its ✕, reopened by the controls' Map button
     var chartOpen = true
+    /// the race the chart window shows (the diorama's scene; it shares the clock and the helm with the immersive view)
+    var chartScene: RaceScene?
     /// the boat's sound, one for the app (SoundEngine)
     let sound = SoundEngine()
 

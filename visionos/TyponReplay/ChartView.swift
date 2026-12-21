@@ -5,21 +5,38 @@ import ReplayCore
 /// The chart panel (docs/superpowers/specs/2026-12-21-minimap-design.md): NOAA's nautical chart over Apple's map,
 /// Typon (orange, her heading), at the helm the real Typon as a faded ghost, the other boats with their names, the
 /// marks (the next one larger), the laylines and her track. North up, following her; a pinch pauses that for 15 s.
-/// Refreshed once a second; ✕ closes it (ReplayStore.chartOpen), the controls' Map button opens it again.
+/// Refreshed once a second, in a window of its own (ChartWindow); + and − zoom, the scope returns to Typon.
 struct ChartPanel: View {
     let scene: RaceScene
-    @Environment(ReplayStore.self) private var store
+    @State private var zoom = 1.0                       // the +/- buttons: the following region times this
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
-            ChartView(state: ChartState(scene: scene))
-                .clipShape(RoundedRectangle(cornerRadius: 16))
+            ChartView(state: ChartState(scene: scene), zoom: zoom)
                 .overlay(alignment: .topTrailing) {
-                    Button { store.chartOpen = false } label: { Image(systemName: "xmark") }
-                        .buttonBorderShape(.circle).padding(8)
+                    VStack(spacing: 6) {
+                        Button { zoom = max(zoom / 1.6, 0.05) } label: { Image(systemName: "plus") }
+                        Button { zoom = min(zoom * 1.6, 40) } label: { Image(systemName: "minus") }
+                        Button { zoom = 1 } label: { Image(systemName: "scope") }          // back to Typon and the next mark
+                    }
+                    .buttonBorderShape(.circle).padding(10)
                 }
         }
-        .frame(width: 440, height: 440)
+        .frame(minWidth: 280, minHeight: 280)
+    }
+}
+
+/// The chart's window (TyponReplayApp): movable and resizable as any window; closing it closes the chart, the
+/// controls' Map button opens it again (ReplayStore.chartOpen follows it).
+struct ChartWindow: View {
+    @Environment(ReplayStore.self) private var store
+    var body: some View {
+        Group {
+            if let scene = store.chartScene { ChartPanel(scene: scene) }
+            else { Text("Open a race to see the chart").padding() }
+        }
+        .onAppear { store.chartOpen = true }
+        .onDisappear { store.chartOpen = false }
     }
 }
 
@@ -70,6 +87,7 @@ private final class NOAATiles: MKTileOverlay {
 
 struct ChartView: UIViewRepresentable {
     let state: ChartState
+    var zoom = 1.0
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -113,12 +131,13 @@ struct ChartView: UIViewRepresentable {
             let line = MKPolyline(coordinates: pts, count: pts.count); line.title = "trail"; map.addOverlay(line, level: .aboveLabels)
         }
         // follow her and the next mark, unless a pinch or drag happened in the last 15 s
+        if zoom != c.zoom { c.zoom = zoom; c.userUntil = .distantPast }            // a +/- press: follow again, at that zoom
         guard Date() > c.userUntil, let own = state.boats.first(where: { $0.own }) else { return }
         var fit = [(lat: own.lat, lon: own.lon)]
         if let n = state.next { fit.append((n.at[1], n.at[0])) }
         if let r = chartRegion(fit: fit) {
             map.setRegion(MKCoordinateRegion(center: .init(latitude: r.lat, longitude: r.lon),
-                                             span: .init(latitudeDelta: r.latSpan, longitudeDelta: r.lonSpan)), animated: c.placed)
+                                             span: .init(latitudeDelta: r.latSpan * zoom, longitudeDelta: r.lonSpan * zoom)), animated: c.placed)
             c.placed = true
         }
     }
@@ -127,6 +146,7 @@ struct ChartView: UIViewRepresentable {
         var trail = ChartTrail()
         var userUntil = Date.distantPast
         var placed = false
+        var zoom = 1.0
 
         // Only a finger on the map counts as the user (MapKit also moves it by itself, e.g. when it is first laid
         // out, and that must not pause the following): a pan or pinch recognizer under way. The 15 s run from

@@ -7,6 +7,7 @@ struct DioramaView: View {
     let raceID: String?
     @Environment(ReplayStore.self) private var store
     @State private var scene: RaceScene?
+    @Environment(\.openWindow) private var openWindow
     @State private var error: String?
     @State private var ticker = Ticker()
     @State private var shown = ReplayClock(start: 0, end: 1)          // the clock as the controls show it
@@ -46,9 +47,6 @@ struct DioramaView: View {
         .ornament(attachmentAnchor: .scene(.bottomFront)) {
             if let scene { ControlsView(scene: scene, clock: $shown).padding().glassBackgroundEffect() }
         }
-        .ornament(attachmentAnchor: .scene(.leading)) {         // the chart: where she is, the fleet, the marks
-            if let scene, store.chartOpen { ChartPanel(scene: scene).padding(8).glassBackgroundEffect() }
-        }
         .ornament(attachmentAnchor: .scene(.trailing)) {
             if let scene {
                 InstrumentsView(scene: scene, clock: shown) { t in scene.seek(to: t); shown = scene.clock }
@@ -66,6 +64,8 @@ struct DioramaView: View {
             let s = try await RaceScene.load(entry, store: store)
             scene = s; ticker.scene = s; shown = s.clock
             store.currentRaceID = raceID; store.playback = s.playback     // the immersive view joins this clock
+            store.chartScene = s
+            if store.chartOpen { openWindow(id: "chart") }                  // the chart, in its own window
             #if DEBUG
             // -demoZoom 64 -demoAt 0.3 -demoSpeed 10: Follow Typon at that zoom, at that fraction of the race, playing
             let d = UserDefaults.standard
@@ -89,6 +89,7 @@ struct ControlsView: View {
     @Environment(ReplayStore.self) private var store
     @Environment(\.openImmersiveSpace) private var openImmersiveSpace
     @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
+    @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
     @State private var zoom: Double = 1               // the view the buttons show as chosen
     @State private var heading: Heading = .windUp
@@ -140,7 +141,9 @@ struct ControlsView: View {
                 }
                 Divider().frame(height: 28)
                 choice(soundOn ? "Sound on" : "Sound off", on: soundOn) { soundOn.toggle(); store.sound.on = soundOn }   // the wind, water, winches
-                choice("Map", on: store.chartOpen) { store.chartOpen.toggle() }          // the chart panel
+                choice("Map", on: store.chartOpen) {                                       // the chart window
+                    if store.chartOpen { dismissWindow(id: "chart") } else { openWindow(id: "chart") }
+                }
             }
             HStack(spacing: 8) {
                 ScrollView(.horizontal) {
