@@ -109,7 +109,7 @@ struct HelmPanel: View {
                 if let l = helm.laylines, !helm.countdownText.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(helm.countdownText).font(.title3.bold()).monospacedDigit()
-                            .foregroundStyle(l.countdown.state == "over" ? .orange : l.countdown.state == "now" ? .green : .primary)
+                            .foregroundStyle(l.countdown.state == "over" ? .orange : ["now", "lay"].contains(l.countdown.state) ? .green : .primary)
                         Text(l.source).font(.caption).foregroundStyle(.secondary)
                     }
                 }

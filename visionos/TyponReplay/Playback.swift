@@ -88,7 +88,7 @@ final class HelmSession {
         // the race's tide carries her (so the gap to the ghost is fair) and bends the laylines
         tide = raceTide.map { rt in { lat, lon, tt in tideAt(rt, t: tt, lat: lat, lon: lon) } }
         sailing.current = tide
-        legs = LegTracker(legs: race.course?.legs ?? [], after: t)
+        legs = LegTracker(legs: race.course?.legs ?? [], after: t, from: (f.lat, f.lon))
     }
 
     /// The reason a session cannot start here, in the panel's words.

@@ -53,6 +53,31 @@ final class LegTrackerTests: XCTestCase {
         XCTAssertEqual(v.countdown.state, "tack")
         let reach = laylineView(boat: ll(-2000, 2000), cog: 90, sog: 6, hdg: 90, mark: (mark.lat, mark.lon), wind: Wind(twd: 0, tws: 12),
                                 polar: polar, current: { _, _, _ in (e: 0, n: 0) }, t: 0)
-        XCTAssertEqual(reach.mode, .reach); XCTAssertNil(reach.port); XCTAssertEqual(reach.countdown.state, "none"); XCTAssertEqual(reach.source, "tide")
+        XCTAssertEqual(reach.mode, .down); XCTAssertNotNil(reach.port); XCTAssertEqual(reach.source, "tide")   // no reaches in the game: the mark abeam is a run
+    }
+
+    // review fixes (2026-12-21)
+    func testRoundsTheFirstMarkWide() {
+        let A = ll(0, 1000), B = ll(0, -1000), start = ll(0, 0)
+        let legs = [Leg(at: [A.lon, A.lat], label: "A", t: 10), Leg(at: [B.lon, B.lat], label: "B", t: 20)]
+        var tr = LegTracker(legs: legs, after: 0, from: start)
+        for y in stride(from: 0.0, through: 1100, by: 10) { _ = tr.update(lat: ll(80, y).lat, lon: ll(80, y).lon) }   // 80 m wide of A
+        XCTAssertEqual(tr.next?.label, "B")
+    }
+
+    func testABeatStaysABeatWhenOverstood() throws {
+        let polar = try Polar.bundled(), mark = ll(0, 2000)
+        let boat = ll(2500, 0)                                                     // ~51° off the wind: past the layline
+        let v = laylineView(boat: boat, cog: 42, sog: 6, hdg: 42, mark: (mark.lat, mark.lon), wind: Wind(twd: 0, tws: 12),   // still on port
+                            polar: polar, current: nil, t: 0)
+        XCTAssertEqual(v.mode, .up); XCTAssertEqual(v.countdown.state, "over")
+        XCTAssertEqual(legHalf(brgToMark: 90.5, twd: 0), .down); XCTAssertEqual(legHalf(brgToMark: 355, twd: 0), .up)
+    }
+
+    func testTheSourceSaysWhenTheTideIsMissing() throws {
+        let polar = try Polar.bundled(), mark = ll(0, 2000)
+        let v = laylineView(boat: ll(300, 0), cog: 318, sog: 6, hdg: 318, mark: (mark.lat, mark.lon), wind: Wind(twd: 0, tws: 12),
+                            polar: polar, current: { _, _, _ in nil }, t: 0)
+        XCTAssertEqual(v.source, "tide missing on part of the line")
     }
 }

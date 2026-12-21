@@ -26,22 +26,24 @@ export function legMode(brgToMark, twd, beatTwa, gybeTwa, margin = 10) {
     return 'reach';
 }
 
-/** One tack's layline: { pts: [[lat, lon, tAt]] from the mark outward, partial: true if any step had no tide }. */
+/** One tack's layline: { pts: [[lat, lon, tAt]] from the mark outward, partial: true if any step had no tide,
+ *  blocked: true if it stops where the tide carries her backwards against her heading (she cannot lay it there) }. */
 export function layline(o) {
     const stepS = o.stepS || 10, maxS = o.maxS || 3600, h = (o.twd + o.side * o.twa) * DEG;
     const we = o.speed * K * Math.sin(h), wn = o.speed * K * Math.cos(h);
-    let lat = o.mark.lat, lon = o.mark.lon, partial = false;
+    let lat = o.mark.lat, lon = o.mark.lon, partial = false, blocked = false;
     const pts = [[lat, lon, o.tMark]], n = Math.floor(maxS / stepS);
     for (let k = 1; k <= n; k++) {
         const tAt = Math.max(o.tNow, o.tMark - k * stepS);
         const c = o.current(lat, lon, tAt);
         if (!c) partial = true;
         const ge = we + (c ? c.e * K : 0), gn = wn + (c ? c.n * K : 0);
+        if (ge * we + gn * wn <= 0) { blocked = true; break; }       // going backwards: no line past here
         lat -= gn * stepS / R;
         lon -= ge * stepS / (R * Math.cos(lat * DEG));
         pts.push([lat, lon, tAt]);
     }
-    return { pts: pts, partial: partial };
+    return { pts: pts, partial: partial, blocked: blocked };
 }
 
 // metres east and north of `o` (flat, fine over a few miles)
@@ -52,7 +54,7 @@ function offset(o, brg, m) { return { lat: o.lat + m * Math.cos(brg * DEG) / R, 
 export function laylines(o) {
     const maxS = o.maxS || 3600, b = local(o.mark, o.boat.lat, o.boat.lon);
     const brg = (Math.atan2(-b[0], -b[1]) / DEG + 360) % 360, dist = Math.hypot(b[0], b[1]);
-    const mode = legMode(brg, o.twd, o.targets.up.twa, o.targets.down.twa);
+    const mode = o.mode || legMode(brg, o.twd, o.targets.up.twa, o.targets.down.twa);   // o.mode: the leg is known to be a beat or run
     if (mode === 'reach') return { mode: mode, kind: null, port: null, stbd: null, inside: null, tMark: null, source: o.source };
     const tg = mode === 'up' ? o.targets.up : o.targets.down;
     const vmg = tg.speed * Math.abs(Math.cos(tg.twa * DEG)) * K;
@@ -92,6 +94,11 @@ export function countdown(o) {
         const t = (a[0] * ey - a[1] * ex) / den, u = (a[0] * uy - a[1] * ux) / den;
         if (t > 0 && u >= 0 && u <= 1 && t < hit) hit = t;
     }
-    if (!isFinite(hit) || !(v > 0.05)) return { state: 'none', s: null, text: '' };
+    if (!(v > 0.05)) return { state: 'none', s: null, text: '' };
+    // her course passes within 50 m of the mark before any other crossing: she is on her own layline, fetching
+    // it, not due to tack (the ray through the mark itself can slip between two pieces of the line)
+    const tm = ux * P[0][0] + uy * P[0][1], off = Math.abs(ux * P[0][1] - uy * P[0][0]);
+    if (tm > 0 && off < 50 && !(hit < tm - 50)) return { state: 'lay', s: tm / v, text: 'ON THE LAYLINE' };
+    if (!isFinite(hit)) return { state: 'none', s: null, text: '' };
     return { state: 'tack', s: hit / v, text: kind + ' in ' + fmt(hit / v) };
 }

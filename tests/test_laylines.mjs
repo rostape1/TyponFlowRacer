@@ -89,6 +89,27 @@ const line = (side, current = none, o = {}) => layline({ mark: M, twd: 270, side
     assert.equal(par.state, 'none'); assert.equal(par.text, ''); assert.equal(par.s, null);
     assert.equal(countdown({ boat: ll(1500, 0), cogDeg: 230, sogKn: 6, line: L, inside, kind: 'GYBE' }).text.slice(0, 4), 'GYBE');
 }
+// review fixes (2026-12-21)
+// a current stronger than the boat: the line stops where she can no longer make ground on that tack
+{
+    const r = layline({ mark: M, twd: 270, side: 1, twa: 40, speed: 2, current: () => ({ e: 3, n: -3 }), tMark: 600, tNow: 0, maxS: 600 });
+    assert.equal(r.blocked, true);
+    assert.equal(r.pts.length, 1, 'no line drawn backwards');
+    assert.equal(line(1).blocked, false);
+}
+// on her own layline, fetching the mark: not "TACK in" her time to the mark
+{
+    const P = line(1, none, { maxS: 3600, tMark: 3600 }).pts, S = line(-1, none, { maxS: 3600, tMark: 3600 }).pts;
+    const on = ll(...xy(P[40]));                                     // on the port-tack line, 400 s out, heading 310 to the mark
+    const c = countdown({ boat: on, cogDeg: 310, sogKn: 6, line: S, inside: ll(100, 0) });
+    assert.equal(c.state, 'lay'); assert.equal(c.text, 'ON THE LAYLINE');
+}
+// the leg's mode can be given: a beat stays a beat however far she has overstood or the tide has bent the line
+{
+    const tg = { up: { twa: 40, speed: 6 }, down: { twa: 150, speed: 7 } };
+    const far = laylines({ mark: M, boat: ll(2000, -1500), twd: 270, tws: 12, targets: tg, current: none, source: 'forecast', t: 0, mode: 'up' });
+    assert.equal(far.mode, 'up'); assert.ok(far.port && far.stbd);
+}
 assert.equal(fmt(80), '1:20');
 assert.equal(fmt(5), '0:05');
 console.log('all passed');

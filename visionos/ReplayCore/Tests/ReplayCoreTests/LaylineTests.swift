@@ -6,7 +6,7 @@ import XCTest
 // the current an analytic field written out here as there.
 final class LaylineTests: XCTestCase {
     struct LL: Decodable { let lat, lon: Double }
-    struct Line: Decodable { let mark: LL; let twd: Double; let side: Int; let twa, speed, tMark, tNow, maxS, stepS: Double; let pts: [[Double]]; let partial: Bool }
+    struct Line: Decodable { let mark: LL; let twd: Double; let side: Int; let twa, speed, tMark, tNow, maxS, stepS: Double; let pts: [[Double]]; let partial, blocked: Bool; let still: Bool? }
     struct Count: Decodable { let line: Int; let boat, inside: LL; let cogDeg, sogKn: Double; let kind, state, text: String; let s: Double? }
     struct Mode: Decodable { let brg, twd, beat, gybe: Double; let mode: String }
     struct Fixture: Decodable { let lines: [Line]; let countdowns: [Count]; let modes: [Mode] }
@@ -19,14 +19,14 @@ final class LaylineTests: XCTestCase {
         return try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
     }
     func line(_ l: Line) -> Layline {
-        layline(mark: (l.mark.lat, l.mark.lon), twd: l.twd, side: l.side, twa: l.twa, speed: l.speed, current: Self.field,
+        layline(mark: (l.mark.lat, l.mark.lon), twd: l.twd, side: l.side, twa: l.twa, speed: l.speed, current: l.still == true ? { _, _, _ in (e: 0, n: 0) } : Self.field,
                 tMark: l.tMark, tNow: l.tNow, maxS: l.maxS, stepS: l.stepS)
     }
 
     func testSameLaylinesAsThePage() throws {
         for l in try fixture().lines {
             let got = line(l)
-            XCTAssertEqual(got.partial, l.partial)
+            XCTAssertEqual(got.partial, l.partial); XCTAssertEqual(got.blocked, l.blocked)
             XCTAssertEqual(got.pts.count, l.pts.count)
             for (g, w) in zip(got.pts, l.pts) {
                 XCTAssertEqual(g.lat, w[0], accuracy: 1e-9); XCTAssertEqual(g.lon, w[1], accuracy: 1e-9); XCTAssertEqual(g.t, w[2], accuracy: 1e-9)

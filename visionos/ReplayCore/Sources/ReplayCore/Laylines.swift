@@ -22,10 +22,12 @@ public func legMode(brgToMark: Double, twd: Double, beatTwa: Double, gybeTwa: Do
     return .reach
 }
 
-/// One tack's layline, from the mark outward; partial when a step had no tide.
+/// One tack's layline, from the mark outward; partial when a step had no tide; blocked when it stops where the
+/// tide carries her backwards against her heading (she cannot lay it there).
 public struct Layline: Sendable {
     public let pts: [(lat: Double, lon: Double, t: Double)]
     public let partial: Bool
+    public let blocked: Bool
 }
 
 public func layline(mark: (lat: Double, lon: Double), twd: Double, side: Int, twa: Double, speed: Double,
@@ -33,21 +35,22 @@ public func layline(mark: (lat: Double, lon: Double), twd: Double, side: Int, tw
                     maxS: Double = 3600, stepS: Double = 10) -> Layline {
     let h = (twd + Double(side) * twa) * DEG
     let we = speed * K * sin(h), wn = speed * K * cos(h)
-    var lat = mark.lat, lon = mark.lon, partial = false
+    var lat = mark.lat, lon = mark.lon, partial = false, blocked = false
     var pts: [(lat: Double, lon: Double, t: Double)] = [(lat, lon, tMark)]
-    let n = Int((maxS / stepS).rounded(.down))
+    let n = stepS > 0 ? Int((maxS / stepS).rounded(.down)) : 0     // (JS treats 0 as 10; a 0 step never comes here)
     if n >= 1 {
         for k in 1...n {
             let tAt = max(tNow, tMark - Double(k) * stepS)
             let c = current(lat, lon, tAt)
             if c == nil { partial = true }
             let ge = we + (c.map { $0.e * K } ?? 0), gn = wn + (c.map { $0.n * K } ?? 0)
+            if ge * we + gn * wn <= 0 { blocked = true; break }         // going backwards: no line past here
             lat -= gn * stepS / R
             lon -= ge * stepS / (R * cos(lat * DEG))
             pts.append((lat, lon, tAt))
         }
     }
-    return Layline(pts: pts, partial: partial)
+    return Layline(pts: pts, partial: partial, blocked: blocked)
 }
 
 /// m:ss
@@ -100,6 +103,11 @@ public func countdown(boat: (lat: Double, lon: Double), cog: Double, sog: Double
             if t > 0 && u >= 0 && u <= 1 && t < hit { hit = t }
         }
     }
-    if !hit.isFinite || !(v > 0.05) { return Countdown(state: "none", s: nil, text: "") }
+    if !(v > 0.05) { return Countdown(state: "none", s: nil, text: "") }
+    // her course passes within 50 m of the mark before any other crossing: she is on her own layline, fetching
+    // it, not due to tack (the ray through the mark itself can slip between two pieces of the line)
+    let tm = ux * P[0].0 + uy * P[0].1, off = abs(ux * P[0].1 - uy * P[0].0)
+    if tm > 0 && off < 50 && !(hit < tm - 50) { return Countdown(state: "lay", s: tm / v, text: "ON THE LAYLINE") }
+    if !hit.isFinite { return Countdown(state: "none", s: nil, text: "") }
     return Countdown(state: "tack", s: hit / v, text: kind + " in " + fmtLL(hit / v))
 }
