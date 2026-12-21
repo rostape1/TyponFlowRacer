@@ -117,7 +117,8 @@ struct HelmPanel: View {
                 Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
                     GridRow { Text("Speed"); Text(String(format: "%.1f kn", s.stw)).monospacedDigit() }
                     GridRow { Text("Polar"); Text(String(format: "%.0f%%", helm.sailing.polarPct)).monospacedDigit() }
-                    GridRow { Text("Wind angle"); Text(String(format: "%.0f°", abs(helm.sailing.twa))).monospacedDigit() }
+                    // apparent, from the bow: what you steer by (the owner, 2026-12-21); the guidance works from it too
+                    GridRow { Text("AWA"); Text(helm.sailing.wind.map { String(format: "%.0f°", helm.sailing.polar.awaByBow(twa: abs(helm.sailing.twa), tws: $0.tws, stw: s.stw)) } ?? "–").monospacedDigit() }
                     GridRow { Text("Heel"); Text(String(format: "%.0f°", abs(s.heel))).monospacedDigit() }
                     if let a = helm.ghostAhead {
                         GridRow { Text("Typon"); Text(String(format: a >= 0 ? "%.0f m ahead of her" : "%.0f m behind her", abs(a))).monospacedDigit() }

@@ -63,6 +63,19 @@ final class SailingTests: XCTestCase {
         XCTAssertEqual(abs(b.s.heel) - abs(a.s.heel), 7.2, accuracy: 1.2)
     }
 
+    /// The genoa luffs pointing too high only from 25° apparent and under (the owner, 2026-12-21): close-hauled at
+    /// 45° true, sheeted hard in, it does not shake; pinched to 32° true (under 25° apparent) it does.
+    func testJibLuffsOnlyUnder25Apparent() throws {
+        var a = try model(hdg: 45)
+        a.trim(jib: -6, main: 0)                                 // over-sheeted: slower, not shaking
+        run(&a, seconds: 30)
+        XCTAssertEqual(a.luff.jib, 0, accuracy: 1e-9)
+        var b = try model(hdg: 32)                               // over the old 30° true rule, under 25° apparent
+        run(&b, seconds: 30)
+        XCTAssertLessThan(b.polar.awaByBow(twa: 32, tws: 12, stw: b.s.stw), 25)
+        XCTAssertGreaterThan(b.luff.jib, 0)
+    }
+
     func testHeadToWindStops() throws {
         var m = try model(hdg: 0)
         run(&m, seconds: 60)

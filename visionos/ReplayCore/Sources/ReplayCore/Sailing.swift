@@ -139,7 +139,10 @@ public struct Sailing: Sendable {
             let wj = s.spin != nil ? 0 : loss.jibWeight(twa: at)
             let factor = pow(loss.factor(error: eJib), wj) * pow(loss.factor(error: eMain), 1 - wj)
             target = p * factor
-            let headToWind = at < 30 ? 1 - at / 30 : 0
+            // pointing too high: the genoa luffs from 25° apparent and under, fully head to wind (the owner,
+            // 2026-12-21: drive by apparent; over-sheeting slows her but never shakes it)
+            let awaNow = polar.awaByBow(twa: at, tws: w.tws, stw: s.stw)
+            let headToWind = awaNow < 25 ? 1 - awaNow / 25 : 0
             luff = (max(min(max(eJib, 0) / 12, 1), headToWind), max(min(max(eMain, 0) / 12, 1), headToWind))
             let over = max(-eJib, 0) * (s.spin != nil ? 0 : 1) + max(-eMain, 0)
             heelTo = (loggedHeel(twa: at, tws: w.tws) * (target > 0 ? min(1, s.stw / target) : 0) + loss.heelPerOverSheet * over) * Double(side)

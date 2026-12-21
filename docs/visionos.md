@@ -241,6 +241,11 @@ returns to the replay at that moment.
   the outer track). The foot runs along the deck inside the lifelines and outside the shrouds (`footShift`),
   flat at the foot and twisted open up the luff (`JIB_FLAT_FOOT`, `JIB_TWIST`): the sail's mesh carries it, so
   the page, AR and the app all show it. This replaced the 9° inner lead with its foot wrapped round the shrouds.
+- **The panel's wind angle is apparent** (AWA, from the bow; the owner, 2026-12-21), what you steer by and
+  what the guidance works from. **The genoa luffs** only when eased past its trim, or pointing too high: from
+  25° apparent and under, fully head to wind; over-sheeting slows her and heels her more but never shakes it.
+  At the helm the replay's shake as the jib crosses the centreline is off (sheeted under 10° it shook all the
+  time).
 - **The trim losses are estimates** (`TrimLoss.estimates`, one table): we log no sheet positions. The panel says so.
 - **The guidance** (`HelmRules.swift`): the Helm tab's rules on the model's numbers, no correction chain, fed
   as the Helm tab feeds itself: one sample per 0.2 s, circular means of the signed angles, a tack only after

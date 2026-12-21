@@ -435,8 +435,11 @@ final class RaceScene {
             let axis = r.model.jibAxis.count == 3 ? normalize(SIMD3<Float>(Float(r.model.jibAxis[0]), Float(r.model.jibAxis[1]), Float(r.model.jibAxis[2]))) : SIMD3<Float>(0, 1, 0)
             // the genoa luffs as it crosses the wind: shaking, harder the nearer the centreline (real time, so
             // it shakes in slow motion too)
-            let luff = max(max(0, 1 - abs(f.jib) / 10), luffJib) * 0.07 * shake
-            if r.own { ownFlog = p.jibVisible ? max(max(0, 1 - abs(f.jib) / 10), luffJib) : 0 }
+            // at the helm only the model's luff counts: her jib never crosses there, and sheeted in under 10° it
+            // shook all the time (the owner, 2026-12-21)
+            let crossing = r.own && helm != nil ? 0 : max(0, 1 - abs(f.jib) / 10)
+            let luff = max(crossing, luffJib) * 0.07 * shake
+            if r.own { ownFlog = p.jibVisible ? max(crossing, luffJib) : 0 }
             place(r.jib, at: r.model.pivots["jib"], turn: simd_quatf(angle: Float(p.jib + luff), axis: axis), mirror: p.jibMirror)
             r.jib?.isEnabled = p.jibVisible
             place(r.spin, at: r.model.pivots["spin"], turn: simd_quatf(angle: Float(p.spin), axis: [0, 1, 0]), mirror: p.spinSide < 0)
