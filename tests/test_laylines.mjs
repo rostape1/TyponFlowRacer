@@ -110,6 +110,15 @@ const line = (side, current = none, o = {}) => layline({ mark: M, twd: 270, side
     const far = laylines({ mark: M, boat: ll(2000, -1500), twd: 270, tws: 12, targets: tg, current: none, source: 'forecast', t: 0, mode: 'up' });
     assert.equal(far.mode, 'up'); assert.ok(far.port && far.stbd);
 }
+// the lines reach back to about the boat, not an hour out: a tide missing miles beyond her is not "missing"
+{
+    const tg = { up: { twa: 40, speed: 6 }, down: { twa: 150, speed: 7 } };
+    const far = (lat, lon) => (Math.hypot(...xy([lat, lon])) > 3000 ? null : { e: 0, n: 0 });   // tide only within 3 km of the mark
+    const r = laylines({ mark: M, boat: ll(1000, 0), twd: 270, tws: 12, targets: tg, current: far, source: 'forecast', t: 0 });
+    assert.equal(r.port.partial || r.stbd.partial, false, 'no tide missing near her');
+    const reach = Math.max(...r.port.pts.map(p => Math.hypot(...xy(p))));
+    assert.ok(reach > 1000 && reach < 2500, `the line reaches ${reach.toFixed(0)} m from the mark, the boat is 1000 m off`);
+}
 assert.equal(fmt(80), '1:20');
 assert.equal(fmt(5), '0:05');
 console.log('all passed');

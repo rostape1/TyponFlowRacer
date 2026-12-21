@@ -80,4 +80,15 @@ final class LegTrackerTests: XCTestCase {
                             polar: polar, current: { _, _, _ in nil }, t: 0)
         XCTAssertEqual(v.source, "tide missing on part of the line")
     }
+
+    /// The lines reach back to about the boat: a tide missing miles beyond her is not "missing" (as laylines.js).
+    func testTideMissingFarAwayIsNotMissing() throws {
+        let polar = try Polar.bundled(), mark = ll(0, 2000), m = mark
+        let near: @Sendable (Double, Double, Double) -> (e: Double, n: Double)? = { lat, lon, _ in
+            hypot((lon - m.lon) * 111_320 * cos(m.lat * .pi / 180), (lat - m.lat) * 111_320) > 3000 ? nil : (e: 0, n: 0)
+        }
+        let v = laylineView(boat: ll(0, 1000), cog: 318, sog: 6, hdg: 318, mark: (mark.lat, mark.lon), wind: Wind(twd: 0, tws: 12),
+                            polar: polar, current: near, t: 0)
+        XCTAssertEqual(v.source, "tide")
+    }
 }

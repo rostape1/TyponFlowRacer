@@ -67,7 +67,9 @@ public func laylineView(boat: (lat: Double, lon: Double), cog: Double, sog: Doub
     let tg = mode == .up ? up : down, vmg = tg.speed * abs(cos(tg.twa * .pi / 180)) * 0.514444
     let tMark = t + min(maxS, vmg > 0 ? dist / vmg : maxS)
     let f: (Double, Double, Double) -> (e: Double, n: Double)? = { lat, lon, tt in current?(lat, lon, tt) }
-    let one = { (side: Int) in layline(mark: mark, twd: wind.twd, side: side, twa: tg.twa, speed: tg.speed, current: f, tMark: tMark, tNow: t, maxS: maxS) }
+    // each line reaches back to about the boat (1.5 times her distance from the mark, plus a minute), as laylines.js
+    let lineS = min(maxS, 1.5 * dist / (tg.speed * 0.514444) + 60)
+    let one = { (side: Int) in layline(mark: mark, twd: wind.twd, side: side, twa: tg.twa, speed: tg.speed, current: f, tMark: tMark, tNow: t, maxS: lineS) }
     let port = one(1), stbd = one(-1)
     let said = current != nil && (port.partial || stbd.partial) ? "tide missing on part of the line" : source
     let ib = (mode == .up ? wind.twd + 180 : wind.twd) * .pi / 180

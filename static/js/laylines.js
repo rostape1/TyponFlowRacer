@@ -59,7 +59,10 @@ export function laylines(o) {
     const tg = mode === 'up' ? o.targets.up : o.targets.down;
     const vmg = tg.speed * Math.abs(Math.cos(tg.twa * DEG)) * K;
     const tMark = o.t + Math.min(maxS, vmg > 0 ? dist / vmg : maxS);
-    const one = side => layline({ mark: o.mark, twd: o.twd, side: side, twa: tg.twa, speed: tg.speed, current: o.current, tMark: tMark, tNow: o.t, maxS: maxS, stepS: o.stepS });
+    // each line reaches back to about the boat (1.5 times her distance from the mark, plus a minute), not an hour
+    // out: a tide missing miles beyond her is not missing where she sails
+    const lineS = Math.min(maxS, 1.5 * dist / (tg.speed * K) + 60);
+    const one = side => layline({ mark: o.mark, twd: o.twd, side: side, twa: tg.twa, speed: tg.speed, current: o.current, tMark: tMark, tNow: o.t, maxS: lineS, stepS: o.stepS });
     return { mode: mode, kind: mode === 'up' ? 'TACK' : 'GYBE', port: one(1), stbd: one(-1),
         inside: offset(o.mark, mode === 'up' ? o.twd + 180 : o.twd, 100), tMark: tMark, source: o.source };
 }

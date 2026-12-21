@@ -262,7 +262,8 @@ returns to the replay at that moment.
   THE LAYLINE" when her course already fetches the mark; GYBE downwind), with the tide's source in small type
   ("tide", "tide missing on part of the line", "no tide: straight lines"). Every leg here is a beat or a run
   (`legHalf`: which half of the wind the mark is in), so the lines stay when she has overstood or the tide has
-  bent them; a tack the tide carries her backwards on stops short (`blocked`). The lines are found backwards from the
+  bent them; a tack the tide carries her backwards on stops short (`blocked`). Each line reaches back to about the
+  boat (1.5 times her distance from the mark, plus a minute), so "tide missing" means missing near her, or over land. The lines are found backwards from the
   mark at Typon's ORC beat or gybe angle and speed, the tide at each point taken when she would be there
   (`static/js/laylines.js`, copied in `Laylines.swift`, held by `LaylineTests`; regenerate with
   `node visionos/ReplayCore/make_laylines_fixture.mjs > visionos/ReplayCore/Tests/ReplayCoreTests/Fixtures/laylines.json`,
