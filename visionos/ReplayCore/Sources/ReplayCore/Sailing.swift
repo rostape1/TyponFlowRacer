@@ -80,6 +80,9 @@ public struct Sailing: Sendable {
     public private(set) var twa: Double = 0
     private var heelTable: [(twa: Double, tws: Double, heel: Double)] = []
     private var kiteTimer = 0.0
+    /// The tide under her (lat, lon, race time) -> knots east, north, or nil there; set by the session from the
+    /// race's tide file (Tide.swift). It carries her over the ground; nil = no tide, as before the laylines.
+    public var current: (@Sendable (Double, Double, Double) -> (e: Double, n: Double)?)? = nil
 
     /// turn rate: degrees a second per degree of rudder per knot (with a floor of 1.5 kn, so she turns at a crawl)
     static let turnRate = 0.07
@@ -152,6 +155,9 @@ public struct Sailing: Sendable {
         s.hdg = (s.hdg + s.rudder * max(s.stw, 1.5) * Self.turnRate * dt + 360).truncatingRemainder(dividingBy: 360)
         let v = s.stw * 0.514444 * dt, h = s.hdg * .pi / 180
         s.x += sin(h) * v; s.z -= cos(h) * v
+        if let f = current, let c = f(lat0 - s.z / 111_320, lon0 + s.x / (111_320 * cos(lat0 * .pi / 180)), t) {
+            s.x += c.e * 0.514444 * dt; s.z -= c.n * 0.514444 * dt            // z is south
+        }
     }
 
     /// Your boat as a replay frame, for drawing her as the replay does.

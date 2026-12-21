@@ -66,8 +66,16 @@ final class HelmSession {
     private(set) var ended: String?
     /// a race rebuilt from a tracker's download: its wind and heel are estimates, and the panel says so
     let estimated: Bool
+    /// The laylines to the next mark (LegTracker.swift) and the countdown onto the other tack, recomputed every
+    /// 0.2 s of race time; the countdown's seconds the mean of the last 3 s, as the Helm guidance smooths. Nil
+    /// past the last mark or with no course.
+    private(set) var laylines: LaylineView?
+    private(set) var countdownText = ""
+    private var legs: LegTracker
+    private let tide: (@Sendable (Double, Double, Double) -> (e: Double, n: Double)?)?
+    private var lastLines = -Double.infinity, recent: [(t: Double, s: Double)] = []
 
-    init(race: RaceFile, own: Track, t: Double) throws {
+    init(race: RaceFile, own: Track, t: Double, tide raceTide: RaceTide? = nil) throws {
         guard HelmClock.allowed(t: t, end: race.replay.t1) else { throw HelmError.raceOver }
         let polar = try Polar.bundled()
         guard let f = own.state(at: t, t0: race.replay.t0) else { throw HelmError.notOnWater }
@@ -75,6 +83,10 @@ final class HelmSession {
         guide = HelmGuide(polar: polar)
         self.own = own; t0 = race.replay.t0
         estimated = race.id.hasPrefix("trk-")
+        // the race's tide carries her (so the gap to the ghost is fair) and bends the laylines
+        tide = raceTide.map { rt in { lat, lon, tt in tideAt(rt, t: tt, lat: lat, lon: lon) } }
+        sailing.current = tide
+        legs = LegTracker(legs: race.course?.legs ?? [], after: t)
     }
 
     /// The reason a session cannot start here, in the panel's words.
@@ -97,10 +109,33 @@ final class HelmSession {
         let s = sailing.s, sign: Double = sailing.twa < 0 ? -1 : 1
         view = guide.update(t: t, twa: sailing.twa, tws: w.tws, stw: s.stw,
                             awa: sign * sailing.polar.awaByBow(twa: abs(sailing.twa), tws: w.tws, stw: s.stw), side: s.side)
+        stepLaylines(t: t, wind: w)
         if let g = own.state(at: t, t0: t0) {
             let y = sailing.frame(), c = cos(g.lat * .pi / 180), h = g.hdg * .pi / 180
             let dx = (y.lon - g.lon) * 111_320 * c, dz = -(y.lat - g.lat) * 111_320
             ghostAhead = dx * sin(h) - dz * cos(h)
         } else { ghostAhead = nil }
+    }
+
+    /// The next mark, its laylines and the countdown: her course over the ground is her heading and speed plus the tide.
+    private func stepLaylines(t: Double, wind w: Wind) {
+        let y = sailing.frame(), s = sailing.s
+        if legs.update(lat: y.lat, lon: y.lon) { recent = []; lastLines = -.infinity }
+        guard let next = legs.next else { laylines = nil; countdownText = ""; return }
+        guard t - lastLines >= 0.2 else { return }
+        lastLines = t
+        let h = s.hdg * .pi / 180, c = tide?(y.lat, y.lon, t)
+        let ve = s.stw * sin(h) + (c?.e ?? 0), vn = s.stw * cos(h) + (c?.n ?? 0)
+        let cog = (atan2(ve, vn) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360), sog = hypot(ve, vn)
+        let v = laylineView(boat: (y.lat, y.lon), cog: cog, sog: sog, hdg: s.hdg, mark: (next.at[1], next.at[0]), wind: w,
+                            polar: sailing.polar, current: tide, t: t)
+        laylines = v
+        if v.countdown.state == "tack", let sec = v.countdown.s {
+            recent.append((t, sec)); recent.removeAll { $0.t < t - 3 }
+            let mean = recent.map { $0.s + ($0.t - t) }.reduce(0, +) / Double(recent.count)   // each brought to now
+            countdownText = (v.mode == .up ? "TACK" : "GYBE") + " in " + fmtLL(max(0, mean))
+        } else {
+            recent = []; countdownText = v.countdown.text
+        }
     }
 }

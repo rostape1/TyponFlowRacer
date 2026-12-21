@@ -35,10 +35,12 @@ final class RaceScene {
     /// what Typon is doing this frame, for the sound: her bow's slam, the winch being ground, the genoa shaking
     private var ownSlam = 0.0, ownGrinding = false, ownFlog = 0.0
 
+    /// the tide under this race (ReplayStore.tide), for Take Helm; nil when there is none
+    var tide: RaceTide?
     /// Take the helm now: Typon sails from the model, at 1x, her log a ghost. Throws why it cannot here.
     func takeHelm() throws {
         guard let own = rigs.first(where: { $0.own }) else { throw HelmError.notOnWater }
-        playback.helm = try HelmSession(race: race, own: own.track, t: clock.t)
+        playback.helm = try HelmSession(race: race, own: own.track, t: clock.t, tide: tide)
         playback.clock.speed = HelmClock.speed
         playback.slowTacks = false
         playback.clock.play()
@@ -147,6 +149,7 @@ final class RaceScene {
         let race = try await store.race(entry.id)
         let scene = RaceScene(race: race, playback: playback)
         scene.sound = store.sound
+        scene.tide = await store.tide(raceId: entry.id)          // for Take Helm's laylines; nil: "no tide"
         let board = try await Entity(contentsOf: store.file(entry.id + ".board.usdz", key: entry.boardKey))
         // a box over the board for the drag that turns it (a volume's gestures need an input target)
         let b = race.board, depth = Float(b.half[1] + b.south)
