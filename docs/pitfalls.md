@@ -957,6 +957,23 @@ Rules:
 - The same holds for any table drawn as a line seen from outside (`S` the sheer, `TW` the trunk), though only
   `HB` is tested.
 
+## A replay's sail shake fired at the helm and contradicted the guidance [P51]
+
+Doc-only (the luff rule itself is held by `SailingTests.testJibLuffsOnlyUnder25Apparent`).
+
+The 3D replay shakes the genoa as it crosses the centreline in a tack: harder the nearer its angle is to 0, from
+under 10°. In Take Helm the jib never crosses (the model flips its side at once) and the trim is the player's, with
+an 8° minimum. Sheeted in to 8°, the genoa shook all the time while the panel said POINT HIGHER (the owner,
+2026-12-21): the picture said "too high", the guidance said "too low", and the player could not tell which to trust.
+
+Rules:
+
+- **At the helm, only the sailing model's luff moves the sails** (`Sailing.luff`: eased past its trim, or pinching
+  under 25° apparent). Replay-only cues keyed on a logged angle stay off for the boat you drive (`RaceScene`,
+  `crossing`).
+- A visual cue and the guidance must come from the same numbers; if one is an estimate for the replay, gate it
+  off where the other is live.
+
 ## Adding a pitfall
 
 Writeup goes here under a new `## <one-line title> [Pnn]` heading with the next unused number.

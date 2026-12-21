@@ -318,6 +318,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 ### Touching the 3D boat model (`TYPON_LINES`, `typon.glb`)
 - A table edit without rebuilding `typon.glb` leaves the crew and boom floating off the body `P48`
 - Table points pasted in as measured made the deck edge wave in at the quarter `P49`
+- A replay's sail shake fired at the helm: the jib shook while the panel said POINT HIGHER `P51`
 
 ---
 

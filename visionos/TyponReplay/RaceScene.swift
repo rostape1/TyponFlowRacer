@@ -436,7 +436,7 @@ final class RaceScene {
             // the genoa luffs as it crosses the wind: shaking, harder the nearer the centreline (real time, so
             // it shakes in slow motion too)
             // at the helm only the model's luff counts: her jib never crosses there, and sheeted in under 10° it
-            // shook all the time (the owner, 2026-12-21)
+            // shook all the time (the owner, 2026-12-21; P51)
             let crossing = r.own && helm != nil ? 0 : max(0, 1 - abs(f.jib) / 10)
             let luff = max(crossing, luffJib) * 0.07 * shake
             if r.own { ownFlog = p.jibVisible ? max(crossing, luffJib) : 0 }
