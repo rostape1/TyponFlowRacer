@@ -72,6 +72,8 @@ final class HelmSession {
     private(set) var laylines: LaylineView?
     private(set) var countdownText = ""
     private var legs: LegTracker
+    /// the mark you are sailing to (for the chart panel); nil past the last
+    var nextMark: Leg? { legs.next }
     private let tide: (@Sendable (Double, Double, Double) -> (e: Double, n: Double)?)?
     /// whether the race's tide carries her (the panel's note)
     var hasTide: Bool { tide != nil }

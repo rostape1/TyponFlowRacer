@@ -46,6 +46,9 @@ struct DioramaView: View {
         .ornament(attachmentAnchor: .scene(.bottomFront)) {
             if let scene { ControlsView(scene: scene, clock: $shown).padding().glassBackgroundEffect() }
         }
+        .ornament(attachmentAnchor: .scene(.leading)) {         // the chart: where she is, the fleet, the marks
+            if let scene, store.chartOpen { ChartPanel(scene: scene).padding(8).glassBackgroundEffect() }
+        }
         .ornament(attachmentAnchor: .scene(.trailing)) {
             if let scene {
                 InstrumentsView(scene: scene, clock: shown) { t in scene.seek(to: t); shown = scene.clock }
@@ -137,6 +140,7 @@ struct ControlsView: View {
                 }
                 Divider().frame(height: 28)
                 choice(soundOn ? "Sound on" : "Sound off", on: soundOn) { soundOn.toggle(); store.sound.on = soundOn }   // the wind, water, winches
+                choice("Map", on: store.chartOpen) { store.chartOpen.toggle() }          // the chart panel
             }
             HStack(spacing: 8) {
                 ScrollView(.horizontal) {

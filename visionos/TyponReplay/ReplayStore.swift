@@ -17,6 +17,8 @@ final class ReplayStore {
     var playback: Playback?
     var stance: Stance = .onboard
     var immersiveOpen = false
+    /// the chart panel (ChartView.swift): open until its ✕, reopened by the controls' Map button
+    var chartOpen = true
     /// the boat's sound, one for the app (SoundEngine)
     let sound = SoundEngine()
 

@@ -1,0 +1,185 @@
+import SwiftUI
+import MapKit
+import ReplayCore
+
+/// The chart panel (docs/superpowers/specs/2026-12-21-minimap-design.md): NOAA's nautical chart over Apple's map,
+/// Typon (orange, her heading), at the helm the real Typon as a faded ghost, the other boats with their names, the
+/// marks (the next one larger), the laylines and her track. North up, following her; a pinch pauses that for 15 s.
+/// Refreshed once a second; ✕ closes it (ReplayStore.chartOpen), the controls' Map button opens it again.
+struct ChartPanel: View {
+    let scene: RaceScene
+    @Environment(ReplayStore.self) private var store
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            ChartView(state: ChartState(scene: scene))
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .overlay(alignment: .topTrailing) {
+                    Button { store.chartOpen = false } label: { Image(systemName: "xmark") }
+                        .buttonBorderShape(.circle).padding(8)
+                }
+        }
+        .frame(width: 440, height: 440)
+    }
+}
+
+/// What the chart shows at this moment.
+struct ChartState {
+    var boats: [ChartBoat] = []          // Typon first if she is on the water (at the helm: where the model has her)
+    var ghost: ChartBoat?                 // at the helm, the real Typon
+    var marks: [Mark] = []
+    var next: Leg?
+    var port: [(lat: Double, lon: Double)] = [], stbd: [(lat: Double, lon: Double)] = []
+
+    @MainActor init(scene: RaceScene) {
+        let race = scene.race, t = scene.clock.t
+        var all = chartBoats(looks: race.boats, tracks: race.replay.boats, t0: race.replay.t0, t: t)
+        if let h = scene.helm, let i = all.firstIndex(where: { $0.own }) {
+            let f = h.sailing.frame(), real = all[i]
+            all[i] = ChartBoat(name: real.name, lat: f.lat, lon: f.lon, hdg: f.hdg, own: true)
+            ghost = real
+            next = h.nextMark
+            if let v = h.laylines {
+                port = v.port?.pts.map { ($0.lat, $0.lon) } ?? []
+                stbd = v.stbd?.pts.map { ($0.lat, $0.lon) } ?? []
+            }
+        } else {
+            next = race.course?.legs?.first { $0.t > t }
+        }
+        boats = all.filter { $0.own } + all.filter { !$0.own }
+        marks = race.course?.marks ?? []
+    }
+}
+
+private final class Pin: MKPointAnnotation {
+    enum Kind { case own, ghost, rival, mark, next }
+    var kind: Kind = .rival
+    var hdg = 0.0
+    var rgb: [[Double]] = []
+}
+
+private final class NOAATiles: MKTileOverlay {
+    override func url(forTilePath path: MKTileOverlayPath) -> URL {
+        noaaTileURL(z: path.z, x: path.x, y: path.y) ?? URL(string: "about:blank")!
+    }
+}
+
+struct ChartView: UIViewRepresentable {
+    let state: ChartState
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> MKMapView {
+        let map = MKMapView()
+        map.delegate = context.coordinator
+        map.isRotateEnabled = false                      // north up
+        map.pointOfInterestFilter = .excludingAll
+        let tiles = NOAATiles(urlTemplate: nil)
+        tiles.minimumZ = 2; tiles.maximumZ = 16
+        tiles.canReplaceMapContent = false               // Apple's map wherever NOAA has no tile, or no network
+        map.addOverlay(tiles, level: .aboveRoads)
+        return map
+    }
+
+    func updateUIView(_ map: MKMapView, context: Context) {
+        let c = context.coordinator
+        map.removeAnnotations(map.annotations)
+        map.removeOverlays(map.overlays.filter { !($0 is MKTileOverlay) })
+        func pin(_ lat: Double, _ lon: Double, _ kind: Pin.Kind, _ title: String?, hdg: Double = 0, rgb: [[Double]] = []) {
+            let p = Pin(); p.coordinate = .init(latitude: lat, longitude: lon); p.title = title
+            p.kind = kind; p.hdg = hdg; p.rgb = rgb; map.addAnnotation(p)
+        }
+        for m in state.marks where m.at.count == 2 {
+            let isNext = state.next.map { abs($0.at[0] - m.at[0]) < 1e-6 && abs($0.at[1] - m.at[1]) < 1e-6 } ?? false
+            pin(m.at[1], m.at[0], isNext ? .next : .mark, m.label, rgb: m.rgb)
+        }
+        if let n = state.next, !state.marks.contains(where: { abs($0.at[0] - n.at[0]) < 1e-6 && abs($0.at[1] - n.at[1]) < 1e-6 }) {
+            pin(n.at[1], n.at[0], .next, n.label)                                   // an estimated mark, not in the list
+        }
+        if let g = state.ghost { pin(g.lat, g.lon, .ghost, nil, hdg: g.hdg) }
+        for b in state.boats { pin(b.lat, b.lon, b.own ? .own : .rival, b.own ? nil : b.name, hdg: b.hdg) }
+        // her track: where she was drawn, the last 10 minutes (once a second)
+        if let own = state.boats.first(where: { $0.own }) {
+            c.trail.append(.init(latitude: own.lat, longitude: own.lon))
+            if c.trail.count > 600 { c.trail.removeFirst(c.trail.count - 600) }
+            if let last = c.trail.dropLast().last, abs(last.latitude - own.lat) > 0.01 || abs(last.longitude - own.lon) > 0.01 { c.trail = [c.trail.last!] }   // a seek: start again
+        }
+        for (pts, name) in [(state.port, "port"), (state.stbd, "stbd")] where pts.count >= 2 {
+            let line = MKPolyline(coordinates: pts.map { .init(latitude: $0.lat, longitude: $0.lon) }, count: pts.count); line.title = name
+            map.addOverlay(line, level: .aboveLabels)
+        }
+        if c.trail.count >= 2 { let line = MKPolyline(coordinates: c.trail, count: c.trail.count); line.title = "trail"; map.addOverlay(line, level: .aboveLabels) }
+        // follow her and the next mark, unless a pinch or drag happened in the last 15 s
+        guard Date() > c.userUntil, let own = state.boats.first(where: { $0.own }) else { return }
+        var fit = [(lat: own.lat, lon: own.lon)]
+        if let n = state.next { fit.append((n.at[1], n.at[0])) }
+        if let r = chartRegion(fit: fit) {
+            c.moving = true
+            map.setRegion(MKCoordinateRegion(center: .init(latitude: r.lat, longitude: r.lon),
+                                             span: .init(latitudeDelta: r.latSpan, longitudeDelta: r.lonSpan)), animated: c.placed)
+            c.placed = true; c.moving = false
+        }
+    }
+
+    final class Coordinator: NSObject, MKMapViewDelegate {
+        var trail: [CLLocationCoordinate2D] = []
+        var userUntil = Date.distantPast
+        var moving = false, placed = false
+
+        func mapView(_ map: MKMapView, regionWillChangeAnimated animated: Bool) {
+            if !moving { userUntil = Date().addingTimeInterval(15) }                 // the user moved it: leave it be a while
+        }
+
+        func mapView(_ map: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            if let t = overlay as? MKTileOverlay { return MKTileOverlayRenderer(tileOverlay: t) }
+            guard let line = overlay as? MKPolyline else { return MKOverlayRenderer(overlay: overlay) }
+            let r = MKPolylineRenderer(polyline: line)
+            switch line.title {
+            case "port": r.strokeColor = UIColor(red: 0.86, green: 0.16, blue: 0.2, alpha: 0.85); r.lineWidth = 3
+            case "stbd": r.strokeColor = UIColor(red: 0.15, green: 0.72, blue: 0.35, alpha: 0.85); r.lineWidth = 3
+            default: r.strokeColor = UIColor.orange.withAlphaComponent(0.8); r.lineWidth = 2
+            }
+            return r
+        }
+
+        func mapView(_ map: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+            guard let p = annotation as? Pin else { return nil }
+            let v = MKAnnotationView(annotation: p, reuseIdentifier: nil)
+            v.canShowCallout = false
+            // drawn here, filled and outlined in white: SF Symbols' tint came out black on the chart (visionOS)
+            func arrow(_ colour: UIColor, _ size: CGFloat) -> UIImage {
+                UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { _ in
+                    let p = UIBezierPath(); p.move(to: CGPoint(x: size / 2, y: 1)); p.addLine(to: CGPoint(x: size - 2, y: size - 2))
+                    p.addLine(to: CGPoint(x: size / 2, y: size * 0.7)); p.addLine(to: CGPoint(x: 2, y: size - 2)); p.close()
+                    colour.setFill(); p.fill(); UIColor.white.setStroke(); p.lineWidth = 1.5; p.stroke()
+                }
+            }
+            func dot(_ colour: UIColor, _ size: CGFloat, ring: Bool) -> UIImage {
+                UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { _ in
+                    let r = CGRect(x: 0, y: 0, width: size, height: size)
+                    if ring { UIColor.white.setFill(); UIBezierPath(ovalIn: r).fill(); colour.setStroke()
+                        let o = UIBezierPath(ovalIn: r.insetBy(dx: 2, dy: 2)); o.lineWidth = 3; o.stroke() }
+                    colour.setFill(); UIBezierPath(ovalIn: r.insetBy(dx: size * 0.3, dy: size * 0.3)).fill()
+                    UIColor.black.withAlphaComponent(0.5).setStroke(); let e = UIBezierPath(ovalIn: r.insetBy(dx: 0.5, dy: 0.5)); e.lineWidth = 1; e.stroke()
+                }
+            }
+            let buoy = p.rgb.first.map { UIColor(red: $0[0], green: $0[1], blue: $0[2], alpha: 1) } ?? .systemYellow
+            let turn = CGAffineTransform(rotationAngle: p.hdg * .pi / 180)
+            switch p.kind {
+            case .own: v.image = arrow(.orange, 24); v.transform = turn
+            case .ghost: v.image = arrow(.orange.withAlphaComponent(0.4), 20); v.transform = turn
+            case .rival: v.image = arrow(.systemBlue, 18); v.transform = turn
+            case .mark: v.image = dot(buoy, 12, ring: false)
+            case .next: v.image = dot(buoy, 24, ring: true)
+            }
+            if let title = p.title, p.kind == .rival || p.kind == .next {             // names beside the rivals and the next mark
+                let label = UILabel(); label.text = title; label.font = .boldSystemFont(ofSize: 11); label.textColor = .black
+                label.backgroundColor = UIColor.white.withAlphaComponent(0.7); label.sizeToFit()
+                label.frame.origin = CGPoint(x: (v.image?.size.width ?? 16) + 2, y: -2)
+                if p.kind == .rival { label.transform = CGAffineTransform(rotationAngle: -p.hdg * .pi / 180) }   // upright though the arrow turns
+                v.addSubview(label)
+            }
+            return v
+        }
+    }
+}
