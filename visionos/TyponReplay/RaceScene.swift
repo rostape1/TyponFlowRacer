@@ -95,6 +95,8 @@ final class RaceScene {
     /// Typon's B&G display (sailboat3d.js DISPLAY, drawDisplay): its screen, redrawn when a number changes
     private var display: (screen: ModelEntity, spec: Display, texture: TextureResource, shown: String)?
     private let tracks = Entity()
+    /// Take Helm's laylines to the next mark (LaylineEntity), in the tracks' frame
+    private let laylineEntity = LaylineEntity()
 
     private struct Rig {
         let boat: Entity
@@ -258,6 +260,7 @@ final class RaceScene {
         scene.addSun()
         scene.addSea()
         scene.root.addChild(scene.tracks)
+        scene.tracks.addChild(scene.laylineEntity)
         scene.addArrows()
         scene.addBuoys()
         if let stance { scene.setStance(stance) }
@@ -766,6 +769,8 @@ final class RaceScene {
         let lift = seaLift(seaWx?.tws) * waveAmp * m
         sea.position = [Float(sx), Float(seaLevel - 1.05 * lift), Float(sz)]
         tracks.position.y = Float(lift)
+        laylineEntity.update(helm?.laylines, board: race.board, zoom: zoom, immersed: stance != nil,
+                             y: Float(seaLevel + 0.0008 / zoom), now: Date().timeIntervalSinceReferenceDate)
         guard let surface else { return }
         surface.entity.isEnabled = waveAmp > 0
         guard waveAmp > 0 else { return }
@@ -844,7 +849,7 @@ final class RaceScene {
     /// Zoomed in, every boat's track as a ribbon on the sea, coloured by % of ORC as on the chart: Typon's 5 m
     /// wide and the rivals' 3 m, never thinner than a millimetre and a half in the volume.
     private func buildTracks() {
-        for c in Array(tracks.children) { c.removeFromParent() }
+        for c in Array(tracks.children) where c !== laylineEntity { c.removeFromParent() }
         guard zoom > 1, let segs = race.segments else { return }
         let b = race.board, minW = 0.0015 / zoom
         var groups: [String: (rgb: [Int], pts: [SIMD3<Float>], idx: [UInt32])] = [:]

@@ -105,6 +105,14 @@ struct HelmPanel: View {
                 } else {
                     Text("TOO LIGHT").font(.title2.bold()).foregroundStyle(.secondary)
                 }
+                // the laylines' countdown (HelmSession.laylines): TACK in 1:20, TACK NOW, OVERSTOOD +0:15; and the tide's source
+                if let l = helm.laylines, !helm.countdownText.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(helm.countdownText).font(.title3.bold()).monospacedDigit()
+                            .foregroundStyle(l.countdown.state == "over" ? .orange : l.countdown.state == "now" ? .green : .primary)
+                        Text(l.source).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
                 let s = helm.sailing.s
                 Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
                     GridRow { Text("Speed"); Text(String(format: "%.1f kn", s.stw)).monospacedDigit() }
@@ -123,7 +131,8 @@ struct HelmPanel: View {
                     Button("Starboard ▶") { helm.nudge(1) }.buttonStyle(.bordered).fixedSize()
                     Text(String(format: "%+.0f°", helm.sailing.s.rudder)).monospacedDigit().frame(width: 40)
                 }
-                Text("trim losses: estimates · no current in the model, so the gap to Typon includes the tide"
+                Text("trim losses: estimates · " + (helm.hasTide ? "the race's tide carries you, as it carried Typon"
+                                                                  : "no tide for this race, so the gap to Typon includes the tide")
                      + (helm.estimated ? " · wind and heel estimated (tracker race)" : ""))
                     .font(.caption).foregroundStyle(.secondary)
             }

@@ -18,6 +18,7 @@
 		F859249DBC1BBAFBE427ED5F /* DioramaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21E5E9B8C0413E45DA0669DF /* DioramaView.swift */; };
 		5A1C0E7B2F4D9A8B6C3E1D01 /* HandGrab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1C0E7B2F4D9A8B6C3E1D02 /* HandGrab.swift */; };
 		5A1C0E7B2F4D9A8B6C3E1D03 /* SoundEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1C0E7B2F4D9A8B6C3E1D04 /* SoundEngine.swift */; };
+		5A1C0E7B2F4D9A8B6C3E1E01 /* LaylineEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1C0E7B2F4D9A8B6C3E1E02 /* LaylineEntity.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -34,6 +35,7 @@
 		AE433E87F174673A0F1B8E87 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		5A1C0E7B2F4D9A8B6C3E1D02 /* HandGrab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandGrab.swift; sourceTree = "<group>"; };
 		5A1C0E7B2F4D9A8B6C3E1D04 /* SoundEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundEngine.swift; sourceTree = "<group>"; };
+		5A1C0E7B2F4D9A8B6C3E1E02 /* LaylineEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaylineEntity.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -63,6 +65,7 @@
 				21E5E9B8C0413E45DA0669DF /* DioramaView.swift */,
 				9B0B3ECE98072386A32F27AD /* ImmersiveView.swift */,
 				5A1C0E7B2F4D9A8B6C3E1D04 /* SoundEngine.swift */,
+				5A1C0E7B2F4D9A8B6C3E1E02 /* LaylineEntity.swift */,
 				5A1C0E7B2F4D9A8B6C3E1D02 /* HandGrab.swift */,
 				AE433E87F174673A0F1B8E87 /* Info.plist */,
 				6E5EA93375AA02F736572F09 /* InstrumentsView.swift */,
@@ -164,6 +167,7 @@
 				349D49706336150659EB1214 /* ReplayStore.swift in Sources */,
 				A4AACBD6A44F593F166497C4 /* TyponReplayApp.swift in Sources */,
 				5A1C0E7B2F4D9A8B6C3E1D03 /* SoundEngine.swift in Sources */,
+				5A1C0E7B2F4D9A8B6C3E1E01 /* LaylineEntity.swift in Sources */,
 				5A1C0E7B2F4D9A8B6C3E1D01 /* HandGrab.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -73,6 +73,8 @@ final class HelmSession {
     private(set) var countdownText = ""
     private var legs: LegTracker
     private let tide: (@Sendable (Double, Double, Double) -> (e: Double, n: Double)?)?
+    /// whether the race's tide carries her (the panel's note)
+    var hasTide: Bool { tide != nil }
     private var lastLines = -Double.infinity, recent: [(t: Double, s: Double)] = []
 
     init(race: RaceFile, own: Track, t: Double, tide raceTide: RaceTide? = nil) throws {
