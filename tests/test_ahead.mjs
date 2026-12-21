@@ -2,7 +2,9 @@
 // Vision Pro app, so both read this one copy (P20).
 import assert from 'node:assert/strict';
 import { aheadWind, aheadTracked, cumulative, metres } from '../static/js/ahead.js';
-import { startLineAt, finishOf, headlineOf, brgTo } from '../static/js/course.js';
+import { startLineAt, finishOf, headlineOf, brgTo, courseLegs } from '../static/js/course.js';
+import { readFileSync } from 'node:fs';
+import { roundings } from '../static/js/sailboat3d.js';
 import { tideAt, tideArrows } from '../static/js/tide.js';
 
 const N = 1 / 111320;                                   // a metre of latitude, in degrees
@@ -43,4 +45,21 @@ assert.ok(Math.abs(tideAt({ ...tide, fit: { k: 1.5 } }, 0, 37.805, -122.495).e -
 const ar = tideArrows(tide, 0, { every: 1, perKnot: 100 }).features;
 const [[tail, tip]] = ar[0].geometry.coordinates;
 assert.ok(ar.length === 1 && tip[0] > tail[0] && tip[1] === tail[1], 'one arrow, pointing east, with the current');
+// the marks in the order Typon rounded them (courseLegs, for the Vision app's laylines): on the six BBS races, in
+// time order inside the race, each a known mark or labelled an estimate, and at least two legs a race
+{
+    const d = JSON.parse(readFileSync(new URL('../static/races/bbs2026.json', import.meta.url), 'utf8'));
+    const known = JSON.parse(readFileSync(new URL('../static/races/marks-bbs2026.json', import.meta.url), 'utf8')).marks;
+    for (const r of d.races) {
+        const pts = r.boats[0].pts.map(a => Object.fromEntries(d.fields.map((f, i) => [f, a[i]])));
+        const L = courseLegs(pts, r.start / 1000, r.finish / 1000, known);
+        const R = roundings(pts, r.start / 1000, r.finish / 1000);
+        assert.ok(L.length >= 2 && L.length === R.length, `${r.id}: ${L.length} legs for ${R.length} roundings`);
+        L.forEach((l, i) => assert.equal(l.t, R[i].p.t, `${r.id} leg ${i} at its rounding`));
+        L.forEach((l, i) => {
+            assert.ok(l.t > r.start / 1000 && l.t < r.finish / 1000 && (i === 0 || l.t > L[i - 1].t), `${r.id} leg ${i} in time order`);
+            assert.ok(l.label === 'mark (est.)' || known.some(k => l.at[0] === k.lon && l.at[1] === k.lat && l.label === k.code + ' ' + k.name), `${r.id} leg ${i}: ${l.label}`);
+        });
+    }
+}
 console.log('ahead, course, tide: ok');

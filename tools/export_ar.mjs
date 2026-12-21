@@ -279,6 +279,7 @@ function courseOf(race, boats, key) {
     let headline = null;
     try { if (race.review) headline = CO.headlineOf(read('static/' + race.review)); } catch { /* no review */ }
     return { marks: CO.courseMarks(own.pts, gun, race.finish / 1000, marksOf(key)).map(m => ({ ...m, at: R5(m.at) })),
+        legs: CO.courseLegs(own.pts, gun, race.finish / 1000, marksOf(key)).map(l => ({ ...l, at: R5(l.at) })),   // in the order rounded, for the laylines
         start: start && start.map(R5), finish: fin.line.map(R5),
         card: { t: race.finish / 1000, headline, rows: CO.finishRows(race, boats, fin.at, RaceTracks.GAP_BREAK_S).map(r => [r.name, Math.round(r.dt), r.m == null ? null : Math.round(r.m / 10) * 10]) } };
 }

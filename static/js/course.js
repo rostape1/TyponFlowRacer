@@ -32,6 +32,19 @@ export function courseMarks(pts, start, finish, known) {
         ...turns.filter(({ p }) => !known.some(k => dist(p, k) < 400)).map(({ p }) => ({ at: [p.lon, p.lat], color: 'Y', label: 'mark (est.)' }))];
 }
 
+// The marks in the order Typon rounded them, for the laylines (Vision Pro's Take Helm): one per rounding
+// (roundings(): each switch between upwind and downwind), in time order, so a mark rounded twice is here twice.
+// Each at the nearest known mark within 400 m of where she switched, else at that point as 'mark (est.)'; t is
+// when she switched. A mark she only reached past (no switch) is not here: the game's legs are beats and runs.
+export function courseLegs(pts, start, finish, known) {
+    const dist = (a, b) => Math.hypot((a.lon - b.lon) * Math.cos(a.lat * DEG), a.lat - b.lat) * 111320;
+    return roundings(pts, start, finish).map(({ p }) => {
+        let k = null, kd = 400;
+        for (const m of known) { const d = dist(p, m); if (d < kd) { kd = d; k = m; } }
+        return k ? { at: [k.lon, k.lat], label: k.code + ' ' + k.name, t: p.t } : { at: [p.lon, p.lat], label: 'mark (est.)', t: p.t };
+    });
+}
+
 // The start line, estimated: nobody records it, and it moves from race to race. Square to the wind at the gun
 // (me: Typon's state then), through Typon, spanning the boats there (pos: [{lat, lon}], our rivals and the AIS
 // fleet) within 500 m of her and 80 m of it, plus 40 m each end; at least 100 m each side of her. The

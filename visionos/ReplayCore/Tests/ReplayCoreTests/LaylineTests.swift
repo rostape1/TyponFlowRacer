@@ -49,4 +49,13 @@ final class LaylineTests: XCTestCase {
             XCTAssertEqual(legMode(brgToMark: m.brg, twd: m.twd, beatTwa: m.beat, gybeTwa: m.gybe).rawValue, m.mode)
         }
     }
+
+    /// The course's legs (course.js courseLegs, through export_ar.mjs): read when there, nil in older files.
+    func testCourseLegsDecode() throws {
+        let base = #"{"marks":[],"start":null,"finish":[[-122.4,37.8],[-122.41,37.8]],"card":{"t":1,"headline":null,"rows":[]}"#
+        let old = try JSONDecoder().decode(Course.self, from: Data((base + "}").utf8))
+        XCTAssertNil(old.legs)
+        let new = try JSONDecoder().decode(Course.self, from: Data((base + #","legs":[{"at":[-122.457,37.8109],"label":"1 Anita Rock","t":1789774830}]}"#).utf8))
+        XCTAssertEqual(new.legs, [Leg(at: [-122.457, 37.8109], label: "1 Anita Rock", t: 1789774830)])
+    }
 }

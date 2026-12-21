@@ -148,6 +148,9 @@ public struct RaceFile: Codable, Sendable {
 /// The course as the 3D page draws it. Positions are [lon, lat].
 public struct Course: Codable, Sendable {
     public let marks: [Mark]
+    /// the marks in the order Typon rounded them, one per rounding (course.js courseLegs), for the laylines;
+    /// nil in files written before them
+    public let legs: [Leg]?
     /// [pin, committee boat], nil when the wind at the gun is unknown
     public let start: [[Double]]?
     public let finish: [[Double]]
@@ -158,6 +161,14 @@ public struct Course: Codable, Sendable {
         marks + (start.map { s in [Mark(at: s[0], color: "O", label: "start pin (est.)"), Mark(at: s[1], color: "O", label: "committee boat (est.)")] } ?? [])
             + finish.map { Mark(at: $0, color: "O", label: "finish (est.)") }
     }
+}
+
+/// One rounding: the mark (or where she rounded, labelled "mark (est.)"), [lon, lat], and when Typon rounded it.
+public struct Leg: Codable, Sendable, Equatable {
+    public let at: [Double]
+    public let label: String
+    public let t: Double
+    public init(at: [Double], label: String, t: Double) { self.at = at; self.label = label; self.t = t }
 }
 
 /// A buoy: where, its colours (Y yellow, O orange, R red, G green; two letters = banded, top first), its name.
