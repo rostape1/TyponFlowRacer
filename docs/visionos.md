@@ -253,14 +253,18 @@ returns to the replay at that moment.
   does not, and the panel says so.
 - **Laylines** (2026-12-21; design `docs/superpowers/specs/2026-12-21-laylines-design.md`, plan beside it): the
   two laylines to the next mark on the water (port tack red, starboard green; `LaylineEntity.swift`) and the
-  countdown onto the other tack under the guidance ("TACK in 1:20", "TACK NOW", "OVERSTOOD +0:15"; GYBE
-  downwind; nothing on a reach), with the tide's source in small type. The lines are found backwards from the
+  countdown onto the other tack under the guidance ("TACK in 1:20", "TACK NOW", "OVERSTOOD +0:15", and "ON
+  THE LAYLINE" when her course already fetches the mark; GYBE downwind), with the tide's source in small type
+  ("tide", "tide missing on part of the line", "no tide: straight lines"). Every leg here is a beat or a run
+  (`legHalf`: which half of the wind the mark is in), so the lines stay when she has overstood or the tide has
+  bent them; a tack the tide carries her backwards on stops short (`blocked`). The lines are found backwards from the
   mark at Typon's ORC beat or gybe angle and speed, the tide at each point taken when she would be there
   (`static/js/laylines.js`, copied in `Laylines.swift`, held by `LaylineTests`; regenerate with
   `node visionos/ReplayCore/make_laylines_fixture.mjs > visionos/ReplayCore/Tests/ReplayCoreTests/Fixtures/laylines.json`,
   and the tide's with `make_tide_fixture.mjs`). The next mark is the course's legs in the order Typon rounded
   them (`course.legs`, `course.js` `courseLegs`), skipping those rounded before you took the helm; it moves on
-  within 50 m of the mark or past the line through it square to the leg (`LegTracker.swift`). A reaching mark
+  within 50 m of the mark or past the line through it square to the leg from the mark before (for the first,
+  from where she was when you took the helm; `LegTracker.swift`). A reaching mark
   with no switch between upwind and downwind is not a leg. Recomputed every 0.2 s; the countdown's seconds the
   mean of the last 3 s (`HelmSession.stepLaylines`).
 - **The polar is bundled** (`ReplayCore/Sources/ReplayCore/Resources/polar.json`), not downloaded, so it
