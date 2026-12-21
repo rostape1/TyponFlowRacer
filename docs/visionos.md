@@ -256,6 +256,14 @@ returns to the replay at that moment.
   (`Sailing.current`, from `ReplayStore.tide`: `races/tide/<id>.json` on the website, `Tide.swift` a copy of
   `tide.js` held by `TideTests`), as it carried Typon over the ground. With no tide file (tracker races) it
   does not, and the panel says so.
+- **The chart panel** (2026-12-21; design `docs/superpowers/specs/2026-12-21-minimap-design.md`): beside the race
+  (an ornament at the volume's leading side), in the replay and at the helm, open until its ✕, reopened by the
+  controls' **Map** button (`ReplayStore.chartOpen`). NOAA's nautical chart (the web app's default layer, tiles
+  where lod = zoom − 2, zooms 2–16; `noaaTileURL`) over Apple's map, which shows where NOAA has no tile or there
+  is no network. Typon in orange on her heading, at the helm her real self as a faded ghost, every other boat with
+  a position then in blue with its name (`chartBoats`), the marks with the next one ringed, the laylines, and
+  her last 10 minutes as drawn. North up, following her and the next mark (`chartRegion`); a pinch or drag
+  pauses that for 15 s. `ChartView.swift` (MapKit), `ReplayCore/Chart.swift` (the pure parts, `ChartTests`).
 - **Laylines** (2026-12-21; design `docs/superpowers/specs/2026-12-21-laylines-design.md`, plan beside it): the
   two laylines to the next mark on the water (port tack red, starboard green; `LaylineEntity.swift`) and the
   countdown onto the other tack under the guidance ("TACK in 1:20 · 520 m": the time at her speed over the ground,

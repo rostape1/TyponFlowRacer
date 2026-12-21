@@ -1,6 +1,6 @@
 # Minimap in the Vision Pro app: NOAA chart, Typon, the fleet, the marks
 
-Status: design (2026-12-21), approved by the owner in chat ("ok MapKit but ideally it shows the nautical charts").
+Status: built (2026-12-21), approved by the owner in chat ("ok MapKit but ideally it shows the nautical charts").
 Small change. Builds on the laylines (`2026-12-21-laylines-design.md`) and the app's panels (`docs/visionos.md`).
 
 ## Why
