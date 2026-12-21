@@ -47,6 +47,17 @@ final class ReplayStore {
         try await json(id + ".json")
     }
 
+    /// The tide under the race (static/races/tide/<id>.json, beside this folder on the website), for the laylines
+    /// and for Take Helm. Nil when there is none (tracker races) or it cannot be fetched: the laylines then say
+    /// "no tide", never an error.
+    func tide(raceId id: String) async -> RaceTide? {
+        var req = URLRequest(url: Self.base.deletingLastPathComponent().appendingPathComponent("tide/\(id).json"))
+        req.cachePolicy = .returnCacheDataElseLoad
+        guard let (data, response) = try? await URLSession.shared.data(for: req),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return try? JSONDecoder().decode(RaceTide.self, from: data)
+    }
+
     /// A 3D file on disk, downloaded unless the copy there is for the same key (e.g. the race's board_key).
     func file(_ name: String, key: String) async throws -> URL {
         let local = cache.appendingPathComponent(name), stamp = local.appendingPathExtension("key")
