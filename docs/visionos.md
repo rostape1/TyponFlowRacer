@@ -137,7 +137,7 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   rival its tag: who's ahead in the page's colours when the page shows one, otherwise its name. Past
   Typon's finish the instruments panel shows the page's finish card: the review's headline and each
   rival's gap on the water.
-- **Wind arrows**: eight on the water round Typon, blowing the way the true wind at her blows, longer in
+- **Wind arrows** (the **Wind on / off** button, as the page's Wind box): eight on the water round Typon, blowing the way the true wind at her blows, longer in
   more wind.
 - **Immersed** (`ImmersiveView`, an ImmersiveSpace, full or progressive): the same scene at true size
   (zoom = 1 / board metres per metre), turned after her heading, with you at her helm (5.9 m aft of the mast,

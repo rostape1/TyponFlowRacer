@@ -98,6 +98,7 @@ struct ControlsView: View {
     @State private var heading: Heading = .windUp
     @State private var helmWhy: String?               // why Take Helm could not start here
     @State private var soundOn = true                 // the Sound button (it lived in DioramaView, out of this view's scope; P52)
+    @State private var windOn = true                  // the Wind button (Playback.windOn)
     private static let speeds: [Double] = [1, 10, 30, 60, 120, 300]   // 1x: as sailed, the water past her at her real speed
     /// the whole board, or Follow Typon at a zoom
     private static let zooms: [Double] = [1, 4, 16, 64]
@@ -152,6 +153,7 @@ struct ControlsView: View {
                 }
                 Divider().frame(height: 28)
                 choice(soundOn ? "Sound on" : "Sound off", on: soundOn) { soundOn.toggle(); store.sound.on = soundOn }   // the wind, water, winches
+                choice(windOn ? "Wind on" : "Wind off", on: windOn) { windOn.toggle(); scene.playback.windOn = windOn }     // the arrows round her
                 choice("Map", on: store.chartOpen) {                                       // the chart window
                     if store.chartOpen { dismissWindow(id: "chart") } else { openWindow(id: "chart") }
                 }

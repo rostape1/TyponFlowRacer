@@ -460,6 +460,13 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   plane, onto the water; the shadow box grows with the zoom scale. MapLibre's canvas is created with
   `antialias: true`, since three.js's own flag does nothing on a shared GL context. Bloom and screen-space
   ambient occlusion are not done: they need their own render passes, which a MapLibre custom layer can't have.
+- **The hills' photos** are the US Geological Survey's aerial imagery (`basemap.nationalmap.gov`, public domain, no
+  key, to zoom 16, about 2 m a pixel) over the vector colours, which are close to the photos' so a tile still loading
+  hardly shows; if the photos fail, the colours stay. The water polygons are drawn over the photos in the far sea's
+  colour. **How fine the tiles are goes by distance alone** (`tileZoom`): MapLibre's own rule thins them toward the
+  horizon, so from a boat a headland 3 km off had 150 m steps, the water's colour climbed its cliffs and the houses
+  behind it hung in the sky. It is set through the sources' `calculateTileZoom` (MapLibre 5.24; check it when
+  upgrading). A first load from boat level is about 4 MB of tiles, against 2 before.
 - **The land** is OpenFreeMap's vector tiles (OpenStreetMap data, OpenMapTiles schema, free, no key) in our own
   quiet colours: water, parks, woods and grass, built-up areas, main roads, city and island names, and the
   buildings extruded to their mapped heights from zoom 12, so the city has a skyline. If those tiles fail, the

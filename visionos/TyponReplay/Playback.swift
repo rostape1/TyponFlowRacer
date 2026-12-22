@@ -17,6 +17,8 @@ final class Playback {
     /// immersed, at most 3x from 8 race seconds before each to 8 after, so you can watch the crew work.
     var tacks: [Double] = []
     var slowTacks = false
+    /// The wind arrows shown or not (the Wind button, as the page's Wind box): both views read it every frame.
+    var windOn = true
     private(set) var slowed = false
     /// Take Helm: you sail Typon (HelmSession); nil while replaying. Shared by both views, stepped here once a
     /// frame of real time, like the clock.

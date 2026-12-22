@@ -707,7 +707,7 @@ final class RaceScene {
     }
 
     private func placeArrows(t: Double) {
-        guard let o = ownAt, let i = race.boats.firstIndex(where: { $0.own }), i < race.replay.boats.count,
+        guard playback.windOn, let o = ownAt, let i = race.boats.firstIndex(where: { $0.own }), i < race.replay.boats.count,
               let w = race.replay.boats[i].wind(at: t, t0: race.replay.t0) else { arrows.isEnabled = false; return }
         arrows.isEnabled = true
         // the ring's radius in the view: 40 m immersed, 12 cm zoomed in, 5 cm on the whole board
