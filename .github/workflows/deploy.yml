@@ -59,6 +59,9 @@ jobs:
       - name: Run boat model tests (hull tables, attachment points, typon.glb)
         run: node tests/test_boat_model.mjs
 
+      - name: Typon's crew in a tack
+        run: node tests/test_crew.mjs
+
       - name: Run sea tests (the waves the boats ride, never below the map's water)
         run: node tests/test_sea.mjs
       - name: Laylines (tide-bent, the tack countdown; Vision Pro's copy agrees)

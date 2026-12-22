@@ -107,12 +107,13 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js';
 import { makeRival, loadRivalModel, rivalModelFor } from './js/rival3d.js';
 import { loadTyponBody, makeTyponBody, setTyponWet } from './js/typon3d.js';
-import { makeSailboat, surface, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, raceMoments, roundings, manoeuvres, speedAt, idxAt, displayValues } from './js/sailboat3d.js';
+import { makeSailboat, typonAnchors, surface, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, raceMoments, roundings, manoeuvres, speedAt, idxAt, displayValues } from './js/sailboat3d.js';
 import { makeGoldenGate, GOLDEN_GATE } from './js/landmarks3d.js';
 import { SKY, sunAt, skyEquirect, threeDir } from './js/sky3d.js';
 import { makeWind, WIND_COLOURS } from './js/wind3d.js';
 import { tideArrows, TIDE_COLOURS } from './js/tide.js';
 import { makeSea, makeWake, makeTrackRibbons, seaHeight } from './js/sea3d.js';
+import { crewAt, crossings, TACK } from './js/crew.js';
 import { SPRAY, slamStep } from './js/spray.js';
 import { eastSouth, metres, cumulative, aheadWind, aheadTracked } from './js/ahead.js';
 import { brgTo, offset, courseMarks as rounded, startLineAt, finishOf, finishRows, headlineOf } from './js/course.js';
@@ -288,6 +289,7 @@ function refreshEnv() {
     for (const sc of [bridge, ...boats.map(b => b.scene), ...marks.map(m => m.scene)]) if (sc) sc.environment = envMap;
     envDirty = false;
 }
+let boomCross = []; const crewAnchors = typonAnchors();   // moveCrew
 let sunAz = null, foamLight = 1;          // foamLight: how bright the wakes' foam is, by the sun
 const sunDir = new THREE.Vector3(-0.4, 0.8, -0.3);
 // a boat's shadow box: the light 60 m (x grow) up the sun's line, a box big enough for the rig and the
@@ -544,6 +546,7 @@ async function useRace(regatta, race) {
             : 'Sky: no weather data, drawn clear.';
         setT(t);
     });
+    boomCross = crossings(own.pts);
     moments = raceMoments(own.pts, race.start / 1000, race.finish / 1000); shot = null;
     turnsTimed = manoeuvres(own.pts, race.start / 1000, race.finish / 1000); clockShown = null;
     setT(openingT());
@@ -951,12 +954,26 @@ function readout(s) {
     }));
 }
 // the wind arrows drift in real time, playing or not (requestAnimationFrame stops in a hidden tab)
+// Typon's crew (crew.js): the wheel turned as her heading changes, each at a job in a tack, by race time; the hands'
+// own rhythm in real time. Played fast, a tack takes them up to 3x longer than life, or they would be a blur.
+function moveCrew(clock) {
+    const m = own.model.userData; if (!m.setCrew || !crewAnchors) return;
+    const s = stateAt(own.pts, t, 10, RaceTracks.GAP_BREAK_S); if (!s) return;
+    const k = Math.max(1, Math.min(3, (playing ? Number($('speed').value) * (slowNow() ? 0.25 : 1) : 1) / 10));
+    const c = boomCross.findLast(q => t >= q.t + TACK.from * k), x = c && t <= c.t + TACK.to * k ? (t - c.t) / k : null;
+    const a = stateAt(own.pts, t - 1.5, 10), b = stateAt(own.pts, t + 1.5, 10), rate = a?.hdg != null && b?.hdg != null ? ((b.hdg - a.hdg + 540) % 360 - 180) / 3 : 0;   // degrees a second, + to starboard
+    const wheel = -Math.max(-2.4, Math.min(2.4, rate * 0.16)) + 0.09 * Math.sin(clock * 0.7) + 0.05 * Math.sin(clock * 1.63 + 1);
+    m.setWheel?.(wheel);
+    const p = crewAt({ x, side: x == null ? Math.sign(s.boom) || 1 : c.side, kite: s.spin != null, clock, wheel, anchors: crewAnchors });
+    m.setCrew(p, s.heel || 0); m.luff(clock, p.luff);
+}
 let windLast = performance.now(), windWas = false;
 function windTick(now) {
     const dt = Math.min(0.1, (now - windLast) / 1000); windLast = now;
     const on = !!($('wind').checked && wx);
     wind.userData.update(dt, on ? wx.twd : null, on ? wx.tws : null, grow);
     if (own?.model) own.model.rotation.x = pitchAt(now / 1000);
+    if (own?.at) moveCrew(now / 1000);
     if (fin && own?.at) finaleTick(now);
     for (const b of boats) b.model?.userData.flap?.(now / 1000, wx?.tws);   // the flags flap in real time
     if (own?.at) {                                           // the waves move in real time too

@@ -199,9 +199,9 @@ ${RIPPLES.map(([x, z, ph]) => { const len = RIPPLE_TILE / Math.hypot(x, z);
     vec3 sky = lin(mix(uHorizon, uZenith, pow(up, 0.6)));
     // the water's own colour: dark teal, greener where the light comes through a crest toward you
     float light = 0.35 + 0.65 * clamp(sun.y * 1.6, 0.0, 1.0) * (0.4 + 0.6 * uSunK);
-    vec3 body = lin(vec3(0.07, 0.235, 0.275)) * light;
+    vec3 body = lin(vec3(0.115, 0.24, 0.235)) * light;            // the Bay's grey-green, from the owner's clips
     float crest = clamp(h / (uA * 2.0), 0.0, 1.0), toSun = pow(max(dot(-v.xz, sun.xz), 0.0), 2.0);
-    body += lin(vec3(0.10, 0.38, 0.37)) * light * crest * (0.3 + 1.1 * toSun * uSunK) * (1.0 - fres);
+    body += lin(vec3(0.21, 0.40, 0.33)) * light * crest * (0.3 + 1.1 * toSun * uSunK) * (1.0 - fres);
     vec3 col = mix(body, sky, fres);
     // the sun: the chance that a facet here mirrors it at you
     vec3 hv = normalize(v + sun); vec2 dz = -hv.xz / max(hv.y, 0.05) - s;
@@ -338,16 +338,16 @@ export function makeWake(THREE, { n = 40 } = {}) {
     const sheetGeo = new THREE.BufferGeometry();
     sheetGeo.setAttribute('position', new THREE.Float32BufferAttribute(sheetPos, 3)); sheetGeo.setIndex(sheetIx);
     const bowMats = [1, -1].map(sx => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
-        uniforms: { uOp: { value: 0 }, uHigh: { value: 0 }, uOut: { value: 0 }, uSide: { value: sx }, uTrav, uNoise, uLit },
+        uniforms: { uWide: { value: 1 }, uOp: { value: 0 }, uHigh: { value: 0 }, uOut: { value: 0 }, uSide: { value: sx }, uTrav, uNoise, uLit },
         // position.x = along the hull, 0 at the stem to 1 at the quarter; position.y = out from the hull, 0..1
-        vertexShader: `uniform float uHigh, uOut, uSide, uOp, uTrav; varying vec2 vS, vQ;
+        vertexShader: `uniform float uWide, uHigh, uOut, uSide, uOp, uTrav; varying vec2 vS, vQ;
             void main() {
                 float s = position.x, t = position.y, z = ${g3(BOW_WAVE.Z0)} + ${g3(BOW_WAVE.LEN)} * s;
                 float hull = ${g3(BOW_WAVE.BEAM)} * pow(sin(1.5708 * min(1.0, (z - ${g3(BOW_WAVE.Z0)}) / 5.5)), 0.85) + uOut;
                 float up = smoothstep(0.0, 0.1, s) * (1.0 - smoothstep(0.14, 0.5, s));      // highest a metre aft of the stem
                 float w = 6.2832 * (z - uTrav), lump = 0.75 + 0.25 * sin(w / 1.3) * sin(w / 2.3 + 1.0) + 0.2 * sin(w / 0.62 + 2.0);   // never an even curl
                 float y = uHigh * up * lump * (0.35 + 2.4 * t - 3.6 * t * t);                // up, over and down
-                float x = hull - 0.1 + (0.35 + 1.5 * s) * t * (0.6 + 0.8 * uOp);
+                float x = hull - 0.1 + (0.35 + 1.5 * s * uWide) * t * (0.6 + 0.8 * uOp);
                 vS = vec2(s, t); vQ = vec2(x, z);
                 gl_Position = projectionMatrix * modelViewMatrix * vec4(uSide * x, max(y, 0.05), z, 1.0);
             }`,
@@ -355,7 +355,7 @@ export function makeWake(THREE, { n = 40 } = {}) {
             void main() {
                 vec2 q = vec2(vQ.x * 1.3, vQ.y - uTrav);
                 float l = texture2D(uNoise, q / 3.1).b * 0.55 + texture2D(uNoise, q.yx / 1.3).b * 0.45, p = texture2D(uNoise, q / 9.0).a;
-                float d = uOp * (1.0 - smoothstep(0.2, 1.0, vS.y + 0.5 * (p - 0.5))) * smoothstep(0.0, 0.05, vS.x) * (1.0 - smoothstep(0.35, 1.0, vS.x)) * (0.35 + 1.0 * p) * (1.2 - 0.7 * vS.x);
+                float d = uOp * (1.0 - smoothstep(0.2, 1.0, vS.y + 0.5 * (p - 0.5))) * smoothstep(0.0, 0.05, vS.x) * (1.0 - smoothstep(0.6, 1.0, vS.x)) * (0.35 + 1.0 * p) * (1.25 - 0.45 * vS.x);
                 d = clamp(d, 0.0, 1.0);
                 gl_FragColor = vec4(mix(vec3(0.55, 0.74, 0.78), vec3(0.97, 0.985, 1.0), smoothstep(0.25, 0.75, l + d * 0.3)) * uLit, sqrt(d) * smoothstep(0.95 - d, 1.35 - d, l + 0.2));
             }` }));
@@ -477,6 +477,7 @@ export function makeWake(THREE, { n = 40 } = {}) {
             m.userData.base = op * (lee ? 1 + 0.4 * h : 1 - 0.5 * h);
             m.uniforms.uOp.value = Math.max(m.uniforms.uOp.value, m.userData.base);
             m.userData.high = high * (lee ? 1 + 0.5 * h : 1 - 0.4 * h); m.uniforms.uOut.value = lee ? 0.3 * h : -0.15 * h;
+            m.uniforms.uWide.value = lee ? 1 + 1.6 * h * Math.min(1, kn / 7) : 0.8;   // heeled and fast, she ploughs a wide white band to leeward (the owner's clips)
         });
         bandsOn = op > 0.01; bow.visible = bandsOn || spray.visible;
         ribbon.visible = pts.length > 1;

@@ -1342,26 +1342,83 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     let people;                                               // the helm and two trimmers, for the AR export
     {
         const jacket = M(0x8a929c, 'cloth'), legs = M(0x1d2230, 'cloth'), skin = M(0xc99a78, 'matte'), cap = M(0x2b3340, 'cloth');
+        // what they wear over it, from the owner's clips, on a torso with its hips at the origin: shoulders, collar,
+        // an inflatable lifejacket (two red lobes, a black belt), wraparound sunglasses. The faces stay plain
+        const black = M(0x1b1e24, 'cloth'), red = M(0xa82a2c, 'cloth'), hiVis = M(0xc9d82a, 'cloth'), white = M(0xe4e5e2, 'matte'), lens = M(0x15181d, 'gloss');
+        const dress = (torso, head, hood) => {
+            add(new THREE.CapsuleGeometry(0.075, 0.27, 3, 8), jacket, [0, 0.49, 0.01], torso).rotation.z = Math.PI / 2;
+            add(new THREE.CylinderGeometry(0.07, 0.095, 0.1, 10), hood ? hiVis : jacket, [0, 0.59, 0.01], torso);
+            for (const sx of [-1, 1]) {
+                const lobe = add(new THREE.CapsuleGeometry(0.04, 0.2, 2, 8), red, [sx * 0.075, 0.39, -0.125], torso); lobe.scale.z = 0.6; lobe.rotation.z = sx * 0.12;
+            }
+            const collar = add(new THREE.TorusGeometry(0.1, 0.032, 5, 10, Math.PI), red, [0, 0.55, 0.0], torso); collar.rotation.x = Math.PI / 2;   // round the back of the neck
+            add(new THREE.CylinderGeometry(0.163, 0.163, 0.045, 14), black, [0, 0.23, 0], torso).scale.set(1.16, 1, 0.83);
+            add(new THREE.BoxGeometry(0.05, 0.05, 0.02), white, [0, 0.23, -0.137], torso);   // the buckle
+            add(new THREE.SphereGeometry(0.109, 10, 2, 1.5 * Math.PI - 0.85, 1.7, 1.42, 0.32), lens, [0, 0.13, 0], head);
+        };
         // one person, facing local -z, feet (standing) or seat (sitting) at the origin
-        const person = (sit, [x, y, z], yaw) => {
+        const person = (sit, [x, y, z], yaw, hood = false) => {
             const p = new THREE.Group(); p.position.set(x, y, z); p.rotation.y = yaw; crew.add(p);
             const hip = sit ? 0.06 : 0.86, top = hip + 0.62;
-            const arms = new THREE.Group(); arms.position.set(0, top - 0.1, 0); p.add(arms); p.userData.arms = arms;   // from the shoulders (the Vision app swings them)
-            for (const sx of [1, -1]) {
-                if (sit) { rod(V(sx * 0.1, 0.07, 0), V(sx * 0.11, 0.12, -0.42), 0.075, legs, p); rod(V(sx * 0.11, 0.12, -0.42), V(sx * 0.12, -0.3, -0.55), 0.065, legs, p); }
-                else rod(V(sx * 0.1, 0, 0), V(sx * 0.1, hip, 0), 0.075, legs, p);
-                rod(V(sx * 0.21, 0, 0), V(sx * 0.17, -0.3, -0.3), 0.055, jacket, arms);   // arms, forward
+            const upper = new THREE.Group(); upper.position.y = hip; p.add(upper);           // from the hips up
+            const arms = new THREE.Group(); arms.position.set(0, top - 0.1 - hip, 0); upper.add(arms); p.userData.arms = arms;   // from the shoulders (the Vision app swings them)
+            const limbs = { legs: [], arms: [], boots: [], gloves: [], tops: [] };                                            // [upper half, lower half], left (-x) first: setCrew bends them
+            for (const sx of [-1, 1]) {
+                const [a, b, c] = sit ? [V(sx * 0.1, 0.07, 0), V(sx * 0.11, 0.12, -0.42), V(sx * 0.12, -0.3, -0.55)] : [V(sx * 0.1, hip, 0), V(sx * 0.1, hip / 2, 0), V(sx * 0.1, 0, 0)];
+                limbs.legs.push([rod(a, b, 0.075, legs, p), rod(b, c, sit ? 0.065 : 0.075, legs, p)]);
+                const boot = new THREE.Group(); boot.position.copy(c); p.add(boot); limbs.boots.push(boot);
+                add(new THREE.BoxGeometry(0.1, 0.075, 0.25), black, [0, 0.05, -0.05], boot); add(new THREE.BoxGeometry(0.105, 0.022, 0.26), white, [0, 0.008, -0.05], boot);   // deck boots, white soles
+                const e = V(sx * 0.19, -0.15, -0.15);                                         // arms, forward
+                limbs.arms.push([rod(V(sx * 0.21, 0, 0), e, 0.055, jacket, arms), rod(e, V(sx * 0.17, -0.3, -0.3), 0.055, jacket, arms)]);
+                limbs.tops.push(add(new THREE.SphereGeometry(0.062, 8, 6), jacket, [sx * 0.21, 0, 0], arms));
+                limbs.gloves.push(add(new THREE.SphereGeometry(0.058, 8, 6), black, [sx * 0.17, -0.3, -0.3], arms));
             }
-            add(new THREE.CapsuleGeometry(0.16, 0.34, 3, 8), jacket, [0, hip + 0.3, 0], p).scale.set(1.15, 1, 0.8);
-            add(new THREE.SphereGeometry(0.105, 10, 8), skin, [0, top + 0.13, 0], p);
-            add(new THREE.SphereGeometry(0.11, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), cap, [0, top + 0.15, 0], p);
-            add(new THREE.BoxGeometry(0.16, 0.015, 0.1), cap, [0, top + 0.16, -0.12], p);       // the cap's brim
+            add(new THREE.CapsuleGeometry(0.16, 0.34, 3, 8), jacket, [0, 0.3, 0], upper).scale.set(1.15, 1, 0.8);
+            const head = new THREE.Group(); head.position.y = 0.62; upper.add(head);
+            add(new THREE.SphereGeometry(0.105, 10, 8), skin, [0, 0.13, 0], head);
+            add(new THREE.SphereGeometry(0.11, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), cap, [0, 0.165, 0], head);
+            add(new THREE.BoxGeometry(0.16, 0.015, 0.1), cap, [0, 0.178, -0.13], head);         // the cap's brim
+            dress(upper, head, hood);
+            p.userData.rig = { upper, head, limbs };
             return p;
         };
         const sailing = [person(false, AN.crew_helm, 0),                       // helmsman, aft of the wheel's windward rim
             person(true, AN.crew_trim_fwd, -Math.PI / 2 + 0.3),               // trimmers on the windward coaming by the winch,
-            person(true, AN.crew_trim_aft, -Math.PI / 2 + 0.3)];              // legs into the cockpit
+            person(true, AN.crew_trim_aft, -Math.PI / 2 + 0.3, true)];              // legs into the cockpit
         people = sailing;
+        // setCrew({ helm, fwd, aft }, heel°): the three posed in the boat's frame (crew.js crewAt), elbows and knees bent
+        // to reach. The first call takes the arms off their group; the AR export never calls it
+        const UP = V(0, 1, 0);
+        const aim = (o, a, b) => { const d = b.clone().sub(a), l = d.length() || 1e-6; o.position.copy(a).addScaledVector(d, 0.5);
+            o.quaternion.setFromUnitVectors(UP, d.divideScalar(l)); o.scale.y = l / o.geometry.parameters.height; };
+        const bend = ([one, two], a, b, L, pole) => {                 // two bones of length L from a to b, the joint toward pole
+            const d = b.clone().sub(a), l = Math.min(d.length(), 1.98 * L), dir = d.normalize(), end = a.clone().addScaledVector(dir, l);
+            const side = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize(), j = a.clone().addScaledVector(dir, l / 2).addScaledVector(side, Math.sqrt(L * L - l * l / 4));
+            aim(one, a, j); aim(two, j, end); one.userData.joint?.position.copy(j); return end; };
+        g.userData.setCrew = (poses, heel = 0) => {
+            const s = crew.scale.x || 1, h = heel * DEG * 0.6;          // they hold themselves part way back to upright
+            sailing.forEach((p, i) => {
+                const q = poses[['helm', 'fwd', 'aft'][i]], { upper, head, limbs } = p.userData.rig;
+                if (!p.userData.posed) {
+                    p.userData.posed = true; for (const m of [...limbs.arms.flat(), ...limbs.gloves, ...limbs.tops]) p.add(m);
+                    for (const [m, r, mat] of [...limbs.arms.map(l => [l[0], 0.057, jacket]), ...limbs.legs.map(l => [l[0], 0.077, legs])]) m.userData.joint = add(new THREE.SphereGeometry(r, 8, 6), mat, [0, 0, 0], p);
+                    upper.position.y = 0; p.rotation.y = 0;
+                }
+                p.position.set(s * q.hip[0], q.hip[1], q.hip[2]); p.scale.x = s;   // the crew group is mirrored: undone here, so p's axes are the boat's, from the hip
+                const f = V(-Math.sin(q.yaw), 0, -Math.cos(q.yaw)), up = V(-Math.sin(h), Math.cos(h), 0).addScaledVector(f, Math.tan(q.lean)).normalize();
+                const right = V(Math.cos(q.yaw - q.twist), 0, -Math.sin(q.yaw - q.twist)), back = right.clone().cross(up).normalize(); right.copy(up).cross(back);
+                upper.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, back));
+                head.rotation.set(-q.nod - q.lean * 0.7, q.look, 0, 'YXZ');
+                const at = v => V(v[0] - q.hip[0], v[1] - q.hip[1], v[2] - q.hip[2]);
+                [-1, 1].forEach((sx, k) => {
+                    const shoulder = right.clone().multiplyScalar(sx * 0.2).addScaledVector(up, 0.5);
+                    const hand = bend(limbs.arms[k], shoulder, at(q.hands[k]), 0.31, V(0, -1, 0).addScaledVector(right, sx * 0.7).addScaledVector(back, 0.3));
+                    limbs.tops[k].position.copy(shoulder); limbs.gloves[k].position.copy(hand);
+                    const hipJoint = V(Math.cos(q.yaw), 0, -Math.sin(q.yaw)).multiplyScalar(sx * 0.1);
+                    limbs.boots[k].rotation.y = q.yaw; limbs.boots[k].position.copy(bend(limbs.legs[k], hipJoint, at(q.feet[k]), 0.45, f.clone().add(V(0, 0.4, 0))));
+                });
+            });
+        };
         // at the finish (celebrate, below): the same three on their feet on the windward side, facing the camera,
         // each waving one arm overhead. Hidden while racing, and left out of the AR export
         const cheer = new THREE.Group(); cheer.visible = false; crew.add(cheer);
@@ -1372,9 +1429,10 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
             for (const sx of [1, -1]) rod(V(sx * 0.1, 0, 0), V(sx * 0.1, hip, 0), 0.075, legs, p);
             add(new THREE.CapsuleGeometry(0.16, 0.34, 3, 8), jacket, [0, hip + 0.3, 0], p).scale.set(1.15, 1, 0.8);
             add(new THREE.SphereGeometry(0.105, 10, 8), skin, [0, top + 0.13, 0], p);
-            add(new THREE.SphereGeometry(0.11, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), cap, [0, top + 0.15, 0], p);
-            add(new THREE.BoxGeometry(0.16, 0.015, 0.1), cap, [0, top + 0.16, -0.12], p);
+            add(new THREE.SphereGeometry(0.11, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), cap, [0, top + 0.165, 0], p);
+            add(new THREE.BoxGeometry(0.16, 0.015, 0.1), cap, [0, top + 0.178, -0.13], p);
             rod(V(-0.21, top - 0.1, 0), V(-0.26, top - 0.62, -0.05), 0.055, jacket, p);           // one arm down
+            const torso = new THREE.Group(), head = new THREE.Group(); torso.position.y = hip; head.position.y = top; p.add(torso, head); dress(torso, head, arms.length === 2);
             const arm = new THREE.Group(); arm.position.set(0.21, top - 0.08, 0); p.add(arm);     // the other waving, from the shoulder
             rod(V(0, 0, 0), V(0.12, 0.56, 0), 0.055, jacket, arm);
             add(new THREE.SphereGeometry(0.06, 8, 6), skin, [0.13, 0.62, 0], arm);                // the hand
@@ -1432,7 +1490,11 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
                 m.rotation.y = 0.2 * Math.sin(w * t + ph) + 0.08 * Math.sin(2.3 * w * t + ph); m.rotation.z = 0.12 * Math.sin(1.6 * w * t + 2 * ph); }
         };
     }
+    // luff(real s, 0..1): the genoa flogging as she goes through the wind, about the trim setSails gave it
+    let jibTrim = 0;
+    g.userData.luff = (t, k) => jib.quaternion.setFromAxisAngle(axis, (jibTrim + k * (7 * Math.sin(17 * t) + 4 * Math.sin(27.3 * t + 1))) * DEG);
     g.userData.setSails = (boomDeg, jibDeg, spinLead = null, blooper = false) => {
+        jibTrim = jibDeg;
         boom.rotation.y = boomDeg * DEG; setMainsheet(boomDeg * DEG);
         jib.quaternion.setFromAxisAngle(axis, jibDeg * DEG);
         jib.scale.x = Math.sign(jibDeg) || 1;                       // the belly to leeward

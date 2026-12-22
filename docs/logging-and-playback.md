@@ -857,6 +857,21 @@ Agreed with the owner (2026-12), roughly in order; none started unless marked.
 - **Bigger steps, not planned:** a native iPhone app (RealityKit) for AR at the browser's quality;
   Unreal or Unity for film-quality renders of a race to video.
 
+#### Typon's crew at work (`static/js/crew.js`)
+
+The moves come from the owner's own clips of Typon (kept out of the repo). In a tack, by seconds from the boom's
+crossing (`TACK`): one trimmer goes to the old winch, casts off, and is then already to windward; the other stays
+low, pulls the new sheet in hand over hand (`PULLS`), winds the last of it on the primary winch, then climbs up.
+The helm goes across with the boom, hands on the rim, taking a new hold as the wheel turns; the wheel follows her
+turn rate. With the kite up the aft trimmer looks up at it, sheet in hand. The genoa flogs meanwhile (`luff`).
+
+- `crew.js` is plain numbers in the boat's frame (hip, lean, hands, feet); `setCrew` in `sailboat3d.js` bends
+  elbows and knees to reach them. When a tack happens is race time; the strokes run in real time. Played fast, a
+  tack is stretched, up to 3x, or it would be a blur (`moveCrew` in `replay3d.html`).
+- `makeSailboat` alone still builds the resting crew, which the AR export and the Vision app use. **The Vision
+  app does not have these moves yet**: it keeps its own simpler crossing (`Crew.swift`).
+- They wear what the clips show: red lifejackets, sunglasses, gloves, deck boots, one yellow collar. No faces.
+
 #### Crew motion from video (`tools/pose_capture.swift`, in progress)
 
 The crew figures' moves (grinding, crossing in a tack, trimming, helming, hiking, the finish cheer) are to come
