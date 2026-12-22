@@ -72,6 +72,24 @@
    "boats": 19,
    "board_key": "3920d417e4d77bc1",
    "extras_key": "331b5adaa7b15336"
+  },
+  {
+   "id": "trk-2024-05-18",
+   "label": "Sat 18 May 2024 (tracker)",
+   "day": "Sat, May 18",
+   "start": 1716051900,
+   "boats": 10,
+   "board_key": "6586ce31607a7a84",
+   "extras_key": "11fc059f1b4ba0ea"
+  },
+  {
+   "id": "trk-2024-04-27",
+   "label": "Sat 27 Apr 2024 (tracker)",
+   "day": "Sat, Apr 27",
+   "start": 1714236600,
+   "boats": 8,
+   "board_key": "dd26b7c75afac4fe",
+   "extras_key": "85426cf96ed25105"
   }
  ]
 }
