@@ -109,11 +109,12 @@ import { makeRival, loadRivalModel, rivalModelFor } from './js/rival3d.js';
 import { loadTyponBody, makeTyponBody, setTyponWet } from './js/typon3d.js';
 import { makeSailboat, typonAnchors, surface, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, raceMoments, roundings, manoeuvres, speedAt, idxAt, displayValues } from './js/sailboat3d.js';
 import { makeGoldenGate, GOLDEN_GATE } from './js/landmarks3d.js';
+import { cityTiles, cityMaterial, tileCorner, districtOf } from './js/city3d.js';
 import { SKY, sunAt, skyEquirect, threeDir } from './js/sky3d.js';
 import { makeWind, WIND_COLOURS } from './js/wind3d.js';
 import { tideArrows, TIDE_COLOURS } from './js/tide.js';
 import { makeSea, makeWake, makeTrackRibbons, seaHeight } from './js/sea3d.js';
-import { crewAt, figure, crossings, crewMoment, stretch, wheelFor } from './js/crew.js';
+import { crewAt, figure, handleAt, HANDLE, crossings, crewMoment, stretch, wheelFor } from './js/crew.js';
 import { SPRAY, slamStep } from './js/spray.js';
 import { eastSouth, metres, cumulative, aheadWind, aheadTracked } from './js/ahead.js';
 import { brgTo, offset, courseMarks as rounded, startLineAt, finishOf, finishRows, headlineOf } from './js/course.js';
@@ -145,7 +146,7 @@ const BASE = [
     F('landcover', ['==', ['get', 'class'], 'sand'], { 'fill-color': '#c9bb98' }),
     F('park', null, { 'fill-color': '#7c8759', 'fill-opacity': 0.7 }),
 ];
-const PHOTO_WATER = '#5d7f95';           // the sea past our own (sea3d.js), its colour at a low angle, over the photos' stitched water
+const PHOTO_WATER = '#5d7f95', GREY_WATER = '#858d92';   // the sea past our own (sea3d.js), its colour at a low angle, over the photos' stitched water: clear, and under cloud (placeSky)
 const ON_TOP = [
     F('water', null, { 'fill-color': PHOTO_WATER }, 'fill', { id: 'water:top' }),
     F('transportation', ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor']]],
@@ -252,6 +253,7 @@ function placeSky(sec) {
     const c = cloudAt(sec), key = Math.round(c * 20);
     if (key === skyWas) return; skyWas = key;
     const mix = (a, b) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), c).getHexString();
+    if (map.getLayer('water:top')) map.setPaintProperty('water:top', 'fill-color', mix(PHOTO_WATER, GREY_WATER));
     map.setSky({ 'sky-color': mix(SKY_CLEAR[0], SKY_GREY[0]), 'horizon-color': mix(SKY_CLEAR[1], SKY_GREY[1]), 'fog-color': mix(SKY_CLEAR[2], SKY_GREY[2]),
         'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.3, 'fog-ground-blend': 0.99 });
 }
@@ -309,6 +311,7 @@ function placeSun(sec, lat, lon) {
     sunDir.copy(dir); for (const b of boats) if (b.sun) shadowsFor(b);
     sea.userData.setSun(dir);
     const cover = cloudAt(sec), grey = (a, b) => a.map((v, i) => v + (b[i] - v) * cover);   // the water mirrors the race's sky
+    cityMat.uniforms.uSun.value.copy(dir); cityMat.uniforms.uSunK.value = k; cityMat.uniforms.uHorizon.value.setRGB(...grey(SKY.horizon, [0.83, 0.85, 0.87]), THREE.LinearSRGBColorSpace);
     sea.userData.setSky(grey(SKY.zenith, [0.60, 0.64, 0.68]), grey(SKY.horizon, [0.83, 0.85, 0.87]), 1 - cover);
     foamLight = Math.min(1, (0.55 + 0.75 * Math.sin(a)) * (1 - 0.2 * cover)); for (const b of boats) b.wake?.userData.setLight(foamLight);
     const deg = (az / DEG + 360) % 360;
@@ -387,6 +390,43 @@ let bridgeModel;
 bridge.add(new THREE.AmbientLight(0xffffff, AMBIENT));
 { const d = new THREE.DirectionalLight(0xffffff, 2.0); d.position.set(-0.4, 1, -0.3); d.userData.full = 2.0; sunLights.push(d); bridge.add(d);
   const m = bridgeModel = makeGoldenGate(THREE); m.rotation.y = -GOLDEN_GATE.bearing * Math.PI / 180; bridge.add(m); }
+// ---- the buildings (js/city3d.js), made a tile at a time in a worker, nearest the race first: every one within
+// CITY_NEAR metres of Typon's track, and past that only those tall enough to show, to CITY_FAR. They take the place
+// of the map's own plain grey blocks, which stay if this fails (one warning).
+const CITY_NEAR = 2500, CITY_FAR = 6000, CITY_TALL = 18;
+const cityScene = new THREE.Scene(), cityMat = cityMaterial(THREE), city = new Map();   // 'x/y' -> { mesh, at } once made
+let cityWorker = null;
+async function loadCity(points) {
+    if (cityWorker === false) return;
+    try {
+        const url = (await (await fetch('https://tiles.openfreemap.org/planet')).json()).tiles[0];
+        cityWorker ??= Object.assign(new Worker(new URL('./js/city-worker.js', location.href), { type: 'module' }), {
+            onmessage: ({ data: d }) => {
+                if (d.error) { console.warn('buildings ' + d.id + ':', d.error); city.delete(d.id); return; }
+                const g = new THREE.BufferGeometry(), set = (n, a, k, q) => g.setAttribute(n, new THREE.BufferAttribute(a, k, q));
+                set('position', d.pos, 3); set('uv', d.uv, 2); set('aCol', d.col, 4, true); g.setIndex(new THREE.BufferAttribute(d.idx, 1));
+                city.set(d.id, { mesh: d.idx.length ? new THREE.Mesh(g, cityMat) : null, at: tileCorner(d.x, d.y) });
+                for (const l of map.getStyle().layers) if (l.type === 'fill-extrusion') map.setLayoutProperty(l.id, 'visibility', 'none');
+                map.triggerRepaint();
+            },
+            onerror: e => { console.warn('buildings:', e.message); cityWorker = false; } });
+        for (const [x, y, d] of cityTiles(points, CITY_FAR, 70)) {
+            const least = d > CITY_NEAR && districtOf(...tileCorner(x, y)) !== 'marin' ? CITY_TALL : 0,   // Marin's few houses all show
+                 id = x + '/' + y;
+            if (city.has(id)) continue;                     // made for an earlier race: the regattas share the Bay
+            city.set(id, null); cityWorker.postMessage({ id, url, dem: DEM.replace('dem0:', 'https:'), x, y, least });
+        }
+    } catch (e) { console.warn('buildings:', e.message); }
+}
+function drawCity(main) {
+    const ce = map.transform.getCameraLngLat(), up = map.transform.getCameraAltitude();
+    for (const c of city.values()) if (c?.mesh) {
+        cityScene.children = [c.mesh]; const [ex, ez] = eastSouth(c.at[1], c.at[0], ce.lat, ce.lng);
+        cityMat.uniforms.uEye.value.set(ex, up, ez); cityMat.uniformsNeedUpdate = true;
+        camera.projectionMatrix = main.clone().multiply(new THREE.Matrix4().fromArray(map.transform.getMatrixForModel(c.at, 0)));
+        renderer.render(cityScene, camera);
+    }
+}
 map.on('load', () => map.addLayer({ id: 'three', type: 'custom', renderingMode: '3d',
     onAdd(m, gl) {
         renderer = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true }); renderer.autoClear = false;
@@ -404,6 +444,7 @@ map.on('load', () => map.addLayer({ id: 'three', type: 'custom', renderingMode: 
         if (envDirty) { refreshEnv(); renderer.resetState(); }
         camera.projectionMatrix = main.clone().multiply(new THREE.Matrix4().fromArray(map.transform.getMatrixForModel(bridgeAt, 0)));
         renderer.render(bridge, camera);
+        drawCity(main);
         if (own?.at) {
             camera.projectionMatrix = main.clone().multiply(new THREE.Matrix4().fromArray(map.transform.getMatrixForModel(own.at, 0)));
             renderer.render(seaScene, camera);
@@ -489,6 +530,7 @@ async function useRace(regatta, race) {
         b.wake = makeWake(THREE); b.wake.userData.setLight(foamLight); b.scene.add(b.wake);
         if (b.own) b.scene.add(wind);
     }
+    loadCity(own.pts.filter((_, i) => i % 60 === 0).map(p => [p.lon, p.lat]));
     // the marks Typon rounded (js/course.js courseMarks), in their own colours and named
     for (const m of marks) m.label.remove();
     marks = rounded(own.pts, race.start / 1000, race.finish / 1000, await courseMarks(regatta.key)).map(m => makeMark(m.at, m.color, m.label));
@@ -963,8 +1005,9 @@ function moveCrew(clock) {
     const a = stateAt(own.pts, t - 1.5, 10), b = stateAt(own.pts, t + 1.5, 10), rate = a?.hdg != null && b?.hdg != null ? ((b.hdg - a.hdg + 540) % 360 - 180) / 3 : 0;   // degrees a second, + to starboard
     const wheel = wheelFor(rate, clock);
     m.setWheel?.(wheel);
-    const p = crewAt({ x: c?.x ?? null, side: c?.side ?? (Math.sign(s.boom) || 1), kite: c?.kite ?? s.spin != null, clock, wheel, anchors: crewAnchors });
-    m.setCrew(p, s.heel || 0, figure); m.luff(clock, p.luff);
+    const x = c?.x ?? null, side = c?.side ?? (Math.sign(s.boom) || 1), kite = c?.kite ?? s.spin != null;
+    const p = crewAt({ x, side, kite, clock, wheel, anchors: crewAnchors });
+    m.setHandle(handleAt(x, side, kite, clock), HANDLE); m.setCrew(p, s.heel || 0, figure); m.luff(clock, p.luff);
 }
 let windLast = performance.now(), windWas = false;
 function windTick(now) {

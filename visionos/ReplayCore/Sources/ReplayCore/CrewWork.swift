@@ -77,6 +77,18 @@ public enum CrewWork {
         return [helm, fwd, aft]
     }
 
+    /// The winch handle: its length, its grip's height over the winch's anchor, how it lies when nobody winds.
+    public static let handleArm = 0.21, handleUp = 0.17, handlePark = 0.6
+    /// The handle in a primary winch: the winch's side (+1 port) and the way its arm points (from starboard toward
+    /// aft, radians); nil out of it, from casting the old sheet off to winding the new one.
+    public static func handle(x: Double?, side: Double, kite: Bool, clock: Double) -> (side: Double, angle: Double)? {
+        func at(_ s: Double, _ a: Double) -> (side: Double, angle: Double) { (s, s > 0 ? a : .pi - a) }
+        let lies = .pi - handlePark
+        guard let x, !kite else { return at((x ?? 0) >= 0 ? -side : side, lies) }
+        if x < cast.0 { return at(side, lies) }
+        return x < tail.1 ? nil : at(-side, x < grindTo ? clock * grind : lies)
+    }
+
     /// The tailer is winding the sheet in (the winch handle turns, and is heard).
     public static func winding(_ x: Double?, kite: Bool) -> Bool { x.map { !kite && $0 >= tail.1 && $0 < grindTo } ?? false }
 
@@ -105,20 +117,21 @@ public enum CrewWork {
                             hands: kite ? [at(-0.16, 0.3 + 0.03 * ease, 0.3 - 0.1 * tug), at(0.2, 0.26, 0.42 - 0.22 * tug)] : [at(-0.13, 0.2, 0.38), at(0.13, 0.2, 0.38)],
                             feet: [at(-0.13, sole, 0.46), at(0.13, sole, 0.5)])
         }
-        let w = a["primary_winch_port"]!, hip = V3(w.x + 0.5, bridge + 0.53, w.z + 0.46), top = w.y + 0.1
+        let w = a["primary_winch_port"]!, hip = V3(w.x + 0.43, bridge + 0.55, w.z + 0.4), top = w.y + 0.1
         var b = CrewPose(hip: hip, yaw: 0.83, lean: 0.55, twist: 0, look: 0, nod: 0.15, hands: [V3(w.x + 0.02, top, w.z + 0.2), V3(w.x + 0.2, top, w.z + 0.06)],
-                         feet: [V3(w.x + 0.36, bridge, w.z + 0.62), V3(w.x + 0.48, bridge, w.z + 0.16)])
+                         feet: [V3(w.x + 0.3, bridge, w.z + 0.58), V3(w.x + 0.44, bridge, w.z + 0.1)])
         switch job {
         case .stand: b.nod = 0; b.lean = 0.4
         case .cast: let q = -clock * 9; b.hands[1] = V3(w.x + 0.16 * cos(q), top + 0.08, w.z + 0.16 * sin(q))
         case .grind:
-            let q = clock * grind, h = V3(w.x + 0.24 * cos(q), w.y + 0.17, w.z + 0.24 * sin(q))
-            b.hip = V3(hip.x + 0.03 * cos(q), hip.y, hip.z + 0.03 * sin(q)); b.lean = 0.68 + 0.08 * sin(q); b.twist = 0.2 * cos(q)
+            let q = clock * grind, h = V3(w.x + handleArm * cos(q), w.y + handleUp, w.z + handleArm * sin(q))
+            b.hip = V3(hip.x + 0.05 * cos(q), hip.y, hip.z + 0.05 * sin(q)); b.lean = 0.6 - 0.12 * sin(q + 0.75); b.twist = 0.2 * cos(q)
             b.hands = [h + V3(-0.05, 0, 0.04), h + V3(0.05, 0, -0.04)]
-        default:                                                    // tailing, hand over hand
-            let out = V3(w.x + 0.16, top + 0.04, w.z + 0.14), inn = V3(hip.x + 0.1, hip.y + 0.2, hip.z + 0.12), l = pull(clock * pulls / 2), r = pull(clock * pulls / 2 + 0.5)
-            func hand(_ u: Double, _ dx: Double) -> V3 { out + (inn - out) * u + V3(dx, 0.12 * sin(.pi * u), 0) }
-            b.lean = 0.42 + 0.22 * (1 - max(l, r)); b.twist = 0.4 * (r - l); b.hands = [hand(l, -0.03), hand(r, 0.03)]
+        default:                                                    // tailing, hand over hand, the pull ending in front of the body
+            let out = V3(w.x + 0.16, top + 0.04, w.z + 0.14), fx = -sin(b.yaw), fz = -cos(b.yaw), inn = V3(hip.x + 0.4 * fx, hip.y + 0.2, hip.z + 0.4 * fz)
+            let l = pull(clock * pulls / 2), r = pull(clock * pulls / 2 + 0.5)
+            func hand(_ u: Double, _ s: Double) -> V3 { let w = s * (0.04 + 0.08 * u); return out + (inn - out) * u + V3(-w * fz, 0.12 * sin(.pi * u), w * fx) }
+            b.lean = 0.34 + 0.2 * (1 - max(l, r)); b.twist = 0.4 * (r - l); b.hands = [hand(l, -1), hand(r, 1)]
         }
         return b
     }
@@ -135,6 +148,7 @@ public enum CrewWork {
             let far = ((A.hip.x - B.hip.x) * (A.hip.x - B.hip.x) + (A.hip.z - B.hip.z) * (A.hip.z - B.hip.z)).squareRoot(), go = sin(.pi * u) * min(1, far)
             if far > 0.25 {
                 p.hip.y += (who == .helm ? 0 : 0.18) * go; p.lean += (who == .helm ? 0.05 : 0.45) * go
+                if who != .helm { for k in 0..<2 { p.hands[k] += V3(-0.16 * go * sin(p.yaw), 0, -0.16 * go * cos(p.yaw)) } }   // clear of the body
                 for k in 0..<2 { p.feet[k].y += 0.14 * go * max(0, sin(u * 6 * .pi + Double(k) * .pi)) }
             }
             return p

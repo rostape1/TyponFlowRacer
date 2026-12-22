@@ -12,7 +12,8 @@ the BOE flight tracker's scripts/make_ar.py.
 Needs: pip install usd-core pillow. Built by .github/workflows/ar.yml.
 """
 import base64, hashlib, io, json, math, os, random, shutil, struct, sys, tempfile, urllib.request
-from PIL import Image, ImageChops, ImageDraw, ImageFont
+from concurrent.futures import ThreadPoolExecutor
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFont
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, UsdUtils, Vt
 
 BASE_M = 0.8          # longer side of the chart base, metres
@@ -33,8 +34,12 @@ WIND_Y = (0.004, 0.03)   # their heights: just above the water to above the mast
 WIND_CLEAR = 0.013    # they shrink away near the boat, so they never hide it
 MAX_ZOOM = 15         # OpenStreetMap zoom cap: a race area is then ~7x7 tiles
 RELIEF_N = 180        # terrain grid points along the board's longer side
+RELIEF_PHOTO = 320    # and on the Vision app's board, which you stand on at true size
 DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/%d/%d/%d.png"   # AWS Terrain Tiles, as the 3D page
 WATER = (170, 211, 223)
+PHOTO = "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/%d/%d/%d"   # zoom, y, x: the 3D page's photos (public domain)
+PHOTO_WATER = (0x5d, 0x7f, 0x95)   # the 3D page's, beside photos (replay3d.html)
+SHORE_M = 0.6         # land higher than this is photo, the rest the chart
 DEG = math.pi / 180
 _tiles = {}
 
@@ -64,6 +69,37 @@ def chart(x0, y0, x1, y1, offline):
     b = ((x1 * n - tx0) * 256, (y1 * n - ty0) * 256)
     img = img.crop((int(a[0]), int(a[1]), int(b[0]), int(b[1])))
     return Image.blend(img, Image.new("RGB", img.size, (238, 242, 247)), 0.2), z
+
+
+def paper(colour):
+    """The chart's colour as chart() pales it."""
+    return tuple(round(0.8 * w + 0.2 * l) for w, l in zip(colour, (238, 242, 247)))
+
+
+def aerial(img, x0, y0, x1, y1, z):
+    """The chart with its land replaced by the USGS's aerial photos and its water darkened to go with them, as on
+    the 3D page; the chart's names on the water stay. Fails loudly, as chart()."""
+    n, (W, H) = 2 ** z, img.size
+    tx0, ty0, tx1, ty1 = int(x0 * n), int(y0 * n), int(x1 * n), int(y1 * n)
+    todo = [(z, ty, tx) for tx in range(tx0, tx1 + 1) for ty in range(ty0, ty1 + 1) if ("photo", z, ty, tx) not in _tiles]
+    def get(k):
+        with urllib.request.urlopen(urllib.request.Request(PHOTO % k, headers={"User-Agent": "race-diorama-maker/1.0"}), timeout=30) as r:
+            return k, Image.open(io.BytesIO(r.read())).convert("RGB")
+    with ThreadPoolExecutor(6) as ex:
+        for k, t in ex.map(get, todo):
+            _tiles[("photo",) + k] = t
+    big = Image.new("RGB", ((tx1 - tx0 + 1) * 256, (ty1 - ty0 + 1) * 256))
+    for tx in range(tx0, tx1 + 1):
+        for ty in range(ty0, ty1 + 1):
+            big.paste(_tiles[("photo", z, ty, tx)], ((tx - tx0) * 256, (ty - ty0) * 256))
+    a = (int((x0 * n - tx0) * 256), int((y0 * n - ty0) * 256))
+    photo = ImageEnhance.Color(big.crop((a[0], a[1], a[0] + W, a[1] + H))).enhance(1.12)
+    # the shore from the land's heights, on a grid half as fine as the picture
+    w, h = W // 2, H // 2
+    hm = heights(x0, y0, x1, y1, [x0 + (x1 - x0) * (i + 0.5) / w for i in range(w)], [y0 + (y1 - y0) * (j + 0.5) / h for j in range(h)], False)
+    land = Image.new("L", (w, h)); land.putdata([255 if v > SHORE_M else 0 for row in hm for v in row])
+    dark = [Image.new("L", (W, H), min(255, round(255 * p / c))) for p, c in zip(PHOTO_WATER, paper(WATER))]
+    return Image.composite(photo, ImageChops.multiply(img, Image.merge("RGB", dark)), land.resize((W, H), Image.BILINEAR))
 
 
 def heights(x0, y0, x1, y1, xs, ys, offline):
@@ -177,8 +213,10 @@ def material(stage, cache, color=None, texture=None, finish="satin", rough_textu
     return mat
 
 
-def draw_base(race, x0, y0, x1, y1, offline):
+def draw_base(race, x0, y0, x1, y1, offline, photo=False):
     img, z = chart(x0, y0, x1, y1, offline)
+    if photo:
+        img = aerial(img, x0, y0, x1, y1, z)
     W, H = img.size
     sx, sy = W / (x1 - x0), H / (y1 - y0)
     px = lambda lat, lon: ((merc(lat, lon)[0] - x0) * sx, (merc(lat, lon)[1] - y0) * sy)
@@ -205,7 +243,7 @@ def draw_base(race, x0, y0, x1, y1, offline):
     real = max(x1 - x0, y1 - y0) * 40075016.686 * math.cos(lat * DEG)             # metres across the board
     right += [("Boats %dx true size, Golden Gate Bridge and hills height x%.1f." % (round(BOAT_M / 14.3 * real / BASE_M, -1), bridge_vex(real)[0]), font),
               ("Arrows round Typon: the true wind, pale blue in light air to red at 21+ kn.", font),
-              ("Sails estimated from TWA and heel. Map (c) OpenStreetMap contributors.", font)]
+              ("Sails estimated from TWA and heel. Map (c) OpenStreetMap contributors%s." % ("; photos: USGS" if photo else ""), font)]
     lh = int(fs * 1.4)
     band = lh * max(len(left), len(right)) + fs * 2
     out = Image.new("RGB", (W, H + band), (255, 255, 255))
@@ -420,15 +458,16 @@ def fix_zip_times(path):
 def build(data, race, out, offline=False, relief=True, boats=True):
     """One race's diorama as a .usdz. With boats=False the board alone (chart, relief, edge, bridge), for the
     Vision Pro app (tools/make_vision.py), which places the boats itself; returns how lat/lon maps onto it."""
+    photo = not boats and not offline                 # the Vision app's board: aerial photos on the land
     frames_all = [f for b in race["boats"] for f in b["frames"] if f]
     xs, ys = zip(*[merc(f[0], f[1]) for f in frames_all] + [merc(*e) for e in data["bridge"]["ends"]])   # the bridge is always on the board
     pad = 0.1 * max(max(xs) - min(xs), max(ys) - min(ys))
     x0, x1, y0, y1 = min(xs) - pad, max(xs) + pad, min(ys) - pad, max(ys) + pad
-    img, zoom, band = draw_base(race, x0, y0, x1, y1, offline)
+    img, zoom, band = draw_base(race, x0, y0, x1, y1, offline, photo)
     work = tempfile.mkdtemp(prefix="diorama-")
     img.save(os.path.join(work, "chart.jpg"), quality=88)
     # roughness, point by point: the chart's water colour gets a soft sheen, everything else is matte
-    sea = tuple(round(0.8 * w + 0.2 * l) for w, l in zip(WATER, (238, 242, 247)))   # as chart() blends it
+    sea = PHOTO_WATER if photo else paper(WATER)
     diff = ImageChops.difference(img, Image.new("RGB", img.size, sea)).convert("L")
     diff.point(lambda v: 80 if v < 14 else 230).save(os.path.join(work, "rough.png"), optimize=True)
     scale = BASE_M / max(x1 - x0, y1 - y0)
@@ -451,8 +490,9 @@ def build(data, race, out, offline=False, relief=True, boats=True):
     vh, vw = bridge_vex(BASE_M / s)
     # the chart draped over the land's relief, hills as much taller as the bridge (so its towers stand
     # against the headlands as they really do); the water and the title strip stay flat at 0
-    nx = RELIEF_N if hw >= hh else max(2, round(RELIEF_N * hw / hh))
-    nz = RELIEF_N if hh >= hw else max(2, round(RELIEF_N * hh / hw))
+    rn = RELIEF_PHOTO if photo else RELIEF_N
+    nx = rn if hw >= hh else max(2, round(rn * hw / hh))
+    nz = rn if hh >= hw else max(2, round(rn * hh / hw))
     gx = [-hw + 2 * hw * i / (nx - 1) for i in range(nx)]
     gz = [-hh + 2 * hh * j / (nz - 1) for j in range(nz)] + [hh + 1e-4, hs]   # a step down to the flat title strip
     hm = heights(x0, y0, x1, y1, [cx + x / scale for x in gx], [cy + z / scale for z in gz[:-2]], not relief) + [[0.0] * nx] * 2

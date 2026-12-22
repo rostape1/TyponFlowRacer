@@ -306,7 +306,7 @@ def board_key(data, race, relief, offline):
     frames = [f for b in race["boats"] for f in b["frames"] if f]
     lats, lons = [f[0] for f in frames], [f[1] for f in frames]
     key = [round(min(lats), 5), round(max(lats), 5), round(min(lons), 5), round(max(lons), 5),
-           data["bridge"]["ends"], data["model"]["loa"], relief, offline, AR.BASE_M, AR.BOAT_M, AR.RELIEF_N, AR.MAX_ZOOM, VERSION]
+           data["bridge"]["ends"], data["model"]["loa"], relief, offline, AR.BASE_M, AR.BOAT_M, AR.RELIEF_PHOTO, AR.MAX_ZOOM, "photo1", VERSION]
     return digest(key)
 
 

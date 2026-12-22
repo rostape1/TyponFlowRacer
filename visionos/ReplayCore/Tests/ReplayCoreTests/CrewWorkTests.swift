@@ -5,7 +5,8 @@ import XCTest
 final class CrewWorkTests: XCTestCase {
     struct Pose: Decodable { let hip: [Double], yaw: Double, lean: Double, twist: Double, look: Double, nod: Double, hands: [[Double]], feet: [[Double]] }
     struct Fig: Decodable { let right: [Double], up: [Double], back: [Double], head: [Double], arms: [[[Double]]], legs: [[[Double]]] }
-    struct Case: Decodable { let x: Double?, side: Double, kite: Bool, clock: Double, wheel: Double, heel: Double, poses: [Pose], figures: [Fig] }
+    struct Case: Decodable { let x: Double?, side: Double, kite: Bool, clock: Double, wheel: Double, heel: Double, poses: [Pose], figures: [Fig], handle: Handle? }
+    struct Handle: Decodable { let side: Double, angle: Double }
     struct At: Decodable { let x: Double, side: Double, kite: Bool }
     struct Moment: Decodable { let t: Double, k: Double, at: At? }
     struct Cross: Decodable { let t: Double, side: Double, kite: Bool }
@@ -23,6 +24,9 @@ final class CrewWorkTests: XCTestCase {
         XCTAssertGreaterThan(fx.crew.count, 80)
         for c in fx.crew {
             let got = CrewWork.crew(x: c.x, side: c.side, kite: c.kite, clock: c.clock, wheel: c.wheel, anchors: anchors)
+            let h = CrewWork.handle(x: c.x, side: c.side, kite: c.kite, clock: c.clock)
+            XCTAssertEqual(h == nil, c.handle == nil, "the winch handle at \(c.x ?? .nan)")
+            if let h, let e = c.handle { XCTAssertEqual(h.side, e.side); XCTAssertEqual(h.angle, e.angle, accuracy: 1e-6) }
             for (i, (p, q)) in zip(got, c.poses).enumerated() {
                 let what = "person \(i) at \(c.x ?? .nan), side \(c.side), kite \(c.kite)", f = CrewFigure(p, heel: c.heel), g = c.figures[i]
                 same(p.hip, q.hip, what)

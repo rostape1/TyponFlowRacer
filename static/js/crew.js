@@ -17,6 +17,16 @@ export const TACK = { caster: { go: [-7, -5], cast: [-1.5, 1], up: [1.5, 4] },
 export const PULLS = 1.0;                      // pulls a second, each hand every other one (from the clip)
 export const GRIND = 7;                        // the winch handle, radians a second
 
+export const HANDLE = { arm: 0.21, up: 0.17, park: 0.6 };   // the winch handle: its length, its grip's middle over the anchor, how it lies when nobody winds
+/** The handle in a primary winch: { side (the winch's: +1 port), angle (its arm's, from starboard toward aft, radians) },
+ * or null out of it. The tailer puts it in the new working winch when the sheet is in, and there it stays till the next tack. */
+export function handleAt(x, side, kite, clock) {
+    const at = (s, a) => ({ side: s, angle: s > 0 ? a : Math.PI - a }), lies = Math.PI - HANDLE.park;
+    if (x == null || kite) return at(x == null || x >= 0 ? -side : side, lies);
+    if (x < TACK.caster.cast[0]) return at(side, lies);              // still in the old one, till the sheet is cast off
+    return x < TACK.tailer.tail[1] ? null : at(-side, x < TACK.tailer.grind ? clock * GRIND : lies);
+}
+
 /** The boom's crossings, [{ t, side, kite }]: when, the new side (sign of the boom), and whether the kite is up. */
 export function crossings(pts) {
     const out = [];
@@ -74,20 +84,21 @@ export function pose(job, who, a, clock, wheel) {
             feet: [at(-0.13, who === 'fwd' ? BRIDGE(a) - seat[1] : -0.36, 0.46), at(0.13, who === 'fwd' ? BRIDGE(a) - seat[1] : -0.36, 0.5)] };   // the forward one's on the bridge deck, knees up
     }
     // at the primary winch: crouched inboard and aft of it on the bridge deck, facing it
-    const [wx, wy, wz] = a.primary_winch_port, floor = BRIDGE(a), hip = [wx + 0.5, floor + 0.53, wz + 0.46], top = wy + 0.1;
+    const [wx, wy, wz] = a.primary_winch_port, floor = BRIDGE(a), hip = [wx + 0.43, floor + 0.55, wz + 0.4], top = wy + 0.1;
     const base = { hip, yaw: 0.83, lean: 0.55, twist: 0, look: 0, nod: 0.15, hands: [[wx + 0.02, top, wz + 0.2], [wx + 0.2, top, wz + 0.06]],
-        feet: [[wx + 0.36, floor, wz + 0.62], [wx + 0.48, floor, wz + 0.16]] };
+        feet: [[wx + 0.3, floor, wz + 0.58], [wx + 0.44, floor, wz + 0.1]] };
     if (job === 'stand') return { ...base, nod: 0, lean: 0.4 };
     if (job === 'cast') { const q = -clock * 9; return { ...base, hands: [base.hands[0], [wx + 0.16 * Math.cos(q), top + 0.08, wz + 0.16 * Math.sin(q)]] }; }
     if (job === 'grind') {
-        const q = clock * GRIND, h = [wx + 0.24 * Math.cos(q), wy + 0.17, wz + 0.24 * Math.sin(q)];
-        return { ...base, hip: [hip[0] + 0.03 * Math.cos(q), hip[1], hip[2] + 0.03 * Math.sin(q)], lean: 0.68 + 0.08 * Math.sin(q), twist: 0.2 * Math.cos(q), hands: [[h[0] - 0.05, h[1], h[2] + 0.04], [h[0] + 0.05, h[1], h[2] - 0.04]] };
+        const q = clock * GRIND, h = [wx + HANDLE.arm * Math.cos(q), wy + HANDLE.up, wz + HANDLE.arm * Math.sin(q)];
+        return { ...base, hip: [hip[0] + 0.05 * Math.cos(q), hip[1], hip[2] + 0.05 * Math.sin(q)], lean: 0.6 - 0.12 * Math.sin(q + 0.75), twist: 0.2 * Math.cos(q), hands: [[h[0] - 0.05, h[1], h[2] + 0.04], [h[0] + 0.05, h[1], h[2] - 0.04]] };
     }
-    // tailing: the sheet comes off the winch toward the hip, one hand reaching as the other pulls
-    const out = [wx + 0.16, top + 0.04, wz + 0.14], inn = [hip[0] + 0.1, hip[1] + 0.2, hip[2] + 0.12];
-    const hand = (k, dx) => { const u = pull(clock * PULLS / 2 + k), p = mix(out, inn, u); return [p[0] + dx, p[1] + 0.12 * Math.sin(Math.PI * u), p[2]]; };
+    // tailing: the sheet comes off the winch to the belly, a hand each side, one reaching as the other pulls. The pull
+    // ends in front of the body, never through it (tests/test_crew.mjs)
+    const out = [wx + 0.16, top + 0.04, wz + 0.14], f = [-Math.sin(base.yaw), -Math.cos(base.yaw)], inn = [hip[0] + 0.4 * f[0], hip[1] + 0.2, hip[2] + 0.4 * f[1]];
+    const hand = (k, s) => { const u = pull(clock * PULLS / 2 + k), p = mix(out, inn, u), w = s * (0.04 + 0.08 * u); return [p[0] - w * f[1], p[1] + 0.12 * Math.sin(Math.PI * u), p[2] + w * f[0]]; };
     const l = pull(clock * PULLS / 2), rr = pull(clock * PULLS / 2 + 0.5);
-    return { ...base, lean: 0.42 + 0.22 * (1 - Math.max(l, rr)), twist: 0.4 * (rr - l), hands: [hand(0, -0.03), hand(0.5, 0.03)] };
+    return { ...base, lean: 0.34 + 0.2 * (1 - Math.max(l, rr)), twist: 0.4 * (rr - l), hands: [hand(0, -1), hand(0.5, 1)] };
 }
 
 /** The same pose on side s. The hands and feet swap, so left stays left. */
@@ -111,6 +122,7 @@ export function crewAt({ x = null, side = 1, kite = false, clock = 0, wheel = 0,
         const far = Math.hypot(A.hip[0] - B.hip[0], A.hip[2] - B.hip[2]), go = Math.sin(Math.PI * u) * Math.min(1, far);
         if (far > 0.25) {                                          // on the way: up off the seat, crouched under the boom, stepping
             p.hip[1] += (who === 'helm' ? 0 : 0.18) * go; p.lean += (who === 'helm' ? 0.05 : 0.45) * go;
+            if (who !== 'helm') p.hands = p.hands.map(q => [q[0] - 0.16 * go * Math.sin(p.yaw), q[1], q[2] - 0.16 * go * Math.cos(p.yaw)]);   // the arms out ahead, clear of the body
             p.feet = p.feet.map((q, k) => [q[0], q[1] + 0.14 * go * Math.max(0, Math.sin(u * 6 * Math.PI + k * Math.PI)), q[2]]);
         }
         out[who] = p;

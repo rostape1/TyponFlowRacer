@@ -62,6 +62,9 @@ jobs:
       - name: Typon's crew in a tack
         run: node tests/test_crew.mjs
 
+      - name: The buildings along the shore
+        run: node tests/test_city.mjs
+
       - name: Run sea tests (the waves the boats ride, never below the map's water)
         run: node tests/test_sea.mjs
       - name: Laylines (tide-bent, the tack countdown; Vision Pro's copy agrees)

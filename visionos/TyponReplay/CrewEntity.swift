@@ -17,8 +17,9 @@ final class CrewEntity {
     /// the poses last drawn, and those being left behind when a second tack cuts the first short
     private var shown: [CrewPose] = [], leaving: (poses: [CrewPose], at: Double)?
     private var lastTack: Double?
-    /// where the trimmer's hands are on the winch handle while winding, in the boat's frame
-    private(set) var handle: SIMD3<Float>?
+    /// the winch handle (CrewWork.handle): which winch it is in and the way it points; nil out of them; and whether they wind it
+    private(set) var handle: (side: Double, angle: Double)?
+    private(set) var winding = false
 
     init?(_ rig: CrewRig, material: (CrewRig.Mesh) -> any Material) {
         guard let points = rig.points else { return nil }
@@ -72,8 +73,8 @@ final class CrewEntity {
             if u >= 1 { leaving = nil } else { poses = zip(l.poses, poses).map { $0.mixed($1, s) } }
         }
         shown = poses
-        let winch = points["primary_winch_port"]!, mid = (poses[2].hands[0] + poses[2].hands[1]) / 2
-        handle = CrewWork.winding(x, kite: kite) ? SIMD3<Float>(V3(mid.x - (mid.x < 0 ? winch.x : -winch.x), 0, mid.z - winch.z)) : nil
+        handle = CrewWork.handle(x: x, side: side, kite: kite, clock: clock)
+        winding = CrewWork.winding(x, kite: kite)
         for (p, q) in zip(people, poses) {
             let f = CrewFigure(q, heel: heel)
             p.root.position = SIMD3<Float>(q.hip)
