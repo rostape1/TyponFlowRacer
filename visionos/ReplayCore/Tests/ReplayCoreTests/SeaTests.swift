@@ -10,7 +10,15 @@ final class SeaTests: XCTestCase {
     struct State: Decodable { let tws: Double?; let L, A, lift: Double }
     struct FoamSample: Decodable { let x, z, t, twd, tws, amp, jac, h, foam: Double }
     struct DriftSample: Decodable { let x, z, t: Double; let twd, tws: Double?; let drift: Double }
-    struct Fixture: Decodable { let waves: [[Double]]; let states: [State]; let samples: [Sample]; let foam: [FoamSample]; let drift: [DriftSample]; let white: Double }
+    struct Fixture: Decodable { let waves: [[Double]]; let states: [State]; let samples: [Sample]; let foam: [FoamSample]; let drift: [DriftSample]; let white: Double; let noise: [UInt8] }
+
+    /// The ripples' and the foam's tile is the page's (a byte may round the other way on another machine's sine)
+    func testNoiseIsThePages() throws {
+        let want = try fixture().noise, all = seaNoise(), got = stride(from: 0, to: all.count, by: 97).map { all[$0] }
+        XCTAssertEqual(got.count, want.count)
+        XCTAssertLessThanOrEqual(zip(got, want).map { abs(Int($0) - Int($1)) }.max() ?? 99, 1)
+        XCTAssertGreaterThan(Set(want).count, 100)
+    }
 
     func fixture() throws -> Fixture {
         let url = try XCTUnwrap(Bundle.module.url(forResource: "sea", withExtension: "json", subdirectory: "Fixtures"))

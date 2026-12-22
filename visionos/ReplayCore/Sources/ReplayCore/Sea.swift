@@ -198,8 +198,67 @@ public func seaDisc(radius: Double, rings: Int, segments: Int) -> (points: [[Dou
     return (pts, tri, gap)
 }
 
-/// The short ripples over the waves (sea3d.js RIPPLES, test_sea.mjs keeps the two the same): [x, z, phase],
-/// whole waves across a 40 m tile, x east and z south; height = rippleSteep x length
-public let rippleTile = 40.0, rippleSteep = 0.011
-public let ripples: [[Double]] = [[7, 3, 0.6], [-5, 8, 3.3], [11, -4, 1.9], [-9, -7, 4.6], [13, 6, 2.2], [4, -14, 5.7], [-16, 5, 0.4],
-    [17, 11, 3.9], [-6, 19, 1.1], [22, -9, 2.8], [-25, -3, 5.1], [8, 27, 0.9]]
+// ---- the water's fine look (tools/make_water.py's shader graph draws it) ----
+
+/// The sea's fine detail, one n x n tile that repeats without a seam (sea3d.js seaNoise, byte for byte; SeaTests):
+/// r, g = the slope east and south of small ripples (128 = flat), b = foam lace, a = soft patches.
+public func seaNoise(_ n: Int = 256) -> [UInt8] {
+    var seed = 11.0
+    func rnd() -> Double { seed = (seed * 16807).truncatingRemainder(dividingBy: 2147483647); return seed / 2147483647 }
+    var sx = [Float](repeating: 0, count: n * n), sz = sx, soft = sx, out = [UInt8](repeating: 0, count: n * n * 4)
+    let T = (0..<n).map { Double(Float(sin(2 * .pi * Double($0) / Double(n)))) }
+    func wave(_ kx: Int, _ kz: Int, _ ph: Int, _ f: (Int, Double) -> Void) {
+        for y in 0..<n { for x in 0..<n { let i = (kx * x + kz * y + ph) % n; f(y * n + x, T[i < 0 ? i + n : i]) } }
+    }
+    func js(_ v: Double) -> Int { Int((v + 0.5).rounded(.down)) }            // JavaScript's Math.round
+    for q in 0..<56 {
+        let k = 4 * pow(11, Double(q) / 55), an = rnd() * 2 * .pi, kx = js(k * cos(an)), kz = js(k * sin(an))
+        let l = hypot(Double(kx), Double(kz)) == 0 ? 1 : hypot(Double(kx), Double(kz)), ph = Int(rnd() * Double(n))
+        wave(kx, kz, ph) { i, v in sx[i] = Float(Double(sx[i]) + v * Double(kx) / l); sz[i] = Float(Double(sz[i]) + v * Double(kz) / l) }
+    }
+    for _ in 0..<14 {
+        let kx = Int(rnd() * 9) - 4, kz = Int(rnd() * 9) - 4
+        if kx != 0 || kz != 0 { let ph = Int(rnd() * Double(n)), l = hypot(Double(kx), Double(kz)); wave(kx, kz, ph) { i, v in soft[i] = Float(Double(soft[i]) + v / l) } }
+    }
+    func rms(_ a: [Float]) -> Double { (a.reduce(0.0) { $0 + Double($1) * Double($1) } / Double(a.count)).squareRoot() }
+    let r = max(rms(sx), rms(sz)), rs = rms(soft)
+    // the lace: cells round scattered points; a pixel is on a wall where its two nearest points are as near
+    func cells(_ c: Int) -> (Int, Int) -> Double {
+        let p = (0..<(c * c)).map { _ in (rnd(), rnd()) }, w = Double(n) / Double(c)
+        return { x, y in
+            let X = Double(x) / w, Y = Double(y) / w, i = Int(X), j = Int(Y)
+            var a = 9.0, b = 9.0
+            for v in (j - 1)...(j + 1) { for u in (i - 1)...(i + 1) {
+                let q = p[((v + c) % c) * c + (u + c) % c], d = hypot(Double(u) + q.0 - X, Double(v) + q.1 - Y)
+                if d < a { b = a; a = d } else if d < b { b = d }
+            } }
+            return max(0, 1 - (b - a) * 2.6)
+        }
+    }
+    let c1 = cells(9), c2 = cells(23)
+    func byte(_ v: Double) -> UInt8 { UInt8(max(0, min(255, js(v * 255)))) }
+    for y in 0..<n { for x in 0..<n {
+        let i = y * n + x
+        out[i * 4] = byte(0.5 + Double(sx[i]) / r / 6); out[i * 4 + 1] = byte(0.5 + Double(sz[i]) / r / 6)
+        out[i * 4 + 2] = byte(0.6 * c1(x, y) + 0.4 * c2(x, y)); out[i * 4 + 3] = byte(0.5 + Double(soft[i]) / rs / 5)
+    } }
+    return out
+}
+
+/// What the water's shader graph is told each frame: how rough the wind makes it and how far each layer of ripples
+/// has slid along it by time t (sea3d.js's fragment shader has the same numbers).
+public struct WaterLook: Sendable, Equatable {
+    public var wind, gustShift, shiftA, shiftB, shiftC, shiftFoam: SIMD2<Double>
+    /// the slope (rms, one way) of the finest ripples and of the short waves; how much old foam lies about, 0...1
+    public var ripple, chop, foam: Double
+
+    public init(twd: Double?, tws: Double?, t: Double) {
+        let w = tws ?? 8, ms = w * 0.5144, dir = ((twd ?? 240) + 180) * .pi / 180, d = SIMD2(sin(dir), -cos(dir)), F = DriftFoam.self
+        wind = d
+        gustShift = d * (ms * 0.7 * t); shiftA = d * (0.55 * t); shiftB = SIMD2(d.y, d.x) * (0.32 * t); shiftC = d * (0.2 * t)
+        shiftFoam = d * (F.drift * ms * t)
+        ripple = (0.0051 * ms * 0.35).squareRoot()
+        chop = 0.12 * min(1.2, max(0.15, w / 20))
+        foam = min(max((w - F.tws) / F.span, 0), 1) * F.most
+    }
+}
