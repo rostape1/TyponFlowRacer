@@ -1,0 +1,19 @@
+# Model weights and generated assets never go into git. The tools write outside the repo; this is the second lock.
+*.safetensors
+*.ckpt
+*.pth
+*.part
+*.glb
+*.gltf
+*.obj
+*.usd
+*.usda
+*.usdc
+*.usdz
+*.blend
+*.blend1
+*.png
+*.jpg
+*.jpeg
+*.heic
+__pycache__/
