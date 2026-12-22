@@ -6,7 +6,7 @@
  *
  * Frames: the boat's, metres, x starboard, y up, z aft (the stem at z -7). twa in degrees, + wind from starboard.
  */
-export const SPRAY = { DRAG: 1.4, GRAVITY: 7.5, COOLDOWN: 0.35, DRY: 25, STEADY: 50, RMS_S: 8, AHEAD: 6.5 };
+export const SPRAY = { DRAG: 1.4, GRAVITY: 9, COOLDOWN: 0.35, DRY: 25, STEADY: 30, RMS_S: 8, AHEAD: 6.5 };
 // Where the spray wets her (Typon's frame, metres: x starboard, y up, z aft, the bow at z -7): forward more than
 // aft (Z0 dry, Z1 all wet), the side it came over, less low on the topsides (Y0 dry, Y1 all wet), and nothing over
 // her deck fittings (TOP0..TOP1 fading out: the spray does not reach up the rig). Wet: DARK darker, roughness down
@@ -31,13 +31,13 @@ export function sprayDrive(kn, wind, twa, slam) {
     const a = twa * Math.PI / 180, ms = 0.5144, lee = Math.sin(a) > 0.1 ? -1 : Math.sin(a) < -0.1 ? 1 : 0;
     const to = Math.abs(twa) < 75 ? -lee : lee;
     const ax = -Math.sin(a) * wind * ms, az = Math.cos(a) * wind * ms + kn * ms;
-    const blow = Math.min(1, Math.max(0, (wind - 6) / 14)), go = Math.min(1, Math.max(0, (kn - 3) / 5)) * (0.35 + 0.65 * Math.max(0, Math.cos(a)));
-    const hit = Math.max(0, slam - 1.5) * go * Math.min(1, Math.max(0, (wind - 9) / 8));
+    const blow = Math.min(1, Math.max(0, (wind - 6) / 14)), go = Math.min(1, Math.max(0, (kn - 4.5) / 4)) * (0.35 + 0.65 * Math.max(0, Math.cos(a)));
+    const hit = Math.max(0, slam - 1.7) * go * Math.min(1, Math.max(0, (wind - 9) / 8));
     return { lee, to, ax, az, blow, go, steady: SPRAY.STEADY * go * blow, hit };
 }
 
 // A burst's strength (0..1) and size in puffs, from hit
-export const burstOf = hit => { const k = Math.min(1, hit / 1.5); return { k, n: Math.round(60 + 160 * k) }; };
+export const burstOf = hit => { const k = Math.min(1, hit / 1.5); return { k, n: Math.round(40 + 110 * k) }; };
 
 // One puff, thrown from the stem: k how hard (0..1), to the side it favours (0: either), kn her speed, rnd a
 // source of 0..1. Out and up, and aft at about her speed: the water leaves the stem as she drives through it.
@@ -46,7 +46,7 @@ export function puff(k, to, kn, rnd) {
     const p = [side * (0.15 + 0.35 * u), 0.15 + 0.3 * rnd(), -7.0 + 1.6 * u];
     const up = (1.5 + 4.5 * k) * (0.6 + 0.6 * rnd());
     const v = [side * (1.2 + 3.5 * k) * (0.5 + rnd()), up, kn * 0.5144 * (0.4 + 0.5 * rnd()) + 0.5 * rnd()];
-    const life = 0.7 + 1.0 * k * rnd() + 0.4 * rnd(), size = 0.15 + 0.2 * rnd() + 0.25 * k;
+    const life = 0.6 + 0.8 * k * rnd() + 0.3 * rnd(), size = 0.1 + 0.14 * rnd() + 0.16 * k;
     return { p, v, life, size };
 }
 

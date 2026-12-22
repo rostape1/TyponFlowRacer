@@ -1,7 +1,7 @@
 // The 3D replay's sea (static/js/sea3d.js): the boats ride the same waves the shader draws, and the sea never
 // dips below the map's flat water (where the map's depth would cut holes in it).
 import assert from 'node:assert/strict';
-import { seaHeight, seaLift, seaState, seaDrift, DRIFT_FOAM, WAVES, RIPPLES, RIPPLE_STEEP, RIPPLE_TILE } from '../static/js/sea3d.js';
+import { seaHeight, seaLift, seaState, seaDrift, seaNoise, DRIFT_FOAM, WAVES, RIPPLES, RIPPLE_STEEP, RIPPLE_TILE } from '../static/js/sea3d.js';
 import { readFileSync } from 'node:fs';
 import { visionSky } from '../static/js/sky3d.js';
 
@@ -48,5 +48,17 @@ assert.ok(WAVES.every(w => w.length === 4));
     const src = readFileSync(new URL('../static/js/sea3d.js', import.meta.url), 'utf8');
     for (const e of ['sin(ac * 0.93 + al * 0.11)', 'sin(al * 0.061 + ac * 0.037 + ev)', 'sin(al * 0.51 - ac * 3.7 + 2.3)'])
         assert.equal(src.split(e).length - 1, 2, `the shader and seaDrift share ${e}`);
+}
+// The fine detail's tile (seaNoise): no seam where it repeats (the step across the edge is no bigger than inside), the
+// ripples lean no way on average, and every channel is used.
+{
+    const n = 256, px = seaNoise(n), at = (x, y, c) => px[(((y + n) % n) * n + (x + n) % n) * 4 + c];
+    for (let c = 0; c < 4; c++) {
+        const step = (x, dx) => { let q = 0; for (let k = 0; k < n; k++) q += dx ? Math.abs(at(x, k, c) - at(x - 1, k, c)) : Math.abs(at(k, x, c) - at(k, x - 1, c)); return q / n; };
+        for (const dx of [1, 0]) { let most = 0; for (let x = 1; x < n; x++) most = Math.max(most, step(x, dx)); assert.ok(step(0, dx) <= most, `channel ${c}: a seam`); }
+        let sum = 0, lo = 255, hi = 0; for (let i = c; i < px.length; i += 4) { sum += px[i]; lo = Math.min(lo, px[i]); hi = Math.max(hi, px[i]); }
+        assert.ok(hi - lo > 120, `channel ${c} flat: ${lo}..${hi}`);
+        if (c < 2) assert.ok(Math.abs(sum / n / n - 127.5) < 3, `channel ${c} leans: ${sum / n / n}`);
+    }
 }
 console.log('all passed');

@@ -366,14 +366,18 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   down for); a side-on two-shot when a rival is within 160 m (until 260 m); a low shot with the Golden
   Gate behind when Typon is within 1.6 km of it; otherwise a new angle every 12 s. Roundings and close
   rivals play at a quarter of the chosen speed. A shot holds at least 4 s unless a moment starts.
-- **Sea and wakes** (`js/sea3d.js`): a disc of water 350 m across around Typon, over the map's flat
-  water. Its surface moves: seven Gerstner wave trains running downwind (`WAVES`, one table for the shader
+- **Sea and wakes** (`js/sea3d.js`): a disc of water 1.5 km in radius around Typon, over the map's flat
+  water (the waves stand up to about 280 m out, `WAVE_REACH`; past that the shading carries them). Its surface moves: seven Gerstner wave trains running downwind (`WAVES`, one table for the shader
   and for `seaHeight`), longer and higher as the true wind rises (about 0.2 m crest to mean in 20 kn),
   sharp crests with white water where they fold from about 12 kn, white caps (the `FOAM` table and `seaFoam`,
   shared with the Vision Pro app; the streaks summed from three crossing sines, as multiplying two drew boxes),
   twelve short ripples for the sparkle (`RIPPLES`: whole waves across 40 m in lengths and directions that never
   line up, as two had drawn a grid; the Vision app's normal map draws the same), the sky reflected more at
-  low angles and the sun's glint. The disc is a mesh of rings close together near Typon. It is raised by
+  low angles and the sun's glint. The light is worked out per point from the camera's own place (`uEye`): you see
+  into the dark water below you and the sky in it further off. Ripples too fine for a pixel count as roughness
+  instead of being dropped (Cox and Munk's slopes for the wind), so the far sea dulls and the sun's glint spreads
+  into a path. The finest ripples, the gusts' dark patches and the foam's lace come from one 256 px tile made in
+  code (`seaNoise`). The water mirrors the race's sky (`setSky`: `sky3d.js` colours, greyer under cloud). The disc is a mesh of rings close together near Typon. It is raised by
   its deepest possible trough (`seaLift`), because where it dipped under the map's flat water the map's
   depth cut jagged holes in it; each boat and its wake are lifted onto the wave under them
   (`seaHeight`), and the waterline cut that hides the underbody moves with them (`b.heave`). The waves
@@ -393,10 +397,12 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   the whole disc fades as you zoom out, leaving the map. The tracks are drawn again on the water
   (ribbons the map's line width), because the map's own lines are under the sea. Each boat has a
   foam wake along its own track for the last 80 s, from the stern, widening and fading with distance
-  and stronger with speed, and a bow wave from about 3 kn, longer and whiter on the lee side as she heels.
+  and stronger with speed: churned foam that breaks into lace as it ages and stays put in the water. From about
+  3 kn a bow wave: a sheet on each side climbing the bow and curling over, as high as her speed squared, bigger
+  on the lee side as she heels, thrown up for a moment by a slam, running into foam along the hull.
   Spray (`makeWake` in `sea3d.js`, its rules in `spray.js`, shared with the Vision app, a pool of 600 puffs flown on the CPU in real time): a fine steady spray
-  at speed in a breeze, and bursts when the sea rises fast at the bow against the hull (`windTick` samples
-  `seaHeight` 6.5 m ahead of each boat; a rise over 1.5x her own rms rise of the last 8 s counts, so it
+  at speed in a breeze (from 4.5 kn: a cloud at the bow in a slow tack hid her), and bursts when the sea rises fast at the bow against the hull (`windTick` samples
+  `seaHeight` 6.5 m ahead of each boat; a rise over 1.7x her own rms rise of the last 8 s counts, so it
   fires as often at 1x as at 30x, at any frame rate). Upwind the windward bow throws it and the apparent
   wind carries it aft over the deck; reaching it goes to leeward; running there is little, blown forward.
   Each puff plays a flipbook when `static/textures/spray_atlas.png` is there: 64 frames of one burst (drops
@@ -513,7 +519,7 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   low cloud and lift between noon and 1 pm.
 - **On the water,** a boat's shadow is lighter than on deck and fades out from about 16 m (x the zoom scale)
   to the edge of its catcher, so a long low-sun sail shadow thins away; the shadow edge is softened (PCF
-  radius 3). The bow wave is a band of foam along the hull fading outboard and aft. Boats are cut at the
+  radius 3). Boats are cut at the
   waterline by a clipping plane, not hidden by the map's depth buffer, which was too coarse on an iPhone.
   The attribution starts folded to its (i) button.
 - **Spray** (`js/sea3d.js`): particles thrown up at the bow, more of them the faster the boat goes and the

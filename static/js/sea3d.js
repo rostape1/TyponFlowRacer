@@ -6,9 +6,9 @@
  * the true wind rises, sharp crests with white water where they fold from about 12 knots, white caps, the sky reflected more at grazing angles and
  * the sun's glint. The pattern is pinned to the world, so the boat sails through it, and the disc fades
  * into the map at its edge. Land higher than the water hides it, by the terrain's depth.
- * sea.userData.update(time, origin, twd, tws, view, amp): origin = Typon's position in metres east and
- * south of a fixed point, view = unit vector from the water toward the camera (x east, y up, z south), amp
- * 0..1 the waves' height (the page fades them out zoomed out). seaHeight gives the same sea's height at a
+ * sea.userData.update(time, origin, twd, tws, eye, amp, mpp): origin = Typon's position in metres east and
+ * south of a fixed point, eye = the camera, metres from Typon (x east, y up, z south), amp 0..1 the waves'
+ * height (the page fades them out zoomed out), mpp the map's metres per pixel (the whole sea goes, zoomed out). seaHeight gives the same sea's height at a
  * point, so the page lifts each boat (and its waterline cut) onto it.
  *
  * makeWake: one boat's foam trail, a ribbon along its own track behind it, widening and fading with age,
@@ -18,6 +18,7 @@
  * Units are metres, as in sailboat3d.js. Both are estimates for the picture: the waves come from Typon's
  * logged wind (the page averages it, replay3d.html seaWind), not from the logged pitch.
  */
+import { SKY } from './sky3d.js';
 import { SPRAY, sprayDrive, burstOf, puff, flyPuff, wetBurst, wetDry } from './spray.js';
 // The wave trains, one table for the shader and for seaHeight (the boats ride the same sea): [heading off the
 // wind (rad), length and height as fractions of the dominant wave's, phase]. Longer and higher as the wind rises.
@@ -88,20 +89,57 @@ export function seaFold(x, z, t, twd, tws, amp = 1) {
     return jac;
 }
 const g3 = v => v.toFixed(3);
+/**
+ * The sea's fine detail, one 256 x 256 tile that repeats without a seam, made once: r, g = the slope east and south
+ * of small ripples (0.5 = flat; ±1 = 3 times their rms), b = foam lace (bubbly cells, 1 on their walls), a = soft
+ * patches (gusts, and foam that comes and goes). Pure numbers (RGBA bytes), so tests can check it.
+ */
+export function seaNoise(n = 256) {
+    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const sx = new Float32Array(n * n), sz = new Float32Array(n * n), soft = new Float32Array(n * n), out = new Uint8Array(n * n * 4);
+    const T = new Float32Array(n).map((_, i) => Math.sin(2 * Math.PI * i / n)), sin = i => T[((i % n) + n) % n];
+    const add = (kx, kz, ph, f) => { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) f(y * n + x, sin(kx * x + kz * y + ph)); };
+    for (let q = 0; q < 56; q++) {                                 // whole waves across the tile, 4 to 44 of them, every way
+        const k = 4 * 11 ** (q / 55), an = rnd() * 2 * Math.PI, kx = Math.round(k * Math.cos(an)), kz = Math.round(k * Math.sin(an)), l = Math.hypot(kx, kz) || 1;
+        add(kx, kz, Math.floor(rnd() * n), (i, v) => { sx[i] += v * kx / l; sz[i] += v * kz / l; });
+    }
+    for (let q = 0; q < 14; q++) { const kx = Math.floor(rnd() * 9) - 4, kz = Math.floor(rnd() * 9) - 4; if (kx || kz) add(kx, kz, Math.floor(rnd() * n), (i, v) => { soft[i] += v / Math.hypot(kx, kz); }); }
+    const rms = a => Math.sqrt(a.reduce((q, v) => q + v * v, 0) / a.length), r = Math.max(rms(sx), rms(sz)), rs = rms(soft);
+    // the lace: cells round scattered points, two sizes; a pixel is on a wall where its two nearest points are as near
+    const cells = c => { const p = Array.from({ length: c * c }, () => [rnd(), rnd()]), w = n / c;
+        return (x, y) => { const i = Math.floor(x / w), j = Math.floor(y / w); let a = 9, b = 9;
+            for (let v = j - 1; v <= j + 1; v++) for (let u = i - 1; u <= i + 1; u++) {
+                const [px, py] = p[((v + c) % c) * c + (u + c) % c], d = Math.hypot(u + px - x / w, v + py - y / w);
+                if (d < a) { b = a; a = d; } else if (d < b) b = d; }
+            return Math.max(0, 1 - (b - a) * 2.6); }; };
+    const c1 = cells(9), c2 = cells(23), byte = v => Math.max(0, Math.min(255, Math.round(v * 255)));
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x;
+        out.set([byte(0.5 + sx[i] / r / 6), byte(0.5 + sz[i] / r / 6), byte(0.6 * c1(x, y) + 0.4 * c2(x, y)), byte(0.5 + soft[i] / rs / 5)], i * 4); }
+    return out;
+}
+let noiseTex = null;
+function seaNoiseTexture(THREE) {                                  // one texture, shared by the sea and every wake
+    if (noiseTex) return noiseTex;
+    noiseTex = new THREE.DataTexture(seaNoise(), 256, 256, THREE.RGBAFormat);
+    noiseTex.wrapS = noiseTex.wrapT = THREE.RepeatWrapping; noiseTex.magFilter = THREE.LinearFilter;
+    noiseTex.minFilter = THREE.LinearMipmapLinearFilter; noiseTex.generateMipmaps = true; noiseTex.anisotropy = 8; noiseTex.needsUpdate = true;
+    return noiseTex;
+}
 const WAVE_GLSL = `
 uniform vec4 uWaves[${WAVES.length}];
 uniform float uTime, uWind, uDir, uL, uA, uAmp;
 const float G = 9.81;
 `;
+const WAVE_REACH = 350;                       // the waves stand up this far out (metres); past it the shading alone carries them
 // The surface moves: Gerstner waves, sharp crests and broad troughs (each point also runs a little toward the
-// crests), fading out toward the disc's edge and when the map is zoomed out (uAmp)
+// crests), flattening with distance and when the map is zoomed out (uAmp)
 const VERT = WAVE_GLSL + `
-varying vec2 vW; varying float vR, vJ;
+varying vec2 vW; varying float vR, vJ; varying vec3 vP;
 uniform vec2 uOrigin; uniform float uRadius;
 void main() {
     vec4 w = modelMatrix * vec4(position, 1.0);
-    vW = w.xz + uOrigin; vR = length(position.xz) / uRadius;
-    float fade = uAmp * (1.0 - smoothstep(0.35, 0.8, vR));
+    vW = w.xz + uOrigin; vR = length(position.xz);
+    float fade = uAmp * (1.0 - smoothstep(${g3(WAVE_REACH * 0.35)}, ${g3(WAVE_REACH * 0.8)}, vR));
     vec3 d3 = vec3(0.0); float jac = 1.0;
     for (int i = 0; i < ${WAVES.length}; i++) {
         vec4 wv = uWaves[i];
@@ -111,43 +149,70 @@ void main() {
         d3 += vec3(q * d.x * cos(a), amp * sin(a), q * d.y * cos(a));
         jac -= q * k * sin(a);                                  // < 1 where the surface bunches: the crests
     }
-    vJ = jac;
+    vJ = jac; vP = w.xyz + d3;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position + d3, 1.0);
 }`;
+// The light: worked out per point, looking from the camera (uEye), so the water darkens where you look down into it
+// and mirrors the sky toward the horizon. Slopes too fine for the pixel are not dropped but counted as roughness
+// (var, the variance of the slope): the reflection blurs and the sun's glint spreads into a glitter path, as the
+// far sea does. Total slope by the wind after Cox and Munk (0.003 + 0.0051 x m/s).
 const FRAG = WAVE_GLSL + `
-varying vec2 vW; varying float vR, vJ;
-uniform vec3 uView, uSun;
-float px;   // metres per pixel here: a wave shorter than a few pixels would alias into moire, so it fades
+varying vec2 vW; varying float vR, vJ; varying vec3 vP;
+uniform vec3 uEye, uSun, uZenith, uHorizon; uniform float uSunK, uMpp, uRadius; uniform sampler2D uNoise;
+float px, var;   // metres per pixel here; the slope variance of what is too small to see
 // one wave train: adds its slope to s and its height to h
 void wave(vec2 p, float ang, float len, float amp, float ph, inout vec2 s, inout float h) {
-    amp *= 1.0 - smoothstep(len * 0.08, len * 0.3, px);
+    float seen = 1.0 - smoothstep(len * 0.08, len * 0.3, px), k = 6.2832 / len;
+    var += 0.25 * amp * amp * k * k * (1.0 - seen * seen); amp *= seen;
     vec2 d = vec2(sin(ang), -cos(ang));                 // heading ang (radians, from north), x east, z south
-    float k = 6.2832 / len, w = sqrt(G * k), a = k * dot(d, p) - w * uTime + ph;
+    float w = sqrt(G * k), a = k * dot(d, p) - w * uTime + ph;
     h += amp * sin(a); s += amp * k * cos(a) * d;
 }
+vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
 void main() {
-    px = length(fwidth(vW));
+    vec2 fx = dFdx(vW), fy = dFdy(vW);
+    px = max(length(fx), length(fy)); float pxs = sqrt(abs(fx.x * fy.y - fx.y * fy.x));   // the longest, and the mean, side of a pixel's patch
     float tws = uWind, f = clamp(tws / 20.0, 0.15, 1.2);
-    vec2 s = vec2(0.0); float h = 0.0;
+    vec2 dw = vec2(sin(uDir), -cos(uDir)); float ms = tws * 0.5144;
+    // gusts: darker, rougher patches running down the wind
+    float gust = texture2D(uNoise, (vW - dw * ms * 0.7 * uTime) * vec2(0.0021, 0.0017)).a;
+    gust = smoothstep(0.35, 0.75, gust);
+    vec2 s = vec2(0.0); float h = 0.0; var = 0.0015;
     for (int i = 0; i < ${WAVES.length}; i++) wave(vW, uDir + uWaves[i].x, uL * uWaves[i].y, uA * uWaves[i].z, uWaves[i].w, s, h);
-    vec2 s2 = vec2(0.0); float h2 = 0.0;                          // short ripples, for sparkle (RIPPLES)
+    vec2 s2 = vec2(0.0); float h2 = 0.0;                          // short ripples (RIPPLES)
 ${RIPPLES.map(([x, z, ph]) => { const len = RIPPLE_TILE / Math.hypot(x, z);
     return `    wave(vW, ${g3(Math.atan2(x, -z))}, ${g3(len)}, ${g3(RIPPLE_STEEP * len)} * f, ${g3(ph)}, s2, h2);`; }).join('\n')}
-    vec3 n = normalize(vec3(-(s.x + s2.x), 1.0, -(s.y + s2.y)));
-    vec3 v = normalize(uView);
-    float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
-    vec3 deep = vec3(0.08, 0.22, 0.30), shallow = vec3(0.12, 0.35, 0.39), sky = vec3(0.70, 0.80, 0.90);
-    // light through the thin crests (a greener blue), the troughs darker
-    vec3 body = mix(deep, shallow, clamp(h / (uA * 2.0) * 0.5 + 0.35, 0.0, 1.0));
-    vec3 col = mix(body, sky, clamp(fres * 0.9, 0.0, 0.75));
-    float spec = pow(max(dot(reflect(-v, n), normalize(uSun)), 0.0), 180.0);
-    col += vec3(1.0, 0.97, 0.9) * spec * 1.4;
+    // the finest ones, a hand to an arm long, from the noise tile: two sizes sliding over each other
+    float rough = sqrt(0.0051 * ms * 0.35) * (0.65 + 0.7 * gust);
+    vec2 t1 = texture2D(uNoise, (vW - dw * 0.55 * uTime) / 11.0).rg - 0.5;
+    vec2 t2 = texture2D(uNoise, (mat2(0.8, 0.6, -0.6, 0.8) * vW - dw.yx * 0.32 * uTime) / 4.3).rg - 0.5;
+    vec2 t4 = texture2D(uNoise, (mat2(0.5, -0.866, 0.866, 0.5) * vW + dw * 0.2 * uTime) / 1.3).rg - 0.5;
+    vec2 t3 = (t1 + mat2(0.8, -0.6, 0.6, 0.8) * t2 + t4 * 1.1 * (1.0 - smoothstep(0.01, 0.08, pxs))) * 6.0 * 0.5774 * rough;
+    float seen = 1.0 - smoothstep(0.02, 0.5, pxs);
+    var += rough * rough * (1.0 - 0.75 * seen);
+    s += s2 + t3;
+    vec3 n = normalize(vec3(-s.x, 1.0, -s.y)), v = normalize(uEye - vP), sun = normalize(uSun);
+    float sig = sqrt(var), nv = max(dot(n, v), 0.02);
+    // the mirror: weaker on a rough sea seen low (Bruneton et al. 2010)
+    float fres = 0.02 + 0.98 * pow(1.0 - nv, 5.0 * exp(-2.69 * sig)) / (1.0 + 22.7 * pow(sig, 1.5));
+    vec3 r = reflect(-v, n); float up = clamp(abs(r.y) + sig * 0.8, 0.0, 1.0);
+    vec3 sky = lin(mix(uHorizon, uZenith, pow(up, 0.6)));
+    // the water's own colour: dark teal, greener where the light comes through a crest toward you
+    float light = 0.35 + 0.65 * clamp(sun.y * 1.6, 0.0, 1.0) * (0.4 + 0.6 * uSunK);
+    vec3 body = lin(vec3(0.07, 0.235, 0.275)) * light;
+    float crest = clamp(h / (uA * 2.0), 0.0, 1.0), toSun = pow(max(dot(-v.xz, sun.xz), 0.0), 2.0);
+    body += lin(vec3(0.10, 0.38, 0.37)) * light * crest * (0.3 + 1.1 * toSun * uSunK) * (1.0 - fres);
+    vec3 col = mix(body, sky, fres);
+    // the sun: the chance that a facet here mirrors it at you
+    vec3 hv = normalize(v + sun); vec2 dz = -hv.xz / max(hv.y, 0.05) - s;
+    float glint = exp(-dot(dz, dz) / (2.0 * var)) / (6.2832 * var) * (0.02 + 0.98 * pow(1.0 - max(dot(v, hv), 0.0), 5.0)) / (4.0 * pow(max(hv.y, 0.2), 4.0) * max(nv, 0.12));
+    glint *= 0.35 + 1.3 * smoothstep(0.45, 0.8, texture2D(uNoise, (vW + dw * 0.9 * uTime) / 0.83).r + 0.25 * (1.0 - seen));   // breaks up into sparks close to
+    col += vec3(1.0, 0.96, 0.89) * min(glint * 0.55, 1.6) * uSunK;
     // white water where the surface bunches at a crest (the Gerstner fold), from about 12 knots, broken up
     float streak = 0.5 + (sin(dot(vW, vec2(1.7, 2.3)) * 1.3 + h * 9.0) + sin(dot(vW, vec2(-2.1, 1.1)) * 0.9) + sin(dot(vW, vec2(0.6, -2.4)) * 1.1)) / 6.0;
     float foam = smoothstep(${g3(FOAM.J0)}, ${g3(FOAM.J1)}, vJ) * clamp((tws - ${g3(FOAM.TWS)}) / ${g3(FOAM.SPAN)}, 0.0, ${g3(FOAM.MAX)}) * (${g3(1 - FOAM.STREAK)} + ${g3(FOAM.STREAK)} * streak);
     foam = max(foam, smoothstep(${g3(FOAM.CAP0)}, ${g3(FOAM.CAP1)}, h / (uA * ${g3(FOAM.CAP_H)})) * clamp((tws - ${g3(FOAM.CAP_TWS)}) / ${g3(FOAM.CAP_SPAN)}, 0.0, ${g3(FOAM.CAP_MAX)}));   // white caps (FOAM, seaFoam)
     {   // drifting foam with the water, along the wind (DRIFT_FOAM, seaDrift): fine, so it fades out zoomed out
-        vec2 dw = vec2(sin(uDir), -cos(uDir));
         float al = dot(vW, dw) - ${g3(DRIFT_FOAM.DRIFT)} * tws * 0.5144 * uTime, ac = -vW.x * dw.y + vW.y * dw.x;
         float st = 0.5 + (sin(ac * 0.93 + al * 0.11) + sin(ac * 1.71 - al * 0.07 + 2.1) + sin(ac * 0.47 + al * 0.05 + 4.3)) / 6.0;
         float ev = ${g3(DRIFT_FOAM.EVOLVE)} * uTime;
@@ -156,17 +221,25 @@ ${RIPPLES.map(([x, z, ph]) => { const len = RIPPLE_TILE / Math.hypot(x, z);
             * smoothstep(${g3(DRIFT_FOAM.S0)}, ${g3(DRIFT_FOAM.S1)}, st) * smoothstep(${g3(DRIFT_FOAM.P0)}, ${g3(DRIFT_FOAM.P1)}, pa);
         float la = 0.5 + (sin(al * 0.83 + ac * 2.9) + sin(-al * 1.37 + ac * 1.9 + 1.1) + sin(al * 0.51 - ac * 3.7 + 2.3)) / 6.0;
         drift *= mix(1.0, smoothstep(${g3(DRIFT_FOAM.L0)}, ${g3(DRIFT_FOAM.L1)}, la), 1.0 - smoothstep(0.15, 0.5, px));   // the lace, where it can be seen
-        foam = max(foam, drift * (1.0 - smoothstep(0.4, 1.5, px)));
+        // broken up along its length, so the streaks never read as ladders
+        drift *= smoothstep(0.42, 0.72, texture2D(uNoise, vec2(al, ac * 2.3) / 37.0).a) * (0.4 + 0.8 * texture2D(uNoise, vec2(ac, al) / 13.0).a);
+        foam = max(foam, drift * (1.0 - smoothstep(0.3, 1.0, px)));
     }
-    col = mix(col, vec3(${g3(FOAM.WHITE)}), foam * uAmp);
-    gl_FragColor = vec4(col, 0.92 * (1.0 - smoothstep(0.55, 1.0, vR)) * (1.0 - smoothstep(0.3, 1.2, px)));   // gone when zoomed out
+    // up close foam is bubbles and holes, not paint: thin foam shows only on the lace's walls
+    float lace = texture2D(uNoise, (vW - dw * 0.03 * ms * uTime) / 6.0).b * 0.6 + texture2D(uNoise, vW.yx / 2.3).b * 0.4;
+    foam *= mix(0.55, smoothstep(0.95 - foam, 1.25 - foam, lace + 0.25), 1.0 - smoothstep(0.05, 0.4, pxs));
+    col = mix(col, vec3(${g3(FOAM.WHITE)}) * (0.45 + 0.5 * light), clamp(foam, 0.0, 1.0) * uAmp);
+    // the last mile: the haze over the water
+    col = mix(col, lin(uHorizon), 0.55 * (1.0 - exp(-length(uEye - vP) / 5000.0)));
+    col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
+    gl_FragColor = vec4(col, (1.0 - smoothstep(0.7, 1.0, vR / uRadius)) * (1.0 - smoothstep(0.3, 1.2, uMpp)));   // gone when zoomed out
 }`;
 
 // a disc of rings, close together near Typon and spreading out to the edge, so the waves are smooth where you look
-function discGeometry(THREE, radius, rings = 140, segs = 160) {
+function discGeometry(THREE, radius, rings = 170, segs = 180) {
     const pos = [0, 0, 0], idx = [];
     for (let i = 1; i <= rings; i++) {
-        const r = radius * (i / rings) ** 1.8;
+        const r = radius * (i / rings) ** 2.6;
         for (let j = 0; j < segs; j++) { const a = 2 * Math.PI * j / segs; pos.push(r * Math.cos(a), 0, r * Math.sin(a)); }
     }
     for (let j = 0; j < segs; j++) idx.push(0, 1 + (j + 1) % segs, 1 + j);
@@ -179,27 +252,31 @@ function discGeometry(THREE, radius, rings = 140, segs = 160) {
     return g;
 }
 
-export function makeSea(THREE, { radius = 350 } = {}) {
+export function makeSea(THREE, { radius = 1500 } = {}) {
     const geo = discGeometry(THREE, radius);
     const mat = new THREE.ShaderMaterial({
         vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false,
-        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+        // no slope factor: seen low that pulled the water metres toward you, over the foot of the hills
+        polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4,
         uniforms: { uOrigin: { value: new THREE.Vector2() }, uRadius: { value: radius }, uTime: { value: 0 }, uWind: { value: 10 },
-            uDir: { value: 0 }, uView: { value: new THREE.Vector3(0, 1, 0) }, uSun: { value: new THREE.Vector3(-0.4, 0.8, -0.3) },
+            uDir: { value: 0 }, uEye: { value: new THREE.Vector3(0, 10, 0) }, uSun: { value: new THREE.Vector3(-0.4, 0.8, -0.3) }, uSunK: { value: 1 },
+            uZenith: { value: new THREE.Vector3(...SKY.zenith) }, uHorizon: { value: new THREE.Vector3(...SKY.horizon) }, uMpp: { value: 0 }, uNoise: { value: seaNoiseTexture(THREE) },
             uWaves: { value: WAVES.map(w => new THREE.Vector4(...w)) }, uL: { value: 7 }, uA: { value: 0.1 }, uAmp: { value: 1 } },
     });
     const sea = new THREE.Mesh(geo, mat);
     sea.frustumCulled = false;
     sea.position.y = 0.02;
-    sea.userData.update = (time, [ox, oz], twd, tws, view, amp = 1) => {
+    sea.userData.update = (time, [ox, oz], twd, tws, eye, amp = 1, mpp = 0) => {
         const u = mat.uniforms, { L, A } = seaState(tws);
         u.uTime.value = time; u.uOrigin.value.set(ox, oz);
         u.uWind.value = tws ?? 8; u.uL.value = L; u.uA.value = A; u.uAmp.value = amp;
         u.uDir.value = ((twd ?? 240) + 180) * Math.PI / 180;    // waves run downwind
         sea.position.y = 0.02 + seaLift(tws, amp);
-        u.uView.value.copy(view);
+        u.uEye.value.copy(eye); u.uMpp.value = mpp;
     };
     sea.userData.setSun = dir => mat.uniforms.uSun.value.copy(dir);   // the glint follows the sun (replay3d.html sunAt)
+    // the sky it mirrors: zenith and horizon as sRGB [r, g, b] 0..1, and how much sun gets through the cloud, 0..1
+    sea.userData.setSky = (zenith, horizon, sunK) => { const u = mat.uniforms; u.uZenith.value.set(...zenith); u.uHorizon.value.set(...horizon); u.uSunK.value = sunK; };
     return sea;
 }
 
@@ -215,6 +292,8 @@ function sprayAtlas(THREE) {
 }
 
 // one boat's wake: a foam ribbon behind the stern along its track, and a bow wave on each side
+// the bow wave's place on the hull: from the waterline's fore end (z, metres) LEN aft, the waterline's half beam BEAM
+const BOW_WAVE = { Z0: -5.3, LEN: 11, BEAM: 1.55 };
 export function makeWake(THREE, { n = 40 } = {}) {
     const g = new THREE.Group();
     const pos = new Float32Array((n + 1) * 2 * 3), alpha = new Float32Array((n + 1) * 2), ix = [];
@@ -223,33 +302,64 @@ export function makeWake(THREE, { n = 40 } = {}) {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('a', new THREE.BufferAttribute(alpha, 1));
     geo.setAttribute('u', new THREE.BufferAttribute(new Float32Array((n + 1) * 2).map((_, i) => i % 2 ? 1 : -1), 1));   // across the wake
+    const along = new Float32Array((n + 1) * 2), wide = new Float32Array((n + 1) * 2);   // metres aft of the stern, half width there
+    geo.setAttribute('along', new THREE.BufferAttribute(along, 1)); geo.setAttribute('wide', new THREE.BufferAttribute(wide, 1));
     geo.setIndex(ix);
+    const uTrav = { value: 0 }, uNoise = { value: seaNoiseTexture(THREE) }, uLit = { value: 1 };   // how far she has sailed: the foam stays put in the water
     const foam = new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, side: THREE.DoubleSide,
-        polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-        vertexShader: 'attribute float a, u; varying float vA, vU; void main() { vA = a; vU = u; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: 'varying float vA, vU; void main() { gl_FragColor = vec4(0.97, 0.98, 1.0, vA * (1.0 - vU * vU)); }'   // soft edges,
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTrav, uNoise, uLit },
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8,
+        vertexShader: `attribute float a, u, along, wide; varying float vA, vU; varying vec2 vQ;
+            void main() { vA = a; vU = u; vQ = vec2(u * wide, along); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        // churned foam down the middle and along the two edges of the wake, breaking into lace as it ages
+        fragmentShader: `varying float vA, vU; varying vec2 vQ; uniform float uTrav, uLit; uniform sampler2D uNoise;
+            void main() {
+                vec2 q = vec2(vQ.x, vQ.y - uTrav);
+                float l = texture2D(uNoise, q / 5.1).b * 0.6 + texture2D(uNoise, q.yx / 1.9).b * 0.4, p = texture2D(uNoise, q / 23.0).a;
+                float p2 = texture2D(uNoise, vec2(q.y / 13.0, 0.37 + 0.13 * sign(vU))).a, e = abs(vU) * (1.35 - 0.6 * p2);   // the edge wanders
+                float old = clamp(vQ.y / 60.0, 0.0, 1.0), rail = smoothstep(0.35, 0.62, e) * (1.0 - smoothstep(0.62, 0.95, e));
+                float body = (mix(0.75, 0.3, old) + 0.45 * rail) * (1.0 - smoothstep(0.6, 1.0, e)) * smoothstep(0.15, 0.75, p + 0.25 * (1.0 - old));
+                float d = clamp(vA * 2.2 * body, 0.0, 1.0);
+                gl_FragColor = vec4(mix(vec3(0.62, 0.78, 0.80), vec3(0.95, 0.97, 0.98), smoothstep(0.7 - d * 0.5, 1.0 - d * 0.5, l + 0.2)) * uLit, d * mix(0.3, 1.0, smoothstep(0.85 - d, 1.25 - d, l + 0.15)));
+            }`,
     });
     const ribbon = new THREE.Mesh(geo, foam);
     ribbon.frustumCulled = false;
     g.add(ribbon);
-    // the bow wave: a thin band of foam either side of the stem, in the boat's frame (set by the page), white
-    // along the hull and fading out to the water outboard and aft (a solid sheet read as a white wedge from
-    // above). The leeward one longer and whiter the more she heels, the windward one less: her lee rail is in it
+    // the bow wave, in the boat's frame (set by the page): on each side a sheet of water climbing the bow, curling
+    // over and falling outboard, then foam running aft along the hull into the wake. Higher with her speed; the
+    // leeward one bigger the more she heels, the windward one less. A slam throws it up for a moment (uOp)
     const bow = new THREE.Group(); g.add(bow);
-    const bowMats = [1, -1].map(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
-        polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { uOp: { value: 0 } },
-        vertexShader: 'attribute float a; varying float vA; void main() { vA = a; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: 'uniform float uOp; varying float vA; void main() { gl_FragColor = vec4(0.97, 0.98, 1.0, uOp * vA * vA); }' }));
-    const bands = [1, -1].map((sx, i) => {
-        const w = new THREE.BufferGeometry();       // stem, then pairs along the hull (inner) and outboard (outer)
-        w.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.04, -7.1, sx * 0.55, 0.04, -5.3, sx * 0.35, 0.04, -5.6,
-            sx * 1.5, 0.04, -3.0, sx * 1.0, 0.04, -3.6, sx * 2.0, 0.04, -1.0], 3));
-        w.setAttribute('a', new THREE.Float32BufferAttribute([1, 0, 0.9, 0, 0.55, 0], 1));
-        w.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5]);
-        const m = new THREE.Mesh(w, bowMats[i]); m.position.z = -7.1; w.translate(0, 0, 7.1);   // scales from the stem
-        bow.add(m); return m;
-    });
+    const NS = 36, NT = 9, sheetPos = [], sheetIx = [];
+    for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) {
+        sheetPos.push(i / NS, j / NT, 0);
+        if (i && j) { const a = (i - 1) * (NT + 1) + j - 1, b = a + NT + 1; sheetIx.push(a, b, a + 1, a + 1, b, b + 1); }
+    }
+    const sheetGeo = new THREE.BufferGeometry();
+    sheetGeo.setAttribute('position', new THREE.Float32BufferAttribute(sheetPos, 3)); sheetGeo.setIndex(sheetIx);
+    const bowMats = [1, -1].map(sx => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        uniforms: { uOp: { value: 0 }, uHigh: { value: 0 }, uOut: { value: 0 }, uSide: { value: sx }, uTrav, uNoise, uLit },
+        // position.x = along the hull, 0 at the stem to 1 at the quarter; position.y = out from the hull, 0..1
+        vertexShader: `uniform float uHigh, uOut, uSide, uOp, uTrav; varying vec2 vS, vQ;
+            void main() {
+                float s = position.x, t = position.y, z = ${g3(BOW_WAVE.Z0)} + ${g3(BOW_WAVE.LEN)} * s;
+                float hull = ${g3(BOW_WAVE.BEAM)} * pow(sin(1.5708 * min(1.0, (z - ${g3(BOW_WAVE.Z0)}) / 5.5)), 0.85) + uOut;
+                float up = smoothstep(0.0, 0.1, s) * (1.0 - smoothstep(0.14, 0.5, s));      // highest a metre aft of the stem
+                float w = 6.2832 * (z - uTrav), lump = 0.75 + 0.25 * sin(w / 1.3) * sin(w / 2.3 + 1.0) + 0.2 * sin(w / 0.62 + 2.0);   // never an even curl
+                float y = uHigh * up * lump * (0.35 + 2.4 * t - 3.6 * t * t);                // up, over and down
+                float x = hull - 0.1 + (0.35 + 1.5 * s) * t * (0.6 + 0.8 * uOp);
+                vS = vec2(s, t); vQ = vec2(x, z);
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(uSide * x, max(y, 0.05), z, 1.0);
+            }`,
+        fragmentShader: `uniform float uOp, uTrav, uLit; uniform sampler2D uNoise; varying vec2 vS, vQ;
+            void main() {
+                vec2 q = vec2(vQ.x * 1.3, vQ.y - uTrav);
+                float l = texture2D(uNoise, q / 3.1).b * 0.55 + texture2D(uNoise, q.yx / 1.3).b * 0.45, p = texture2D(uNoise, q / 9.0).a;
+                float d = uOp * (1.0 - smoothstep(0.2, 1.0, vS.y + 0.5 * (p - 0.5))) * smoothstep(0.0, 0.05, vS.x) * (1.0 - smoothstep(0.35, 1.0, vS.x)) * (0.35 + 1.0 * p) * (1.2 - 0.7 * vS.x);
+                d = clamp(d, 0.0, 1.0);
+                gl_FragColor = vec4(mix(vec3(0.55, 0.74, 0.78), vec3(0.97, 0.985, 1.0), smoothstep(0.25, 0.75, l + d * 0.3)) * uLit, sqrt(d) * smoothstep(0.95 - d, 1.35 - d, l + 0.2));
+            }` }));
+    for (const m of bowMats) { const q = new THREE.Mesh(sheetGeo, m); q.frustumCulled = false; bow.add(q); }
     g.userData.bow = bow;
     // spray: puffs of mist thrown up and out from the stem, torn aft and downwind by the wind she feels, falling
     // and spreading as they go (a pool of N, flown here on the CPU in real time). A steady few at speed in a
@@ -267,7 +377,7 @@ export function makeWake(THREE, { n = 40 } = {}) {
     sg.setAttribute('s', new THREE.BufferAttribute(siz, 1)); sg.setAttribute('corner', new THREE.BufferAttribute(corner, 2));
     sg.setAttribute('seed', new THREE.BufferAttribute(seed, 1)); sg.setAttribute('fr', new THREE.BufferAttribute(fr, 1)); sg.setIndex(six);
     const sprayMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-        uniforms: { uRight: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uAtlas: { value: null }, uFlip: { value: 0 } },
+        uniforms: { uRight: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uAtlas: { value: null }, uFlip: { value: 0 }, uLit },
         vertexShader: `attribute vec2 corner; attribute float a, s, seed, fr; uniform vec3 uRight, uUp; varying float vA; varying vec2 vC; varying float vS, vF;
             void main() {
                 vA = a; vC = corner; vS = seed; vF = fr;
@@ -277,18 +387,18 @@ export function makeWake(THREE, { n = 40 } = {}) {
         // a soft, uneven puff: a few lumps of mist, not a disc
         // with the flipbook (tools/spray_flipbook.py), each puff plays its 64 frames over its life, mirrored for
         // half of them; without it, a soft lumpy disc
-        fragmentShader: `varying float vA; varying vec2 vC; varying float vS, vF; uniform sampler2D uAtlas; uniform float uFlip;
+        fragmentShader: `varying float vA; varying vec2 vC; varying float vS, vF; uniform sampler2D uAtlas; uniform float uFlip, uLit;
             void main() {
                 if (vA <= 0.0) discard;
                 if (uFlip > 0.5) {
                     float i = min(floor(vF * 64.0), 63.0);
                     vec2 q = vC * 0.5 + 0.5; if (vS > 0.5) q.x = 1.0 - q.x;
                     vec4 c = texture2D(uAtlas, vec2((mod(i, 8.0) + q.x) / 8.0, 1.0 - (floor(i / 8.0) + 1.0 - q.y) / 8.0));
-                    gl_FragColor = vec4(c.rgb * vec3(0.97, 0.98, 1.0), c.a * vA); return;
+                    gl_FragColor = vec4(c.rgb * vec3(0.97, 0.98, 1.0) * uLit, c.a * vA); return;
                 }
                 float r = dot(vC, vC); if (r > 1.0) discard;
                 float n = 0.55 + 0.45 * sin(vC.x * 3.5 + vS * 40.0) * sin(vC.y * 3.0 - vS * 23.0);
-                gl_FragColor = vec4(vec3(0.97, 0.98, 1.0) * (0.86 + 0.14 * n), vA * pow(1.0 - r, 1.3) * n);   // lumps a little shaded, so it reads on a white hull
+                gl_FragColor = vec4(vec3(0.97, 0.98, 1.0) * uLit * (0.86 + 0.14 * n), vA * pow(1.0 - r, 1.3) * n);   // lumps a little shaded, so it reads on a white hull
             }`,
     });
     const spray = new THREE.Mesh(sg, sprayMat); spray.frustumCulled = false; bow.add(spray);
@@ -312,7 +422,10 @@ export function makeWake(THREE, { n = 40 } = {}) {
     };
     // tick(time s, view, dt s, slam): view = unit vector toward the camera, x east, y up, z south (the puffs
     // face it); slam = how fast the water rises at the bow against the hull, over its recent typical rise
-    g.userData.tick = (time, view, dt = 0, slam = 0) => {
+    // sailed = metres the water has gone past her since the last frame (the foam's texture stays with the water)
+    g.userData.setLight = k => { uLit.value = k; };
+    g.userData.tick = (time, view, dt = 0, slam = 0, sailed = 0) => {
+        uTrav.value = (uTrav.value + sailed) % (5.1 * 1.9 * 23 * 3.1 * 13 * 90);
         const v = view.clone().applyAxisAngle(Y, -bow.rotation.y), r = Y.clone().cross(v).normalize();
         sprayMat.uniforms.uRight.value.copy(r); sprayMat.uniforms.uUp.value.copy(v.clone().cross(r).normalize());
         if (!(dt > 0)) return;
@@ -346,24 +459,24 @@ export function makeWake(THREE, { n = 40 } = {}) {
             if (!flyPuff(P.subarray(o, o + 3), V.subarray(o, o + 3), dt, ax, az)) age[i] = life[i];   // back in the sea
             // the flipbook swells and fades by itself: its quad a steady size; the disc grows and fades here
             const f = Math.min(1, age[i] / life[i]), flip = sprayMat.uniforms.uFlip.value > 0.5;
-            const al = flip ? Math.min(1, age[i] * 12) : 0.8 * (1 - f) * Math.sqrt(1 - f) * Math.min(1, age[i] * 12), sz = size[i] * (flip ? 4 + 1.5 * f : 1 + 4.5 * f);
+            const al = flip ? Math.min(1, age[i] * 12) : 0.8 * (1 - f) * Math.sqrt(1 - f) * Math.min(1, age[i] * 12), sz = size[i] * (flip ? 3 + 2 * f : 1 + 4.5 * f);
             for (let k = 0; k < 4; k++) { cen.set(P.subarray(o, o + 3), (i * 4 + k) * 3); alp[i * 4 + k] = al; siz[i * 4 + k] = sz; fr[i * 4 + k] = f; }
         }
         spray.visible = live; bow.visible = bandsOn || live;
         sg.attributes.position.needsUpdate = sg.attributes.a.needsUpdate = sg.attributes.s.needsUpdate = sg.attributes.fr.needsUpdate = true;
-        for (const m of bowMats) m.uniforms.uOp.value = Math.max(m.userData.base || 0, m.uniforms.uOp.value - dt * 0.6);
-        if (slam > 1.6 && !zoomed) for (const m of bowMats) m.uniforms.uOp.value = Math.min(0.9, m.uniforms.uOp.value + (slam - 1.6) * go * dt * 3);
+        for (const m of bowMats) { const u = m.uniforms; u.uOp.value = Math.max(m.userData.base || 0, u.uOp.value - dt * 0.6); u.uHigh.value = (m.userData.high || 0) * (1 + 1.2 * Math.max(0, u.uOp.value - (m.userData.base || 0))); }
+        if (slam > 1.6 && !zoomed) for (const m of bowMats) m.uniforms.uOp.value = Math.min(1, m.uniforms.uOp.value + (slam - 1.6) * go * dt * 3);
     };
     g.userData.update = (pts, grow = 1, hdg = 0, tws = null, angle = 0, hl = 0) => {
         bow.rotation.y = -hdg * Math.PI / 180; bow.scale.set(grow, 1, grow);
         kn = pts.length ? pts[0][2] : 0; wind = tws ?? 10; twa = angle; heel = hl; zoomed = grow >= 1.5;
-        const op = Math.min(0.7, Math.max(0, (kn - 2) / 7)), h = Math.min(1, Math.abs(heel) / 25);
+        const op = Math.min(0.8, Math.max(0, (kn - 2) / 6)), high = 0.55 * Math.min(1.4, (kn * 0.5144) ** 2 / 19.6), h = Math.min(1, Math.abs(heel) / 25);
         const leeSide = Math.sin(twa * Math.PI / 180) > 0 ? -1 : 1;   // wind from starboard: port is lee
         [1, -1].forEach((sx, i) => {
             const lee = sx === leeSide, m = bowMats[i];
             m.userData.base = op * (lee ? 1 + 0.4 * h : 1 - 0.5 * h);
             m.uniforms.uOp.value = Math.max(m.uniforms.uOp.value, m.userData.base);
-            bands[i].scale.set(1, 1, lee ? 1 + 0.3 * h : 1 - 0.3 * h);
+            m.userData.high = high * (lee ? 1 + 0.5 * h : 1 - 0.4 * h); m.uniforms.uOut.value = lee ? 0.3 * h : -0.15 * h;
         });
         bandsOn = op > 0.01; bow.visible = bandsOn || spray.visible;
         ribbon.visible = pts.length > 1;
@@ -375,11 +488,11 @@ export function makeWake(THREE, { n = 40 } = {}) {
             let dx = x2 - x0, dz = z2 - z0; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
             if (i > 0 && k === i) age += Math.hypot(x - pts[k - 1][0], z - pts[k - 1][1]);
             const half = (1.1 + 0.025 * age) * Math.sqrt(grow), strength = Math.min(1, Math.max(0, (spd - 1.5) / 6));
-            const a = i > k ? 0 : 0.4 * strength * Math.exp(-age / 70) * Math.min(1, i / 2 + 0.3);
+            const a = i > k ? 0 : 0.6 * strength * Math.exp(-age / 70) * Math.min(1, i / 2 + 0.3);
             pos.set([x - dz * half, 0.05, z + dx * half, x + dz * half, 0.05, z - dx * half], i * 6);
-            alpha[2 * i] = alpha[2 * i + 1] = a;
+            alpha[2 * i] = alpha[2 * i + 1] = a; along[2 * i] = along[2 * i + 1] = age; wide[2 * i] = wide[2 * i + 1] = half;
         }
-        geo.attributes.position.needsUpdate = true; geo.attributes.a.needsUpdate = true;
+        geo.attributes.position.needsUpdate = true; geo.attributes.a.needsUpdate = geo.attributes.along.needsUpdate = geo.attributes.wide.needsUpdate = true;
     };
     return g;
 }

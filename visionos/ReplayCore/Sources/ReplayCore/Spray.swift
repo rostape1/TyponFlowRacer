@@ -5,7 +5,7 @@ import Foundation
 // by SprayTests (fixture: make_spray_fixture.mjs; regenerate it when spray.js changes). The app draws the puffs.
 // Frames: the boat's, metres, x starboard, y up, z aft (the stem at z -7); twa in degrees, + wind from starboard.
 public enum Spray {
-    public static let drag = 1.4, gravity = 7.5, cooldown = 0.35, dry = 25.0, steadyRate = 50.0, rmsSeconds = 8.0, ahead = 6.5
+    public static let drag = 1.4, gravity = 9.0, cooldown = 0.35, dry = 25.0, steadyRate = 30.0, rmsSeconds = 8.0, ahead = 6.5
 
     /// The water at the bow against the hull, carried frame to frame (slamStep in spray.js).
     public struct Bow: Sendable { public var hb: Double?; public var rms: Double?; public init() {} }
@@ -29,8 +29,8 @@ public enum Spray {
         let a = twa * .pi / 180, ms = 0.5144
         let lee = sin(a) > 0.1 ? -1 : sin(a) < -0.1 ? 1 : 0
         let to = abs(twa) < 75 ? -lee : lee
-        let blow = min(1, max(0, (wind - 6) / 14)), go = min(1, max(0, (kn - 3) / 5)) * (0.35 + 0.65 * max(0, cos(a)))
-        let hit = max(0, slam - 1.5) * go * min(1, max(0, (wind - 9) / 8))
+        let blow = min(1, max(0, (wind - 6) / 14)), go = min(1, max(0, (kn - 4.5) / 4)) * (0.35 + 0.65 * max(0, cos(a)))
+        let hit = max(0, slam - 1.7) * go * min(1, max(0, (wind - 9) / 8))
         return Drive(lee: lee, to: to, ax: -sin(a) * wind * ms, az: cos(a) * wind * ms + kn * ms,
                      blow: blow, go: go, steady: steadyRate * go * blow, hit: hit)
     }
@@ -38,7 +38,7 @@ public enum Spray {
     /// A burst's strength (0..1) and size in puffs.
     public static func burst(hit: Double) -> (k: Double, n: Int) {
         let k = min(1, hit / 1.5)
-        return (k, Int((60 + 160 * k).rounded(.toNearestOrAwayFromZero)))
+        return (k, Int((40 + 110 * k).rounded(.toNearestOrAwayFromZero)))
     }
 
     public struct Puff: Sendable { public var p: SIMD3<Double>; public var v: SIMD3<Double>; public var life, size: Double; public var age = 0.0 }
@@ -50,7 +50,7 @@ public enum Spray {
         let up = (1.5 + 4.5 * k) * (0.6 + 0.6 * rnd())
         let vx = side * (1.2 + 3.5 * k) * (0.5 + rnd())
         let vz = kn * 0.5144 * (0.4 + 0.5 * rnd()) + 0.5 * rnd()
-        let life = 0.7 + 1.0 * k * rnd() + 0.4 * rnd(), size = 0.15 + 0.2 * rnd() + 0.25 * k
+        let life = 0.6 + 0.8 * k * rnd() + 0.3 * rnd(), size = 0.1 + 0.14 * rnd() + 0.16 * k
         return Puff(p: p, v: SIMD3(vx, up, vz), life: life, size: size)
     }
 
