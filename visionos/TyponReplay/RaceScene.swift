@@ -121,6 +121,9 @@ final class RaceScene {
         var handles: [Entity] = []
         /// the trimmers' arms (in their person, swinging about the axis across the shoulders): forward one grinds
         var arms: [(e: Entity, axis: SIMD3<Float>, grinds: Bool)] = []
+        /// Typon's crew bending at their work, and the tacks they work at; nil with a models.json from before (then the parts above)
+        var figures: CrewEntity?
+        var crossings: [Crossing] = []
         /// the kite's sheet, and the mainsheet's three parts from the traveller car to the boom
         var spinSheet: Entity?
         var mainsheet: [Entity] = []
@@ -239,6 +242,12 @@ final class RaceScene {
                 p.addChild(e)                                            // mirrored with the person, swung at the shoulder
                 e.position = [Float(a[0] - b[0]), Float(a[1] - b[1]), Float(a[2] - b[2])]
                 rig.arms.append((e, normalize(SIMD3(Float(ax[0]), Float(ax[1]), Float(ax[2]))), grinds))
+            }
+            if look.own, let spec = model.crewRig, let frame = jib?.parent,
+               let c = CrewEntity(spec, material: { material($0.color, $0.finish == "gloss" ? .gloss : .cloth) }) {
+                for p in rig.people { p.e.isEnabled = false }            // the resting figures give way to the working ones
+                rig.people = []; rig.arms = []
+                frame.addChild(c.root); rig.figures = c; rig.crossings = rig.track.crossings(t0: race.replay.t0)
             }
             if model.sheet != nil, let frame = jib?.parent {
                 rig.sheets = (0..<2).map { _ in Self.line(segments: 6, rope: model.rope) }
@@ -448,8 +457,9 @@ final class RaceScene {
             r.spin?.isEnabled = p.spinVisible
             if r.own || r.people.isEmpty { r.crew?.scale = [p.crewMirror ? -1 : 1, 1, 1] }   // a rival's people cross one by one (crossTack)
             if !r.people.isEmpty { crossTack(r, f, t: t) }
-            if let w = r.wheel {                                       // the wheel: as you set it at the helm, still in the replay
-                w.orientation = simd_quatf(angle: Float(wheelAngle(r.own ? helm?.wheel ?? 0 : 0)), axis: [0, 0, 1])
+            if let c = r.figures { crewWork(r, c, f, t: t) }
+            if let w = r.wheel {                                       // the wheel: as you set it at the helm; in the replay with her turns
+                w.orientation = simd_quatf(angle: Float(helm == nil && r.figures != nil ? replayWheel(r, t: t) : wheelAngle(r.own ? helm?.wheel ?? 0 : 0)), axis: [0, 0, 1])
             }
             if !r.sheets.isEmpty { trimSheets(r, f, t: t, visible: p.jibVisible) }
             if let e = r.spinSheet { kiteSheet(r, e, visible: p.spinVisible) }
@@ -536,6 +546,25 @@ final class RaceScene {
         return e
     }
 
+    /// The wheel in the replay, from her turn rate (the page's).
+    private func replayWheel(_ r: Rig, t: Double) -> Double {
+        let t0 = race.replay.t0, a = r.track.smoothState(at: t - 1.5, t0: t0)?.hdg, b = r.track.smoothState(at: t + 1.5, t0: t0)?.hdg
+        return CrewWork.wheel(rate: a.flatMap { a in b.map { remainder($0 - a, 360) / 3 } } ?? 0, clock: seaTime)
+    }
+
+    /// Typon's crew at work (CrewWork), as on the page: in the replay by her logged tacks; at the helm by yours, which
+    /// they can only start on once the boom crosses.
+    private func crewWork(_ r: Rig, _ c: CrewEntity, _ f: Frame, t: Double) {
+        let clock = playback.clock
+        var x: Double?, side: Double = f.boom < 0 ? -1 : 1, kite = f.spin != nil, tackedAt: Double?
+        if let h = helm {
+            tackedAt = h.sailing.s.tackedAt; side = Double(h.sailing.s.side)
+            if let at = tackedAt, t >= at, t - at <= CrewWork.to { x = CrewWork.lateStart(t - at) }
+        } else if let m = CrewWork.moment(t, r.crossings, stretch: CrewWork.stretch(clock.playing ? (playback.slowed ? 3 : clock.speed) : 1)) { x = m.x; side = m.side; kite = m.kite }
+        c.update(x: x, side: side, kite: kite, clock: seaTime, wheel: helm.map { wheelAngle($0.wheel) } ?? replayWheel(r, t: t),
+                 heel: f.heel, tackedAt: tackedAt, helmShown: stance != .onboard)
+    }
+
     /// Typon's crew in a tack: each goes across the cockpit when the boom does, up off the seat on the way.
     /// Onboard you are her helm, so the helm is hidden and you see the trimmers work.
     private func crossTack(_ r: Rig, _ f: Frame, t: Double) {
@@ -564,14 +593,15 @@ final class RaceScene {
         let after = r.track.smoothState(at: t + 0.5, t0: race.replay.t0)?.jib, before = r.track.smoothState(at: t - 0.5, t0: race.replay.t0)?.jib
         let rate = r.own && helm != nil ? 0 : after.flatMap { a in before.map { abs(a) - abs($0) } } ?? 0   // at the helm: her log is not you
         let work = sheeting(jib: f.jib, rate: rate)
-        if r.own { ownGrinding = work.grinding }
+        let hands = r.figures?.handle, winding = r.figures != nil ? hands != nil : work.grinding   // the bending crew wind when their hands do
+        if r.own { ownGrinding = winding }
         func lead(_ s: Float) -> [SIMD3<Float>] { sh.lead(jib: f.jib).map { SIMD3(s * Float($0[0]), Float($0[1]), Float($0[2])) } }
         func sagging(_ to: [SIMD3<Float>], _ sag: Float, sway: Float = 0) -> [SIMD3<Float>] {
             (0..<4).map { k in let u = Float(k) / 4, b = 4 * u * (1 - u); return clew + (to[0] - clew) * u - SIMD3(-sway * b, sag * b, 0) } + to
         }
         Self.draw(r.sheets[0], through: sagging(lead(side), Float(work.sag)))
         Self.draw(r.sheets[1], through: sagging(lead(-side), 0.7, sway: Float(0.12 * sin(seaTime * 1.3) + 0.05 * sin(seaTime * 3.1))))   // the lazy sheet stirs in the wind
-        if work.grinding { winchTurn += Float(lastTick) * 7 }
+        if let h = hands { winchTurn = atan2(-h.z, h.x) * side } else if winding { winchTurn += Float(lastTick) * 7 }
         // the forward trimmer grinds (arms going round with the handle), the other tails, pulling hand over hand
         for (e, axis, grinds) in r.arms {
             let swing: Float = work.grinding ? (grinds ? 0.55 * sin(winchTurn) : 0.35 * sin(Float(seaTime) * 9)) : 0

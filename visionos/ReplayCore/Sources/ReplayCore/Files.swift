@@ -91,6 +91,8 @@ public struct BoatModel: Codable, Sendable {
     public var display: Display? = nil
     /// the ropes (static/js/sailboat3d.js ROPE): radius in metres, colour "#rrggbb"; Typon only
     public var rope: Rope? = nil
+    /// Typon's crew in pieces, bent as they work (CrewWork.swift); nil for the rivals and older files
+    public var crewRig: CrewRig? = nil
 
     public struct Rope: Codable, Sendable {
         public let r: Double

@@ -1386,17 +1386,13 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
             person(true, AN.crew_trim_fwd, -Math.PI / 2 + 0.3),               // trimmers on the windward coaming by the winch,
             person(true, AN.crew_trim_aft, -Math.PI / 2 + 0.3, true)];              // legs into the cockpit
         people = sailing;
-        // setCrew({ helm, fwd, aft }, heel°): the three posed in the boat's frame (crew.js crewAt), elbows and knees bent
+        // setCrew({ helm, fwd, aft }, heel°, figure): the three posed in the boat's frame (crew.js crewAt and figure, passed in: this file imports nothing), elbows and knees bent
         // to reach. The first call takes the arms off their group; the AR export never calls it
         const UP = V(0, 1, 0);
-        const aim = (o, a, b) => { const d = b.clone().sub(a), l = d.length() || 1e-6; o.position.copy(a).addScaledVector(d, 0.5);
+        const aim = (o, a, b) => { const A = V(...a), d = V(...b).sub(A), l = d.length() || 1e-6; o.position.copy(A).addScaledVector(d, 0.5);
             o.quaternion.setFromUnitVectors(UP, d.divideScalar(l)); o.scale.y = l / o.geometry.parameters.height; };
-        const bend = ([one, two], a, b, L, pole) => {                 // two bones of length L from a to b, the joint toward pole
-            const d = b.clone().sub(a), l = Math.min(d.length(), 1.98 * L), dir = d.normalize(), end = a.clone().addScaledVector(dir, l);
-            const side = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize(), j = a.clone().addScaledVector(dir, l / 2).addScaledVector(side, Math.sqrt(L * L - l * l / 4));
-            aim(one, a, j); aim(two, j, end); one.userData.joint?.position.copy(j); return end; };
-        g.userData.setCrew = (poses, heel = 0) => {
-            const s = crew.scale.x || 1, h = heel * DEG * 0.6;          // they hold themselves part way back to upright
+        g.userData.setCrew = (poses, heel, figure) => {
+            const s = crew.scale.x || 1;
             sailing.forEach((p, i) => {
                 const q = poses[['helm', 'fwd', 'aft'][i]], { upper, head, limbs } = p.userData.rig;
                 if (!p.userData.posed) {
@@ -1405,18 +1401,13 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
                     upper.position.y = 0; p.rotation.y = 0;
                 }
                 p.position.set(s * q.hip[0], q.hip[1], q.hip[2]); p.scale.x = s;   // the crew group is mirrored: undone here, so p's axes are the boat's, from the hip
-                const f = V(-Math.sin(q.yaw), 0, -Math.cos(q.yaw)), up = V(-Math.sin(h), Math.cos(h), 0).addScaledVector(f, Math.tan(q.lean)).normalize();
-                const right = V(Math.cos(q.yaw - q.twist), 0, -Math.sin(q.yaw - q.twist)), back = right.clone().cross(up).normalize(); right.copy(up).cross(back);
-                upper.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, back));
-                head.rotation.set(-q.nod - q.lean * 0.7, q.look, 0, 'YXZ');
-                const at = v => V(v[0] - q.hip[0], v[1] - q.hip[1], v[2] - q.hip[2]);
-                [-1, 1].forEach((sx, k) => {
-                    const shoulder = right.clone().multiplyScalar(sx * 0.2).addScaledVector(up, 0.5);
-                    const hand = bend(limbs.arms[k], shoulder, at(q.hands[k]), 0.31, V(0, -1, 0).addScaledVector(right, sx * 0.7).addScaledVector(back, 0.3));
-                    limbs.tops[k].position.copy(shoulder); limbs.gloves[k].position.copy(hand);
-                    const hipJoint = V(Math.cos(q.yaw), 0, -Math.sin(q.yaw)).multiplyScalar(sx * 0.1);
-                    limbs.boots[k].rotation.y = q.yaw; limbs.boots[k].position.copy(bend(limbs.legs[k], hipJoint, at(q.feet[k]), 0.45, f.clone().add(V(0, 0.4, 0))));
-                });
+                const fig = figure(q, heel), set = ([one, two], [a, j, end], tip) => { aim(one, a, j); aim(two, j, end); one.userData.joint.position.set(...j); tip.position.set(...end); };
+                upper.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(...fig.right), V(...fig.up), V(...fig.back)));
+                head.rotation.set(fig.head[0], fig.head[1], 0, 'YXZ');
+                for (const k of [0, 1]) {
+                    set(limbs.arms[k], fig.arms[k], limbs.gloves[k]); limbs.tops[k].position.set(...fig.arms[k][0]);
+                    set(limbs.legs[k], fig.legs[k], limbs.boots[k]); limbs.boots[k].rotation.y = q.yaw;
+                }
             });
         };
         // at the finish (celebrate, below): the same three on their feet on the windward side, facing the camera,

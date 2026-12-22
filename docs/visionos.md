@@ -203,6 +203,14 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   the genoa crosses (released), the lazy one sags to the other side, and the winch handle on the new side turns
   while the jib angle is opening back up (sheeted in). Both from the logged jib angle, nothing else.
 
+- **Typon's crew at work** (Dec 2026): as on the page. The rules are `static/js/crew.js`, copied in `CrewWork.swift`
+  and held to it by `CrewWorkTests` (P20; regenerate with `node visionos/ReplayCore/make_crew_fixture.mjs >
+  visionos/ReplayCore/Tests/ReplayCoreTests/Fixtures/crew.json`). The figures come in pieces from the page's model
+  (`crewRig` in `models.json`, `export_ar.mjs` `crewRigOf`); `CrewEntity.swift` bends them, the winch handle turns
+  with the winding hands, and the wheel turns in the replay. In Take Helm they work your tacks: they cannot know of
+  one before the boom crosses, so they start late and hurry (`lateStart`), and a second tack before they are done
+  blends over a second. With a `models.json` from before `crewRig`, the crossing described above is still used, as
+  it is for the rivals. Not yet seen running: written on Linux, build it on a Mac.
 - **A tack you can watch**: immersed, the replay slows to 3x from 8 race seconds before each of Typon's tacks
   and gybes to 8 after (`Playback.tacks`, the boom's crossings). The boom swings across on a spring (`BoomSpring`,
   about 10% overshoot), the genoa shakes as it crosses the centreline, the forward trimmer's arms go round

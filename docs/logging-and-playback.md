@@ -868,8 +868,8 @@ turn rate. With the kite up the aft trimmer looks up at it, sheet in hand. The g
 - `crew.js` is plain numbers in the boat's frame (hip, lean, hands, feet); `setCrew` in `sailboat3d.js` bends
   elbows and knees to reach them. When a tack happens is race time; the strokes run in real time. Played fast, a
   tack is stretched, up to 3x, or it would be a blur (`moveCrew` in `replay3d.html`).
-- `makeSailboat` alone still builds the resting crew, which the AR export and the Vision app use. **The Vision
-  app does not have these moves yet**: it keeps its own simpler crossing (`Crew.swift`).
+- `makeSailboat` alone still builds the resting crew, which the AR export uses. The Vision
+  app has the same moves (`CrewWork.swift`, `docs/visionos.md`).
 - They wear what the clips show: red lifejackets, sunglasses, gloves, deck boots, one yellow collar. No faces.
 
 #### Crew motion from video (`tools/pose_capture.swift`, in progress)

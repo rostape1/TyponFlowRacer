@@ -1,6 +1,6 @@
 /**
  * How Typon's crew move in the 3D replay: the helm at the wheel, two trimmers. Plain numbers, no three.js, so the
- * Vision app can follow the same rules. Timed from the owner's own clips (not in the repo): a whole tack from the
+ * Vision app has the same rules (ReplayCore CrewWork.swift, held to this file by CrewWorkTests). Timed from the owner's own clips (not in the repo): a whole tack from the
  * helm, a winch tailed and wound from the side, hands on the wheel, a kite trimmer with eyes on the luff.
  *
  * Frame: the boat's, metres, x starboard, y up, z aft. A pose is written for the port side and mirrored:
@@ -118,3 +118,39 @@ export function crewAt({ x = null, side = 1, kite = false, clock = 0, wheel = 0,
     out.luff = x == null || kite ? 0 : smooth(-3.5, -1, x) * (1 - smooth(3, 8, x));
     return out;
 }
+
+const DEG = Math.PI / 180, add3 = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+export const BONE = { arm: 0.31, leg: 0.45 };      // each half of a limb, metres
+// two bones of length L from a toward b, the joint toward pole: [a, joint, end]
+function bend(a, b, L, pole) {
+    const d = add3(b, a, -1), l = Math.min(Math.hypot(...d), 1.98 * L), dir = unit(d), side = unit(add3(pole, dir, -dot(pole, dir)));
+    return [a, add3(add3(a, dir, l / 2), side, Math.sqrt(L * L - l * l / 4)), add3(a, dir, l)];
+}
+
+/**
+ * A pose as a figure, from its hip in the boat's frame: the torso's axes (right, up, back), the head's [pitch, yaw]
+ * on it, each limb's [root, joint, end], left first. heel in degrees: they hold themselves part way back to upright.
+ */
+export function figure(q, heel = 0) {
+    const h = heel * DEG * 0.6, f = [-Math.sin(q.yaw), 0, -Math.cos(q.yaw)], up = unit(add3([-Math.sin(h), Math.cos(h), 0], f, Math.tan(q.lean)));
+    const back = unit(cross([Math.cos(q.yaw - q.twist), 0, -Math.sin(q.yaw - q.twist)], up)), right = cross(up, back), at = v => add3(v, q.hip, -1);
+    return { right, up, back, head: [-q.nod - q.lean * 0.7, q.look],
+        arms: [-1, 1].map((s, k) => bend(add3(right.map(v => v * s * 0.2), up, 0.5), at(q.hands[k]), BONE.arm, add3(add3([0, -1, 0], right, s * 0.7), back, 0.3))),
+        legs: [-1, 1].map((s, k) => bend([Math.cos(q.yaw) * s * 0.1, 0, -Math.sin(q.yaw) * s * 0.1], at(q.feet[k]), BONE.leg, add3(f, [0, 0.4, 0]))) };
+}
+
+/** Played fast, a tack takes them up to 3x longer than life, or they would be a blur. */
+export const stretch = rate => Math.max(1, Math.min(3, rate / 10));
+/** Where race time t is in a tack of C (crossings): { x, side, kite }, or null. Two close together share the time between them. */
+export function crewMoment(t, C, k = 1) {
+    for (let i = C.length - 1; i >= 0; i--) {
+        const c = C[i], whole = TACK.to - TACK.from, q = Math.min(k, i > 0 ? (c.t - C[i - 1].t) / whole : k, i + 1 < C.length ? (C[i + 1].t - c.t) / whole : k), x = (t - c.t) / q;
+        if (x >= TACK.from) return x <= TACK.to ? { x, side: c.side, kite: c.kite } : null;
+    }
+    return null;
+}
+/** Sailed by hand, nobody knows of a tack before the boom crosses: the crew start then and hurry until they have caught up (s seconds after it). */
+export const lateStart = s => Math.min(s, TACK.caster.go[0] + 2.5 * s);
+/** The wheel in the replay, radians, + counter-clockwise from the helm: with her turn rate (degrees a second, + to starboard), and small corrections. */
+export const wheelFor = (rate, clock) => -Math.max(-2.4, Math.min(2.4, rate * 0.16)) + 0.09 * Math.sin(clock * 0.7) + 0.05 * Math.sin(clock * 1.63 + 1);

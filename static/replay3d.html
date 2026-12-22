@@ -113,7 +113,7 @@ import { SKY, sunAt, skyEquirect, threeDir } from './js/sky3d.js';
 import { makeWind, WIND_COLOURS } from './js/wind3d.js';
 import { tideArrows, TIDE_COLOURS } from './js/tide.js';
 import { makeSea, makeWake, makeTrackRibbons, seaHeight } from './js/sea3d.js';
-import { crewAt, crossings, TACK } from './js/crew.js';
+import { crewAt, figure, crossings, crewMoment, stretch, wheelFor } from './js/crew.js';
 import { SPRAY, slamStep } from './js/spray.js';
 import { eastSouth, metres, cumulative, aheadWind, aheadTracked } from './js/ahead.js';
 import { brgTo, offset, courseMarks as rounded, startLineAt, finishOf, finishRows, headlineOf } from './js/course.js';
@@ -955,17 +955,16 @@ function readout(s) {
 }
 // the wind arrows drift in real time, playing or not (requestAnimationFrame stops in a hidden tab)
 // Typon's crew (crew.js): the wheel turned as her heading changes, each at a job in a tack, by race time; the hands'
-// own rhythm in real time. Played fast, a tack takes them up to 3x longer than life, or they would be a blur.
+// own rhythm in real time.
 function moveCrew(clock) {
     const m = own.model.userData; if (!m.setCrew || !crewAnchors) return;
     const s = stateAt(own.pts, t, 10, RaceTracks.GAP_BREAK_S); if (!s) return;
-    const k = Math.max(1, Math.min(3, (playing ? Number($('speed').value) * (slowNow() ? 0.25 : 1) : 1) / 10));
-    const c = boomCross.findLast(q => t >= q.t + TACK.from * k), x = c && t <= c.t + TACK.to * k ? (t - c.t) / k : null;
+    const c = crewMoment(t, boomCross, stretch(playing ? Number($('speed').value) * (slowNow() ? 0.25 : 1) : 1));
     const a = stateAt(own.pts, t - 1.5, 10), b = stateAt(own.pts, t + 1.5, 10), rate = a?.hdg != null && b?.hdg != null ? ((b.hdg - a.hdg + 540) % 360 - 180) / 3 : 0;   // degrees a second, + to starboard
-    const wheel = -Math.max(-2.4, Math.min(2.4, rate * 0.16)) + 0.09 * Math.sin(clock * 0.7) + 0.05 * Math.sin(clock * 1.63 + 1);
+    const wheel = wheelFor(rate, clock);
     m.setWheel?.(wheel);
-    const p = crewAt({ x, side: x == null ? Math.sign(s.boom) || 1 : c.side, kite: s.spin != null, clock, wheel, anchors: crewAnchors });
-    m.setCrew(p, s.heel || 0); m.luff(clock, p.luff);
+    const p = crewAt({ x: c?.x ?? null, side: c?.side ?? (Math.sign(s.boom) || 1), kite: c?.kite ?? s.spin != null, clock, wheel, anchors: crewAnchors });
+    m.setCrew(p, s.heel || 0, figure); m.luff(clock, p.luff);
 }
 let windLast = performance.now(), windWas = false;
 function windTick(now) {

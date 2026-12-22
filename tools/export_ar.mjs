@@ -27,6 +27,7 @@ const RIVAL_PARTS = { generic: glb('sailboat.glb'), j105: glb('j105.glb') };
 // the spray's numbers (static/js/spray.js): where the spray wets her, for the Vision app's wet shell
 const SPRAY_URL = 'data:text/javascript;base64,' + Buffer.from(read('static/js/spray.js')).toString('base64');
 const SP = await import(SPRAY_URL);
+const CREW = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/crew.js')).toString('base64'));   // the crew's poses
 const TY = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/typon3d.js').replace("from './spray.js'", "from '" + SPRAY_URL + "'").replace("from './rival3d.js'", "from 'data:text/javascript;base64," + Buffer.from(read('static/js/rival3d.js').replace("from './sailboat3d.js'", "from '" + sbUrl + "'")).toString('base64') + "'").replace("from './sailboat3d.js'", "from '" + sbUrl + "'")).toString('base64'));
 const typonScene = (b => RV.parseGlbScene(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)))(fs.readFileSync(new URL('static/models/typon.glb', root)));
 const RaceTracks = vm.runInNewContext(read('static/js/race-tracks.js') + ';RaceTracks');
@@ -87,9 +88,30 @@ function addMesh(meshes, m, pivot) {
     }
 }
 const keys = () => ({ loa: SB.LOA, hullKey: hex(HULL), stripeKey: hex(STRIPE), kiteKeys: KITE.map(hex), markKey: hex(MARKS) });
+// Typon's crew in pieces for the Vision app, which bends them as setCrew does (crew.js figure; ReplayCore CrewWork.swift):
+// each piece about its own joint, a limb's half 1 m long about its middle. The AR dioramas keep them at rest.
+function crewRigOf() {
+    const g = SB.makeSailboat(THREE, { hull: HULL, stripe: STRIPE, kite: KITE, marks: MARKS }), a = SB.typonAnchors(), { people } = g.userData.parts;
+    g.userData.setSails(5, 5); g.userData.setCrew(CREW.crewAt({ anchors: a }), 0, CREW.figure);
+    const round = (v, k) => v.map(x => Math.round(x * k) / k);
+    const piece = (o, without) => {
+        const c = o.clone(true); if (without) c.remove(c.children[o.children.indexOf(without)]);
+        c.position.set(0, 0, 0); c.quaternion.identity(); c.scale.set(1, o.geometry?.parameters.height && o.userData.joint !== undefined ? 1 / o.geometry.parameters.height : 1, 1); c.updateMatrixWorld(true);
+        const meshes = {}; c.traverse(m => m.isMesh && addMesh(meshes, m, [0, 0, 0]));
+        return Object.entries(meshes).map(([color, m]) => ({ color, finish: m.finish, pos: round(m.pos, 1e4), nrm: round(m.nrm, 1e3), idx: m.idx }));
+    };
+    const rigs = people.map(p => p.userData.rig), { limbs } = rigs[1];
+    for (const l of [limbs.arms[0], limbs.legs[0]]) l[1].userData.joint = null;    // the lower halves are limbs too
+    const [arm, forearm] = limbs.arms[0], [thigh, shin] = limbs.legs[0];
+    return { anchors: { wheel_hub: a.wheel_hub, crew_helm: a.crew_helm, crew_trim_fwd: a.crew_trim_fwd, crew_trim_aft: a.crew_trim_aft, primary_winch_port: a.primary_winch_port, traveller_port: a.traveller_port },
+        headY: rigs[0].head.position.y, torsos: rigs.map(r => piece(r.upper, r.head)), head: piece(rigs[0].head),
+        arm: piece(arm), forearm: piece(forearm), thigh: piece(thigh), shin: piece(shin), elbow: piece(arm.userData.joint), knee: piece(thigh.userData.joint),
+        shoulder: piece(limbs.tops[0]), glove: piece(limbs.gloves[0]), boot: piece(limbs.boots[0]) };
+}
 function exportModel() {                                     // Typon: the Swan, her body from Blender as on the page
     const g = SB.makeSailboat(THREE, { hull: HULL, stripe: STRIPE, kite: KITE, marks: MARKS, body: TY.makeTyponBody(THREE, typonScene) });
     g.userData.setSails(0, 0, 0);
+    const crewRig = crewRigOf();
     const { boom, jib, jibAxis, clew, sheetLead, sheetLeadInner, wheel, people, spin, kitePanel, spinLead, mainsheetBlocks, crew, blooper, cheer, mainsheet, sheets, display } = g.userData.parts;
     // the blooper is not animated in AR, the cheering crew is the 3D page's finish, and the mainsheet's car
     // and tackle follow the boom: left out. The helm and trimmers are parts of their own (the Vision app
@@ -121,7 +143,7 @@ function exportModel() {                                     // Typon: the Swan,
         for (let i = 0; i < W * H; i++) { rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2]; }
         textures.rope = { size: [W, H], rgb: rgb.toString('base64') };
     }
-    return { ...keys(), ownKeys: Object.values(SB.KITE_MARKS).map(hex), parts, textures, wet: SP.WET_ZONE, sheet: { clew: clew.toArray(), lead: sheetLead, leadInner: sheetLeadInner, innerMax: SB.JIB_INNER_MAX }, mainsheet: main, spinSheet, rope: { r: SB.ROPE.R, color: hex(SB.ROPE.COLOR) },
+    return { ...keys(), ownKeys: Object.values(SB.KITE_MARKS).map(hex), parts, textures, wet: SP.WET_ZONE, crewRig, sheet: { clew: clew.toArray(), lead: sheetLead, leadInner: sheetLeadInner, innerMax: SB.JIB_INNER_MAX }, mainsheet: main, spinSheet, rope: { r: SB.ROPE.R, color: hex(SB.ROPE.COLOR) },
         // her B&G display (SB.DISPLAY): the app draws its rows on a screen in front of the part's face
         ...(display ? { display: { rows: SB.DISPLAY.rows, lcd: SB.DISPLAY.lcd, ink: SB.DISPLAY.ink, band: SB.DISPLAY.band, label: SB.DISPLAY.label, num: SB.DISPLAY.num, stroke: SB.DISPLAY.stroke, sw: SB.DISPLAY.sw, sh: SB.DISPLAY.sh, d: SB.DISPLAY.d } } : {}) };
 }

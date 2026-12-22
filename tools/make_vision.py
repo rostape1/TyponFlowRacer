@@ -270,7 +270,7 @@ def write_model(model, out):
             "boomMirror": bool(model.get("boomMirror")), "asymKite": bool(model.get("asymKite")), "loa": model["loa"],
             "sheet": model.get("sheet"), "mainsheet": model.get("mainsheet"), "spinSheet": model.get("spinSheet"),
             "axes": {k: p["axis"] for k, p in model["parts"].items() if k.endswith("Arms")},
-            "wet": model.get("wet"), "rope": model.get("rope"), "display": model.get("display")}
+            "wet": model.get("wet"), "rope": model.get("rope"), "display": model.get("display"), "crewRig": model.get("crewRig")}
 
 
 def write_extras(race, out):
@@ -321,7 +321,7 @@ def main(src, out_dir, offline=False, relief=True):
         print("models unchanged")
     else:
         models = {k: write_model(m, os.path.join(out_dir, "models", k + ".usdz")) for k, m in data["models"].items()}
-        json.dump({"version": VERSION, "key": mkey, "models": models}, open(mpath, "w"), indent=1)
+        json.dump({"version": VERSION, "key": mkey, "models": models}, open(mpath, "w"), indent=None, separators=(",", ":"))
     old = {}
     idx_path = os.path.join(out_dir, "index.json")
     if os.path.exists(idx_path):
