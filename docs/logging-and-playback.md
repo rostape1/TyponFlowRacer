@@ -471,6 +471,14 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   quiet colours: water, parks, woods and grass, built-up areas, main roads, city and island names, and the
   buildings extruded to their mapped heights from zoom 12, so the city has a skyline. If those tiles fail, the
   page falls back to the flat OpenStreetMap raster (a visibly different map, and a console warning).
+- **The buildings** (`js/city3d.js`, Dec 2026) take the place of those plain blocks. The same OpenStreetMap footprints
+  and heights, read at zoom 14 in a worker (`js/city-worker.js`, its own small tile reader), as walls with windows and
+  roofs. Real: position, outline, height, and the colour where mapped. Made up, the same every time: the other colours,
+  windows and roof shapes (stucco and flat roofs in the city, painted wood and hip roofs in Marin, red tile in the
+  Presidio). Every building within 2.5 km of Typon's track and all of Marin's to 6 km; past that only those over 18 m.
+  About 70 tiles and 0.7 million triangles, nearest first, kept between races. Windows blur into the wall's average with
+  distance, so nothing flickers. If it fails, the map's blocks stay (one console warning).
+- **The water past our own sea** goes grey with the race's cloud (`GREY_WATER`), or a blue strip showed at the shore.
 - **The course** (marks, the estimated start and finish lines, the finish card's gaps) is worked out in
   `js/course.js`, shared with the Vision Pro export; the page only draws it. `courseLegs` gives the marks in
   the order Typon rounded them, one per rounding, for the Vision app's laylines (docs/visionos.md).
@@ -865,6 +873,8 @@ low, pulls the new sheet in hand over hand (`PULLS`), winds the last of it on th
 The helm goes across with the boom, hands on the rim, taking a new hold as the wheel turns; the wheel follows her
 turn rate. With the kite up the aft trimmer looks up at it, sheet in hand. The genoa flogs meanwhile (`luff`).
 
+- The winch handle (`HANDLE`, `handleAt`) goes into the new working winch when the sheet is in and stays there till the
+  next tack; the trimmer's hands go round on its grip. The arms never pass through the body (`test_crew.mjs`).
 - `crew.js` is plain numbers in the boat's frame (hip, lean, hands, feet); `setCrew` in `sailboat3d.js` bends
   elbows and knees to reach them. When a tack happens is race time; the strokes run in real time. Played fast, a
   tack is stretched, up to 3x, or it would be a blur (`moveCrew` in `replay3d.html`).

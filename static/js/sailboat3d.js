@@ -1386,6 +1386,18 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
             person(true, AN.crew_trim_fwd, -Math.PI / 2 + 0.3),               // trimmers on the windward coaming by the winch,
             person(true, AN.crew_trim_aft, -Math.PI / 2 + 0.3, true)];              // legs into the cockpit
         people = sailing;
+        // the handle in the primary winch the crew are winding (crew.js HANDLE, handleAt): a flat arm out from the drum
+        // and an upright grip. setHandle(where, HANDLE); hidden until then, so the AR export leaves it out
+        const handle = new THREE.Group(); handle.visible = false; g.add(handle);
+        g.userData.setHandle = (at, H) => {
+            handle.visible = !!at; if (!at) return;
+            if (!handle.children.length) {
+                add(new THREE.BoxGeometry(H.arm + 0.05, 0.022, 0.034), steel, [H.arm / 2, H.up - 0.075, 0], handle);
+                rod(V(0, H.up - 0.13, 0), V(0, H.up - 0.06, 0), 0.02, steel, handle); rod(V(H.arm, H.up - 0.07, 0), V(H.arm, H.up + 0.075, 0), 0.019, legs, handle);
+                handle.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+            }
+            handle.position.set(...(at.side > 0 ? AN.primary_winch_port : AN.primary_winch_stbd)); handle.rotation.y = -at.angle;
+        };
         // setCrew({ helm, fwd, aft }, heel°, figure): the three posed in the boat's frame (crew.js crewAt and figure, passed in: this file imports nothing), elbows and knees bent
         // to reach. The first call takes the arms off their group; the AR export never calls it
         const UP = V(0, 1, 0);

@@ -593,7 +593,7 @@ final class RaceScene {
         let after = r.track.smoothState(at: t + 0.5, t0: race.replay.t0)?.jib, before = r.track.smoothState(at: t - 0.5, t0: race.replay.t0)?.jib
         let rate = r.own && helm != nil ? 0 : after.flatMap { a in before.map { abs(a) - abs($0) } } ?? 0   // at the helm: her log is not you
         let work = sheeting(jib: f.jib, rate: rate)
-        let hands = r.figures?.handle, winding = r.figures != nil ? hands != nil : work.grinding   // the bending crew wind when their hands do
+        let winding = r.figures?.winding ?? work.grinding   // the bending crew wind when their hands do
         if r.own { ownGrinding = winding }
         func lead(_ s: Float) -> [SIMD3<Float>] { sh.lead(jib: f.jib).map { SIMD3(s * Float($0[0]), Float($0[1]), Float($0[2])) } }
         func sagging(_ to: [SIMD3<Float>], _ sag: Float, sway: Float = 0) -> [SIMD3<Float>] {
@@ -601,7 +601,7 @@ final class RaceScene {
         }
         Self.draw(r.sheets[0], through: sagging(lead(side), Float(work.sag)))
         Self.draw(r.sheets[1], through: sagging(lead(-side), 0.7, sway: Float(0.12 * sin(seaTime * 1.3) + 0.05 * sin(seaTime * 3.1))))   // the lazy sheet stirs in the wind
-        if let h = hands { winchTurn = atan2(-h.z, h.x) * side } else if winding { winchTurn += Float(lastTick) * 7 }
+        if r.figures == nil, winding { winchTurn += Float(lastTick) * 7 }
         // the forward trimmer grinds (arms going round with the handle), the other tails, pulling hand over hand
         for (e, axis, grinds) in r.arms {
             let swing: Float = work.grinding ? (grinds ? 0.55 * sin(winchTurn) : 0.35 * sin(Float(seaTime) * 9)) : 0
@@ -609,8 +609,10 @@ final class RaceScene {
         }
         for (k, h) in r.handles.enumerated() {
             let s: Float = k == 0 ? 1 : -1, w = lead(s)[2]
-            h.isEnabled = s == side
-            h.transform = Transform(rotation: simd_quatf(angle: winchTurn * s, axis: [0, 1, 0]), translation: w + SIMD3(0, 0.1, 0))
+            let held = r.figures?.handle                            // where the crew have it (crew.js handleAt)
+            h.isEnabled = r.figures == nil ? s == side : held.map { ($0.side > 0) == (k == 1) } ?? false
+            let turn = held.map { -Float($0.angle) } ?? winchTurn * s
+            h.transform = Transform(rotation: simd_quatf(angle: turn, axis: [0, 1, 0]), translation: w + SIMD3(0, 0.1, 0))
         }
     }
 
@@ -670,8 +672,8 @@ final class RaceScene {
     }
     private static func winchHandle() -> Entity {
         let m = SimpleMaterial(color: .lightGray, roughness: 0.3, isMetallic: true), e = Entity()
-        let arm = ModelEntity(mesh: .generateBox(size: [0.25, 0.02, 0.02]), materials: [m]); arm.position = [0.12, 0, 0]
-        let grip = ModelEntity(mesh: .generateBox(size: [0.025, 0.1, 0.025]), materials: [m]); grip.position = [0.24, 0.05, 0]
+        let arm = ModelEntity(mesh: .generateBox(size: [0.24, 0.02, 0.03], cornerRadius: 0.008), materials: [m]); arm.position = [0.105, 0, 0]
+        let grip = ModelEntity(mesh: .generateBox(size: [0.036, 0.13, 0.036], cornerRadius: 0.018), materials: [SimpleMaterial(color: .darkGray, roughness: 0.8, isMetallic: false)]); grip.position = [Float(CrewWork.handleArm), 0.065, 0]
         e.addChild(arm); e.addChild(grip)
         return e
     }
