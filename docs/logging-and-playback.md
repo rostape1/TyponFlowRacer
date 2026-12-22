@@ -812,6 +812,12 @@ The first: Sat 25 April 2026, 18 boats in two starts (09:50 and 09:55), out the 
 back. The second: the Lightship race, Sat 19 April 2025 (`trk-2025-04-19`, download `trdl_T56b202ec736d0a.txt`),
 19 boats in four starts (09:45 to 10:00, Typon's at 09:50), out to the Lightship at about 122.70° W and back,
 104 tacks and gybes for the wind. A boat's class in brackets after its name (`LUCKY DUCK (J/90)`) is dropped.
+Then two from 2024 (added 2026-12-21, from one download, `trdl_DP6b29f9ecbd2c8 (2).txt`, that held three races):
+Sat 27 April 2024 (`trk-2024-04-27`, 8 boats, starts 09:50 to 10:00) and Sat 18 May 2024 (`trk-2024-05-18`,
+10 boats, starts 10:00 to 10:15). `tracker_race.py` takes one race per file, so a download holding several days
+is split by day first. The 2024 files write `Z_ FINH_Start` with a space, and put a sail prefix before some names
+(`usa52 FREQUENT FLYER`); both are handled. Names the tracker spells oddly are fixed with `--rename`:
+`--rename "Translated 9 Us=Translated 9" --rename "Io=IO"` (the owner: both are real boat names).
 
 **Where the downloads come from:** Jibeset (jibeset.net), which runs the YRA's race tracking. Its GPS share
 page, `https://www.jibeset.net/gpssharework.php?A0=YRA&A1=<event>&A2=<share>&A3=<key>`, offers the track

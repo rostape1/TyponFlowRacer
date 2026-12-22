@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """A race from a race tracker's download, for the 3D replay, when the Pi logged nothing that day.
 
-    python3 tools/tracker_race.py <download.txt> --label "Spring race" [--id trk-2026-04-25]
+    python3 tools/tracker_race.py <download.txt> --label "Spring race" [--id trk-2026-04-25] [--rename "Io=IO" ...]
+
+One race per file: a download holding several days is split by day first (one file per race).
 
 The download (a text file of tracks: '// Start of track <sail> <NAME>//AT enabled at: ..._<mmsi>//
 Z_FINH_Start:_<date>_<time>_<epoch>_Finish:_<date>_<time>_<epoch>//...' then '<date>_<time>_<lat>_<lon>'
@@ -46,10 +48,12 @@ def parse(path, tz):
     for chunk in open(path).read().split('// Start of track ')[1:]:
         head = re.match(r'(\S+) (.+?)\s*//', chunk)   # a name can hold one slash: LUCKY DUCK (J/90)
         mmsi = re.search(r'_(\d{9})\s*//', chunk)
-        fin = re.search(r'Z_FINH_Start:_(\S+?)_(\d\d:\d\d:\d\d)_\d+_Finish:_(\S+?)_(\d\d:\d\d:\d\d)_\d+', chunk)
+        # 'Z_FINH_Start' in the 2025-26 files, 'Z_ FINH_Start' in the 2024 ones
+        fin = re.search(r'Z_\s*FINH_Start:_(\S+?)_(\d\d:\d\d:\d\d)_\d+_Finish:_(\S+?)_(\d\d:\d\d:\d\d)_\d+', chunk)
         fixes = re.findall(r'(\d{4}-\d\d-\d\d)_(\d\d:\d\d:\d\d)_(-?\d+\.\d{6})_(-?\d+\.\d{6})', chunk)
         pts = sorted({epoch(d, t): (float(la), float(lo)) for d, t, la, lo in fixes}.items())
-        name = ' '.join(w if re.fullmatch(r'[IVX]+', w) else w.capitalize() for w in re.sub(r'\s*\(.*?\)', '', head.group(2)).split())   # class in brackets dropped
+        raw = re.sub(r'^usa\d+\s+', '', re.sub(r'\s*\(.*?\)', '', head.group(2)), flags=re.I)   # class in brackets dropped; and a 'usa52 ' sail prefix (2024 files)
+        name = ' '.join(w if re.fullmatch(r'[IVX]+', w) else w.capitalize() for w in raw.split())
         boats.append(dict(sail=head.group(1), name=name, mmsi=int(mmsi.group(1)) if mmsi else None,
                           start=epoch(fin.group(1), fin.group(2)) if fin else None,
                           finish=epoch(fin.group(3), fin.group(4)) if fin else None,
@@ -145,8 +149,12 @@ def main():
     ap.add_argument('file')
     ap.add_argument('--label', help='the race name in the picker (default: the date)')
     ap.add_argument('--id', help='regatta and race id (default: trk-<date>)')
+    ap.add_argument('--rename', action='append', default=[], metavar='OLD=NEW',
+                    help='a boat name as the tracker spells it = as it should read (repeatable): "Io=IO"')
     a = ap.parse_args()
     boats = parse(a.file, TZ)
+    names = dict(r.split('=', 1) for r in a.rename)
+    for bt in boats: bt['name'] = names.get(bt['name'], bt['name'])
     own = next((b for b in boats if b['name'] == OWN), None)
     if not own or not own['start'] or not own['finish']:
         sys.exit(f'{a.file}: no track with a start and finish for {OWN}')
