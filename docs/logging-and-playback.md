@@ -826,6 +826,7 @@ Sat 27 April 2024 (`trk-2024-04-27`, 8 boats, starts 09:50 to 10:00) and Sat 18 
 is split by day first. The 2024 files write `Z_ FINH_Start` with a space, and put a sail prefix before some names
 (`usa52 FREQUENT FLYER`); both are handled. Names the tracker spells oddly are fixed with `--rename`:
 `--rename "Translated 9 Us=Translated 9" --rename "Io=IO"` (the owner: both are real boat names).
+And Sat 29 April 2023 (`trk-2023-04-29`, `trdl_DP6b2a021179ee4.txt`, 7 boats, starts 09:45 to 09:55).
 
 **Where the downloads come from:** Jibeset (jibeset.net), which runs the YRA's race tracking. Its GPS share
 page, `https://www.jibeset.net/gpssharework.php?A0=YRA&A1=<event>&A2=<share>&A3=<key>`, offers the track
