@@ -149,7 +149,7 @@ copy_in "$HERE/picture_to_glb.json" "$COMFY/user/default/workflows/typon_picture
   "the workflow typon_picture_to_glb"
 
 echo "Mac memory fix"
-# Without it, Hunyuan3D 2.1 runs out of memory on the Mac around step 9 of 30: see the file's top comment.
+# Without it, Hunyuan3D 2.1 runs out of memory on the Mac around step 9 of 30 (P53): see the file's top comment.
 copy_in "$HERE/typon_mac_moe_fix.py" "$COMFY/custom_nodes/typon_mac_moe_fix.py" "typon_mac_moe_fix (restart ComfyUI after)"
 
 echo

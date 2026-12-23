@@ -1,4 +1,4 @@
-"""ComfyUI add-on: lets Hunyuan3D 2.1 finish on a Mac. setup_mac.sh copies it into ComfyUI/custom_nodes/.
+"""ComfyUI add-on: lets Hunyuan3D 2.1 finish on a Mac (P53). setup_mac.sh copies it into ComfyUI/custom_nodes/.
 
 On Apple's graphics chip (MPS), PyTorch's index_add_ keeps about 1 GB of driver memory each time it is
 called with a new number of rows, and empty_cache() does not give it back. Hunyuan3D 2.1's six

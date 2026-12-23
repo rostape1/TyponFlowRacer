@@ -187,7 +187,7 @@ def clean(me, drop_percent):
 
 
 def rebuild(ob, folded):
-    """A new skin over the same shape, for a mesh with edges shared by more than two triangles.
+    """A new skin over the same shape, for a mesh with edges shared by more than two triangles (P54).
 
     ComfyUI's "surface net" (0.37) makes a square for every four neighbouring cells near the surface, not only
     where the surface crosses, so its meshes are full of inner and folded triangles: a real buoy had 289,000

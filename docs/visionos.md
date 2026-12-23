@@ -350,7 +350,9 @@ Buoys, marks and dock items can be made on a Mac from one picture: ComfyUI with 
 script that sets the size in metres, reduces the triangles, paints and writes a USDZ in the app's frame (y up, metres,
 y = 0 at the waterline). **The model's licence excludes the EU, the UK and South Korea for the props too**, so they
 go neither into this public repo nor into `static/races/vision/`, which Pages serves worldwide. Steps, licence and
-what is untested: [tools/asset-gen/README.md](../tools/asset-gen/README.md). No prop is in the app yet.
+what was tested: [tools/asset-gen/README.md](../tools/asset-gen/README.md). First real run on a Mac 21 Dec 2026:
+a buoy and a crew figure, after two fixes (`P53` memory on the Mac, `P54` ComfyUI's folded meshes). No prop is in
+the app yet.
 
 ## Known gaps and next
 

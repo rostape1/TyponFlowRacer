@@ -67,8 +67,10 @@ tools/asset-gen/setup_mac.sh
 ```
 
 It checks the Mac, ComfyUI and Blender, shows where the model comes from and how big it is, and downloads only if
-you type `yes`. Run it again whenever you like: it checks what is there, and a download that stopped carries on. To
-look without changing anything, add `--check`. If ComfyUI is somewhere else:
+you type `yes`. It also puts two things into ComfyUI: the workflow, and a small add-on, `typon_mac_moe_fix.py`,
+without which Hunyuan3D 2.1 runs out of memory on a Mac around step 9 of 30 (`P53` in `docs/pitfalls.md`). Restart
+ComfyUI after the first run. Run it again whenever you like: it checks what is there, and a download that stopped
+carries on. To look without changing anything, add `--check`. If ComfyUI is somewhere else:
 
 ```bash
 COMFYUI_DIR=/path/to/ComfyUI tools/asset-gen/setup_mac.sh
@@ -78,9 +80,13 @@ COMFYUI_DIR=/path/to/ComfyUI tools/asset-gen/setup_mac.sh
 
 **1. Get a good picture.** This matters most. One object, all of it in view, from slightly above, in even light. Cut
 the background out: in the Mac's Preview, Tools → Remove Background, then export as PNG. Without a cut-out, the
-background must be plain white. Use your own photo, or one you have the rights to.
+background must be plain white. Use your own photo, or one you have the rights to. A cut-off or mid-movement
+picture makes a flat slab, not the object: a crew member photographed mid-tack came out as a block 0.6 m deep. For
+a person: head to feet, standing straight, arms out to the sides, hands fully in the picture, feet apart (with
+the feet together Hunyuan joins the thighs), in shade or cloud (sun bakes hard shadows into the colours).
 
-**2. Make the shape.** Start ComfyUI:
+**2. Make the shape.** Start ComfyUI the usual way, with its add-ons on (`--disable-all-custom-nodes` also turns
+off the memory fix):
 
 ```bash
 cd ~/ComfyUI && .venv/bin/python main.py
@@ -99,7 +105,9 @@ wrong, run again for another try, or use a better picture.
 ```
 
 The last line it prints is the result: triangles, size in metres, file size. It reads the file back and stops with
-an error if the size is not what you asked for.
+an error if the size is not what you asked for. ComfyUI's meshes come with folded triangles that Blender can't
+reduce, so the script first builds a new, clean skin over the same shape (8 mm detail on a 2 m object) and says so
+(`P54`).
 
 | Option | Meaning |
 |---|---|
@@ -126,16 +134,18 @@ could lay it on its side. One unit is a metre, up is +y, and the side seen in th
 
 ## Tested, and not tested
 
-Tested on Linux, 22 Dec 2026:
+Tested on a Mac, 21 Dec 2026: an M4 Max with 48 GB, macOS 27.4, ComfyUI 0.37.0, PyTorch 2.11, Blender 5.3.1.
 
-- `glb_to_usdz.py` in Blender 5.3.1 (its Python package, not the Blender app): simple buoy shapes of 120,000 and
-  139,000 triangles, the second made by ComfyUI's own mesh code. Size, waterline, bands and turn checked in the
-  USDZ with Pixar's USD library, and looked at in a render. The `blender -b ... -P` command line itself was run only in
-  Ubuntu's Blender 4.0, which cannot write USD: it got as far as the export and stopped with an error, as it should.
-- The workflow in ComfyUI 0.49.0: it loads, every box connects, and ComfyUI accepts it up to loading the model.
-- `setup_mac.sh` with stand-ins for the Mac's commands and a small fake model: a no, a cut-off and resumed download,
-  a second run, a damaged file, an old ComfyUI.
+- `setup_mac.sh`: the check, the real 7.37 GB download (3.5 minutes) and its fingerprint, the workflow copy.
+- Picture to GLB: a test buoy in 10 min 23 s, and a crew figure in 5 min 46 s, with the model already loaded.
+  About 13 s per sampling step, then a few minutes for the mesh. Swap stayed near 5 GB and at least 23% of memory
+  stayed free. Without the add-on, all three runs failed at step 9 or 10.
+- `glb_to_usdz.py` in the Blender app, 10 s: the buoy at 4,896 triangles and 224 KB, 1.800 m high.
+- Not yet: the props in RealityKit inside the app, or on the headset.
 
-**Not tested, because it needs a Mac:** making a real shape with the model (speed, memory, quality, and whether
-every step works on Apple's graphics chip), the setup script on real macOS, the real download, the Blender
-5.3 app, and the USDZ in Quick Look, RealityKit or the headset.
+Tested on Linux, before the Mac run:
+
+- `glb_to_usdz.py` in Blender 5.3.1's Python package, on simple stand-in shapes. It missed the folded triangles of
+  real ComfyUI meshes, which only showed on the Mac.
+- The workflow in ComfyUI 0.49.0: it loads and every box connects.
+- `setup_mac.sh` with stand-ins for the Mac's commands and a small fake model.

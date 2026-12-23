@@ -991,6 +991,41 @@ Rules:
   Green `ReplayCore` tests say nothing about the app target.
 - A session that cannot build it (cloud, Linux) says so in its commit message, so the next Mac session builds first.
 
+## Hunyuan3D 2.1 ran out of memory on the Mac at step 9 of 30, every time [P53]
+
+Doc-only.
+
+On Apple's graphics chip (MPS, PyTorch 2.11), `index_add_` keeps about 1 GB of driver memory each time it is called
+with a new number of rows, and `torch.mps.empty_cache()` does not give it back. Hunyuan3D 2.1's six
+mixture-of-experts blocks (ComfyUI's `MoEBlock.moe_infer`) call it once per expert with a different row count every
+step: about 6 GB lost per step, "MPS backend out of memory" at step 9 or 10 of 30 on a 48 GB M4 Max, while
+PyTorch's own data stayed at 5.7 GB. Found 2026-12-21 after three failed runs; switching attention code and turning
+off every custom node changed nothing. Measured per block: only blocks 15 to 20, the MoE ones, grew.
+
+Rules:
+
+- **Keep `tools/asset-gen/typon_mac_moe_fix.py`** (installed into ComfyUI by `setup_mac.sh`). It swaps in
+  `index_put_(..., accumulate=True)`: the same output to the last bit, memory flat for 30 steps. It turns itself off
+  when ComfyUI's code no longer uses `index_add_`, so it needs no removal after an upstream fix.
+- `--disable-all-custom-nodes` also disables this fix. Don't diagnose memory with that flag on.
+
+## ComfyUI's Hunyuan meshes have folded triangles, so Blender can't reduce them [P54]
+
+Doc-only.
+
+ComfyUI 0.37's "surface net" (`voxel_to_mesh_surfnet`) builds a square for every four neighbouring cells near the
+surface, not only where the surface crosses, so its meshes carry inner and folded triangles: a real figure had
+289,000 of 587,000 edges shared by three or four triangles. Blender's decimate will not collapse those edges and
+stops at once: `glb_to_usdz.py` asked for 5,000 triangles and got stuck at 513,626. Even a perfect test buoy had
+174 such edges.
+
+Rules:
+
+- **Keep the voxel remesh in `glb_to_usdz.py` (`rebuild`)**, which runs when any edge has more than two triangles.
+  Don't "speed it up" by reducing first; the reducer is what fails.
+- A stand-in mesh is not a test of this script: it passed on Linux with clean shapes and failed on its first
+  real Hunyuan output.
+
 ## Adding a pitfall
 
 Writeup goes here under a new `## <one-line title> [Pnn]` heading with the next unused number.

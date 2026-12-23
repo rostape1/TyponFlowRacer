@@ -320,6 +320,8 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 - Table points pasted in as measured made the deck edge wave in at the quarter `P49`
 - A replay's sail shake fired at the helm: the jib shook while the panel said POINT HIGHER `P51`
 - Vision app code pushed uncompiled: every test green, the app didn't build; build it on a Mac `P52`
+- Hunyuan on the Mac ran out of memory at step 9 of 30 until `index_add_` was swapped `P53`
+- ComfyUI's Hunyuan meshes have folded triangles; Blender's reducer stalled at 513,626 of 5,000 `P54`
 
 ---
 
