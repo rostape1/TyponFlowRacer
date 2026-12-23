@@ -135,15 +135,22 @@ $PART"
   fi
 fi
 
+copy_in() {   # copy_in FROM TO WHAT: put one of our files into ComfyUI, never overwriting a changed copy
+  if [ -f "$2" ] && cmp -s "$1" "$2"; then ok "already in ComfyUI: $3"
+  elif [ -f "$2" ]; then note "ComfyUI's copy of $3 differs from the repo's (you may have changed it): left alone.
+        Delete it and run this again to get the repo's: $2"
+  elif [ "$CHECK_ONLY" = yes ]; then note "--check: $3 not copied into ComfyUI."
+  else mkdir -p "$(dirname "$2")"; cp "$1" "$2"; ok "added to ComfyUI: $3"
+  fi
+}
+
 echo "Workflow"
-FROM=$HERE/picture_to_glb.json
-TO=$COMFY/user/default/workflows/typon_picture_to_glb.json
-if [ -f "$TO" ] && cmp -s "$FROM" "$TO"; then ok "already in ComfyUI's list: typon_picture_to_glb"
-elif [ -f "$TO" ]; then note "ComfyUI's typon_picture_to_glb differs from the repo's (you may have changed it): left alone.
-        Delete it and run this again to get the repo's: $TO"
-elif [ "$CHECK_ONLY" = yes ]; then note "--check: not copied into ComfyUI's list."
-else mkdir -p "$(dirname "$TO")"; cp "$FROM" "$TO"; ok "added to ComfyUI's list: typon_picture_to_glb"
-fi
+copy_in "$HERE/picture_to_glb.json" "$COMFY/user/default/workflows/typon_picture_to_glb.json" \
+  "the workflow typon_picture_to_glb"
+
+echo "Mac memory fix"
+# Without it, Hunyuan3D 2.1 runs out of memory on the Mac around step 9 of 30: see the file's top comment.
+copy_in "$HERE/typon_mac_moe_fix.py" "$COMFY/custom_nodes/typon_mac_moe_fix.py" "typon_mac_moe_fix (restart ComfyUI after)"
 
 echo
 if [ -f "$FILE" ]; then echo "Ready. Next: tools/asset-gen/README.md, \"Make a prop\"."

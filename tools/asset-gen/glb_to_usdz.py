@@ -180,8 +180,27 @@ def clean(me, drop_percent):
         bmesh.ops.delete(bm, geom=[f for p in small for f in p], context='FACES')
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    folded = sum(1 for e in bm.edges if len(e.link_faces) > 2)
     bm.to_mesh(me)
     bm.free()
+    return folded
+
+
+def rebuild(ob, folded):
+    """A new skin over the same shape, for a mesh with edges shared by more than two triangles.
+
+    ComfyUI's "surface net" (0.37) makes a square for every four neighbouring cells near the surface, not only
+    where the surface crosses, so its meshes are full of inner and folded triangles: a real buoy had 289,000
+    such edges in 587,000. Blender's reducer will not collapse those edges and stops at once. A voxel remesh
+    1/256 of the longest side (8 mm on a 2 m buoy) makes a clean surface of the same shape.
+    """
+    lo, hi = bounds(ob.data)
+    m = ob.modifiers.new('rebuild', 'REMESH')
+    m.mode = 'VOXEL'
+    m.voxel_size = max(h - l for l, h in zip(lo, hi)) / 256
+    m.adaptivity = 0
+    bpy.ops.object.modifier_apply(modifier=m.name)
+    print(f'  rebuilt the surface: {folded} edges had more than two triangles; now {triangles(ob.data)} triangles')
 
 
 def reduce(ob, most):
@@ -290,7 +309,9 @@ def main():
     ob = load(a.glb)
     before = triangles(ob.data)
     print(f'{os.path.basename(a.glb)}: {before} triangles')
-    clean(ob.data, a.drop_loose)
+    folded = clean(ob.data, a.drop_loose)
+    if folded:
+        rebuild(ob, folded)
     ob.data.transform(Matrix.Rotation(math.radians(a.turn), 4, 'Z'))
     place(ob.data, a)
     bare = ob.data
