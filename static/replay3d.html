@@ -92,7 +92,7 @@ body.sailing #tackclock{top:118px}#hnum{width:58px}#hnum b{font-size:17px}#hkeys
 #clock{font-weight:700}
 #note{font:11px var(--mono);color:var(--dim)}
 canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
-@media(max-width:600px){#tackclock{left:10px;top:auto;bottom:36px;transform:none;font-size:9px;padding:2px 5px;letter-spacing:.02em}#tackclock .detail{font-size:8px}.tackclock.rival{font-size:10px;padding:2px 6px}.tackclock.rival .detail{font-size:9px}#aheadbox{font-size:10px;padding:2px 6px}#count{top:auto;bottom:8px;padding:2px 10px 3px}#count b{font-size:24px}#count span{font-size:11px}#finish{bottom:50px;max-height:calc(50% - 50px);padding:6px 10px 8px;font-size:11px;line-height:1.35}#finish h3{font-size:12px;margin-bottom:3px}#finish p{margin-bottom:4px}#finish table{font-size:11px}#finish small{display:none}#mini{width:140px;height:140px;top:6px;right:6px}header{padding:8px 10px}.pick{margin-left:0}canvas{height:64px}.read{font-size:13px;gap:2px 14px}}
+@media(max-width:600px){#tackclock{left:10px;top:auto;bottom:36px;transform:none;font-size:9px;padding:2px 5px;letter-spacing:.02em}#tackclock .detail{font-size:8px}.tackclock.rival{font-size:10px;padding:2px 6px}.tackclock.rival .detail{font-size:9px}#aheadbox{font-size:10px;padding:2px 6px}#count{top:auto;bottom:44px;padding:2px 10px 3px}#count b{font-size:24px}#count span{font-size:11px}#finish{bottom:50px;max-height:calc(50% - 50px);padding:6px 10px 8px;font-size:11px;line-height:1.35}#finish h3{font-size:12px;margin-bottom:3px}#finish p{margin-bottom:4px}#finish table{font-size:11px}#finish small{display:none}#mini{width:140px;height:140px;top:6px;right:6px}header{padding:8px 10px}.pick{margin-left:0}canvas{height:64px}.read{font-size:13px;gap:2px 14px}}
 </style>
 </head>
 <body>
@@ -113,7 +113,7 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
   <div id="hkeys">← → steer · T tack or gybe · ↑ sheet in · ↓ ease · M map · space pause</div>
   <div id="hbtn"><button id="htack">Tack</button><button data-sheet="-1">Sheet in</button><button data-sheet="1">Ease</button><button id="hauto" title="Who trims the sails"></button><button id="hmap" title="The course map (M)">Map</button><button id="hrate" title="How fast the race runs"></button><button id="hpause" aria-label="Pause or sail on">❚❚</button><button id="hleave" aria-label="Leave the helm">✕</button></div>
 </div>
-</div><button id="fsplay" hidden title="Play or pause">▶</button><button id="fs" title="Full screen: the 3D view alone">⛶</button><div id="mini" title="The whole race in 2D: Typon orange, rivals in their kite colours"></div></div>
+<button id="fsplay" hidden title="Play or pause">▶</button><button id="fs" title="Full screen: the 3D view alone">⛶</button><div id="mini" title="The whole race in 2D: Typon orange, rivals in their kite colours"></div></div>
 <section class="panel">
   <div class="ctl">
     <button id="play" disabled>▶ Play</button>

@@ -91,4 +91,9 @@ for (const f of readdirSync(new URL('../static/races/', import.meta.url)).filter
         races++;
     }
 }
+{   // the boxes over the 3D view are inside it: a stray </div> once put the course map over the page's header
+    const html = read('replay3d.html'), from = html.indexOf('<div id="stage">'), panel = html.indexOf('<section class="panel">');
+    let depth = 0, end = 0; for (const m of html.slice(from, panel).matchAll(/<div\b|<\/div>/g)) { depth += m[0] === '</div>' ? -1 : 1; if (!depth) { end = from + m.index; break; } }
+    for (const id of ['map', 'helm', 'fsplay', 'fs', 'mini']) { const at = html.indexOf(`id="${id}"`); assert.ok(at > from && at < end, `#${id} is outside the 3D view`); }
+}
 console.log('sail: ok, ' + races + ' races sailed to the finish');

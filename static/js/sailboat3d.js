@@ -582,11 +582,21 @@ export function sheetLeadFor(inner, lines = TYPON_LINES) {
 
 // Ropes (the owner): one colour, white-grey, braided like a 16-plait cover. The sheets and the mainsheet are
 // tubes (ropeTube) with ropePixels' braid on them, u round the rope, v along it (one tile a circumference);
+// the wires a crew member on the rail must keep clear of, to starboard, each a line of points: the cap shroud by the
+// spreaders' tips, the fore and aft lowers, the stanchions, the two lifelines between them
+export const STANCHIONS = [2.6, 4.6, 6.6, 8.6, 10.6];
+export function sideWires(lines = TYPON_LINES, H = 0.65) {
+    const { HB, S, Z } = linesFns(lines), A = typonAnchors(lines), [, DECK, MZ] = A.mast_foot, TOP = A.masthead[1], spr = lines.spreaders.map(([f, w]) => [w, DECK + f * (TOP - DECK), MZ]);
+    const top = (zb, h) => [HB(zb) - 0.08, S(zb) + h, Z(zb)];
+    return { cap: [[1.85, DECK, MZ + 0.2], ...spr, [0, TOP - 0.3, MZ]], lowers: [-0.75, 0.8].map(dz => [[1.55, DECK, MZ + dz], [0.1, spr[0][1] - 0.05, MZ]]),
+        stanchions: STANCHIONS.map(zb => [top(zb, 0), top(zb, H)]), lifelines: [1, 0.5].map(f => STANCHIONS.map(zb => top(zb, H * f))) };
+}
 // where the kite's two work (crew.js kitePose), apart from typonAnchors, which the Blender body carries: the aft winch the
 // sheet and the guy end on, the cockpit's floor there, the trimmer's place on the side deck, their seats on the rail
+// side by side midships (the owner), between the aft lower shroud (7.25) and the stanchion at 8.6; the guy's way aft
 export function kiteAnchors(lines = TYPON_LINES) {
     const { HB, S, Z } = linesFns(lines), W = lines.winches.top.find(([zb]) => zb === lines.spinSheet.winch), deck = (zb, inn) => [-(HB(zb) - inn), S(zb) + 0.03, Z(zb)];
-    return { kite_winch_port: [-W[1], S(W[0]) + lines.TH + 0.15, Z(W[0])], kite_floor: S(W[0]) + 0.03, kite_deck_trim: deck(8.5, 0.5), kite_rail_trim: deck(8.7, 0.22), kite_rail_guy: deck(12.1, 0.22) };
+    return { kite_winch_port: [-W[1], S(W[0]) + lines.TH + 0.15, Z(W[0])], kite_floor: S(W[0]) + 0.03, kite_deck_trim: deck(8.5, 0.5), kite_rail_trim: deck(7.65, 0.5), kite_rail_guy: deck(8.27, 0.5), kite_way_guy: deck(11.8, 0.55) };
 }
 // the genoa sheets go TURNS times round the primary winches' drums, up into the self-tailer and down to a coil
 // on the cockpit bench (winchWrap). The page, the AR export and the Vision app all draw these.
@@ -956,9 +966,9 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         return p;
     });
     // stanchions and the two lifelines between the pulpits
-    const ST = [2.6, 4.6, 6.6, 8.6, 10.6];
+    const ST = STANCHIONS, wires = sideWires(LN, H), out = (sx, p) => V(sx * p[0], p[1], p[2]);
     for (const sx of [1, -1]) {
-        for (const zb of ST) rod(V(sx * (HB(zb) - 0.08), S(zb), Z(zb)), V(sx * (HB(zb) - 0.08), S(zb) + H, Z(zb)), 0.015, steel);
+        for (const [a, b] of wires.stanchions) rod(out(sx, a), out(sx, b), 0.015, steel);
         for (const f of [1, 0.5]) rail([V(sx * bB, sB + H * f, zB), ...ST.map(zb => V(sx * (HB(zb) - 0.08), S(zb) + H * f, Z(zb))), V(sx * bT, S(LN.pushpit) + H * f, zT - 1.3)], 0.008);
     }
 
@@ -968,9 +978,8 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
     const spr = LN.spreaders.map(([f, w]) => [DECK + f * (TOP - DECK), w]);
     for (const [y, w] of spr) add(new THREE.BoxGeometry(2 * w, 0.06, 0.14), spar, [0, y, MAST_Z]);
     const wire = pts => fixed.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x26303d })));
-    for (const x of [1, -1]) wire([V(x * 1.85, DECK, MAST_Z + 0.2), ...spr.map(([y, w]) => V(x * w, y, MAST_Z)), V(0, TOP - 0.3, MAST_Z)]);
-    for (const x of [1, -1]) for (const dz of [-0.75, 0.8])                       // the lowers: from under the lower spreaders
-        wire([V(x * 1.55, DECK, MAST_Z + dz), V(x * 0.1, spr[0][0] - 0.05, MAST_Z)]);   // to inboard plates fore and aft of the mast
+    for (const x of [1, -1]) wire(wires.cap.map(p => out(x, p)));
+    for (const x of [1, -1]) for (const l of wires.lowers) wire(l.map(p => out(x, p)));   // the lowers: from under the lower spreaders to inboard plates fore and aft of the mast
     const tack = V(...AN.forestay_tack), head = V(...AN.forestay_head);
     wire([tack, head]);
     {   // the headsail furler: a drum at the stem, a foil up the forestay

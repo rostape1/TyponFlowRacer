@@ -919,7 +919,10 @@ turn rate. With the kite up two more take over the sheet and the guy (below). Th
   app has the same moves (`CrewWork.swift`, `docs/visionos.md`).
 - **Two more for the kite** (`kitePose`, places in `kiteAnchors` of `sailboat3d.js`; proposed, the owner is to correct them):
   the trimmer on the windward side deck by the coach roof, eyes on the luff, sheet in hand, and one in the cockpit at the
-  windward aft winch on the guy. With the kite down both sit on the windward rail; `kiteStation` walks them over in 6 s. The
+  windward aft winch on the guy. With the kite down both sit side by side
+  on the windward rail midships (the owner), between the aft lower shroud and the stanchion at 8.6 m: `test_crew.mjs` measures
+  every wire in `sideWires` against their bodies and limbs, heeled too. `kiteStation` walks them over in 6 s, the guy's hand
+  aft along the side deck. The
   guy and both tails are drawn (`kiteLines`). On the page only: port them to `CrewWork.swift` once the places are settled.
 - They wear what the clips show: red lifejackets, sunglasses, gloves, deck boots, one yellow collar. No faces.
 

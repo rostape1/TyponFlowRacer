@@ -108,16 +108,17 @@ function kitePose(who, a, clock) {
     const at0 = (o, yaw) => (side, y, ahead) => [o[0] + Math.cos(yaw) * side - Math.sin(yaw) * ahead, o[1] + y, o[2] - Math.sin(yaw) * side - Math.cos(yaw) * ahead];
     const trim = who === 'trim', ph = trim ? 2.6 : 5.2, sway = Math.sin(clock * 0.9 + ph), glance = Math.sin(clock * 0.31 + ph) * Math.sin(clock * 0.17 + 2 * ph);
     const r = at0(a['kite_rail_' + who], Math.PI / 2);
-    const rail = { hip: r(0, 0.09, 0), yaw: Math.PI / 2, lean: 0.1 + 0.03 * sway, twist: 0.05 * sway, look: 0.7 * glance - 0.3, nod: 0.05 * sway,
-        hands: [r(-0.13, 0.2, 0.38), r(0.13, 0.2, 0.38)], feet: [r(-0.13, -0.33, 0.5), r(0.13, -0.33, 0.52)] };
+    const rail = { elbows: 0, hip: r(0, 0.09, 0), yaw: Math.PI / 2, lean: 0.03 * sway, twist: 0.05 * sway, look: 0.7 * glance - 0.3, nod: 0.05 * sway,
+        hands: [r(-0.1, 0.22, 0.27), r(0.1, 0.22, 0.27)], feet: [r(-0.1, -0.25, 0.74), r(0.1, -0.25, 0.76)] };   // legs out between the lifelines, the body inside them
     const ease = 0.5 + 0.5 * Math.sin(clock * 0.8), tug = smooth(0.6, 1, Math.sin(clock * 0.53)) * pull(clock * 0.9);   // the sheet is played: eased, then a tug
     if (trim) {
         const w = at0(a.kite_deck_trim, -0.3);
-        return { rail, work: { hip: w(0, 0.82, 0), yaw: -0.3, lean: -0.05 + 0.03 * sway, twist: -0.12 - 0.1 * tug, look: 0.35 + 0.1 * glance, nod: -0.5,
+        return { rail, work: { elbows: 0.7, hip: w(0, 0.82, 0), yaw: -0.3, lean: -0.05 + 0.03 * sway, twist: -0.12 - 0.1 * tug, look: 0.35 + 0.1 * glance, nod: -0.5,
             hands: [w(0.16, 1.14 + 0.04 * ease, 0.36 - 0.08 * tug), w(0.32, 1.02, 0.34 - 0.22 * tug)], feet: [w(-0.15, 0, 0.1), w(0.15, 0, -0.08)] } };
     }
     const [wx, wy, wz] = a.kite_winch_port, w = at0([wx + 0.5, a.kite_floor, wz + 0.34], 0.83), take = 1 - ease;   // the guy comes in as the sheet goes out
-    return { rail, work: { hip: w(0, 0.76, 0), yaw: 0.83, lean: 0.42 + 0.03 * sway, twist: 0.12 * (take - 0.5), look: -0.35 + 0.3 * glance, nod: -0.05,
+    const d = at0(a.kite_way_guy, Math.PI * 0.9), way = { elbows: 0.7, hip: d(0, 0.76, 0), yaw: Math.PI * 0.9, lean: 0.4, twist: 0, look: 0, nod: 0, hands: [d(-0.2, 0.9, 0.36), d(0.2, 0.9, 0.36)], feet: [d(-0.12, 0, 0.05), d(0.12, 0, -0.05)] };
+    return { rail, way, work: { elbows: 0.7, hip: w(0, 0.76, 0), yaw: 0.83, lean: 0.42 + 0.03 * sway, twist: 0.12 * (take - 0.5), look: -0.35 + 0.3 * glance, nod: -0.05,
         hands: [[wx + 0.04, wy + 0.1, wz + 0.17], w(0.14, 0.98 + 0.06 * take, 0.44 - 0.12 * take)], feet: [w(-0.16, 0, 0.14), w(0.16, 0, -0.04)] } };
 }
 /** How far the kite's two are to their places at time t, 0 on the rail .. 1 at work: k * 6 s after it goes up, and back. */
@@ -162,8 +163,10 @@ export function crewAt({ x = null, side = 1, kite = false, clock = 0, wheel = 0,
         const { from, to, u } = J[who], one = ([job, s]) => mirrored(pose(five && job === 'kite' ? 'seat' : job, who, anchors, clock, s * wheel), s);
         out[who] = who === 'helm' ? move(one(from), one(to), u, 0, 0.05, true) : move(one(from), one(to), u, 0.18, 0.45);
     }
-    if (five) for (const [who, a, b, rise] of [['trim', -1, 3, 0.6], ['guy', -0.5, 3, 0.4]]) {   // across as the boom goes: the trimmer over the coach roof, the other through the cockpit
-        const p = kitePose(who, anchors, clock), u = x == null || x > TACK.to ? 1 : smooth(a, b, x), here = s => move(mirrored(p.rail, s), mirrored(p.work, s), up, 0.25, 0.2);
+    if (five) for (const [who, a, b, rise] of [['trim', -1, 3, 0.6], ['guy', -0.4, 3.6, 0.6]]) {   // across as the boom goes, over the coach roof
+        const p = kitePose(who, anchors, clock), u = x == null || x > TACK.to ? 1 : smooth(a, b, x), m = k => s => mirrored(p[k], s);
+        // aft along the side deck first, behind the two who sit there, then into the cockpit
+        const here = s => !p.way ? move(m('rail')(s), m('work')(s), up, 0.25, 0.2) : up < 0.65 ? move(m('rail')(s), m('way')(s), smooth(0, 0.65, up), 0.25, 0.2) : move(m('way')(s), m('work')(s), smooth(0.65, 1, up), 0.3, 0.2);
         out[who] = u >= 1 ? here(side) : move(here(-side), here(side), u, rise, 0.8);
     }
     out.luff = x == null || kite ? 0 : smooth(-3.5, -1, x) * (1 - smooth(3, 8, x));
@@ -187,7 +190,7 @@ export function figure(q, heel = 0) {
     const h = heel * DEG * 0.6, f = [-Math.sin(q.yaw), 0, -Math.cos(q.yaw)], up = unit(add3([-Math.sin(h), Math.cos(h), 0], f, Math.tan(q.lean)));
     const back = unit(cross([Math.cos(q.yaw - q.twist), 0, -Math.sin(q.yaw - q.twist)], up)), right = cross(up, back), at = v => add3(v, q.hip, -1);
     return { right, up, back, head: [-q.nod - q.lean * 0.7, q.look],
-        arms: [-1, 1].map((s, k) => bend(add3(right.map(v => v * s * 0.2), up, 0.5), at(q.hands[k]), BONE.arm, add3(add3([0, -1, 0], right, s * 0.7), back, 0.3))),
+        arms: [-1, 1].map((s, k) => bend(add3(right.map(v => v * s * 0.2), up, 0.5), at(q.hands[k]), BONE.arm, add3(add3([0, -1, 0], right, s * (q.elbows ?? 0.7)), back, 0.3))),
         legs: [-1, 1].map((s, k) => bend([Math.cos(q.yaw) * s * 0.1, 0, -Math.sin(q.yaw) * s * 0.1], at(q.feet[k]), BONE.leg, add3(f, [0, 0.4, 0]))) };
 }
 
