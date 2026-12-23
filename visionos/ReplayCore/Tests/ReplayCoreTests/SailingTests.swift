@@ -37,6 +37,24 @@ final class SailingTests: XCTestCase {
         }
     }
 
+    /// The page's copy of the model (static/js/sail.js Boat) sails the same: Fixtures/sailing.json, from
+    /// make_sailing_fixture.mjs (P20): a beat, a tack, a bear-away to the kite and back, sails out of trim.
+    func testLikeThePage() throws {
+        struct Fix: Decodable { struct Step: Decodable { let wheel, jib, main, hdg, stw, heel, boom, jibNow, pct: Double; let spin: Double? }; let dt: Double; let steps: [Step] }
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "sailing", withExtension: "json", subdirectory: "Fixtures"))
+        let fix = try JSONDecoder().decode(Fix.self, from: Data(contentsOf: url))
+        var m = try model(hdg: 45)
+        m.s.stw = 6; m.s.heel = 15; let r = trimFor(twa: 45, awa: try Polar.bundled().awaByBow(twa: 45, tws: 12, stw: 6)); m.s.boom = r.boom; m.s.jib = r.jib
+        for (i, e) in fix.steps.enumerated() {
+            m.trim(jib: e.jib, main: e.main)
+            for _ in 0..<10 { m.step(seconds: fix.dt, t: 100, wheel: e.wheel) }
+            XCTAssertEqual(m.s.hdg, e.hdg, accuracy: 1e-6, "step \(i)"); XCTAssertEqual(m.s.stw, e.stw, accuracy: 1e-6, "step \(i)")
+            XCTAssertEqual(m.s.heel, e.heel, accuracy: 1e-6, "step \(i)"); XCTAssertEqual(m.polarPct, e.pct, accuracy: 1e-5, "step \(i)")
+            XCTAssertEqual(m.s.boom, e.boom, accuracy: 1e-9); XCTAssertEqual(m.s.jib, e.jibNow, accuracy: 1e-9); XCTAssertEqual(m.s.spin == nil, e.spin == nil, "step \(i)")
+        }
+        XCTAssertTrue(fix.steps.contains { $0.spin != nil })
+    }
+
     func testSpinTWAMatches() throws { XCTAssertEqual(spinTWA, try HelmFixture.load().SPIN_TWA) }
 
     func testReachesPolarWhenTrimmed() throws {

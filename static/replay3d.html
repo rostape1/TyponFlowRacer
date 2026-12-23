@@ -39,6 +39,7 @@ body.full{grid-template-rows:1fr}body.full>header,body.full>.panel{display:none}
 #finish small{display:block;margin-top:6px;opacity:.7}
 #finish:not([hidden])~#mini{display:none}
 #finish button{position:absolute;top:4px;right:6px;background:none;border:0;color:#c8d6e5;font-size:20px;cursor:pointer}
+#finish button.go{position:static;font-size:13px;border:1px solid #3a5480;background:#11223d;color:#fff;margin:8px 8px 0 0}
 #aheadbox{position:absolute;left:10px;bottom:10px;z-index:2;padding:4px 10px;background:rgba(10,22,40,.78);color:#fff;font:600 12px/1.5 var(--mono);pointer-events:none}
 #aheadbox .lead{color:#ff8a80}#aheadbox .count{color:#c8d6e5;font-weight:400}#aheadbox .trail{color:#8ee6a8}#aheadbox small{display:block;font-weight:400;opacity:.7}
 .tackclock.rival{font-size:13px;border-left-color:#8ee6a8}.tackclock.rival.lead{border-left-color:#ff8a80}
@@ -47,6 +48,36 @@ body.full{grid-template-rows:1fr}body.full>header,body.full>.panel{display:none}
 .tackclock .detail{font-size:12px;font-weight:600;opacity:.85}
 .tackclock.slow{border-left-color:#8a96a3;color:#d5dde5}
 .tackclock{font:700 15px var(--mono);color:#fff;background:rgba(10,22,40,.75);border-left:3px solid #f39c12;padding:3px 8px;white-space:nowrap;pointer-events:none;letter-spacing:.04em}
+/* sailing: the view fills the page; only what a boat has (instruments, a small chart, the guidance) and the controls */
+body.sailing{grid-template-rows:1fr}
+body.sailing>header,body.sailing>.panel,body.sailing #aheadbox,body.sailing #count,body.sailing #shot,body.sailing #fs,body.sailing #fsplay,body.sailing .tackclock.rival,
+body.sailing .marklabel:not(.next),body.sailing .maplibregl-ctrl-top-left{display:none}
+body.sailing #mini{width:150px;height:150px;top:8px;right:8px;opacity:.88}
+body.sailing .maplibregl-ctrl-bottom-right{bottom:80px}
+body.sailing #tackclock{top:78px;bottom:auto;left:50%;transform:translateX(-50%)}
+.foe{font:700 11px/1.35 var(--mono);color:#fff;background:rgba(6,12,22,.82);border:1px solid var(--c);border-left-width:5px;border-radius:3px;padding:0 5px;white-space:nowrap;pointer-events:none;box-shadow:0 0 5px rgba(0,0,0,.5)}
+.mnum{width:14px;height:14px;border-radius:50%;background:#f5c400;color:#111;font:700 9px/14px var(--mono);text-align:center}.mnum.on{background:#ff3b30;color:#fff}.mnum.done{opacity:.45}
+.mown{color:#ff8c1a;font-size:19px;line-height:1;-webkit-text-stroke:1px #0a1628;z-index:2}
+#helm{position:absolute;inset:0;z-index:3;pointer-events:none;color:#fff;font:600 13px var(--mono);text-align:center;user-select:none;-webkit-user-select:none}
+#helm[hidden]{display:none}
+#helm button{pointer-events:auto;background:rgba(10,22,40,.55);border-color:rgba(255,255,255,.28);color:#fff}
+#hnum{position:absolute;left:8px;top:8px;width:64px;background:rgba(6,12,22,.62);border-radius:5px;padding:3px 0}
+#hnum div{padding:2px 0 3px}#hnum div+div{border-top:1px solid rgba(255,255,255,.14)}
+#hnum b{display:block;font-size:19px;line-height:1.1}#hnum span{display:block;font-size:9px;letter-spacing:.08em;color:#a9bdd4}
+#hsay{position:absolute;top:8px;left:50%;transform:translateX(-50%);max-width:calc(100% - 340px);text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.7)}
+#hhint{color:#ffd166;font-size:16px;padding:2px 10px}#hlay{font-size:12px}
+#hhint.now{background:#c0392b;color:#fff;border-radius:4px;text-shadow:none}
+#helm .steer{position:absolute;bottom:max(10px,env(safe-area-inset-bottom));width:62px;height:62px;border-radius:50%;font-size:22px;padding:0;touch-action:none}
+#helm .steer[data-steer="-1"]{left:10px}#helm .steer[data-steer="1"]{right:10px}
+#hbtn{position:absolute;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:5px;justify-content:center;flex-wrap:wrap;width:max-content;max-width:calc(100% - 164px)}
+#hbtn button{touch-action:manipulation;padding:6px 9px;font-size:12px}
+#helm #hmap.off{opacity:.55}#helm #htack{background:rgba(243,156,18,.85);color:#111;min-width:58px}#helm #htack.now{background:#c0392b;color:#fff;border-color:#fff}
+#hkeys{position:absolute;bottom:52px;left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:400;font-size:12px;text-shadow:0 0 4px #000;animation:hfade 2s 10s forwards}
+@keyframes hfade{to{opacity:0}}
+@media(hover:none){#hkeys{display:none}}
+@media(max-width:700px){body.sailing #mini{width:104px;height:104px}#hsay{left:78px;right:118px;transform:none;max-width:none}#hhint{font-size:13px;padding:2px 4px}#hlay{font-size:11px}
+body.sailing #tackclock{top:118px}#hnum{width:58px}#hnum b{font-size:17px}#hkeys{display:none}}
+.marklabel.next{color:#ffd166!important}
 .marklabel{font:600 11px system-ui,sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000;white-space:nowrap;pointer-events:none}
 .panel{border-top:1px solid var(--line);padding:8px 14px 10px;display:grid;gap:6px}
 .ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -73,12 +104,22 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
     <a id="ar" rel="ar" hidden><img alt="" width="1" height="1" style="display:none">View in AR</a>
   </div>
 </header>
-<div id="stage"><div id="map"></div><div id="shot" hidden></div><div id="count" hidden><b></b><span></span></div><div id="finish" hidden></div><div id="aheadbox" hidden></div><button id="fsplay" hidden title="Play or pause">▶</button><button id="fs" title="Full screen: the 3D view alone">⛶</button><div id="mini" title="The whole race in 2D: Typon orange, rivals in their kite colours"></div></div>
+<div id="stage"><div id="map"></div><div id="shot" hidden></div><div id="count" hidden><b></b><span></span></div><div id="finish" hidden></div><div id="aheadbox" hidden></div>
+<div id="helm" hidden>
+  <div id="hnum"></div>
+  <div id="hsay"><div id="hhint"></div><div id="hlay"></div></div>
+  <button class="steer" data-steer="-1" aria-label="Steer to port">◀</button>
+  <button class="steer" data-steer="1" aria-label="Steer to starboard">▶</button>
+  <div id="hkeys">← → steer · T tack or gybe · ↑ sheet in · ↓ ease · M map · space pause</div>
+  <div id="hbtn"><button id="htack">Tack</button><button data-sheet="-1">Sheet in</button><button data-sheet="1">Ease</button><button id="hauto" title="Who trims the sails"></button><button id="hmap" title="The course map (M)">Map</button><button id="hrate" title="How fast the race runs"></button><button id="hpause" aria-label="Pause or sail on">❚❚</button><button id="hleave" aria-label="Leave the helm">✕</button></div>
+</div>
+</div><button id="fsplay" hidden title="Play or pause">▶</button><button id="fs" title="Full screen: the 3D view alone">⛶</button><div id="mini" title="The whole race in 2D: Typon orange, rivals in their kite colours"></div></div>
 <section class="panel">
   <div class="ctl">
     <button id="play" disabled>▶ Play</button>
+    <button id="sail" disabled title="Take Typon's helm: her logged wind and tide, the rivals as they sailed, the real Typon as a ghost">⛵ Sail it yourself</button>
     <input type="range" id="seek" min="0" max="1" step="1" value="0" disabled aria-label="Time">
-    <label>Speed <select id="speed"><option>1</option><option>5</option><option>10</option><option selected>30</option><option>60</option><option>120</option></select>×</label>
+    <label>Speed <select id="speed"><option>1</option><option>2</option><option>5</option><option>10</option><option selected>30</option><option>60</option><option>120</option></select>×</label>
     <label title="The true wind, as arrows drifting downwind around Typon, coloured by strength: pale blue in light air, navy around 13 kn, red from 20 kn"><input type="checkbox" id="wind" checked> Wind <span id="windkey" aria-hidden="true"><b></b><small>0</small><small>21+ kn</small></span></label>
     <label title="The tide on the water: NOAA's current model for that hour, scaled to the current Typon measured, as arrows coloured by strength: pale teal under ½ kn, green ~1, yellow 2, red 3 kn"><input type="checkbox" id="tide" checked> Tide</label>
     <label title="Upwind and downwind: how far each rival is ahead or behind Typon along the wind, which is where she would cross it if she tacked or gybed now (both boats at the same speed)"><input type="checkbox" id="ahead" checked> Who's ahead</label>
@@ -92,6 +133,8 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
 </section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.24.0/maplibre-gl.min.js"></script>
 <script src="js/race-tracks.js"></script>
+<script src="js/helm-targets.js"></script>
+<script src="js/helm-logic.js"></script>
 <script>
 // Fail visibly (CLAUDE.md): if the page's module, one of its imports, or a race load fails, say so on screen
 // instead of leaving "Loading the race list…" up forever (seen in Safari, 2026-12-18)
@@ -107,16 +150,18 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js';
 import { makeRival, loadRivalModel, rivalModelFor } from './js/rival3d.js';
 import { loadTyponBody, makeTyponBody, setTyponWet } from './js/typon3d.js';
-import { makeSailboat, typonAnchors, surface, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, raceMoments, roundings, manoeuvres, speedAt, idxAt, displayValues } from './js/sailboat3d.js';
+import { makeSailboat, typonAnchors, surface, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, raceMoments, roundings, manoeuvres, speedAt, idxAt, displayValues, wrap } from './js/sailboat3d.js';
 import { makeGoldenGate, GOLDEN_GATE } from './js/landmarks3d.js';
 import { cityTiles, cityMaterial, tileCorner, districtOf } from './js/city3d.js';
 import { SKY, sunAt, skyEquirect, threeDir } from './js/sky3d.js';
 import { makeWind, WIND_COLOURS } from './js/wind3d.js';
-import { tideArrows, TIDE_COLOURS } from './js/tide.js';
+import { tideArrows, tideAt, TIDE_COLOURS } from './js/tide.js';
 import { makeSea, makeWake, makeTrackRibbons, seaHeight } from './js/sea3d.js';
-import { crewAt, figure, handleAt, HANDLE, crossings, crewMoment, stretch, wheelFor } from './js/crew.js';
+import { crewAt, figure, handleAt, HANDLE, TACK, crossings, crewMoment, lateStart, stretch, wheelFor } from './js/crew.js';
 import { SPRAY, slamStep } from './js/spray.js';
 import { eastSouth, metres, cumulative, aheadWind, aheadTracked } from './js/ahead.js';
+import { Boat, Helmsman, Course, windOf, courseOf, heelsOf, pointOf, results, Guide } from './js/sail.js';
+import { fmtDist } from './js/laylines.js';
 import { brgTo, offset, courseMarks as rounded, startLineAt, finishOf, finishRows, headlineOf } from './js/course.js';
 const $ = id => document.getElementById(id);
 const DEG = Math.PI / 180, TZ = 'America/Los_Angeles', OWN = 'Typon';
@@ -377,7 +422,8 @@ let ribbons = null;      // the tracks again, over the sea (the map's own lines 
 let typonBody;           // Typon's Blender body, loaded once (js/typon3d.js); false if it failed
 let startRibbon = null;  // the start line, likewise: white dashes
 let finishRibbon = null; // and the finish line
-let curRace = null, gunT = 0, startGeom = null, finishGeom = null;   // the gun (s), the estimated lines ([lon, lat] pairs)
+let game = null;         // Sail it yourself, while you do (startHelm)
+let curKey = null, curRace = null, gunT = 0, startGeom = null, finishGeom = null;   // the gun (s), the estimated lines ([lon, lat] pairs)
 let pitchRows = null;    // Typon's pitching, [t, spread °, period s] every 30 s (race.pitch)
 {   // the colour key beside the Wind box: the arrow colours from 0 to 21+ kn
     const hex = c => '#' + c.toString(16).padStart(6, '0'), top = WIND_COLOURS.at(-1)[0];
@@ -493,12 +539,29 @@ $('tide').addEventListener('change', drawTide);
 map.on('zoomend', drawTide);
 
 // ---- loading ----
+// a boat's scene: lights, shadow, model (make sets b.style and b.model) and wake
+function dress(b, make) {
+    b.scene = new THREE.Scene();
+    b.scene.add(new THREE.AmbientLight(0xffffff, AMBIENT)); b.scene.environment = envMap; b.scene.environmentIntensity = SKY_ON_BOATS;
+    const d = new THREE.DirectionalLight(0xffffff, SUN); d.position.set(-0.4, 1, -0.3); d.userData.full = SUN; sunLights.push(d); b.scene.add(d);
+    // sun shadows: the boat on itself (sails on the deck) and on the water, caught by an invisible plane
+    // (the sea is another scene). The light's box follows the boat's size (grow); see shadowsFor
+    d.castShadow = true; d.shadow.mapSize.setScalar(b.own ? 2048 : 1024); d.shadow.bias = -0.0004; d.shadow.normalBias = 0.04; d.shadow.radius = 3;   // a softer edge (PCF)
+    b.sun = d;
+    b.catcher = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), softShadow());
+    b.catcher.position.y = 0.05; b.catcher.receiveShadow = true; b.scene.add(b.catcher);
+    make(b);
+    b.scene.add(b.model);
+    b.model.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+    b.wake = makeWake(THREE); b.wake.userData.setLight(foamLight); b.scene.add(b.wake);
+    if (b.own) b.scene.add(wind);
+}
 async function useRace(regatta, race) {
-    pause(); await ready;
+    leaveHelm(false); $('sail').disabled = true; pause(); await ready;
     if (map.getLayer('tracks')) map.removeLayer('tracks');
     if (map.getSource('tracks')) map.removeSource('tracks');
-    for (const b of boats) b.tag?.remove();
-    endFinale(); curRace = race; gunT = race.start / 1000; startGeom = finishGeom = null;
+    for (const b of boats) { b.tag?.remove(); b.foe?.remove(); }
+    endFinale(); curRace = race; curKey = regatta.key; gunT = race.start / 1000; startGeom = finishGeom = null;
     boats = prepareRace(withPre(race), regatta.fields).filter(b => b.pts.length);
     sunLights.splice(1);                                   // keep the bridge's; the boats' are made below
     own = boats.find(b => b.own);
@@ -509,27 +572,14 @@ async function useRace(regatta, race) {
         rivalParts[k] ??= await loadRivalModel(k).catch(e => (console.warn('rival model:', e.message), null)); }
     // Typon's body from Blender (js/typon3d.js); if it fails to load she is the code-built boat, with one warning
     typonBody ??= await loadTyponBody().catch(e => (console.warn('typon model:', e.message), false));
-    for (const b of boats) {
-        b.scene = new THREE.Scene();
-        b.scene.add(new THREE.AmbientLight(0xffffff, AMBIENT)); b.scene.environment = envMap; b.scene.environmentIntensity = SKY_ON_BOATS;
-        const d = new THREE.DirectionalLight(0xffffff, SUN); d.position.set(-0.4, 1, -0.3); d.userData.full = SUN; sunLights.push(d); b.scene.add(d);
-        // sun shadows: the boat on itself (sails on the deck) and on the water, caught by an invisible plane
-        // (the sea is another scene). The light's box follows the boat's size (grow); see shadowsFor
-        d.castShadow = true; d.shadow.mapSize.setScalar(b.own ? 2048 : 1024); d.shadow.bias = -0.0004; d.shadow.normalBias = 0.04; d.shadow.radius = 3;   // a softer edge (PCF)
-        b.sun = d;
-        b.catcher = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), softShadow());
-        b.catcher.position.y = 0.05; b.catcher.receiveShadow = true; b.scene.add(b.catcher);
+    for (const b of boats) dress(b, b => {
         b.style = styleFor(b.own, b.own ? 0 : r++);
         // rivals: the model nearest their class at their own length (js/rival3d.js), or the Swan if it failed to
         // load; their name on the hull and the main
         const k = !b.own && rivalModelFor(b.name);
         b.model = b.own ? makeSailboat(THREE, { ...b.style, body: typonBody ? makeTyponBody(THREE, typonBody) : null }) : rivalParts[k] ? makeRival(THREE, rivalParts[k], k, { ...b.style, name: b.name })
             : makeSailboat(THREE, { ...b.style, label: b.name });
-        b.scene.add(b.model);
-        b.model.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
-        b.wake = makeWake(THREE); b.wake.userData.setLight(foamLight); b.scene.add(b.wake);
-        if (b.own) b.scene.add(wind);
-    }
+    });
     loadCity(own.pts.filter((_, i) => i % 60 === 0).map(p => [p.lon, p.lat]));
     // the marks Typon rounded (js/course.js courseMarks), in their own colours and named
     for (const m of marks) m.label.remove();
@@ -566,7 +616,7 @@ async function useRace(regatta, race) {
         paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'w'], 'line-opacity': 0.85 } }, 'three');
     const bb = new maplibregl.LngLatBounds(); own.pts.forEach(p => bb.extend([p.lon, p.lat]));
     if (['free', 'top'].includes($('view').value)) map.fitBounds(bb, { padding: 40, pitch: 50, duration: 0 });
-    const s = $('seek'); s.min = own.pts[0].t; s.max = own.pts.at(-1).t; s.disabled = false; $('play').disabled = false;
+    const s = $('seek'); s.min = own.pts[0].t; s.max = own.pts.at(-1).t; s.disabled = false; $('play').disabled = $('sail').disabled = false;
     pitchRows = race.pitch || null;
     loadTide(race.id);
     // one short line under the chart: what is measured and what is estimated
@@ -701,11 +751,12 @@ function direct(hdg, ll) {
     else if (k === 'bridge') shoot(ll, brgTo(ll, bridgeAt) + 200, 4, 160);                               // the bridge behind her
     else { const [, ang, elev, dist] = ROAM[roam % ROAM.length]; shoot(ll, hdg + ang, elev, dist); }
 }
+const rateNow = () => game ? game.rate : Number($('speed').value) * (slowNow() ? 0.25 : 1);   // race seconds a second
 const slowNow = () => $('view').value === 'director' && shot?.slow;
 function handlers() { const on = !follow() && $('view').value !== 'director'; ['dragPan', 'dragRotate', 'scrollZoom', 'touchZoomRotate', 'doubleClickZoom', 'keyboard'].forEach(h => map[h][on ? 'enable' : 'disable']()); }
 $('view').onchange = () => {
     const v = $('view').value;
-    if (v === 'chase') Object.assign(cam, { ang: 155, elev: 14, dist: 70 });
+    if (v === 'chase') Object.assign(cam, game ? HELM_CAM : { ang: 155, elev: 14, dist: 70 });
     if (v === 'side') Object.assign(cam, { ang: -90, elev: 5, dist: 90 });
     endFinale(); shot = null; $('shot').hidden = v !== 'director';
     handlers(); if (own) setT(t);
@@ -759,11 +810,11 @@ function setT(tt) {
     wx = me && { twd: me.twd, tws: me.tws };
     seaWx = me && seaWind(t);
     const v0 = stateAt(own.pts, t - 2, 10, RaceTracks.GAP_BREAK_S), v1 = stateAt(own.pts, t + 2, 10, RaceTracks.GAP_BREAK_S);
-    ownVel = v0 && v1 ? eastSouth(v0.lat, v0.lon, v1.lat, v1.lon).map(v => v / 4) : null;
+    ownVel = game ? game.boat.vel : v0 && v1 ? eastSouth(v0.lat, v0.lon, v1.lat, v1.lon).map(v => v / 4) : null;
     if (me) { placeSun(t, me.lat, me.lon); placeSky(t); }
-    if (me) { const [x, z] = eastSouth(own.pts[0].lat, own.pts[0].lon, me.lat, me.lon); for (const r of [ribbons, startRibbon, finishRibbon]) if (r) { r.position.set(-x, 0, -z); r.userData.setHalf(mpp); } }
+    if (me) { const [x, z] = eastSouth(own.pts[0].lat, own.pts[0].lon, me.lat, me.lon); for (const r of [ribbons, startRibbon, finishRibbon, game?.lines]) if (r) { r.position.set(-x, 0, -z); r.userData.setHalf(mpp); } }
     map.triggerRepaint();
-    $('seek').value = t; readout(me); drawCursor(); miniBoats(); tackClock(me); countdown(me); whoAhead(me);
+    $('seek').value = t; readout(me); drawCursor(); miniBoats(); tackClock(me); countdown(me); whoAhead(me); nameFoes();
 }
 // ---- the tack clock: beside Typon, what each tack or gybe cost. Its time is to back up to speed: from when
 // her heading leaves the old course to when she is back to 95% of her speed going in (manoeuvres() in
@@ -785,7 +836,12 @@ function tackResult(s) {
     return [head, drop + 'turn ' + (s.t1 - s.t0).toFixed(0) + ' s'];
 }
 function tackClock(me) {
-    const now = performance.now(), rate = Number($('speed').value) * (slowNow() ? 0.25 : 1), live = playing && rate <= 4;
+    if (game) {                                            // yours: what the last one cost, for a few seconds
+        const m = game.turn && performance.now() < game.turn.until && $('tacks').checked && game.turn.m; clockEl.hidden = !m; if (!m) return;
+        clockEl.replaceChildren(...tackResult(m).map((textContent, i) => Object.assign(document.createElement('div'), { textContent, className: i ? 'detail' : '' })));
+        clockEl.classList.toggle('back', m.tback != null); clockEl.classList.toggle('slow', m.tback == null); return;
+    }
+    const now = performance.now(), rate = rateNow(), live = playing && rate <= 4;
     const m = turnsTimed.find(x => t >= x.t0 && t <= (x.tback ?? x.t1) + 20);
     if (m && clockShown?.m !== m) clockShown = { m, until: now + 5000 };
     const s = playing && !live ? (clockShown && now < clockShown.until && t >= clockShown.m.t0 ? clockShown.m : null) : m;
@@ -832,11 +888,12 @@ function pitchAt(sec) {
 function frame(now) {
     if (!playing) return;
     const dt = Math.min(0.25, (now - lastFrame) / 1000); lastFrame = now;
-    setT(t + dt * Number($('speed').value) * (slowNow() ? 0.25 : 1));
+    if (game) { stepHelm(dt); if (playing) requestAnimationFrame(frame); return; }
+    setT(t + dt * rateNow());
     if (t >= own.pts.at(-1).t) { pause(); finale(); return; }
     requestAnimationFrame(frame);
 }
-function play() { if (!own) return; endFinale(); if (t >= own.pts.at(-1).t) setT(openingT()); playing = true; lastFrame = performance.now(); $('play').textContent = '❚❚ Pause'; $('fsplay').textContent = '❚❚'; requestAnimationFrame(frame); }
+function play() { if (!own || game?.over) return; endFinale(); if (!game && t >= own.pts.at(-1).t) setT(openingT()); playing = true; lastFrame = performance.now(); $('play').textContent = '❚❚ Pause'; $('fsplay').textContent = '❚❚'; requestAnimationFrame(frame); }
 function pause() { playing = false; $('play').textContent = '▶ Play'; $('fsplay').textContent = '▶'; }
 // full screen: the 3D view alone, with a play button over it. The page's own (an iPhone has no full-screen
 // API for a page), plus the browser's where it has one, which also hides its toolbars
@@ -854,7 +911,222 @@ $('fsplay').onclick = () => playing ? pause() : play();
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('full')) fullScreen(false); });
 $('play').onclick = () => playing ? pause() : play();
 $('seek').oninput = e => { endFinale(); setT(Number(e.target.value)); };
-document.addEventListener('keydown', e => { if (e.code === 'Space' && own && !['SELECT', 'INPUT'].includes(e.target.tagName)) { e.preventDefault(); playing ? pause() : play(); } });
+document.addEventListener('keydown', e => { if (e.code === 'Space' && own && !['SELECT', 'INPUT'].includes(e.target.tagName) && !e.defaultPrevented) { e.preventDefault(); playing ? pause() : play(); } });
+
+// ---- Sail it yourself (js/sail.js): Typon from the model instead of her log, from a minute before the gun or, later in
+// the race, from where the replay is. Her track is written as you sail (own.pts), so the wake, crew, cameras and
+// who's ahead work as in the replay; the real Typon sails on as a ghost ----
+const HELM_CAM = { ang: 170, elev: 13, dist: 48 }, BEAT = tws => ({ up: HelmLogic.targets(tws, true).twa, down: HelmLogic.targets(tws, false).twa });
+const bestKey = () => 'sail-best-' + curRace.id;
+async function startHelm() {
+    const mine = own; if (!mine || game) return;
+    pause(); endFinale();
+    const known = await courseMarks(curKey); if (own !== mine || game) return;      // another race was picked meanwhile
+    const real = own.pts, fresh = t < gunT + 60, t0 = fresh ? Math.max(real[0].t, gunT - 60) : t, wind = windOf(real);
+    const me = stateAt(real, t0, 10, RaceTracks.GAP_BREAK_S);
+    if (!me || !wind) { msg(me ? 'No wind logged in this race, so it cannot be sailed.' : 'Typon has no position here: move the slider and try again.'); return; }
+    const start = curRace.start / 1000, end = curRace.finish / 1000, w = wind(t0);
+    const boat = new Boat({ polar: HelmLogic.polarSpeed, heels: heelsOf(real), at: { lat: me.lat, lon: me.lon, hdg: me.hdg, stw: speedAt(real, t0) ?? me.p?.spd ?? 0, heel: me.heel, wind: w, kite: me.spin != null } });
+    const gun = startGeom && { t: start, line: startGeom, twd: wind(start).twd };
+    game = { real, boat, helm: new Helmsman(), guide: new Guide(HelmLogic), wind, fresh, t0, keys: 0, sheet: 0, auto: true, rate: 1, drawn: { boom: me.boom, jib: me.jib }, says: null, over: false,
+        course: new Course({ legs: courseOf(real, start, end, known, rounded(real, start, end, known)), from: [me.lon, me.lat], after: Math.max(t0, start), finish: finishGeom,
+            gun: t0 < start ? gun : null }), gun,
+        was: { view: $('view').value, speed: $('speed').value, moments, turnsTimed } };
+    own.pts = [...real.filter(p => p.t < t0), pointOf(boat, t0, game.drawn)];
+    moments = []; turnsTimed = []; t = t0;
+    game.ghost = { name: 'The real Typon', own: false, ghost: true, pts: real, raw: own.raw };
+    dress(game.ghost, b => {
+        b.style = own.style; b.model = makeSailboat(THREE, { ...b.style, body: typonBody ? makeTyponBody(THREE, typonBody) : null });
+        for (const p of b.model.userData.parts?.people ?? []) p.visible = false;
+    });
+    const seen = new Map(), pale = m => seen.get(m) ?? seen.set(m, Object.assign(m.clone(), { transparent: true, opacity: 0.3 * (m.opacity ?? 1), depthWrite: false })).get(m);
+    game.ghost.model.traverse(o => { if (o.isMesh) { o.material = Array.isArray(o.material) ? o.material.map(pale) : pale(o.material); o.castShadow = false; } });
+    boats.push(game.ghost);
+    // a tall beacon over the next mark, moved on as you round them
+    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 70, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }));
+    beacon.position.y = 36; const mk = game.beacon = makeMark([0, 0], 'O', ''); mk.model.clear(); mk.model.add(beacon); mk.label.getElement().classList.add('next'); mk.label.setOffset([0, -34]); mk.label.setOpacity('1', '1'); marks.push(mk);
+    if (!['1', '2', '5', '10'].includes($('speed').value)) $('speed').value = '5';
+    for (const o of $('speed').options) o.disabled = Number(o.value) > 10;
+    $('view').value = 'chase'; $('view').onchange();
+    $('seek').disabled = true; $('helm').hidden = false; document.body.classList.add('sailing'); $('sail').textContent = '✕ Leave the helm';
+    document.activeElement?.blur?.(); sailingView(true); nextMark();
+    setT(t); advise(); helmPanel(); play();
+}
+function leaveHelm(back = true) {
+    if (!game) return;
+    const g = game; pause(); endFinale(); game = null;
+    g.ghost.foe?.remove();
+    boats = boats.filter(b => b !== g.ghost); g.ghost.tag?.remove(); sunLights.splice(sunLights.indexOf(g.ghost.sun), 1);
+    g.beacon.label.remove(); marks = marks.filter(m => m !== g.beacon); dropLines(g);
+    if (map.getLayer('lay')) map.removeLayer('lay'); if (map.getSource('lay')) map.removeSource('lay');
+    own.pts = g.real; ({ moments, turnsTimed } = g.was);
+    for (const o of $('speed').options) o.disabled = false;
+    $('speed').value = g.was.speed; $('view').value = g.was.view;
+    $('helm').hidden = true; document.body.classList.remove('sailing'); $('sail').textContent = '⛵ Sail it yourself'; $('seek').disabled = false;
+    sailingView(false);
+    if (back) { $('view').onchange(); setT(t); drawProfile(); }
+}
+// the race's tracks off the water and the chart while you sail, and the chart drawn to its small size
+function sailingView(on) {
+    $('hmap').classList.toggle('off', !$('minion').checked);
+    if (on) courseOnMap(); else for (const m of courseTags.splice(0)) m.remove();
+    for (const b of boats) if (!on) { b.foe?.remove(); b.foe = null; }
+    if (ribbons) ribbons.visible = !on;
+    for (const [m, id] of [[map, 'tracks'], [mini, 'mtracks']]) if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', on ? 'none' : 'visible');
+    map.resize(); mini.resize();
+    const bb = new maplibregl.LngLatBounds(); own.pts.forEach(p => bb.extend([p.lon, p.lat])); if (game) game.real.forEach(p => bb.extend([p.lon, p.lat]));
+    mini.fitBounds(bb, { padding: 14, duration: 0 });
+    if (!on) for (const id of ['mlay', 'mnext', 'mcourse']) { if (mini.getLayer(id)) mini.removeLayer(id); if (mini.getSource(id)) mini.removeSource(id); }
+}
+// the course on the small map: the way round, dashed, and the marks in the order to round them (F: the finish)
+const courseTags = [];
+function courseOnMap() {
+    const g = game, at = [[g.course.from[0], g.course.from[1]], ...g.course.legs.map(l => l.at), finishGeom.at];
+    at.slice(1).forEach((ll, i) => { const el = document.createElement('div'); el.className = 'mnum'; el.textContent = i < g.course.legs.length ? i + 1 : 'F'; courseTags.push(new maplibregl.Marker({ element: el }).setLngLat(ll).addTo(mini)); });
+    const me = document.createElement('div'); me.className = 'mown'; me.textContent = '▲'; courseTags.push(g.arrow = new maplibregl.Marker({ element: me }).setLngLat(g.course.from).addTo(mini));
+    miniReady.then(() => { if (game !== g || mini.getSource('mcourse')) return;
+        mini.addSource('mcourse', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: at } } });
+        mini.addLayer({ id: 'mcourse', type: 'line', source: 'mcourse', paint: { 'line-color': '#0a1628', 'line-width': 1.5, 'line-dasharray': [2, 2], 'line-opacity': 0.75 } }, mini.getLayer('mboats') ? 'mboats' : undefined); });
+}
+// competitors: a small name tag in their kite's colour over each of the nearest six within 4 km, and the ghost
+function nameFoes() {
+    if (!game) return;
+    if (own.at) game.arrow?.setLngLat(own.at).setRotation(game.boat.hdg);
+    const near = boats.filter(b => !b.own && b.at).map(b => [metres(own.at, b.at), b]).filter(([d]) => d < 4000).sort((x, y) => x[0] - y[0]).slice(0, 6);
+    for (const b of boats) {
+        const d = near.find(x => x[1] === b)?.[0];
+        if (d == null || d < 25) { if (b.foe) b.foe.getElement().hidden = true; continue; }
+        if (!b.foe) { const el = document.createElement('div'); el.className = 'foe'; el.style.setProperty('--c', b.ghost ? '#f39c12' : hexOf(b.style.kite[0]));
+            b.foe = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -26], opacityWhenCovered: '1' }).setLngLat(b.at).addTo(map); }
+        const el = b.foe.getElement(); el.hidden = false; b.foe.setLngLat(b.at);
+        const text = (b.ghost ? 'Real Typon' : b.name) + ' ' + fmtDist(d); if (el.textContent !== text) el.textContent = text;   // textContent: P19
+    }
+}
+function dropLines(g) { if (g.lines) { seaScene.remove(g.lines); g.lines.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); g.lines = null; } }
+// the crew in your tack: nobody told them, so they start as the boom crosses and hurry (crew.js lateStart)
+function yourTack(k) {
+    const b = game.boat; if (b.tackedAt == null) return null;
+    const x = lateStart((t - b.tackedAt) / k);
+    return x <= TACK.to ? { x, side: b.side, kite: b.spin != null } : null;
+}
+function nextMark() {
+    const g = game, n = g.course.next, at = n?.at ?? finishGeom.at;
+    courseTags.forEach((m, i) => { if (m === g.arrow) return; const c = m.getElement().classList; c.toggle('on', i === g.course.index); c.toggle('done', i < g.course.index); });
+    g.beacon.at = at; g.beacon.label.setLngLat(at); g.beacon.label.getElement().textContent = '▼ ' + (n ? n.label : 'Finish'); g.linesAt = 0;
+}
+function say(text, s = 6) { game.says = { text, until: performance.now() + s * 1000 }; }
+function stepHelm(dt) {
+    dt = Math.max(0, dt);                                  // a first frame can be older than the start: no sailing backwards
+    const g = game, b = g.boat, want = Number($('speed').value);
+    // steering is done in real time or little faster: the clock slows while you turn, before the start, and as a layline, a mark or the shore comes up
+    const goal = g.keys || g.helm.busy || g.advice?.slow || t < gunT + 3 ? Math.min(want, 2) : want;
+    g.rate = goal < g.rate ? goal : Math.min(goal, g.rate + 6 * dt);
+    let left = dt * g.rate; const was = [b.lat, b.lon], n = Math.max(1, Math.ceil(left / 0.1)), h = left / n;
+    if (g.sheet) { g.auto = false; b.trim(g.sheet * 8 * dt, g.sheet * 10 * dt); }
+    let tt = t;
+    for (let i = 0; i < n; i++, tt += h) {
+        if (g.auto) b.autoTrim(h);
+        b.step(h, tt, g.helm.step(h, b, g.keys), g.wind(tt), tide && tideAt(tide, tt, b.lat, b.lon));
+        const e = 1 - Math.exp(-h / 0.8);                              // the boom and jib swing across, they do not jump
+        g.drawn.boom += (b.side * b.boom - g.drawn.boom) * e; g.drawn.jib += (b.side * b.jib - g.drawn.jib) * e;
+    }
+    g.aground = (map.queryTerrainElevation?.([b.lon, b.lat]) || 0) > 2.5;
+    if (g.aground) { [b.lat, b.lon] = was; b.stw = 0; b.vel = [0, 0]; }
+    const up = Math.abs(b.twa) < 90, pts = own.pts, p = pointOf(b, tt, g.drawn, up ? 'u' : 'd');
+    if (pts.length > 1 && pts.at(-1).t - pts.at(-2).t < 1) pts.pop();   // the last point is now; one a second stays behind
+    pts.push(p);
+    const ev = g.course.update(tt, b.lon, b.lat);
+    if (ev === 'cleared') say('CLEAR: now start');
+    if (ev === 'rounded') { say(g.course.legs[g.course.index - 1].label + ' rounded'); nextMark(); }
+    g.ghost.scene.visible = !g.ghost.at || metres(g.ghost.at, [b.lon, b.lat]) > 12;   // not inside you at the start
+    setT(tt);
+    const now = performance.now();
+    if (now > (g.panelAt || 0)) { g.panelAt = now + 200; advise(); helmPanel(); }
+    if (ev === 'finished') { g.over = true; pause(); helmPanel(); yourFinish(); }
+}
+// the panel: her numbers, what to do (sail.js Guide: the helm and the tack guidance), the next mark and its layline
+function helmPanel() {
+    const g = game, b = g.boat, G = g.advice; if (!G) return;
+    const x = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+    const at = g.course.next?.at ?? finishGeom.at, rel = Math.round(wrap(brgTo([b.lon, b.lat], at) - b.hdg));
+    $('hnum').replaceChildren(...[['BOAT KN', b.stw.toFixed(1)], ['AWA', Math.round(b.awa) + '°'], ['TWS', b.wind.tws.toFixed(0)], ['POLAR %', Math.round(b.pct)], ['MARK', fmtDist(metres([b.lon, b.lat], at)).replace(' ', '')], ['MARK DIR', Math.abs(rel) < 3 ? '0°' : (rel < 0 ? '◀' : '') + Math.abs(rel) + '°' + (rel > 0 ? '▶' : '')]].map(([k, v]) => x('div', {}, x('b', { textContent: v }), x('span', { textContent: k }))));
+    if (performance.now() > (g.linesAt || 0)) { g.linesAt = performance.now() + 3000; drawLines(G.L); }
+    $('hlay').textContent = G.act || g.helm.turning ? '' : G.line || '';
+    const gun = t < gunT ? mmss(Math.ceil(gunT - t)) + ' · ' : t < gunT + 6 && g.fresh ? 'GUN · ' : '';
+    $('hhint').textContent = gun + (g.says && performance.now() < g.says.until && !G.act ? g.says.text : G.text);
+    $('hhint').classList.toggle('now', !!G.act);
+    $('htack').classList.toggle('now', !!G.act);
+    $('htack').textContent = (G.act ?? (Math.abs(b.twa) < 90 ? 'tack' : 'gybe')) === 'tack' ? 'Tack' : 'Gybe'; $('hauto').textContent = 'Trim: ' + (g.auto ? 'crew' : 'you'); $('hpause').textContent = playing ? '❚❚' : '▶'; $('hrate').textContent = $('speed').value + '×';
+}
+function advise() {
+    const g = game, b = g.boat, land = s => (map.queryTerrainElevation?.([b.lon + b.vel[0] * s / (111320 * Math.cos(b.lat * DEG)), b.lat - b.vel[1] * s / 111320]) || 0) > 2.5;
+    g.advice = g.guide.update({ b, t, now: performance.now(), at: g.course.next?.at ?? finishGeom.at, current: (la, lo, s) => tide && tideAt(tide, s, la, lo),
+        shore: !g.aground && [15, 25, 35].some(land), aground: g.aground, turning: g.helm.turning?.kind, gun: g.gun, early: g.course.early, auto: g.auto });
+    // your last tack or gybe, timed as the replay's are, once it is over
+    if (b.tackedAt != null && b.tackedAt !== g.timed && t - b.tackedAt > 45) {
+        g.timed = b.tackedAt; const m = manoeuvres(own.pts.filter(p => p.t > b.tackedAt - 60), b.tackedAt - 5, b.tackedAt + 5).at(-1);
+        if (m) g.turn = { m, until: performance.now() + 7000 };
+    }
+}
+function drawLines(L) {      // port tack's layline red, starboard's green, as on the Vision Pro
+    dropLines(game);
+    const runs = [['#ff5a4d', L.port], ['#2ecc71', L.stbd]].filter(r => r[1]?.pts.length > 1);
+    const data = { type: 'FeatureCollection', features: runs.map(([color, l]) => ({ type: 'Feature', properties: { color }, geometry: { type: 'LineString', coordinates: l.pts.map(p => [p[1], p[0]]) } })) };
+    const next = { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: game.beacon.at } };
+    if (mini.getSource('mlay')) { mini.getSource('mlay').setData(data); mini.getSource('mnext').setData(next); }
+    else if (mini.getLayer('mboats')) {
+        mini.addSource('mlay', { type: 'geojson', data }); mini.addLayer({ id: 'mlay', type: 'line', source: 'mlay', paint: { 'line-color': ['get', 'color'], 'line-width': 1.5 } }, 'mboats');
+        mini.addSource('mnext', { type: 'geojson', data: next }); mini.addLayer({ id: 'mnext', type: 'circle', source: 'mnext', paint: { 'circle-opacity': 0, 'circle-radius': 7, 'circle-stroke-color': '#ff3b30', 'circle-stroke-width': 2 } });
+    }
+    if (map.getSource('lay')) map.getSource('lay').setData(data);
+    else { map.addSource('lay', { type: 'geojson', data }); map.addLayer({ id: 'lay', type: 'line', source: 'lay', paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-dasharray': [3, 2] } }, 'three'); }
+    if (!runs.length) return;
+    const [la, lo] = [own.pts[0].lat, own.pts[0].lon];
+    game.lines = makeTrackRibbons(THREE, runs.map(([color, l]) => ({ color, px: 3, pts: l.pts.map(p => eastSouth(la, lo, p[0], p[1])) })), { radius: 900 });
+    const [x, z] = eastSouth(la, lo, game.boat.lat, game.boat.lon); game.lines.position.set(-x, 0, -z); game.lines.userData.setHalf(seaMpp); seaScene.add(game.lines);
+}
+function yourFinish() {
+    const g = game, el = $('finish'), start = curRace.start / 1000, hms = s => Math.floor(s / 3600) + ':' + mmss(s % 3600).padStart(5, '0');
+    const x = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+    const rows = results(g.course.done, curRace.finish / 1000, finishRows(curRace, boats.filter(b => b !== g.ghost), finishGeom.at, RaceTracks.GAP_BREAK_S)), place = rows.findIndex(r => r.you) + 1;
+    let best = null; const mine = g.course.done - start;
+    if (g.fresh) try { best = Number(localStorage.getItem(bestKey())) || null; if (!best || mine < best) localStorage.setItem(bestKey(), mine); } catch { /* private window: no best time kept */ }
+    fin = { director: false, since: performance.now(), b0: 0, b1: 0, hdg: g.boat.hdg };          // the crew wave
+    const d = curRace.finish / 1000 - g.course.done;
+    el.replaceChildren(x('button', { title: 'Close', textContent: '×', onclick: () => { el.hidden = true; } }),
+        x('h3', { textContent: 'You finished · ' + hms(mine) }),
+        x('p', {}, x('b', { textContent: mmss(Math.abs(d)) + (d > 0 ? ' ahead of' : ' behind') + ' the real Typon, ' + place + ' of ' + rows.length + ' on the water.' })),
+        x('table', {}, ...rows.map(r => x('tr', { className: r.you ? 'ahead' : '' }, x('td', { textContent: r.name }), x('td', { textContent: hms(r.tf - start) })))),
+        x('p', { textContent: g.fresh ? (best && best <= mine ? 'Your best: ' + hms(best) : best ? 'A new best (was ' + hms(best) + ').' : 'Your first time on this course.') : 'You took the helm part way, so no best time is kept.' }),
+        x('small', { textContent: 'Elapsed time, no handicap. Speed from Typon\'s ORC polar in the wind she logged; what bad trim costs is an estimate. Rivals do not react to you.' }));
+    el.append(x('button', { className: 'go', textContent: 'Sail again', onclick: () => { leaveHelm(); setT(openingT()); startHelm(); } }), x('button', { className: 'go', textContent: 'Back to the replay', onclick: () => leaveHelm() }));
+    el.hidden = false; $('helm').hidden = true;
+}
+$('sail').onclick = () => game ? leaveHelm() : startHelm();
+$('hleave').onclick = () => leaveHelm(); $('hpause').onclick = () => { playing ? pause() : play(); helmPanel(); };
+$('hrate').onclick = () => { const v = ['1', '2', '5', '10']; $('speed').value = v[(v.indexOf($('speed').value) + 1) % 4]; helmPanel(); };
+$('helm').addEventListener('click', () => document.activeElement?.blur?.());   // or space would press the last button too
+const courseMap = () => { $('minion').checked = !$('minion').checked; $('minion').dispatchEvent(new Event('change')); if (game) $('hmap').classList.toggle('off', !$('minion').checked); };
+$('hmap').onclick = courseMap;
+$('hauto').onclick = () => { game.auto = !game.auto; helmPanel(); };
+const goAbout = () => { if (game && !game.over && playing) { game.helm.turn(game.boat, BEAT(game.boat.wind.tws), game.advice?.act); game.keys = 0; } };
+$('htack').onclick = goAbout;
+for (const b of document.querySelectorAll('#helm [data-steer], #helm [data-sheet]')) {   // held, not clicked
+    const k = b.dataset.steer ? 'keys' : 'sheet', v = Number(b.dataset.steer ?? b.dataset.sheet), let_go = () => { if (game) game[k] = 0; };
+    b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); if (game) game[k] = v; });
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, let_go);
+    b.addEventListener('contextmenu', e => e.preventDefault());
+}
+{
+    const KEY = { ArrowLeft: ['keys', -1], KeyA: ['keys', -1], ArrowRight: ['keys', 1], KeyD: ['keys', 1], ArrowUp: ['sheet', -1], KeyW: ['sheet', -1], ArrowDown: ['sheet', 1], KeyS: ['sheet', 1] };
+    addEventListener('keydown', e => {
+        if (!game || e.metaKey || e.ctrlKey || e.altKey) return;
+        const k = KEY[e.code]; if (k) game[k[0]] = k[1]; else if (e.code === 'KeyT') { if (!e.repeat) goAbout(); } else if (e.code === 'KeyM') { if (!e.repeat) courseMap(); } else return;
+        e.preventDefault(); e.stopPropagation();                      // not the map's, nor a focused menu's
+    }, true);
+    addEventListener('keyup', e => { const k = KEY[e.code]; if (game && k && game[k[0]] === k[1]) game[k[0]] = 0; }, true);
+    addEventListener('blur', () => { if (game) game.keys = game.sheet = 0; });
+}
 
 // ---- who's ahead: upwind or downwind, under each rival with AIS within 2 km, how far it is ahead of or
 // behind Typon along the wind (her TWD): the metres up the course between them. Two boats on opposite tacks at
@@ -878,7 +1150,7 @@ function tagOf(b) {
 // who's ahead (js/ahead.js works it out; here only the drawing): a tag over each rival (from a tracker, the
 // four nearest), and the same in a corner, as they are often off the screen (from a tracker, the six closest in time)
 function whoAhead(me) {
-    const tracked = curRace?.source === 'tracker';
+    const tracked = curRace?.source === 'tracker' && !game;   // you are not on her track: by the wind
     const rivals = boats.map((b, i) => !b.own && b.at && { i, lon: b.at[0], lat: b.at[1] }).filter(Boolean);
     const found = !$('ahead').checked || fin || !me ? []
         : tracked ? aheadTracked(own.pts, ownCum, t, me, rivals, RaceTracks.GAP_BREAK_S) : aheadWind(me, rivals);
@@ -1001,13 +1273,13 @@ function readout(s) {
 function moveCrew(clock) {
     const m = own.model.userData; if (!m.setCrew || !crewAnchors) return;
     const s = stateAt(own.pts, t, 10, RaceTracks.GAP_BREAK_S); if (!s) return;
-    const c = crewMoment(t, boomCross, stretch(playing ? Number($('speed').value) * (slowNow() ? 0.25 : 1) : 1));
+    const k = stretch(playing ? rateNow() : 1), c = game ? yourTack(k) : crewMoment(t, boomCross, k);
     const a = stateAt(own.pts, t - 1.5, 10), b = stateAt(own.pts, t + 1.5, 10), rate = a?.hdg != null && b?.hdg != null ? ((b.hdg - a.hdg + 540) % 360 - 180) / 3 : 0;   // degrees a second, + to starboard
-    const wheel = wheelFor(rate, clock);
+    const wheel = game ? -2.4 * game.helm.wheel : wheelFor(rate, clock);
     m.setWheel?.(wheel);
     const x = c?.x ?? null, side = c?.side ?? (Math.sign(s.boom) || 1), kite = c?.kite ?? s.spin != null;
     const p = crewAt({ x, side, kite, clock, wheel, anchors: crewAnchors });
-    m.setHandle(handleAt(x, side, kite, clock), HANDLE); m.setCrew(p, s.heel || 0, figure); m.luff(clock, p.luff);
+    m.setHandle(handleAt(x, side, kite, clock), HANDLE); m.setCrew(p, s.heel || 0, figure); m.luff(clock, Math.max(p.luff, game?.boat.luff.jib ?? 0));
 }
 let windLast = performance.now(), windWas = false;
 function windTick(now) {
@@ -1025,7 +1297,7 @@ function windTick(now) {
         // The water moves past Typon at the replay speed up to SEA_PACE times her real speed: pinned to the map, at
         // 30x she crossed the waves thirty times too fast and bobbed ten times a second; at her real speed, with
         // nothing else near, she looked parked. At SEA_PACE and slower it is the same as pinned to the map.
-        const rate = playing ? Number($('speed').value) * (slowNow() ? 0.25 : 1) : 0, pace = Math.min(SEA_PACE, rate);
+        const rate = playing ? rateNow() : 0, pace = Math.min(SEA_PACE, rate);
         if (ownVel) { seaAt[0] += ownVel[0] * dt * pace; seaAt[1] += ownVel[1] * dt * pace; }
         sea.userData.update(now / 1000, seaAt, seaWx?.twd, seaWx?.tws, eye, seaAmp, seaMpp);
         const [ox, oz] = eastSouth(own.pts[0].lat, own.pts[0].lon, own.at[1], own.at[0]);
@@ -1052,9 +1324,10 @@ function windTick(now) {
 requestAnimationFrame(windTick);
 const cv = $('prof'), cx = cv.getContext('2d'); let base = null;
 function drawProfile() {
+    if (!cv.clientWidth) { base = null; return; }          // hidden while you sail
     const r = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; cv.width = w * r; cv.height = h * r; cx.setTransform(r, 0, 0, r, 0, 0);
     cx.clearRect(0, 0, w, h);
-    const pts = own.pts, t0 = pts[0].t, t1 = pts.at(-1).t, top = Math.max(4, ...pts.map(p => Math.max(p.spd || 0, p.tgt_spd || 0)));
+    const pts = game?.real ?? own.pts, t0 = pts[0].t, t1 = pts.at(-1).t, top = Math.max(4, ...pts.map(p => Math.max(p.spd || 0, p.tgt_spd || 0)));
     const X = tt => (tt - t0) / (t1 - t0 || 1) * w, Y = v => h - 12 - (v || 0) / top * (h - 18);
     // Typon's speed through the water as bars coloured by % of ORC, and the ORC target speed as a line
     for (let i = 0; i < pts.length - 1; i++) {
@@ -1071,10 +1344,10 @@ function drawProfile() {
 }
 function drawCursor() {
     if (!base || !own) return; cx.putImageData(base, 0, 0);
-    const w = cv.clientWidth, h = cv.clientHeight, x = (t - own.pts[0].t) / (own.pts.at(-1).t - own.pts[0].t || 1) * w;
+    const w = cv.clientWidth, h = cv.clientHeight, x = (t - own.pts[0].t) / ((game?.real ?? own.pts).at(-1).t - own.pts[0].t || 1) * w;
     cx.strokeStyle = '#f39c12'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, h - 12); cx.stroke();
 }
-const seekFromProfile = e => { if (!own) return; endFinale(); const r = cv.getBoundingClientRect(); setT(own.pts[0].t + (e.clientX - r.left) / r.width * (own.pts.at(-1).t - own.pts[0].t)); };
+const seekFromProfile = e => { if (!own || game) return; endFinale(); const r = cv.getBoundingClientRect(); setT(own.pts[0].t + (e.clientX - r.left) / r.width * (own.pts.at(-1).t - own.pts[0].t)); };
 cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); seekFromProfile(e); });
 cv.addEventListener('pointermove', e => { if (e.buttons) seekFromProfile(e); });
 addEventListener('resize', () => own && drawProfile());

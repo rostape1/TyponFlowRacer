@@ -240,7 +240,8 @@ returns to the replay at that moment.
 - **The model** (`Sailing.swift`): speed = her ORC polar at your true wind angle (taken down to 0 head to
   wind under the table's 30°) × a factor for each sail's trim against `trimFor` (copied from
   `sailboat3d.js`, parity-tested), the jib's share 0.6 upwind to 0.3 on a reach, the main's alone with the
-  kite up; eased (95% in 8 s up, 4 s down). The rudder turns her at 0.07°/s per degree per knot (a 1.5 kn
+  kite up; eased (95% in 45 s up, 20 s down: from her logged tacks, as the page's
+  `sail.js`, which must stay the same: `testLikeThePage`). The rudder turns her at 0.07°/s per degree per knot (a 1.5 kn
   floor, so she turns at a stop). Heel is her own logged heel at that angle and wind, scaled by speed, plus
   0.6° per degree over-sheeted. The crew hoist the kite after 15 s past TWA 110 and drop it 10 s after.
 - **The genoa close-hauled** (the owner, 2026-12-18): under 50° apparent (`JIB_INSIDE_AWA` in `sailboat3d.js`,

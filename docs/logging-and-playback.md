@@ -872,6 +872,32 @@ Agreed with the owner (2026-12), roughly in order; none started unless marked.
 - **Bigger steps, not planned:** a native iPhone app (RealityKit) for AR at the browser's quality;
   Unreal or Unity for film-quality renders of a race to video.
 
+#### Sail it yourself (`static/js/sail.js`)
+
+The button **⛵ Sail it yourself** (Dec 2026) hands you Typon: from a minute before the gun, or later in the race from where
+the replay is. Her logged wind (smoothed: `windOf`) and the race's tide, the rivals as they sailed, the real Typon
+as a see-through ghost. Round the marks in her order and cross the finish: a table against her and every rival,
+and your best time for the race (this browser only; not kept if you took over part way).
+
+- **Keys:** ← → or A D steer, T tack or gybe, ↑ ↓ or W S sheet in and ease (the crew trims until you do; **Trim** gives it
+  back), M the course map, space pause. On a phone the same as buttons. Let go of the helm and she holds that wind angle.
+- **How it is drawn:** `own.pts` is written as you sail, one point a second, so wake, crew, cameras and sea are the
+  replay's own code. `game` holds the session; `leaveHelm` puts everything back.
+- **The screen:** everything of the replay's is hidden (`body.sailing`). Left: the instruments, a small chart, one line
+  of guidance, name tags on the nearest six boats, the controls.
+- **The clock** runs at 1 to 10x and eases to 2x while you turn, before the gun, and as a layline, a mark or the shore comes up.
+- **The guidance** (`Guide`): the Helm tab's rules (`helm-logic.js` `decide`) and the laylines' countdown
+  (`laylines.js`, bent by the tide), told by where the mark is: a beat, a run, or straight at it (crabbed for the tide).
+  The most urgent line wins: aground, shore ahead (land within 35 s on her course), the start line, head to wind,
+  trim, TACK / GYBE NOW, then steering. T does what the guide calls for.
+- **The model** is the Vision Pro's Take Helm (`Sailing.swift`), a second copy held to it by `make_sailing_fixture.mjs` and
+  `SailingTests.testLikeThePage`. Speed is her ORC polar; what bad trim costs is an estimate. How fast she loses and
+  builds speed (`LOSS` 20 s and 45 s) is set from her 74 logged tacks at BBS 2026: 12 s round and 37 m lost
+  (medians); the model's are 12 s and 39 m. It was 4 s and 8 s, a guess, and a tack stopped her dead.
+- **Not in it:** right of way, collisions, rivals that react, wind shadow. Marks are rounded within 50 m or by
+  passing them within 300 m, on either side.
+- `tests/test_sail.mjs`: a robot that does only what the guide says finishes every race in `static/races`, in its tide.
+
 #### Typon's crew at work (`static/js/crew.js`)
 
 The moves come from the owner's own clips of Typon (kept out of the repo). In a tack, by seconds from the boom's

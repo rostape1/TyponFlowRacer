@@ -35,12 +35,13 @@ public struct TrimLoss: Sendable {
     public let jibWeightUp, jibWeightReach: Double
     /// extra heel, degrees per degree over-sheeted (both sails added)
     public let heelPerOverSheet: Double
-    /// seconds to build speed and to lose it (most of the way)
+    /// seconds to build speed and to lose it (most of the way): from her 74 logged tacks at BBS 2026 (12 s round,
+    /// 37 m lost, medians; with these the model's are 12 s and 39 m). The page's sail.js LOSS has the same (P20)
     public let buildS, loseS: Double
 
     public static let estimates = TrimLoss(luff: [(0, 1), (5, 0.85), (12, 0.5), (20, 0.2), (40, 0)],
                                            stall: [(0, 1), (5, 0.95), (12, 0.8), (30, 0.6)],
-                                           jibWeightUp: 0.6, jibWeightReach: 0.3, heelPerOverSheet: 0.6, buildS: 8, loseS: 4)
+                                           jibWeightUp: 0.6, jibWeightReach: 0.3, heelPerOverSheet: 0.6, buildS: 45, loseS: 20)
 
     /// error > 0: eased past the right angle; < 0: sheeted in past it.
     public func factor(error: Double) -> Double {

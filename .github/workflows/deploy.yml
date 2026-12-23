@@ -67,6 +67,8 @@ jobs:
 
       - name: Run sea tests (the waves the boats ride, never below the map's water)
         run: node tests/test_sea.mjs
+      - name: Sail it yourself (the model, the guidance, every race sailed by it)
+        run: node tests/test_sail.mjs
       - name: Laylines (tide-bent, the tack countdown; Vision Pro's copy agrees)
         run: node tests/test_laylines.mjs
       - name: Who is ahead (3D page and Vision Pro)
