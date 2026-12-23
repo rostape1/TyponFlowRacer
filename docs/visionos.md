@@ -1,7 +1,7 @@
 # Vision Pro race replay (`visionos/`)
 
 A native visionOS app (SwiftUI + RealityKit) that plays the race files as a diorama in a volume: the board
-(chart on the land's relief, the Golden Gate Bridge), every boat from the 3D page's own models in its own
+(aerial photos on the land's relief, the chart on the water, the Golden Gate Bridge), every boat from the 3D page's own models in its own
 colours, trim, heel, crew and main names, with play, pause, scrub and speed. Started Dec 2026; the owner's
 headset is the target. **Status:** built and run in the Simulator (Dec 2026); the parts added since are listed
 under [Known gaps and next](#known-gaps-and-next) until they have been seen there. The Swift package's tests
@@ -44,7 +44,7 @@ static/races/*.json ──► tools/export_ar.mjs ──► ar.json ──► to
 | `index.json` | the races, newest first, each with `board_key` and `extras_key`; `version` = layout version |
 | `models.json` | per model: pivots, jib hinge axis, `boomMirror`, `asymKite`, length; `key` |
 | `models/<swan|generic|j105>.usdz` | the boat models, parts at their pivots |
-| `<race>.board.usdz` | chart + relief + edge + bridge (1–5 MB with the chart) |
+| `<race>.board.usdz` | aerial photos on the relief, chart on the water, edge, bridge (2–6 MB) |
 | `<race>.extras.usdz` | per rival `R<i>`: `crew`, `name0` / `name1` (0.3–3 MB) |
 | `<race>.json` | label, `board` projection, each boat's look, `replay` frames (0.1–3.3 MB; gzipped by Pages) |
 
@@ -101,11 +101,18 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   Typon and eased after her (`Follow`), and the volume crops the rest. The boats are drawn bigger than life on
   the whole board so they show at all (`boat_scale`); zoomed in that shrinks with the square root of the zoom,
   never below true size (`BoatPose.boatScale`), so at 64× they are about twice life size against the water.
-- **Zoomed in, a sea and ribbons.** The chart's picture turns to coarse blocks past about 4×, so zoomed in a
-  sea surface covers it (deep blue-green, glossy, a tiled wave normal map drifting, drawn in code) a metre and
-  a half over the chart's water, under the land, which rises through it; the boats float on it. The tracks are
-  drawn on it as ribbons (`ribbon` in ReplayCore) from `segments` in `<race>.json`, coloured by % of ORC as
-  on the chart: Typon's 5 m wide, the rivals' 3 m, never under 1.5 mm in the volume.
+- **Zoomed in, a sea and ribbons.** The board's picture turns to coarse blocks past about 4x, so zoomed in a sea
+  surface covers its water, a metre and a half over it, under the land, which rises through it; the boats float on it.
+  The tracks are ribbons on the water, in their own colours.
+- **The water's look** (Dec 2026) is the page's close water as a RealityKit shader graph: ripples from the page's noise
+  tile (`seaNoise`, held to it by `SeaTests`), gust patches, foam broken into lace on the crests and in old streaks along
+  the wind, the Bay's grey-green, greener through a crest. RealityKit lights it (the race's sky mirrored, the sun's
+  glitter). `tools/make_water.py` writes it as `TyponReplay/WaterGraph.swift` (`--check` looks every node up in the
+  MaterialX library, `--glsl` gives the same maths to look at in a browser); `WaterLook` says how the wind drives it. If
+  it does not load the water is plain and the console says why. Written on Linux: build it on a Mac.
+- **The land is photographed**: the board's land is the USGS aerial photos the page uses (`make_ar.py` `aerial`), its
+  water the chart, darkened to match, with its names; hills on a 320-point grid. The AR dioramas keep the paper chart.
+  Not there yet: the page's buildings (`city3d.js`).
 - **The sun** where it stood at the middle of the race (`sun` in `<race>.json`: azimuth and elevation from
   NOAA's low-precision formulas in `make_vision.py`), a directional light with shadows; none after dark.
 - **Typon's textures are the page's** (also in the AR files): her teak planks from `typon.glb` and her worn sails
@@ -156,12 +163,10 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   All on real time, so the boats move when paused. Immersed, white foam (particles) trails from each stern.
 - **Foam on the crests** (`seaFold`, `seaFoam` and `Foam` in `Sea.swift`, from `sea3d.js` `FOAM`, held by
   `SeaTests`): where the disc folds at a crest from about 12 kn, and white caps. The disc works it out per
-  point each frame and puts it in the point's u, which runs along a ramp from the sea's colour to white
-  (`RaceScene.foamRamp`). The page builds its shader's foam from the same `FOAM` table.
+  point each frame and the material breaks it into lace.
 - **Drifting foam** (`seaDrift` and `DriftFoam` in `Sea.swift`, from `sea3d.js` `DRIFT_FOAM`, held by
   `SeaTests`): the streaks that stay with the water, so the boat is seen to move at 1x. In `ReplayCore` and
-  tested, but **not drawn yet**: `RaceScene` still takes only `seaFoam`. Its streaks are 3 to 7 m apart and its
-  lace a metre or two, so check the disc's point spacing before adding it to the per-point u.
+  tested; the water's shader graph draws streaks of its own along the wind, at the same drift.
 - **Wet bow** (`spray.js` `WET_ZONE`): `make_vision.py` writes a shell over her bow, `wetPort` and `wetStbd`
   in her hull, 3 mm out, its u how wet each point gets; the app draws it black and glossy, see-through by a
   ramp along u, and fades each side with `SprayPool.wet` times `DARK`. The page's shader reads the same zone.
@@ -174,19 +179,16 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   (the page's flipbook is not used). The wetness darkens her bow (Wet bow, below).
 - **The water moves past Typon** at the replay's rate, at most 6 times her real speed (`SeaDrift`, the page's
   `SEA_PACE`), 3x through a slowed tack, still when paused; at 1x (the speed menu's first choice: the race as
-  sailed) her real speed: the sea plane is moved under her so its pattern is
-  where `SeaDrift` says, jumping back by whole tiles so it keeps covering the board; the pattern also runs
-  downwind at about 1.2 m/s.
+  sailed) her real speed: the water's material is told where `SeaDrift` has it, the same point the
+  boats' heave is worked out from, so they ride the waves you see.
 - **The waves themselves** (`SeaSurface` in `RaceScene.swift`; `seaSurface`, `seaDisc` in ReplayCore): a disc
   of sea 350 m round Typon, rings close together near her (110 x 160 points), its points moved every frame by
   the page's Gerstner waves (the page's vertex shader, on the CPU, into a `LowLevelMesh`), sharp crests and
   broad troughs. The waves fade to flat toward the disc's edge, where it comes down to the flat sea plane
   under it, and a wave shorter than about three point spacings fades out, or the mesh draws it as facets.
   Drawn only where the main wave is at least 1-3 cm in the view: at Follow 64x and immersed, not at 16x and
-  out. The disc has no ripple normal map: the ripples are as long as the waves and swamped them. The tracks
-  and wind arrows rise over the crests. The flat plane is built in code, not `generatePlane`, so its texture
-  coordinates are known (u east, v south). Foam on the crests: below. Not yet: the light through the crests
-  (it needs a shader graph). In the simulator the app takes most of a CPU core in a Debug build; not yet
+  out. The tracks and wind arrows rise over the crests. The flat plane carries the same material past the
+  disc's edge. Foam on the crests: above. In the simulator the app takes most of a CPU core in a Debug build; not yet
   measured on the headset.
 - **Checking in the simulator** (debug builds only): launch with `-demoRace <id> -demoZoom 64 -demoAt 0.3
   -demoSpeed 10` to open that race, Follow Typon, at 30% of it, playing. With `xcrun simctl launch <sim>
@@ -206,8 +208,8 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
 - **Typon's crew at work** (Dec 2026): as on the page. The rules are `static/js/crew.js`, copied in `CrewWork.swift`
   and held to it by `CrewWorkTests` (P20; regenerate with `node visionos/ReplayCore/make_crew_fixture.mjs >
   visionos/ReplayCore/Tests/ReplayCoreTests/Fixtures/crew.json`). The figures come in pieces from the page's model
-  (`crewRig` in `models.json`, `export_ar.mjs` `crewRigOf`); `CrewEntity.swift` bends them, the winch handle turns
-  with the winding hands, and the wheel turns in the replay. In Take Helm they work your tacks: they cannot know of
+  (`crewRig` in `models.json`, `export_ar.mjs` `crewRigOf`); `CrewEntity.swift` bends them, the winch handle goes
+  in and turns as on the page (`handleAt`), and the wheel turns in the replay. In Take Helm they work your tacks: they cannot know of
   one before the boom crosses, so they start late and hurry (`lateStart`), and a second tack before they are done
   blends over a second. With a `models.json` from before `crewRig`, the crossing described above is still used, as
   it is for the rivals. Not yet seen running: written on Linux, build it on a Mac.

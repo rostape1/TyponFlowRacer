@@ -26,7 +26,7 @@ export const WAVES = [[0, 1, 1, 0], [0.45, 0.73, 0.7, 1.7], [-0.5, 0.61, 0.6, 4.
     [-0.25, 0.29, 0.3, 5.2], [0.7, 0.21, 0.2, 0.9], [-0.8, 0.17, 0.18, 3.8]];
 const G = 9.81;
 // The short ripples over the waves (the sun's sparkle), in every direction: [x, z] whole waves across a 40 m tile
-// (x east, z south), so the Vision app's normal map (RaceScene.waveNormals) tiles without a seam; 5 m down to 1.4 m,
+// (x east, z south); 5 m down to 1.4 m,
 // with lengths and directions that never line up, so no grid shows. Height a = RIPPLE_STEEP x length, by the wind.
 export const RIPPLE_TILE = 40, RIPPLE_STEEP = 0.011;
 export const RIPPLES = [[7, 3, 0.6], [-5, 8, 3.3], [11, -4, 1.9], [-9, -7, 4.6], [13, 6, 2.2], [4, -14, 5.7], [-16, 5, 0.4],

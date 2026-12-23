@@ -72,7 +72,7 @@ final class RaceScene {
     private var ownAt: (x: Double, z: Double)?
     /// zoomed in, the chart's picture is too coarse: a sea surface over it and the tracks as ribbons instead
     private var sea: ModelEntity?
-    private var seaMaterial: PhysicallyBasedMaterial?
+    private var water: ShaderGraphMaterial?
     private var seaTime: Double = 0
     /// the sea the boats ride (ReplayCore Sea.swift, the 3D page's): where its pattern is under Typon, the
     /// boats' eased heave, the wind it is made of (Typon's over the last 10 minutes), her velocity, and how
@@ -82,10 +82,9 @@ final class RaceScene {
     private var ownVel: (east: Double, south: Double)?
     private var seaPaceNow = 0.0
     /// zoomed in far enough to see them (and immersed), the waves themselves: a disc of sea round Typon moved
-    /// each frame (SeaSurface); how much of their height shows at this zoom; where the flat sea plane is
+    /// each frame (SeaSurface); how much of their height shows at this zoom
     private var surface: SeaSurface?
     private var waveAmp = 0.0
-    private var planeAt: (x: Double, z: Double) = (0, 0)
     private var lastTick: Double = 0
     private var boardEntity: Entity?
     private var winchTurn: Float = 0
@@ -269,7 +268,7 @@ final class RaceScene {
         }
         if let g = scene.ghostRig { scene.rigs.append(g); scene.ghostRig = nil }
         scene.addSun()
-        scene.addSea()
+        await scene.addSea()
         scene.root.addChild(scene.tracks)
         scene.tracks.addChild(scene.laylineEntity)
         scene.addArrows()
@@ -356,7 +355,6 @@ final class RaceScene {
         sea?.position = [0, Float(seaLevel), 0]
         // the waves drawn only where they read as waves: the dominant one at least a few centimetres in the view
         waveAmp = z > 1 ? seaViewAmp(waveInView: seaState(seaWx?.tws).L * z * race.board.metres) : 0
-        sizeWaves()
         buildTracks()
         placeBuoys()
         apply(); placeBoard(seconds: nil); moveSea()
@@ -593,7 +591,7 @@ final class RaceScene {
         let after = r.track.smoothState(at: t + 0.5, t0: race.replay.t0)?.jib, before = r.track.smoothState(at: t - 0.5, t0: race.replay.t0)?.jib
         let rate = r.own && helm != nil ? 0 : after.flatMap { a in before.map { abs(a) - abs($0) } } ?? 0   // at the helm: her log is not you
         let work = sheeting(jib: f.jib, rate: rate)
-        let hands = r.figures?.handle, winding = r.figures != nil ? hands != nil : work.grinding   // the bending crew wind when their hands do
+        let winding = r.figures?.winding ?? work.grinding   // the bending crew wind when their hands do
         if r.own { ownGrinding = winding }
         func lead(_ s: Float) -> [SIMD3<Float>] { sh.lead(jib: f.jib).map { SIMD3(s * Float($0[0]), Float($0[1]), Float($0[2])) } }
         func sagging(_ to: [SIMD3<Float>], _ sag: Float, sway: Float = 0) -> [SIMD3<Float>] {
@@ -601,7 +599,7 @@ final class RaceScene {
         }
         Self.draw(r.sheets[0], through: sagging(lead(side), Float(work.sag)))
         Self.draw(r.sheets[1], through: sagging(lead(-side), 0.7, sway: Float(0.12 * sin(seaTime * 1.3) + 0.05 * sin(seaTime * 3.1))))   // the lazy sheet stirs in the wind
-        if let h = hands { winchTurn = atan2(-h.z, h.x) * side } else if winding { winchTurn += Float(lastTick) * 7 }
+        if r.figures == nil, winding { winchTurn += Float(lastTick) * 7 }
         // the forward trimmer grinds (arms going round with the handle), the other tails, pulling hand over hand
         for (e, axis, grinds) in r.arms {
             let swing: Float = work.grinding ? (grinds ? 0.55 * sin(winchTurn) : 0.35 * sin(Float(seaTime) * 9)) : 0
@@ -609,8 +607,10 @@ final class RaceScene {
         }
         for (k, h) in r.handles.enumerated() {
             let s: Float = k == 0 ? 1 : -1, w = lead(s)[2]
-            h.isEnabled = s == side
-            h.transform = Transform(rotation: simd_quatf(angle: winchTurn * s, axis: [0, 1, 0]), translation: w + SIMD3(0, 0.1, 0))
+            let held = r.figures?.handle                            // where the crew have it (crew.js handleAt)
+            h.isEnabled = r.figures == nil ? s == side : held.map { ($0.side > 0) == (k == 1) } ?? false
+            let turn = held.map { -Float($0.angle) } ?? winchTurn * s
+            h.transform = Transform(rotation: simd_quatf(angle: turn, axis: [0, 1, 0]), translation: w + SIMD3(0, 0.1, 0))
         }
     }
 
@@ -670,8 +670,8 @@ final class RaceScene {
     }
     private static func winchHandle() -> Entity {
         let m = SimpleMaterial(color: .lightGray, roughness: 0.3, isMetallic: true), e = Entity()
-        let arm = ModelEntity(mesh: .generateBox(size: [0.25, 0.02, 0.02]), materials: [m]); arm.position = [0.12, 0, 0]
-        let grip = ModelEntity(mesh: .generateBox(size: [0.025, 0.1, 0.025]), materials: [m]); grip.position = [0.24, 0.05, 0]
+        let arm = ModelEntity(mesh: .generateBox(size: [0.24, 0.02, 0.03], cornerRadius: 0.008), materials: [m]); arm.position = [0.105, 0, 0]
+        let grip = ModelEntity(mesh: .generateBox(size: [0.036, 0.13, 0.036], cornerRadius: 0.018), materials: [SimpleMaterial(color: .darkGray, roughness: 0.8, isMetallic: false)]); grip.position = [Float(CrewWork.handleArm), 0.065, 0]
         e.addChild(arm); e.addChild(grip)
         return e
     }
@@ -752,86 +752,80 @@ final class RaceScene {
         }
     }
 
-    /// The sea: deep blue-green, glossy so the sun glints on it, with waves from a normal map tiled every 40 m.
-    private func addSea() {
+    /// The sea: the 3D page's water (ripples, foam lace, the Bay's grey-green) as a shader graph (WaterGraph.swift,
+    /// written by tools/make_water.py) on two surfaces, a flat plane across the board and the moving waves round Typon.
+    /// RealityKit lights it: the race's sky mirrored in it, the sun glittering on the ripples. If the graph does not
+    /// load, plain glossy water and a line in the console.
+    private func addSea() async {
         let b = race.board
-        var m = PhysicallyBasedMaterial()
-        m.baseColor = .init(tint: UIColor(red: 0.10, green: 0.27, blue: 0.34, alpha: 1))
-        m.roughness = 0.12
-        m.metallic = 0.0
-        if let img = Self.waveNormals(size: 512), let tex = try? TextureResource.generate(from: img, options: .init(semantic: .normal)) {
-            m.normal = .init(texture: .init(tex))
-        }
-        // the plane drawn here rather than generatePlane, so its texture coordinates are known: u east, v south,
-        // 0...1 across the board; the moving surface's are the same, so the ripples run on from one to the other
+        var plain = PhysicallyBasedMaterial()
+        plain.roughness = 0.12
+        plain.metallic = 0.0
+        plain.baseColor = .init(tint: UIColor(red: 0.115, green: 0.24, blue: 0.235, alpha: 1))
+        do { water = try await Self.waterMaterial() } catch { print("TyponReplay: the water's material did not load, plain water instead: \(error)") }
+        let m: any RealityKit.Material = water ?? plain
         let hx = Float(b.half[0]), hz = Float(b.half[1])
-        var d = MeshDescriptor(name: "sea")
-        d.positions = MeshBuffers.Positions([[-hx, 0, -hz], [hx, 0, -hz], [hx, 0, hz], [-hx, 0, hz]])
-        d.normals = MeshBuffers.Normals(Array(repeating: [0, 1, 0], count: 4))
-        d.tangents = MeshBuffers.Tangents(Array(repeating: [1, 0, 0], count: 4))
-        d.textureCoordinates = MeshBuffers.TextureCoordinates([[0, 0], [1, 0], [1, 1], [0, 1]])
-        d.primitives = .triangles([0, 3, 2, 0, 2, 1])                    // facing up
-        guard let mesh = try? MeshResource.generate(from: [d]) else { return }
-        let e = ModelEntity(mesh: mesh, materials: [m])
-        e.name = "sea"
-        e.isEnabled = false
-        sea = e; seaMaterial = m
-        root.addChild(e)
-        // the disc: the same water without the ripples' normal map, so its own waves carry the look (a normal
-        // map's ripples are as long as the waves and swamp them)
-        var plain = m
-        plain.normal = .init()
-        if let ramp = Self.foamRamp(), let tex = try? TextureResource.generate(from: ramp, options: .init(semantic: .color)) {
-            plain.baseColor = .init(tint: .white, texture: .init(tex))     // the sea's colour, whitening with the foam
+        if let plane = try? SeaSurface.flat(hx, hz) {
+            let e = ModelEntity(mesh: plane, materials: [m])
+            e.name = "sea"
+            e.isEnabled = false
+            sea = e
+            root.addChild(e)
         }
-        if let sf = try? SeaSurface(material: plain) { surface = sf; root.addChild(sf.entity) }
+        if let sf = try? SeaSurface(material: m) { surface = sf; root.addChild(sf.entity) }
     }
 
-    /// The water moves past Typon: the sea plane (and the wave pattern on it) is placed so the point of its
-    /// pattern under her is drift.at, the pattern also running downwind at about a metre a second. It jumps
-    /// back by whole tiles of the pattern, which look the same, so the plane keeps covering the board.
+    private static func waterMaterial() async throws -> ShaderGraphMaterial {
+        var m = try await ShaderGraphMaterial(named: "/Root/Water", from: Data(waterGraph.utf8))
+        // the noise tile, its soft patches (the fourth channel) in a picture of their own: an image's alpha is not plain data
+        let n = 256, px = seaNoise(n)
+        for (name, channels) in [("noise", [0, 1, 2]), ("soft", [3, 3, 3])] {
+            var rgb = [UInt8](repeating: 255, count: n * n * 4)
+            for i in 0..<(n * n) { for c in 0..<3 { rgb[i * 4 + c] = px[i * 4 + channels[c]] } }
+            guard let provider = CGDataProvider(data: Data(rgb) as CFData),
+                  let img = CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                    bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: provider, decode: nil,
+                                    shouldInterpolate: true, intent: .defaultIntent) else { continue }
+            try m.setParameter(name: name, value: .textureResource(try TextureResource.generate(from: img, options: .init(semantic: .raw))))
+        }
+        return m
+    }
+
+    /// The water moves past Typon: the point of the sea under her is drift.at, the same one the boats' heave is
+    /// worked out from (apply). The surfaces stay; the material is told where the water is.
     private func moveSea() {
         guard zoom > 1, let sea, let o = ownAt else { return }
-        let b = race.board, m = b.metres, tile = waveTile
-        let dir = ((seaWx?.twd ?? 240) + 180) * .pi / 180                    // the way the waves run
-        let run = 1.2 * seaTime
-        var sx = o.x - (drift.at.x - sin(dir) * run) * m, sz = o.z - (drift.at.z + cos(dir) * run) * m
-        sx -= tile * (sx / tile).rounded(); sz -= tile * (sz / tile).rounded()
-        planeAt = (sx, sz)
+        let b = race.board, m = b.metres
         waveAmp = seaViewAmp(waveInView: seaState(seaWx?.tws).L * zoom * m)
         // with the waves drawn, the plane goes down under their troughs (it carries on past the disc's edge, where
         // the disc comes down to meet it); the tracks and arrows go up over their crests
         let lift = seaLift(seaWx?.tws) * waveAmp * m
-        sea.position = [Float(sx), Float(seaLevel - 1.05 * lift), Float(sz)]
+        sea.position = [0, Float(seaLevel - 1.05 * lift), 0]
         tracks.position.y = Float(lift)
         laylineEntity.update(helm?.laylines, board: race.board, zoom: zoom, immersed: stance != nil,
                              y: Float(seaLevel + 0.0008 / zoom), now: Date().timeIntervalSinceReferenceDate)
+        let at = SIMD2(drift.at.x, drift.at.z)
+        if var w = water {
+            // the ripples' size follows the view, so they read as ripples at any zoom rather than as fine noise
+            let look = WaterLook(twd: seaWx?.twd, tws: seaWx?.tws, t: seaTime), grown = stance != nil ? 1 : max(1, 0.125 / zoom / m / 40)
+            func put(_ name: String, _ v: SIMD2<Double>) { try? w.setParameter(name: name, value: .simd2Float(SIMD2<Float>(v))) }
+            func put(_ name: String, _ v: Double) { try? w.setParameter(name: name, value: .float(Float(v))) }
+            put("wind", look.wind); put("gustShift", look.gustShift); put("shiftFoam", look.shiftFoam)
+            put("shiftA", look.shiftA); put("shiftB", look.shiftB); put("shiftC", look.shiftC)
+            put("ripple", look.ripple); put("chop", look.chop); put("foam", look.foam)
+            put("uvScale", SIMD2(1 / grown, 1 / grown)); put("offset", at / grown); put("far", 0.0)
+            surface?.entity.model?.materials = [w]
+            // the plane's texture coordinates run 0...1 across the board: in metres from its north-west corner
+            put("uvScale", SIMD2(2 * b.half[0], 2 * b.half[1]) / (m * grown)); put("far", 1.0)
+            put("offset", (at - SIMD2(o.x + b.half[0], o.z + b.half[1]) / m) / grown)
+            sea.model?.materials = [w]
+        }
         guard let surface else { return }
         surface.entity.isEnabled = waveAmp > 0
         guard waveAmp > 0 else { return }
         surface.entity.position = [Float(o.x), Float(seaLevel), Float(o.z)]
         surface.entity.scale = SIMD3(repeating: Float(m))                 // the disc's vertices are real metres
-        // the pattern under Typon, sea metres; where she is on the plane's texture, 0...1 across the board
-        let at = (x: drift.at.x - sin(dir) * run, z: drift.at.z + cos(dir) * run)
-        let uv0 = (u: (o.x - sx + b.half[0]) / (2 * b.half[0]), v: (o.z - sz + b.half[1]) / (2 * b.half[1]))
-        surface.update(at: at, t: seaTime, twd: seaWx?.twd, tws: seaWx?.tws, amp: waveAmp, edgeDrop: 1.05 * seaLift(seaWx?.tws) * waveAmp,
-                       uv0: uv0, uvPerMetre: (m / (2 * b.half[0]), m / (2 * b.half[1])))
-    }
-
-    /// one tile of the wave pattern, board units: 40 m immersed; in the diorama about an eighth of the water
-    /// the volume shows, never less than 40 m
-    private var waveTile: Double { (stance != nil ? 40 : max(40, 0.125 / zoom / race.board.metres)) * race.board.metres }
-
-    /// The waves' size follows the view, so they read as waves at any zoom rather than as fine noise: immersed,
-    /// one tile of the pattern is 40 m of sea; in the diorama about an eighth of the water the volume shows
-    /// (the volume is about a metre across), never less than 40 m.
-    private func sizeWaves() {
-        guard let sea, var m = seaMaterial else { return }
-        let b = race.board
-        let tile = waveTile
-        m.textureCoordinateTransform.scale = [Float(2 * b.half[0] / tile), Float(2 * b.half[1] / tile)]
-        seaMaterial = m
-        sea.model?.materials = [m]
+        surface.update(at: (at.x, at.y), t: seaTime, twd: seaWx?.twd, tws: seaWx?.tws, amp: waveAmp, edgeDrop: 1.05 * seaLift(seaWx?.tws) * waveAmp)
     }
 
     /// 64 x 1: the sea's colour (the plane's tint) at u = 0 to the foam's white (Foam.white) at u = 1; grey:
@@ -846,38 +840,6 @@ final class RaceScene {
         guard let provider = CGDataProvider(data: Data(px) as CFData) else { return nil }
         return CGImage(width: n, height: 1, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4,
                        space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
-                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-    }
-
-    /// A tileable normal map of a few crossing wave trains and the page's short ripples (`ripples`, sea3d.js
-    /// RIPPLES), all whole numbers of waves across the tile so its edges meet, at lengths and angles that never
-    /// line up, so no grid shows.
-    private static func waveNormals(size n: Int) -> CGImage? {
-        let waves: [(Double, Double, Double, Double)] = [(3, 1, 0.5, 0.3), (2, -3, 0.35, 1.7), (5, 2, 0.2, 2.9),
-                                                         (-4, 5, 0.15, 0.8), (7, -2, 0.1, 4.1), (1, 6, 0.12, 5.3)]
-        var px = [UInt8](repeating: 255, count: n * n * 4)
-        for y in 0..<n {
-            for x in 0..<n {
-                let u = Double(x) / Double(n), v = Double(y) / Double(n)
-                var gx = 0.0, gy = 0.0, rx = 0.0, ry = 0.0
-                for (kx, ky, a, ph) in waves {
-                    let c = a * 2 * .pi * cos(2 * .pi * (kx * u + ky * v) + ph)
-                    gx += c * kx; gy += c * ky
-                }
-                for r in ripples {                                       // slope 2 pi x steepness, at a middling wind
-                    let k = (r[0] * r[0] + r[1] * r[1]).squareRoot(), c = 2 * .pi * rippleSteep * 0.6 * cos(2 * .pi * (r[0] * u + r[1] * v) + r[2]) / k
-                    rx += c * r[0]; ry += c * r[1]
-                }
-                var nx = -gx * 0.02 - rx, ny = -gy * 0.02 - ry, nz = 1.0
-                let l = (nx * nx + ny * ny + nz * nz).squareRoot()
-                nx /= l; ny /= l; nz /= l
-                let i = (y * n + x) * 4
-                px[i] = UInt8((nx * 0.5 + 0.5) * 255); px[i + 1] = UInt8((ny * 0.5 + 0.5) * 255); px[i + 2] = UInt8((nz * 0.5 + 0.5) * 255)
-            }
-        }
-        guard let provider = CGDataProvider(data: Data(px) as CFData) else { return nil }
-        return CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4,
-                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
                        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
@@ -1165,7 +1127,7 @@ struct ProfilePoint: Identifiable {
 /// The waves themselves: a disc of sea 350 m round Typon (ReplayCore seaDisc, rings close together near her),
 /// its points moved each frame by the 3D page's Gerstner waves (seaSurface), fading to flat toward its edge, where
 /// it comes down to the flat sea plane under it. The vertices are real metres from her; the entity's scale makes
-/// them board units. Shares the plane's material, normal map and texture coordinates, so the ripples run on.
+/// them board units. Shares the plane's material (WaterGraph.swift), placed so the ripples run on.
 @MainActor
 final class SeaSurface {
     let entity: ModelEntity
@@ -1174,24 +1136,13 @@ final class SeaSurface {
     private let spacing: [Double]
     static let radius = 350.0
 
-    struct Vertex { var x, y, z, nx, ny, nz, tx, ty, tz, bx, by, bz, u, v: Float }
+    struct Vertex { var x, y, z, nx, ny, nz, tx, ty, tz, bx, by, bz, u, v, foam, crest: Float }
 
-    init(material: PhysicallyBasedMaterial, rings: Int = 110, segments: Int = 160) throws {
+    init(material: any RealityKit.Material, rings: Int = 110, segments: Int = 160) throws {
         let disc = seaDisc(radius: Self.radius, rings: rings, segments: segments)
         base = disc.points.map { SIMD2(Float($0[0]), Float($0[1])) }
         spacing = disc.spacing
-        var d = LowLevelMesh.Descriptor()
-        let f3 = MemoryLayout<Float>.size * 3
-        d.vertexAttributes = [.init(semantic: .position, format: .float3, offset: 0),
-                              .init(semantic: .normal, format: .float3, offset: f3),
-                              .init(semantic: .tangent, format: .float3, offset: 2 * f3),
-                              .init(semantic: .bitangent, format: .float3, offset: 3 * f3),
-                              .init(semantic: .uv0, format: .float2, offset: 4 * f3)]
-        d.vertexLayouts = [.init(bufferIndex: 0, bufferStride: MemoryLayout<Vertex>.stride)]
-        d.vertexCapacity = base.count
-        d.indexCapacity = disc.triangles.count
-        d.indexType = .uint32
-        mesh = try LowLevelMesh(descriptor: d)
+        mesh = try LowLevelMesh(descriptor: Self.descriptor(points: base.count, indices: disc.triangles.count))
         mesh.withUnsafeMutableIndices { raw in
             let p = raw.bindMemory(to: UInt32.self)
             for (i, v) in disc.triangles.enumerated() { p[i] = v }
@@ -1204,11 +1155,47 @@ final class SeaSurface {
         entity.isEnabled = false
     }
 
+    private static func descriptor(points: Int, indices: Int) -> LowLevelMesh.Descriptor {
+        var d = LowLevelMesh.Descriptor()
+        let f = MemoryLayout<Float>.size
+        d.vertexAttributes = [.init(semantic: .position, format: .float3, offset: 0),
+                              .init(semantic: .normal, format: .float3, offset: 3 * f),
+                              .init(semantic: .tangent, format: .float3, offset: 6 * f),
+                              .init(semantic: .bitangent, format: .float3, offset: 9 * f),
+                              .init(semantic: .uv0, format: .float2, offset: 12 * f),
+                              .init(semantic: .uv1, format: .float2, offset: 14 * f)]
+        d.vertexLayouts = [.init(bufferIndex: 0, bufferStride: MemoryLayout<Vertex>.stride)]
+        d.vertexCapacity = points
+        d.indexCapacity = indices
+        d.indexType = .uint32
+        return d
+    }
+
+    /// A flat sea, hx by hz either side of its middle, for the same material: uv 0...1 east and south across it,
+    /// no foam or crests of its own.
+    static func flat(_ hx: Float, _ hz: Float) throws -> MeshResource {
+        let mesh = try LowLevelMesh(descriptor: descriptor(points: 4, indices: 6))
+        mesh.withUnsafeMutableBytes(bufferIndex: 0) { raw in
+            let p = raw.bindMemory(to: Vertex.self)
+            for (i, q) in [(Float(0), Float(0)), (1, 0), (1, 1), (0, 1)].enumerated() {
+                p[i] = Vertex(x: (2 * q.0 - 1) * hx, y: 0, z: (2 * q.1 - 1) * hz, nx: 0, ny: 1, nz: 0, tx: 1, ty: 0, tz: 0,
+                              bx: 0, by: 0, bz: 1, u: q.0, v: q.1, foam: 0, crest: 0)
+            }
+        }
+        mesh.withUnsafeMutableIndices { raw in
+            let p = raw.bindMemory(to: UInt32.self)
+            for (i, v) in [UInt32(0), 3, 2, 0, 2, 1].enumerated() { p[i] = v }          // facing up
+        }
+        mesh.parts.replaceAll([LowLevelMesh.Part(indexOffset: 0, indexCount: 6, topology: .triangle, materialIndex: 0,
+                                                 bounds: BoundingBox(min: [-hx, -0.001, -hz], max: [hx, 0.001, hz]))])
+        return try MeshResource(from: mesh)
+    }
+
     /// at: the sea's point under Typon (metres); amp: how much of the waves' height shows; edgeDrop: how far
-    /// under the surface's mean the flat plane is (metres), which the disc's edge comes down to. Each point's u
-    /// is its foam (0...1), for the material's ramp (RaceScene.foamRamp); uv0 and uvPerMetre are no longer used.
-    func update(at: (x: Double, z: Double), t: Double, twd: Double?, tws: Double?, amp: Double, edgeDrop: Double,
-                uv0: (u: Double, v: Double), uvPerMetre: (Double, Double)) {
+    /// under the surface's mean the flat plane is (metres), which the disc's edge comes down to. Each point
+    /// carries where it is on the water (uv0, metres from her), its foam and how high on a crest it is (uv1, 0...1).
+    func update(at: (x: Double, z: Double), t: Double, twd: Double?, tws: Double?, amp: Double, edgeDrop: Double) {
+        let high = 2 * seaState(tws).A
         let R = Self.radius
         mesh.withUnsafeMutableBytes(bufferIndex: 0) { raw in
             let out = raw.bindMemory(to: Vertex.self)
@@ -1219,13 +1206,13 @@ final class SeaSurface {
                 let px = x + p.dx, pz = z + p.dz, py = p.h - (1 - fade) * edgeDrop
                 var n = SIMD3<Float>(Float(-p.slopeX), 1, Float(-p.slopeZ)); n = normalize(n)
                 let tg = normalize(SIMD3<Float>(1, Float(p.slopeX), 0)), bt = normalize(SIMD3<Float>(0, Float(p.slopeZ), 1))
-                // white water on the crests (sea3d.js seaFoam, as the page's shader): u runs along the material's
-                // ramp from the sea's colour to foam
+                // white water on the crests (sea3d.js seaFoam, as the page's shader), broken into lace by the material
                 let sx = at.x + x, sz = at.z + z
                 let full = seaHeight(x: sx, z: sz, t: t, twd: twd, tws: tws) - seaLift(tws)
                 let foam = seaFoam(jac: p.jac, h: full, x: sx, z: sz, tws: tws) * amp
                 out[i] = Vertex(x: Float(px), y: Float(py), z: Float(pz), nx: n.x, ny: n.y, nz: n.z, tx: tg.x, ty: tg.y, tz: tg.z,
-                                bx: bt.x, by: bt.y, bz: bt.z, u: Float(foam), v: 0.5)
+                                bx: bt.x, by: bt.y, bz: bt.z, u: b.x, v: b.y,
+                                foam: Float(foam), crest: Float(min(1, max(0, p.h / high))))
             }
         }
     }

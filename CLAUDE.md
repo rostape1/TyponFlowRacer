@@ -345,7 +345,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 | `index.html` | Single page: tab bar (Map/Charts/Radar), map, side panel, legends, timeline, modals, playback transport |
 | `hub.html` | Navigation hub at `/hub` — links every view plus live storage figures from `/api/logs` |
 | `race.html` + `js/race-player.js` + `js/review-text.js` | **Crew race page**, static (works on GitHub Pages): races played on a clock over the coloured tracks, the fleet, Typon's instrument strip, and the race review with clickable times — [docs/polar.md](docs/polar.md) §7 |
-| `replay3d.html` + `js/sailboat3d.js` + `js/typon3d.js` + `js/rival3d.js` + `js/landmarks3d.js` + `js/wind3d.js` + `js/sea3d.js` + `js/sky3d.js` + `js/tide.js` + `js/spray.js` + `js/ahead.js` + `js/course.js` | **3D race replay**, static: the race files in 3D (MapLibre + three.js), the tide under each race (`tools/race_tide.py`), boats heeling and trimming (Typon's body from `models/typon.glb`, the moving parts from code; rivals from `models/*.glb`), the Golden Gate Bridge, wind arrows, sea and wakes, chase/side/above/free cameras, View in AR — [docs/logging-and-playback.md](docs/logging-and-playback.md) |
+| `replay3d.html` + `js/sailboat3d.js` + `js/typon3d.js` + `js/rival3d.js` + `js/landmarks3d.js` + `js/wind3d.js` + `js/sea3d.js` + `js/sky3d.js` + `js/tide.js` + `js/spray.js` + `js/city3d.js` + `js/city-worker.js` + `js/ahead.js` + `js/course.js` | **3D race replay**, static: the race files in 3D (MapLibre + three.js), the tide under each race (`tools/race_tide.py`), boats heeling and trimming (Typon's body from `models/typon.glb`, the moving parts from code; rivals from `models/*.glb`), the Golden Gate Bridge, wind arrows, sea and wakes, chase/side/above/free cameras, View in AR — [docs/logging-and-playback.md](docs/logging-and-playback.md) |
 | `calibration.html` + `calibration-plan.md` | The on-water instrument calibration session (paddlewheel, compass, vane, rudder), rendered with `review-text.js`, linked from the hub |
 | `js/app.js` (~3300 lines) | Leaflet map, vessel markers, popups, CPA/TCPA, search, forecast UI, offline pre-fetch, config bootstrap, tile-layer selection |
 | `js/aisstream.js` | Browser WebSocket to AISstream.io → internal vessel format |
@@ -424,6 +424,7 @@ SQLite schema they use (`vessels`, `positions`, WAL mode) is superseded in the b
 | `tests/test_ahead.mjs` | Who's ahead (`ahead.js`), the course (`course.js`) and the tide (`tide.js`), shared by the 3D page and the Vision Pro export: up/down the wind, nothing on a reach or past 2 km, along the track from a tracker; the start and finish lines, the review's headline. Mutation-checked. In CI. |
 | `tests/test_laylines.mjs` | The laylines (`laylines.js`): straight with no tide, pushed upstream by a current, the tide at the time she gets there, a current stronger than the boat, no tide off the grid, the leg's mode with the 0/360 wrap, every countdown state. Mutation-checked. In CI. |
 | `tests/test_crew.mjs` | Typon's crew in the 3D replay (`crew.js`): in a tack or gybe nobody jumps, feet stay in reach, hands are on the winch, all end up to windward. Mutation-checked. In CI. |
+| `tests/test_city.mjs` | The 3D replay's buildings (`city3d.js`): read from a tile, walls face out, roofs whole, shared walls dropped. Mutation-checked. In CI. |
 | `tests/test_sea.mjs` | The 3D replay's sea (`sea3d.js`): `seaHeight` never below the map's water (`seaLift`), real waves at every wind, flat when faded. Mutation-checked. In CI. |
 | `tests/test_route.mjs` | End-to-end route runs against live SFBOFS + Open-Meteo. Prints ETA/distance/avg/ratio per variant, ~13s for four. **Use this instead of screenshots for router work.** Not in CI (network). |
 | `pi/test_boat_server.sh` | Curl smoke test against a running Pi: proxy byte-parity, local fallback, SSRF rejection, `X-Cache` MISS→HIT, `/nmea` upgrade. Not in CI (live server). |
@@ -439,6 +440,7 @@ python3 tests/test_log_clock.py    # GPS-derived log clock
 node tests/test_helm.mjs           # Helm tab rules + Python parity
 node tests/test_boat_model.mjs     # boat tables, typon.glb, attachment points
 node tests/test_crew.mjs           # Typon's crew in a tack
+node tests/test_city.mjs           # the buildings along the shore
 node tests/test_sea.mjs            # the 3D replay's waves (boats ride them, never below the map) and its sky
 node tests/test_ahead.mjs          # who's ahead, the course and the tide, the page's and the Vision app's
 node tests/test_laylines.mjs       # laylines bent by the tide, and the tack countdown
