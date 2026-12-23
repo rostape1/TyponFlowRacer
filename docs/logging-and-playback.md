@@ -872,6 +872,10 @@ Agreed with the owner (2026-12), roughly in order; none started unless marked.
 - **Bigger steps, not planned:** a native iPhone app (RealityKit) for AR at the browser's quality;
   Unreal or Unity for film-quality renders of a race to video.
 
+**The lens** (`LENS`, `shoot`): 50 degrees high, not MapLibre's 37, and a drag turns the view by the window's width (at
+most 0.25 degrees a pixel). With the old lens and 0.4 degrees a pixel, dragging 100 px on a 1380 px window took 85% of the
+scenery out of the picture; now 23%. The follow cameras come in closer, so the boat keeps her size.
+
 #### Sail it yourself (`static/js/sail.js`)
 
 The button **⛵ Sail it yourself** (Dec 2026) hands you Typon: from a minute before the gun, or later in the race from where

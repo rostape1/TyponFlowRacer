@@ -684,6 +684,10 @@ function waterLine(id, line) {
 
 // ---- cameras (from the flight tracker, distances scaled to a 14 m boat) ----
 const CAM_MIN = 8;   // the follow cameras come in to 8 m from her (the owner: more zoom; was 25)
+// The lens: 50 degrees high. MapLibre's own 37 is a telephoto's: the land raced out of the picture whenever the view
+// turned (the owner). The distances below are as framed by the old lens; shoot() comes in closer, so she keeps her size.
+const LENS = 50, NEARER = Math.tan(36.87 / 2 * DEG) / Math.tan(LENS / 2 * DEG);
+map.setVerticalFieldOfView(LENS);
 const cam = { ang: 155, elev: 14, dist: 70 };   // chase sits a little off the quarter: dead astern the sails are edge-on
 const follow = () => ['chase', 'side'].includes($('view').value);
 function aim(hdg, ll) {
@@ -708,11 +712,12 @@ function steadyHdg(raw) {
     }
     const goal = Math.atan2(x, y) / DEG, now = performance.now(), dt = Math.min(1, (now - camWall) / 1000); camWall = now;
     if (camHdg == null || !playing) camHdg = goal;
-    else camHdg += (((goal - camHdg) % 360 + 540) % 360 - 180) * (1 - Math.exp(-dt / 0.8));
+    else camHdg += (((goal - camHdg) % 360 + 540) % 360 - 180) * (1 - Math.exp(-dt / (game ? 1.6 : 0.8)));   // sailing, she turns first and the view follows
     return camHdg;
 }
 // the camera dist metres from target, looking at it from bearing brg (from the target) and elev degrees up
 function shoot(target, brg, elev, dist) {
+    dist = Math.max(Math.min(dist, CAM_MIN), dist * NEARER);
     const from = offset(target, brg, dist * Math.cos(elev * DEG));
     const fa = Math.max(dist * Math.sin(elev * DEG), (map.queryTerrainElevation?.(from) || 0) + 4);
     try { map.jumpTo(map.calculateCameraOptionsFromTo(from, fa, target, 3)); } catch (e) {}
@@ -770,7 +775,7 @@ handlers();
     el.addEventListener('pointermove', e => {
         if (!follow() || !ptrs.has(e.pointerId)) return;
         const [x, y] = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-        if (ptrs.size === 1) { cam.ang = (cam.ang - (e.clientX - x) * 0.4) % 360; cam.elev = Math.max(1, Math.min(80, cam.elev + (e.clientY - y) * 0.25)); }
+        if (ptrs.size === 1) { cam.ang = (cam.ang - (e.clientX - x) * Math.min(0.25, 200 / innerWidth)) % 360; cam.elev = Math.max(1, Math.min(80, cam.elev + (e.clientY - y) * 100 / innerHeight)); }
         else if (ptrs.size === 2) {
             const [a, b] = [...ptrs.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]);
             if (pinch) cam.dist = Math.max(CAM_MIN, Math.min(4000, cam.dist * pinch / dd)); pinch = dd;
