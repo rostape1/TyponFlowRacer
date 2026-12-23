@@ -132,6 +132,62 @@ buoy.addChild(try await Entity(named: "buoy"))   // move and turn the outer one
 Keep the outer `Entity`: the loaded one may hold the turn that stands the model upright, so setting its rotation
 could lay it on its side. One unit is a metre, up is +y, and the side seen in the picture faces +z.
 
+## Make a crew figure that moves
+
+The first one, the helmsman (Dec 2026), was made this way. Each crew member needs their own photo. Everything
+made here stays in `~/Documents/typon-props/`, outside the repo, for the licence above: the figures may go only
+into the US-only Vision app, never into `static/`, the AR dioramas or the website. The old code-built crew stay;
+the plan is a switch in the app to compare the two.
+
+**1. The photo.** One person, head to feet, standing straight, **arms out to the sides** (a T pose), hands fully in
+the picture, **feet apart** (with them together Hunyuan joins the thighs), plain white background, **in shade or
+cloud** (sun bakes the cap's shadow into the face). A side view of the head helps the colours later.
+
+**2. Cut it out.** For a photo on white:
+
+```bash
+~/ComfyUI/venv/bin/python tools/asset-gen/crew_cutout.py photo.webp ~/ComfyUI/input/crew_<name>.png
+```
+
+**3. The shape.** In ComfyUI, `typon_picture_to_glb` with that picture (about 6 to 10 minutes), then set the real
+height, with more triangles than a prop:
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --python-exit-code 1 -P tools/asset-gen/glb_to_usdz.py -- \
+  ~/ComfyUI/output/typon-props/<name>_00001_.glb ~/Documents/typon-props/crew_<name>_shape.usdz \
+  --height 1.80 --triangles 8000 --color '#8a929a' --finish rubber
+```
+
+**4. Colours (Muse).** So far another agent, Muse, painted the photo onto the shape as a front and back picture,
+and added a first skeleton. Its skeleton is thrown away in the next step, so only its colours matter. Apple's
+viewers ignore per-point colours, so the colours must be a picture (a texture).
+
+**5. Clean the picture**, so the top of the cap and the shoulders don't come out grey or white, and the sun's
+shadows are softer (Apple Vision finds the person; needs the Mac's `swift`):
+
+```bash
+unzip -j -o muse_figure.usdz '*.png' -d /tmp/crew_<name>
+~/ComfyUI/venv/bin/python tools/asset-gen/crew_texture.py /tmp/crew_<name>/<texture>.png \
+  ~/Documents/typon-props/crew_<name>_texture.png
+```
+
+**6. The skeleton and the test move:**
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --python-exit-code 1 -P tools/asset-gen/crew_rig.py -- \
+  muse_figure.usdz ~/Documents/typon-props/crew_<name> --texture ~/Documents/typon-props/crew_<name>_texture.png
+```
+
+It measures the joints from the figure (how, at the top of `crew_rig.py`), prints them, and writes
+`crew_<name>.usdz` and `.glb`. Check them: AirDrop the USDZ to the Vision Pro, or select it on the Mac and press
+space. The elbows and knees must bend at the elbows and knees in the 3-second move.
+
+**Known limits.** The hands are mittens and the face is soft (Hunyuan, and 8,000 triangles); the sides of the arms
+and legs smear a little (front and back pictures only); thighs joined above the knee stretch if the legs spread.
+
+**Not done yet:** driving the figures from the crew's real moves (`static/js/crew.js`, copied in the Vision app's
+`CrewWork.swift`) and the switch between old and new crew in the app.
+
 ## Tested, and not tested
 
 Tested on a Mac, 21 Dec 2026: an M4 Max with 48 GB, macOS 27.4, ComfyUI 0.37.0, PyTorch 2.11, Blender 5.3.1.

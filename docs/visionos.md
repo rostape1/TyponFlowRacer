@@ -354,6 +354,11 @@ what was tested: [tools/asset-gen/README.md](../tools/asset-gen/README.md). Firs
 a buoy and a crew figure, after two fixes (`P53` memory on the Mac, `P54` ComfyUI's folded meshes). No prop is in
 the app yet.
 
+**Crew figures that move** (Dec 2026): a crew member's photo becomes a figure with a skeleton measured from its own
+body (`crew_rig.py`, 24 joints, 19 that bend), a cleaned photo texture (`crew_texture.py`) and a test move; steps
+in the README. The first, the helmsman, is in `~/Documents/typon-props/` on the owner's Mac, outside the repo for
+the licence. Next: drive it from `CrewWork.swift`'s poses, with a switch between it and the code-built crew.
+
 ## Known gaps and next
 
 - Compiled and run in the simulator (Dec 2026). Not yet checked there: the sun's light and shadows, the
