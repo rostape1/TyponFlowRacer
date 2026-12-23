@@ -150,14 +150,14 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js';
 import { makeRival, loadRivalModel, rivalModelFor } from './js/rival3d.js';
 import { loadTyponBody, makeTyponBody, setTyponWet } from './js/typon3d.js';
-import { makeSailboat, typonAnchors, surface, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, raceMoments, roundings, manoeuvres, speedAt, idxAt, displayValues, wrap } from './js/sailboat3d.js';
+import { makeSailboat, typonAnchors, kiteAnchors, surface, LOA, SPIN_TWA, prepareRace, stateAt, styleFor, raceMoments, roundings, manoeuvres, speedAt, idxAt, displayValues, wrap } from './js/sailboat3d.js';
 import { makeGoldenGate, GOLDEN_GATE } from './js/landmarks3d.js';
 import { cityTiles, cityMaterial, tileCorner, districtOf } from './js/city3d.js';
 import { SKY, sunAt, skyEquirect, threeDir } from './js/sky3d.js';
 import { makeWind, WIND_COLOURS } from './js/wind3d.js';
 import { tideArrows, tideAt, TIDE_COLOURS } from './js/tide.js';
 import { makeSea, makeWake, makeTrackRibbons, seaHeight } from './js/sea3d.js';
-import { crewAt, figure, handleAt, HANDLE, TACK, crossings, crewMoment, lateStart, stretch, wheelFor } from './js/crew.js';
+import { crewAt, figure, handleAt, HANDLE, TACK, crossings, crewMoment, kiteStation, lateStart, stretch, wheelFor } from './js/crew.js';
 import { SPRAY, slamStep } from './js/spray.js';
 import { eastSouth, metres, cumulative, aheadWind, aheadTracked } from './js/ahead.js';
 import { Boat, Helmsman, Course, windOf, courseOf, heelsOf, pointOf, results, Guide } from './js/sail.js';
@@ -336,7 +336,7 @@ function refreshEnv() {
     for (const sc of [bridge, ...boats.map(b => b.scene), ...marks.map(m => m.scene)]) if (sc) sc.environment = envMap;
     envDirty = false;
 }
-let boomCross = []; const crewAnchors = typonAnchors();   // moveCrew
+let boomCross = []; const crewAnchors = { ...typonAnchors(), ...kiteAnchors() };   // moveCrew
 let sunAz = null, foamLight = 1;          // foamLight: how bright the wakes' foam is, by the sun
 const sunDir = new THREE.Vector3(-0.4, 0.8, -0.3);
 // a boat's shadow box: the light 60 m (x grow) up the sun's line, a box big enough for the rig and the
@@ -1053,7 +1053,7 @@ function helmPanel() {
     if (performance.now() > (g.linesAt || 0)) { g.linesAt = performance.now() + 3000; drawLines(G.L); }
     $('hlay').textContent = G.act || g.helm.turning ? '' : G.line || '';
     const gun = t < gunT ? mmss(Math.ceil(gunT - t)) + ' · ' : t < gunT + 6 && g.fresh ? 'GUN · ' : '';
-    $('hhint').textContent = gun + (g.says && performance.now() < g.says.until && !G.act ? g.says.text : G.text);
+    $('hhint').textContent = gun + (g.says && performance.now() < g.says.until && !G.act && !['aground', 'shore', 'irons'].includes(G.key) ? g.says.text : G.text);
     $('hhint').classList.toggle('now', !!G.act);
     $('htack').classList.toggle('now', !!G.act);
     $('htack').textContent = (G.act ?? (Math.abs(b.twa) < 90 ? 'tack' : 'gybe')) === 'tack' ? 'Tack' : 'Gybe'; $('hauto').textContent = 'Trim: ' + (g.auto ? 'crew' : 'you'); $('hpause').textContent = playing ? '❚❚' : '▶'; $('hrate').textContent = $('speed').value + '×';
@@ -1278,7 +1278,7 @@ function moveCrew(clock) {
     const wheel = game ? -2.4 * game.helm.wheel : wheelFor(rate, clock);
     m.setWheel?.(wheel);
     const x = c?.x ?? null, side = c?.side ?? (Math.sign(s.boom) || 1), kite = c?.kite ?? s.spin != null;
-    const p = crewAt({ x, side, kite, clock, wheel, anchors: crewAnchors });
+    const p = crewAt({ x, side, kite, clock, wheel, up: kiteStation(own.pts, t, k), anchors: crewAnchors });
     m.setHandle(handleAt(x, side, kite, clock), HANDLE); m.setCrew(p, s.heel || 0, figure); m.luff(clock, Math.max(p.luff, game?.boat.luff.jib ?? 0));
 }
 let windLast = performance.now(), windWas = false;

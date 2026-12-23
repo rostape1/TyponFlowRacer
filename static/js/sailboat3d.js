@@ -582,6 +582,12 @@ export function sheetLeadFor(inner, lines = TYPON_LINES) {
 
 // Ropes (the owner): one colour, white-grey, braided like a 16-plait cover. The sheets and the mainsheet are
 // tubes (ropeTube) with ropePixels' braid on them, u round the rope, v along it (one tile a circumference);
+// where the kite's two work (crew.js kitePose), apart from typonAnchors, which the Blender body carries: the aft winch the
+// sheet and the guy end on, the cockpit's floor there, the trimmer's place on the side deck, their seats on the rail
+export function kiteAnchors(lines = TYPON_LINES) {
+    const { HB, S, Z } = linesFns(lines), W = lines.winches.top.find(([zb]) => zb === lines.spinSheet.winch), deck = (zb, inn) => [-(HB(zb) - inn), S(zb) + 0.03, Z(zb)];
+    return { kite_winch_port: [-W[1], S(W[0]) + lines.TH + 0.15, Z(W[0])], kite_floor: S(W[0]) + 0.03, kite_deck_trim: deck(8.5, 0.5), kite_rail_trim: deck(8.7, 0.22), kite_rail_guy: deck(12.1, 0.22) };
+}
 // the genoa sheets go TURNS times round the primary winches' drums, up into the self-tailer and down to a coil
 // on the cockpit bench (winchWrap). The page, the AR export and the Vision app all draw these.
 export const ROPE = { R: 0.008, COLOR: 0xe4e2dc, N: 8, PX: 128, TURNS: 3, COIL: [0.5, 11.15, 0.1] };   // COIL: [x, zb, radius]
@@ -1300,6 +1306,22 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
         const c = g.userData.spinClew.clone().applyMatrix4(spin.matrix), sx = Math.sign(c.x) || side, b = ssBlock(sx);   // the block on the clew's side
         setRope(spinSheet, [c.toArray(), b.toArray(), [sx * spinLead[1][0], spinLead[1][1], spinLead[1][2]]]);
     };
+    // with the kite's two aboard: the sheet from its winch to the trimmer's hands, and the guy from the pole's end by the
+    // windward quarter to the winch there and the hands on it. Made at the first setCrew that has them, so not in AR
+    let guy, tails;
+    const kiteLines = ({ trim, guy: g2 }) => {
+        guy ??= ropeLine(3); tails ??= [ropeLine(3), ropeLine(3)];
+        guy.visible = spin.visible; if (!spin.visible) { for (const o of tails) o.visible = false; return; }
+        spin.updateMatrix();
+        const sp = g.userData.spinPole, end = sp.pole.position.clone().addScaledVector(V(0, 1, 0).applyQuaternion(sp.pole.quaternion), sp.len / 2).applyMatrix4(spin.matrix);
+        const lee = Math.sign(g.userData.spinClew.clone().applyMatrix4(spin.matrix).x) || 1, winch = sx => [sx * spinLead[1][0], spinLead[1][1], spinLead[1][2]];
+        setRope(guy, [end.toArray(), ssBlock(-lee).toArray(), winch(-lee)]);
+        [[trim, lee, 2.2], [g2, -lee, 0.8]].forEach(([p, sx, reach], k) => {      // only once they have it in hand
+            const a = winch(sx), h = p.hands, near = h.map(q => Math.hypot(q[0] - a[0], q[2] - a[2])), [p1, p2] = near[0] < near[1] ? h : [h[1], h[0]];
+            const on = tails[k].visible = k ? near.some(d => d < reach) && Math.abs(p.hip[0]) < 1 : p.nod < -0.35;
+            if (on) setRope(tails[k], [a, p1, p2]);
+        });
+    };
 
     // the blooper (Typon only, dead downwind): a light sail tacked at the stem and flown to leeward outside
     // the main, its head eased off the masthead, red and white bands (from a race photo of her). Built to
@@ -1398,15 +1420,16 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
             }
             handle.position.set(...(at.side > 0 ? AN.primary_winch_port : AN.primary_winch_stbd)); handle.rotation.y = -at.angle;
         };
-        // setCrew({ helm, fwd, aft }, heel°, figure): the three posed in the boat's frame (crew.js crewAt and figure, passed in: this file imports nothing), elbows and knees bent
+        // setCrew({ helm, fwd, aft, trim, guy }, heel°, figure): the crew (the kite's two only if given, made then) posed in the boat's frame (crew.js crewAt and figure, passed in: this file imports nothing), elbows and knees bent
         // to reach. The first call takes the arms off their group; the AR export never calls it
         const UP = V(0, 1, 0);
         const aim = (o, a, b) => { const A = V(...a), d = V(...b).sub(A), l = d.length() || 1e-6; o.position.copy(A).addScaledVector(d, 0.5);
             o.quaternion.setFromUnitVectors(UP, d.divideScalar(l)); o.scale.y = l / o.geometry.parameters.height; };
         g.userData.setCrew = (poses, heel, figure) => {
             const s = crew.scale.x || 1;
+            if (poses.trim && sailing.length < 5) for (const hood of [false, false]) { const p = person(false, [0, 0, 0], 0, hood); p.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); sailing.push(p); }
             sailing.forEach((p, i) => {
-                const q = poses[['helm', 'fwd', 'aft'][i]], { upper, head, limbs } = p.userData.rig;
+                const q = poses[['helm', 'fwd', 'aft', 'trim', 'guy'][i]], { upper, head, limbs } = p.userData.rig;
                 if (!p.userData.posed) {
                     p.userData.posed = true; for (const m of [...limbs.arms.flat(), ...limbs.gloves, ...limbs.tops]) p.add(m);
                     for (const [m, r, mat] of [...limbs.arms.map(l => [l[0], 0.057, jacket]), ...limbs.legs.map(l => [l[0], 0.077, legs])]) m.userData.joint = add(new THREE.SphereGeometry(r, 16, 12), mat, [0, 0, 0], p);
@@ -1421,12 +1444,13 @@ export function makeSailboat(THREE, { hull = OWN_STYLE.hull, stripe = OWN_STYLE.
                     set(limbs.legs[k], fig.legs[k], limbs.boots[k]); limbs.boots[k].rotation.y = q.yaw;
                 }
             });
+            if (poses.trim) kiteLines(poses);
         };
         // at the finish (celebrate, below): the same three on their feet on the windward side, facing the camera,
         // each waving one arm overhead. Hidden while racing, and left out of the AR export
         const cheer = new THREE.Group(); cheer.visible = false; crew.add(cheer);
         const arms = [];
-        for (const [x, zb] of [[-0.55, 13.15], [-(HB(10.2) - 0.45), 10.2], [-(HB(11.0) - 0.45), 11.0]]) {
+        for (const [x, zb] of [[-0.55, 13.15], [-(HB(10.2) - 0.45), 10.2], [-(HB(11.0) - 0.45), 11.0], [-(HB(8.6) - 0.45), 8.6], [-(HB(11.8) - 0.4), 11.8]]) {
             const p = new THREE.Group(); p.position.set(x, S(zb) + 0.03, Z(zb)); cheer.add(p);
             const hip = 0.86, top = hip + 0.62;
             for (const sx of [1, -1]) rod(V(sx * 0.1, 0, 0), V(sx * 0.1, hip, 0), 0.075, legs, p);

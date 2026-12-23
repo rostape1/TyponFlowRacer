@@ -1,5 +1,6 @@
 /**
- * How Typon's crew move in the 3D replay: the helm at the wheel, two trimmers. Plain numbers, no three.js, so the
+ * How Typon's crew move in the 3D replay: the helm at the wheel, two trimmers, and two more for the kite (its trimmer
+ * and the guy's; on the rail when it is down). Plain numbers, no three.js, so the
  * Vision app has the same rules (ReplayCore CrewWork.swift, held to this file by CrewWorkTests). Timed from the owner's own clips (not in the repo): a whole tack from the
  * helm, a winch tailed and wound from the side, hands on the wheel, a kite trimmer with eyes on the luff.
  *
@@ -101,6 +102,32 @@ export function pose(job, who, a, clock, wheel) {
     return { ...base, lean: 0.34 + 0.2 * (1 - Math.max(l, rr)), twist: 0.4 * (rr - l), hands: [hand(0, -1), hand(0.5, 1)] };
 }
 
+// the two for the kite, each { rail, work } for the port side: the trimmer stands on the windward side deck, eyes on the
+// luff, sheet in hand; the other is in the cockpit at the windward aft winch, on the guy that holds the pole
+function kitePose(who, a, clock) {
+    const at0 = (o, yaw) => (side, y, ahead) => [o[0] + Math.cos(yaw) * side - Math.sin(yaw) * ahead, o[1] + y, o[2] - Math.sin(yaw) * side - Math.cos(yaw) * ahead];
+    const trim = who === 'trim', ph = trim ? 2.6 : 5.2, sway = Math.sin(clock * 0.9 + ph), glance = Math.sin(clock * 0.31 + ph) * Math.sin(clock * 0.17 + 2 * ph);
+    const r = at0(a['kite_rail_' + who], Math.PI / 2);
+    const rail = { hip: r(0, 0.09, 0), yaw: Math.PI / 2, lean: 0.1 + 0.03 * sway, twist: 0.05 * sway, look: 0.7 * glance - 0.3, nod: 0.05 * sway,
+        hands: [r(-0.13, 0.2, 0.38), r(0.13, 0.2, 0.38)], feet: [r(-0.13, -0.33, 0.5), r(0.13, -0.33, 0.52)] };
+    const ease = 0.5 + 0.5 * Math.sin(clock * 0.8), tug = smooth(0.6, 1, Math.sin(clock * 0.53)) * pull(clock * 0.9);   // the sheet is played: eased, then a tug
+    if (trim) {
+        const w = at0(a.kite_deck_trim, -0.3);
+        return { rail, work: { hip: w(0, 0.82, 0), yaw: -0.3, lean: -0.05 + 0.03 * sway, twist: -0.12 - 0.1 * tug, look: 0.35 + 0.1 * glance, nod: -0.5,
+            hands: [w(0.16, 1.14 + 0.04 * ease, 0.36 - 0.08 * tug), w(0.32, 1.02, 0.34 - 0.22 * tug)], feet: [w(-0.15, 0, 0.1), w(0.15, 0, -0.08)] } };
+    }
+    const [wx, wy, wz] = a.kite_winch_port, w = at0([wx + 0.5, a.kite_floor, wz + 0.34], 0.83), take = 1 - ease;   // the guy comes in as the sheet goes out
+    return { rail, work: { hip: w(0, 0.76, 0), yaw: 0.83, lean: 0.42 + 0.03 * sway, twist: 0.12 * (take - 0.5), look: -0.35 + 0.3 * glance, nod: -0.05,
+        hands: [[wx + 0.04, wy + 0.1, wz + 0.17], w(0.14, 0.98 + 0.06 * take, 0.44 - 0.12 * take)], feet: [w(-0.16, 0, 0.14), w(0.16, 0, -0.04)] } };
+}
+/** How far the kite's two are to their places at time t, 0 on the rail .. 1 at work: k * 6 s after it goes up, and back. */
+export function kiteStation(pts, t, k = 1) {
+    let lo = 0, hi = pts.length; while (lo < hi) { const m = (lo + hi) >> 1; if (pts[m].t <= t) lo = m + 1; else hi = m; }
+    const T = 6 * k; let up = 0;                                   // the part of the last T with it flying: never a jump
+    for (let i = lo - 1, end = t; i >= 0 && end > t - T; end = pts[i--].t) if (pts[i].spin != null) up += end - Math.max(pts[i].t, t - T);
+    return smooth(0, 1, up / T);
+}
+
 /** The same pose on side s. The hands and feet swap, so left stays left. */
 export function mirrored(p, s) {
     if (s > 0) return p;
@@ -108,24 +135,36 @@ export function mirrored(p, s) {
     return { ...p, hip: m(p.hip), yaw: -p.yaw, twist: -p.twist, look: -p.look, hands: [m(p.hands[1]), m(p.hands[0])], feet: [m(p.feet[1]), m(p.feet[0])] };
 }
 
+// from pose A to B, u of the way: up off the seat, crouched under the boom, stepping
+function move(A, B, u, rise, crouch, hold = false) {
+    if (u >= 1) return B;
+    if (u <= 0) return A;
+    const p = {}; for (const k in A) p[k] = mix(A[k], B[k], u);
+    const far = Math.hypot(A.hip[0] - B.hip[0], A.hip[2] - B.hip[2]), go = Math.sin(Math.PI * u) * Math.min(1, far);
+    if (far > 0.25) {
+        p.hip[1] += rise * go; p.lean += crouch * go;
+        if (!hold) p.hands = p.hands.map(q => [q[0] - 0.16 * go * Math.sin(p.yaw), q[1] + (rise - 0.18) * go, q[2] - 0.16 * go * Math.cos(p.yaw)]);   // the arms out ahead, clear of the body
+        p.feet = p.feet.map((q, k) => [q[0], q[1] + (rise - 0.18) * go + 0.14 * go * Math.max(0, Math.sin(u * 6 * Math.PI + k * Math.PI)), q[2]]);
+    }
+    return p;
+}
+
 /**
- * All three at a moment: { helm, fwd, aft } poses in the boat's frame, and luff 0..1, how hard the genoa flogs.
+ * All at a moment: { helm, fwd, aft } poses in the boat's frame, and luff 0..1, how hard the genoa flogs. With
+ * kiteAnchors() in `anchors` also { trim, guy }, `up` of the way (kiteStation) from the rail to their work, and aft is
+ * then free of the kite's sheet. The Vision app has the first three (CrewWork.swift); these two follow when the owner
+ * has settled their places.
  * x: seconds from the boom's crossing (null: none near), side: the windward side then, wheel: radians.
  */
-export function crewAt({ x = null, side = 1, kite = false, clock = 0, wheel = 0, anchors }) {
-    const J = jobs(x, side, kite), out = {};
+export function crewAt({ x = null, side = 1, kite = false, clock = 0, wheel = 0, up = kite ? 1 : 0, anchors }) {
+    const J = jobs(x, side, kite), five = !!anchors.kite_winch_port, out = {};
     for (const who of ['helm', 'fwd', 'aft']) {
-        const { from, to, u } = J[who], one = ([job, s]) => mirrored(pose(job, who, anchors, clock, s * wheel), s);
-        if (u >= 1) { out[who] = one(to); continue; }
-        if (u <= 0) { out[who] = one(from); continue; }
-        const A = one(from), B = one(to), p = {}; for (const k in A) p[k] = mix(A[k], B[k], u);
-        const far = Math.hypot(A.hip[0] - B.hip[0], A.hip[2] - B.hip[2]), go = Math.sin(Math.PI * u) * Math.min(1, far);
-        if (far > 0.25) {                                          // on the way: up off the seat, crouched under the boom, stepping
-            p.hip[1] += (who === 'helm' ? 0 : 0.18) * go; p.lean += (who === 'helm' ? 0.05 : 0.45) * go;
-            if (who !== 'helm') p.hands = p.hands.map(q => [q[0] - 0.16 * go * Math.sin(p.yaw), q[1], q[2] - 0.16 * go * Math.cos(p.yaw)]);   // the arms out ahead, clear of the body
-            p.feet = p.feet.map((q, k) => [q[0], q[1] + 0.14 * go * Math.max(0, Math.sin(u * 6 * Math.PI + k * Math.PI)), q[2]]);
-        }
-        out[who] = p;
+        const { from, to, u } = J[who], one = ([job, s]) => mirrored(pose(five && job === 'kite' ? 'seat' : job, who, anchors, clock, s * wheel), s);
+        out[who] = who === 'helm' ? move(one(from), one(to), u, 0, 0.05, true) : move(one(from), one(to), u, 0.18, 0.45);
+    }
+    if (five) for (const [who, a, b, rise] of [['trim', -1, 3, 0.6], ['guy', -0.5, 3, 0.4]]) {   // across as the boom goes: the trimmer over the coach roof, the other through the cockpit
+        const p = kitePose(who, anchors, clock), u = x == null || x > TACK.to ? 1 : smooth(a, b, x), here = s => move(mirrored(p.rail, s), mirrored(p.work, s), up, 0.25, 0.2);
+        out[who] = u >= 1 ? here(side) : move(here(-side), here(side), u, rise, 0.8);
     }
     out.luff = x == null || kite ? 0 : smooth(-3.5, -1, x) * (1 - smooth(3, 8, x));
     return out;

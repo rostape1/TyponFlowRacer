@@ -1,9 +1,9 @@
 // Typon's crew in a tack (static/js/crew.js): nobody jumps, both hands reach what they work, and all end up to windward.
 import assert from 'node:assert/strict';
-import { crewAt, crossings, figure, handleAt, HANDLE, TACK } from '../static/js/crew.js';
-import { typonAnchors } from '../static/js/sailboat3d.js';
+import { crewAt, crossings, figure, handleAt, HANDLE, kiteStation, TACK } from '../static/js/crew.js';
+import { kiteAnchors, typonAnchors } from '../static/js/sailboat3d.js';
 
-const anchors = typonAnchors(), WHO = ['helm', 'fwd', 'aft'], dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+const anchors = { ...typonAnchors(), ...kiteAnchors() }, WHO = ['helm', 'fwd', 'aft', 'trim', 'guy'], dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 for (const kite of [false, true]) for (const side of [1, -1]) {
     let was = null;
     for (let x = TACK.from - 1; x < TACK.to + 1; x += 0.02) {
@@ -30,6 +30,17 @@ const g = crewAt({ x: 11, side: 1, clock: 3, anchors }).aft, w = anchors.primary
 const H = handleAt(11, 1, false, 3), grip = [w[0] + HANDLE.arm * Math.cos(H.angle), w[1] + HANDLE.up, w[2] + HANDLE.arm * Math.sin(H.angle)];
 assert.equal(H.side, -1, 'the handle is in the leeward winch');
 for (const h of figure(g).arms) assert.ok(dist(h[2].map((v, i) => v + g.hip[i]), grip) < 0.12, 'a hand off the winch handle');
+// the kite's two: on the rail till it is up, then to work without a jump, the guy's hands by the windward winch
+{
+    const pts = Array.from({ length: 41 }, (_, i) => ({ t: i, spin: i >= 10 && i < 30 ? 20 : null }));
+    assert.deepEqual([5, 20, 38].map(t => kiteStation(pts, t)), [0, 1, 0]);
+    let was = null;
+    for (let t = 8; t < 38; t += 0.02) { const p = crewAt({ side: 1, kite: true, up: kiteStation(pts, t), clock: t, anchors }); for (const w of ['trim', 'guy']) if (was) assert.ok(dist(p[w].hip, was[w].hip) < 0.06, `${w} jumps going to work`); was = p; }
+    const p = crewAt({ side: 1, kite: true, clock: 3, anchors }), W = anchors.kite_winch_port;
+    assert.ok(dist(p.guy.hands[0], W) < 0.25 && p.trim.hip[0] < -1 && p.trim.nod < -0.4, 'the guy at its winch, the trimmer to windward looking up');
+    for (const [i, a] of WHO.entries()) for (const b of WHO.slice(i + 1)) assert.ok(dist(p[a].hip, p[b].hip) > 0.6, `${a} and ${b} in the same place`);
+    assert.deepEqual(crewAt({ side: 1, kite: true, clock: 3, anchors: typonAnchors() }).trim, undefined);
+}
 // the boom's crossings from the track, not across a gap in it
 const C = crossings([{ t: 0, boom: -5 }, { t: 2, boom: 5 }, { t: 60, boom: -5 }, { t: 61, boom: 5, spin: 1 }]);
 assert.deepEqual(C, [{ t: 1, side: 1, kite: false }, { t: 60.5, side: 1, kite: true }]);

@@ -904,7 +904,7 @@ The moves come from the owner's own clips of Typon (kept out of the repo). In a 
 crossing (`TACK`): one trimmer goes to the old winch, casts off, and is then already to windward; the other stays
 low, pulls the new sheet in hand over hand (`PULLS`), winds the last of it on the primary winch, then climbs up.
 The helm goes across with the boom, hands on the rim, taking a new hold as the wheel turns; the wheel follows her
-turn rate. With the kite up the aft trimmer looks up at it, sheet in hand. The genoa flogs meanwhile (`luff`).
+turn rate. With the kite up two more take over the sheet and the guy (below). The genoa flogs meanwhile (`luff`).
 
 - The winch handle (`HANDLE`, `handleAt`) goes into the new working winch when the sheet is in and stays there till the
   next tack; the trimmer's hands go round on its grip. The arms never pass through the body (`test_crew.mjs`).
@@ -913,6 +913,10 @@ turn rate. With the kite up the aft trimmer looks up at it, sheet in hand. The g
   tack is stretched, up to 3x, or it would be a blur (`moveCrew` in `replay3d.html`).
 - `makeSailboat` alone still builds the resting crew, which the AR export uses. The Vision
   app has the same moves (`CrewWork.swift`, `docs/visionos.md`).
+- **Two more for the kite** (`kitePose`, places in `kiteAnchors` of `sailboat3d.js`; proposed, the owner is to correct them):
+  the trimmer on the windward side deck by the coach roof, eyes on the luff, sheet in hand, and one in the cockpit at the
+  windward aft winch on the guy. With the kite down both sit on the windward rail; `kiteStation` walks them over in 6 s. The
+  guy and both tails are drawn (`kiteLines`). On the page only: port them to `CrewWork.swift` once the places are settled.
 - They wear what the clips show: red lifejackets, sunglasses, gloves, deck boots, one yellow collar. No faces.
 
 #### Crew motion from video (`tools/pose_capture.swift`, in progress)
