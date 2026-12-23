@@ -883,8 +883,8 @@ the replay is. Her logged wind (smoothed: `windOf`) and the race's tide, the riv
 as a see-through ghost. Round the marks in her order and cross the finish: a table against her and every rival,
 and your best time for the race (this browser only; not kept if you took over part way).
 
-- **Keys:** ← → or A D steer, T tack or gybe, ↑ ↓ or W S sheet in and ease (the crew trims until you do; **Trim** gives it
-  back), M the course map, space pause. On a phone the same as buttons. Let go of the helm and she holds that wind angle.
+- **Keys:** ← → or A D steer, T tack or gybe, ↑ ↓ or W S sheet in and ease (the crew trims until you do; **Auto trim** gives it
+  back, and one line says so), M the course map, space pause. On a phone the same as buttons. Let go of the helm and she holds that wind angle.
 - **How it is drawn:** `own.pts` is written as you sail, one point a second, so wake, crew, cameras and sea are the
   replay's own code. `game` holds the session; `leaveHelm` puts everything back.
 - **The screen:** everything of the replay's is hidden (`body.sailing`). Left: the instruments, a small chart, one line

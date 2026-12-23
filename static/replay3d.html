@@ -111,7 +111,7 @@ canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
   <button class="steer" data-steer="-1" aria-label="Steer to port">◀</button>
   <button class="steer" data-steer="1" aria-label="Steer to starboard">▶</button>
   <div id="hkeys">← → steer · T tack or gybe · ↑ sheet in · ↓ ease · M map · space pause</div>
-  <div id="hbtn"><button id="htack">Tack</button><button data-sheet="-1">Sheet in</button><button data-sheet="1">Ease</button><button id="hauto" title="Who trims the sails"></button><button id="hmap" title="The course map (M)">Map</button><button id="hrate" title="How fast the race runs"></button><button id="hpause" aria-label="Pause or sail on">❚❚</button><button id="hleave" aria-label="Leave the helm">✕</button></div>
+  <div id="hbtn"><button id="htack">Tack</button><button data-sheet="-1">Sheet in</button><button data-sheet="1">Ease</button><button id="hauto" title="On: the crew keep the sails at the right angle, you only steer. Off: you do it, with Sheet in and Ease"></button><button id="hmap" title="The course map (M)">Map</button><button id="hrate" title="How fast the race runs"></button><button id="hpause" aria-label="Pause or sail on">❚❚</button><button id="hleave" aria-label="Leave the helm">✕</button></div>
 </div>
 <button id="fsplay" hidden title="Play or pause">▶</button><button id="fs" title="Full screen: the 3D view alone">⛶</button><div id="mini" title="The whole race in 2D: Typon orange, rivals in their kite colours"></div></div>
 <section class="panel">
@@ -1027,7 +1027,7 @@ function stepHelm(dt) {
     const goal = g.keys || g.helm.busy || g.advice?.slow || t < gunT + 3 ? Math.min(want, 2) : want;
     g.rate = goal < g.rate ? goal : Math.min(goal, g.rate + 6 * dt);
     let left = dt * g.rate; const was = [b.lat, b.lon], n = Math.max(1, Math.ceil(left / 0.1)), h = left / n;
-    if (g.sheet) { g.auto = false; b.trim(g.sheet * 8 * dt, g.sheet * 10 * dt); }
+    if (g.sheet) { autoTrim(false); b.trim(g.sheet * 8 * dt, g.sheet * 10 * dt); }
     let tt = t;
     for (let i = 0; i < n; i++, tt += h) {
         if (g.auto) b.autoTrim(h);
@@ -1061,7 +1061,7 @@ function helmPanel() {
     $('hhint').textContent = gun + (g.says && performance.now() < g.says.until && !G.act && !['aground', 'shore', 'irons'].includes(G.key) ? g.says.text : G.text);
     $('hhint').classList.toggle('now', !!G.act);
     $('htack').classList.toggle('now', !!G.act);
-    $('htack').textContent = (G.act ?? (Math.abs(b.twa) < 90 ? 'tack' : 'gybe')) === 'tack' ? 'Tack' : 'Gybe'; $('hauto').textContent = 'Trim: ' + (g.auto ? 'crew' : 'you'); $('hpause').textContent = playing ? '❚❚' : '▶'; $('hrate').textContent = $('speed').value + '×';
+    $('htack').textContent = (G.act ?? (Math.abs(b.twa) < 90 ? 'tack' : 'gybe')) === 'tack' ? 'Tack' : 'Gybe'; $('hauto').textContent = 'Auto trim: ' + (g.auto ? 'on' : 'off'); $('hpause').textContent = playing ? '❚❚' : '▶'; $('hrate').textContent = $('speed').value + '×';
 }
 function advise() {
     const g = game, b = g.boat, land = s => (map.queryTerrainElevation?.([b.lon + b.vel[0] * s / (111320 * Math.cos(b.lat * DEG)), b.lat - b.vel[1] * s / 111320]) || 0) > 2.5;
@@ -1113,7 +1113,9 @@ $('hrate').onclick = () => { const v = ['1', '2', '5', '10']; $('speed').value =
 $('helm').addEventListener('click', () => document.activeElement?.blur?.());   // or space would press the last button too
 const courseMap = () => { $('minion').checked = !$('minion').checked; $('minion').dispatchEvent(new Event('change')); if (game) $('hmap').classList.toggle('off', !$('minion').checked); };
 $('hmap').onclick = courseMap;
-$('hauto').onclick = () => { game.auto = !game.auto; helmPanel(); };
+$('hauto').onclick = () => { autoTrim(!game.auto); helmPanel(); };
+// who trims, and the words for it: with the sails already right, nothing else shows that it changed
+function autoTrim(on) { if (game.auto === on) return; game.auto = on; say(on ? 'AUTO TRIM ON: the crew set the sails' : 'AUTO TRIM OFF: you sheet in and ease', 4); }
 const goAbout = () => { if (game && !game.over && playing) { game.helm.turn(game.boat, BEAT(game.boat.wind.tws), game.advice?.act); game.keys = 0; } };
 $('htack').onclick = goAbout;
 for (const b of document.querySelectorAll('#helm [data-steer], #helm [data-sheet]')) {   // held, not clicked
