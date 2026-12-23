@@ -111,6 +111,8 @@ public struct BoatModel: Codable, Sendable {
         /// JIB_INNER_MAX: inside the lifelines under 50° apparent); nil in a models.json from before
         public let leadInner: [[Double]]?
         public let innerMax: Double?
+        /// the kite's: its pole's end, where the guy leaves it, in the kite's frame; nil in a models.json from before
+        public var tack: [Double]? = nil
         /// the lead for this genoa angle
         public func lead(jib: Double) -> [[Double]] {
             if let inner = leadInner, let m = innerMax, abs(jib) <= m { return inner }

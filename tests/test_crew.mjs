@@ -39,6 +39,10 @@ for (const h of figure(g).arms) assert.ok(dist(h[2].map((v, i) => v + g.hip[i]),
     const p = crewAt({ side: 1, kite: true, clock: 3, anchors }), W = anchors.kite_winch_port;
     assert.ok(dist(p.guy.hands[0], W) < 0.25 && p.trim.hip[0] < -1 && p.trim.nod < -0.4, 'the guy at its winch, the trimmer to windward looking up');
     for (const [i, a] of WHO.entries()) for (const b of WHO.slice(i + 1)) assert.ok(dist(p[a].hip, p[b].hip) > 0.6, `${a} and ${b} in the same place`);
+    for (let up = 0; up <= 1; up += 0.02) for (const kite of [false, true]) {      // and on the way there nobody walks through anybody
+        const p = crewAt({ side: 1, kite, up, clock: 3, anchors }), flat = q => [q.hip[0], q.hip[2]];
+        for (const w of ['trim', 'guy']) for (const o of WHO) if (o !== w) { const d = Math.hypot(...flat(p[w]).map((v, i) => v - flat(p[o])[i])); assert.ok(d > 0.42, `${w} walks through ${o} (${d.toFixed(2)} m, ${(up * 100).toFixed(0)}% of the way)`); }
+    }
     assert.deepEqual(crewAt({ side: 1, kite: true, clock: 3, anchors: typonAnchors() }).trim, undefined);
 }
 // on the rail nothing of the rig goes through them: every wire and stanchion against the body, head and limbs, both sides

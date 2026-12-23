@@ -116,7 +116,7 @@ function kitePose(who, a, clock) {
         return { rail, work: { elbows: 0.7, hip: w(0, 0.82, 0), yaw: -0.3, lean: -0.05 + 0.03 * sway, twist: -0.12 - 0.1 * tug, look: 0.35 + 0.1 * glance, nod: -0.5,
             hands: [w(0.16, 1.14 + 0.04 * ease, 0.36 - 0.08 * tug), w(0.32, 1.02, 0.34 - 0.22 * tug)], feet: [w(-0.15, 0, 0.1), w(0.15, 0, -0.08)] } };
     }
-    const [wx, wy, wz] = a.kite_winch_port, w = at0([wx + 0.5, a.kite_floor, wz + 0.34], 0.83), take = 1 - ease;   // the guy comes in as the sheet goes out
+    const [wx, wy, wz] = a.kite_winch_port, w = at0([wx + 0.5, a.kite_floor[1], wz + 0.34], 0.83), take = 1 - ease;   // the guy comes in as the sheet goes out
     const d = at0(a.kite_way_guy, Math.PI * 0.9), way = { elbows: 0.7, hip: d(0, 0.76, 0), yaw: Math.PI * 0.9, lean: 0.4, twist: 0, look: 0, nod: 0, hands: [d(-0.2, 0.9, 0.36), d(0.2, 0.9, 0.36)], feet: [d(-0.12, 0, 0.05), d(0.12, 0, -0.05)] };
     return { rail, way, work: { elbows: 0.7, hip: w(0, 0.76, 0), yaw: 0.83, lean: 0.42 + 0.03 * sway, twist: 0.12 * (take - 0.5), look: -0.35 + 0.3 * glance, nod: -0.05,
         hands: [[wx + 0.04, wy + 0.1, wz + 0.17], w(0.14, 0.98 + 0.06 * take, 0.44 - 0.12 * take)], feet: [w(-0.16, 0, 0.14), w(0.16, 0, -0.04)] } };
@@ -153,8 +153,7 @@ function move(A, B, u, rise, crouch, hold = false) {
 /**
  * All at a moment: { helm, fwd, aft } poses in the boat's frame, and luff 0..1, how hard the genoa flogs. With
  * kiteAnchors() in `anchors` also { trim, guy }, `up` of the way (kiteStation) from the rail to their work, and aft is
- * then free of the kite's sheet. The Vision app has the first three (CrewWork.swift); these two follow when the owner
- * has settled their places.
+ * then free of the kite's sheet. The Vision app has the same (CrewWork.swift).
  * x: seconds from the boom's crossing (null: none near), side: the windward side then, wheel: radians.
  */
 export function crewAt({ x = null, side = 1, kite = false, clock = 0, wheel = 0, up = kite ? 1 : 0, anchors }) {

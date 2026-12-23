@@ -15,16 +15,17 @@ private func cross(_ a: V3, _ b: V3) -> V3 { V3(a.y * b.z - a.z * b.y, a.z * b.x
 public struct CrewPose: Sendable, Equatable {
     public var hip: V3, yaw: Double, lean: Double, twist: Double, look: Double, nod: Double
     public var hands: [V3], feet: [V3]                             // left first
+    public var elbows = 0.7                                         // how far out they bend
 
     public func mixed(_ b: CrewPose, _ u: Double) -> CrewPose {
         func v(_ p: V3, _ q: V3) -> V3 { p + (q - p) * u }
         return CrewPose(hip: v(hip, b.hip), yaw: mix(yaw, b.yaw, u), lean: mix(lean, b.lean, u), twist: mix(twist, b.twist, u), look: mix(look, b.look, u), nod: mix(nod, b.nod, u),
-                        hands: [v(hands[0], b.hands[0]), v(hands[1], b.hands[1])], feet: [v(feet[0], b.feet[0]), v(feet[1], b.feet[1])])
+                        hands: [v(hands[0], b.hands[0]), v(hands[1], b.hands[1])], feet: [v(feet[0], b.feet[0]), v(feet[1], b.feet[1])], elbows: mix(elbows, b.elbows, u))
     }
     func mirrored(_ s: Double) -> CrewPose {
         if s > 0 { return self }
         func m(_ q: V3) -> V3 { V3(-q.x, q.y, q.z) }
-        return CrewPose(hip: m(hip), yaw: -yaw, lean: lean, twist: -twist, look: -look, nod: nod, hands: [m(hands[1]), m(hands[0])], feet: [m(feet[1]), m(feet[0])])
+        return CrewPose(hip: m(hip), yaw: -yaw, lean: lean, twist: -twist, look: -look, nod: nod, hands: [m(hands[1]), m(hands[0])], feet: [m(feet[1]), m(feet[0])], elbows: elbows)
     }
 }
 
@@ -37,7 +38,7 @@ public struct CrewFigure: Sendable {
         let h = heel * .pi / 180 * 0.6, f = V3(-sin(q.yaw), 0, -cos(q.yaw)), u = unit(V3(-sin(h), cos(h), 0) + f * tan(q.lean))
         let b = unit(cross(V3(cos(q.yaw - q.twist), 0, -sin(q.yaw - q.twist)), u)), r = cross(u, b)
         right = r; up = u; back = b; pitch = -q.nod - q.lean * 0.7; look = q.look
-        arms = [-1.0, 1].enumerated().map { k, s in Self.bend(r * (s * 0.2) + u * 0.5, q.hands[k] - q.hip, Self.arm, V3(0, -1, 0) + r * (s * 0.7) + b * 0.3) }
+        arms = [-1.0, 1].enumerated().map { k, s in Self.bend(r * (s * 0.2) + u * 0.5, q.hands[k] - q.hip, Self.arm, V3(0, -1, 0) + r * (s * q.elbows) + b * 0.3) }
         legs = [-1.0, 1].enumerated().map { k, s in Self.bend(V3(cos(q.yaw), 0, -sin(q.yaw)) * (s * 0.1), q.feet[k] - q.hip, Self.leg, f + V3(0, 0.4, 0)) }
     }
     private static func bend(_ a: V3, _ b: V3, _ L: Double, _ pole: V3) -> [V3] {
@@ -136,23 +137,73 @@ public enum CrewWork {
         return b
     }
 
-    /// The helm, the forward and the aft trimmer x seconds after the boom crosses (nil: none near), side the windward side then.
-    public static func crew(x: Double?, side: Double, kite: Bool, clock: Double, wheel: Double, anchors: [String: V3]) -> [CrewPose] {
-        jobs(x, side, kite).enumerated().map { i, turn in
-            let who = Who(rawValue: i)!
-            func one(_ j: (Job, Double)) -> CrewPose { pose(j.0, who, anchors, clock, j.1 * wheel).mirrored(j.1) }
-            if turn.u >= 1 { return one(turn.to) }
-            if turn.u <= 0 { return one(turn.from) }
-            let A = one(turn.from), B = one(turn.to), u = turn.u
-            var p = A.mixed(B, u)
-            let far = ((A.hip.x - B.hip.x) * (A.hip.x - B.hip.x) + (A.hip.z - B.hip.z) * (A.hip.z - B.hip.z)).squareRoot(), go = sin(.pi * u) * min(1, far)
-            if far > 0.25 {
-                p.hip.y += (who == .helm ? 0 : 0.18) * go; p.lean += (who == .helm ? 0.05 : 0.45) * go
-                if who != .helm { for k in 0..<2 { p.hands[k] += V3(-0.16 * go * sin(p.yaw), 0, -0.16 * go * cos(p.yaw)) } }   // clear of the body
-                for k in 0..<2 { p.feet[k].y += 0.14 * go * max(0, sin(u * 6 * .pi + Double(k) * .pi)) }
-            }
-            return p
+    /// The two for the kite, each on the rail and at work, for the port side: the trimmer (0) stands on the windward side
+    /// deck, eyes on the luff, sheet in hand; the other (1) is at the windward aft winch, on the guy that holds the
+    /// pole, and gets there along the side deck (way).
+    private static func kitePose(_ who: Int, _ a: [String: V3], _ clock: Double) -> (rail: CrewPose, way: CrewPose?, work: CrewPose) {
+        func at(_ o: V3, _ yaw: Double) -> (Double, Double, Double) -> V3 { { side, y, ahead in V3(o.x + cos(yaw) * side - sin(yaw) * ahead, o.y + y, o.z - sin(yaw) * side - cos(yaw) * ahead) } }
+        let trim = who == 0, ph = trim ? 2.6 : 5.2, sway = sin(clock * 0.9 + ph), glance = sin(clock * 0.31 + ph) * sin(clock * 0.17 + 2 * ph)
+        let r = at(a[trim ? "kite_rail_trim" : "kite_rail_guy"]!, .pi / 2)
+        let rail = CrewPose(hip: r(0, 0.09, 0), yaw: .pi / 2, lean: 0.03 * sway, twist: 0.05 * sway, look: 0.7 * glance - 0.3, nod: 0.05 * sway,
+                            hands: [r(-0.1, 0.22, 0.27), r(0.1, 0.22, 0.27)], feet: [r(-0.1, -0.25, 0.74), r(0.1, -0.25, 0.76)], elbows: 0)
+        let ease = 0.5 + 0.5 * sin(clock * 0.8), tug = smooth(0.6, 1, sin(clock * 0.53)) * pull(clock * 0.9)
+        if trim {
+            let w = at(a["kite_deck_trim"]!, -0.3)
+            return (rail, nil, CrewPose(hip: w(0, 0.82, 0), yaw: -0.3, lean: -0.05 + 0.03 * sway, twist: -0.12 - 0.1 * tug, look: 0.35 + 0.1 * glance, nod: -0.5,
+                                        hands: [w(0.16, 1.14 + 0.04 * ease, 0.36 - 0.08 * tug), w(0.32, 1.02, 0.34 - 0.22 * tug)], feet: [w(-0.15, 0, 0.1), w(0.15, 0, -0.08)]))
         }
+        let win = a["kite_winch_port"]!, w = at(V3(win.x + 0.5, a["kite_floor"]!.y, win.z + 0.34), 0.83), take = 1 - ease
+        let aft = Double.pi * 0.9, d = at(a["kite_way_guy"]!, aft)
+        let way = CrewPose(hip: d(0, 0.76, 0), yaw: aft, lean: 0.4, twist: 0, look: 0, nod: 0, hands: [d(-0.2, 0.9, 0.36), d(0.2, 0.9, 0.36)], feet: [d(-0.12, 0, 0.05), d(0.12, 0, -0.05)])
+        return (rail, way, CrewPose(hip: w(0, 0.76, 0), yaw: 0.83, lean: 0.42 + 0.03 * sway, twist: 0.12 * (take - 0.5), look: -0.35 + 0.3 * glance, nod: -0.05,
+                                    hands: [V3(win.x + 0.04, win.y + 0.1, win.z + 0.17), w(0.14, 0.98 + 0.06 * take, 0.44 - 0.12 * take)], feet: [w(-0.16, 0, 0.14), w(0.16, 0, -0.04)]))
+    }
+
+    /// From pose A to B, u of the way: up off the seat, crouched under the boom, stepping.
+    private static func move(_ A: CrewPose, _ B: CrewPose, _ u: Double, _ rise: Double, _ crouch: Double, hold: Bool = false) -> CrewPose {
+        if u >= 1 { return B }
+        if u <= 0 { return A }
+        var p = A.mixed(B, u)
+        let far = ((A.hip.x - B.hip.x) * (A.hip.x - B.hip.x) + (A.hip.z - B.hip.z) * (A.hip.z - B.hip.z)).squareRoot(), go = sin(.pi * u) * min(1, far)
+        if far > 0.25 {
+            p.hip.y += rise * go; p.lean += crouch * go
+            if !hold { for k in 0..<2 { p.hands[k] += V3(-0.16 * go * sin(p.yaw), (rise - 0.18) * go, -0.16 * go * cos(p.yaw)) } }   // clear of the body
+            for k in 0..<2 { p.feet[k].y += (rise - 0.18) * go + 0.14 * go * max(0, sin(u * 6 * .pi + Double(k) * .pi)) }
+        }
+        return p
+    }
+
+    /// The anchors the kite's two need (models.json from before them has none: then the crew are three).
+    public static let kiteAnchors = ["kite_winch_port", "kite_floor", "kite_deck_trim", "kite_rail_trim", "kite_rail_guy", "kite_way_guy"]
+
+    /// The helm, the forward and the aft trimmer x seconds after the boom crosses (nil: none near), side the windward
+    /// side then; with the kite's anchors also its trimmer and the one on the guy, `up` of the way (KiteLog) from the
+    /// rail to their work, and the aft trimmer is then free of the kite's sheet.
+    public static func crew(x: Double?, side: Double, kite: Bool, clock: Double, wheel: Double, up: Double? = nil, anchors: [String: V3]) -> [CrewPose] {
+        let five = kiteAnchors.allSatisfy { anchors[$0] != nil }, up = up ?? (kite ? 1 : 0)
+        var out = jobs(x, side, kite).enumerated().map { i, turn -> CrewPose in
+            let who = Who(rawValue: i)!
+            func one(_ j: (Job, Double)) -> CrewPose { pose(five && j.0 == .kite ? .seat : j.0, who, anchors, clock, j.1 * wheel).mirrored(j.1) }
+            return who == .helm ? move(one(turn.from), one(turn.to), turn.u, 0, 0.05, hold: true) : move(one(turn.from), one(turn.to), turn.u, 0.18, 0.45)
+        }
+        guard five else { return out }
+        for (who, a, b) in [(0, -1.0, 3.0), (1, -0.4, 3.6)] {            // across as the boom goes, over the coach roof
+            let p = kitePose(who, anchors, clock), u = x.map { $0 > to ? 1 : smooth(a, b, $0) } ?? 1
+            func here(_ s: Double) -> CrewPose {
+                guard let way = p.way else { return move(p.rail.mirrored(s), p.work.mirrored(s), up, 0.25, 0.2) }
+                return up < 0.65 ? move(p.rail.mirrored(s), way.mirrored(s), smooth(0, 0.65, up), 0.25, 0.2) : move(way.mirrored(s), p.work.mirrored(s), smooth(0.65, 1, up), 0.3, 0.2)
+            }
+            out.append(u >= 1 ? here(side) : move(here(-side), here(side), u, 0.6, 0.8))
+        }
+        return out
+    }
+
+    /// The rope from a winch to the hands on it: the near hand, then the far; nil while they have it not in hand
+    /// (the page's kiteLines, sailboat3d.js). guy: the one at the winch, else the trimmer, who takes it once standing.
+    public static func tail(winch: V3, _ p: CrewPose, guy: Bool) -> [V3]? {
+        let near = p.hands.map { ($0.x - winch.x) * ($0.x - winch.x) + ($0.z - winch.z) * ($0.z - winch.z) }
+        guard guy ? near.min()! < 0.64 && abs(p.hip.x) < 1 : p.nod < -0.35 else { return nil }
+        return near[0] < near[1] ? [winch, p.hands[0], p.hands[1]] : [winch, p.hands[1], p.hands[0]]
     }
 
     public static func stretch(_ rate: Double) -> Double { max(1, min(3, rate / 10)) }
@@ -169,7 +220,35 @@ public enum CrewWork {
     public static func wheel(rate: Double, clock: Double) -> Double { -max(-2.4, min(2.4, rate * 0.16)) + 0.09 * sin(clock * 0.7) + 0.05 * sin(clock * 1.63 + 1) }
 }
 
+/// When the kite has been up, for how far its two are to their places (the page's kiteStation): 0 on the rail .. 1 at
+/// work, k * 6 s after it goes up, and back.
+public struct KiteLog: Sendable {
+    private var at: [(t: Double, up: Bool)] = []
+    public init() {}
+    public init(_ samples: [(t: Double, up: Bool)]) { at = samples }
+    /// As you sail her: each moment's kite, in order. The first counts as from long before; back in time starts again.
+    public mutating func add(_ t: Double, up: Bool) {
+        if let last = at.last, t < last.t { at = [] }
+        if at.last?.up != up { at.append((at.isEmpty ? -1e12 : t, up)) }
+    }
+    public func station(_ t: Double, stretch k: Double = 1) -> Double {
+        let T = 6 * k; var up = 0.0, end = t
+        for s in at.reversed() where s.t <= t {
+            if end <= t - T { break }
+            if s.up { up += end - max(s.t, t - T) }
+            end = s.t
+        }
+        return smooth(0, 1, up / T)
+    }
+}
+
 extension Track {
+    /// The kite in the log round time t, for KiteLog.station.
+    public func kite(near t: Double, t0: Double, stretch k: Double = 1) -> KiteLog {
+        let hi = min(frames.count - 1, Int(((t - t0) / dt).rounded(.down))), lo = max(0, hi - Int(6 * k / dt) - 2)
+        guard hi >= lo else { return KiteLog() }
+        return KiteLog((lo...hi).compactMap { i in frames[i].map { (t0 + dt * Double(i), $0.spin != nil) } })
+    }
     /// Every crossing of the boom with its new side, for CrewWork.moment.
     public func crossings(t0: Double) -> [Crossing] {
         guard frames.count > 1 else { return [] }

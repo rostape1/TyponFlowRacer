@@ -213,6 +213,12 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   one before the boom crosses, so they start late and hurry (`lateStart`), and a second tack before they are done
   blends over a second. With a `models.json` from before `crewRig`, the crossing described above is still used, as
   it is for the rivals. Not yet seen running: written on Linux, build it on a Mac.
+- **The kite's two** (Dec 2026), as on the page: its trimmer on the windward side deck and one on the guy at the windward
+  aft winch, side by side on the rail when the kite is down. `CrewWork.crew` returns five when the model has their anchors
+  (`kite_*` in `crewRig.anchors`), three with an older `models.json`. `KiteLog` says how far they are to their places, from
+  the log or, at the helm, from the kite since you took over. `crewRig.torsos` stays three long, or the app from
+  before them would drop its working crew: the two wear the second one's clothes. The guy leaves the pole's end at
+  `spinSheet.tack`; the tails follow `CrewWork.tail` (`guyLines` in `RaceScene.swift`). Not seen in the headset yet.
 - **A tack you can watch**: immersed, the replay slows to 3x from 8 race seconds before each of Typon's tacks
   and gybes to 8 after (`Playback.tacks`, the boom's crossings). The boom swings across on a spring (`BoomSpring`,
   about 10% overshoot), the genoa shakes as it crosses the centreline, the forward trimmer's arms go round

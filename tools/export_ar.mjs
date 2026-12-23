@@ -103,7 +103,7 @@ function crewRigOf() {
     const rigs = people.map(p => p.userData.rig), { limbs } = rigs[1];
     for (const l of [limbs.arms[0], limbs.legs[0]]) l[1].userData.joint = null;    // the lower halves are limbs too
     const [arm, forearm] = limbs.arms[0], [thigh, shin] = limbs.legs[0];
-    return { anchors: { wheel_hub: a.wheel_hub, crew_helm: a.crew_helm, crew_trim_fwd: a.crew_trim_fwd, crew_trim_aft: a.crew_trim_aft, primary_winch_port: a.primary_winch_port, traveller_port: a.traveller_port },
+    return { anchors: { wheel_hub: a.wheel_hub, crew_helm: a.crew_helm, crew_trim_fwd: a.crew_trim_fwd, crew_trim_aft: a.crew_trim_aft, primary_winch_port: a.primary_winch_port, traveller_port: a.traveller_port, ...SB.kiteAnchors() },   // the kite's two wear torsos[1]: an app from before them needs just three torsos
         headY: rigs[0].head.position.y, torsos: rigs.map(r => piece(r.upper, r.head)), head: piece(rigs[0].head),
         arm: piece(arm), forearm: piece(forearm), thigh: piece(thigh), shin: piece(shin), elbow: piece(arm.userData.joint), knee: piece(thigh.userData.joint),
         shoulder: piece(limbs.tops[0]), glove: piece(limbs.gloves[0]), boot: piece(limbs.boots[0]) };
@@ -130,7 +130,7 @@ function exportModel() {                                     // Typon: the Swan,
     if (kitePanel) parts.spin.panel = panelOf(kitePanel, parts.spin.pivot);
     // the genoa sheet, drawn by the app: the clew in the jib's frame, then its lead to starboard
     // the kite's sheet: its clew in the kite's frame, then the turning block and winch to starboard (mirrored to the clew's side)
-    const spinSheet = { clew: g.userData.spinClew.toArray(), lead: spinLead };
+    const spinSheet = { clew: g.userData.spinClew.toArray(), lead: spinLead, tack: g.userData.spinPole.tack.toArray() };   // tack: the pole's end, where the guy leaves it
     // the images Typon's meshes name (tex), base64, as typon.glb holds them (the teak's planks, a JPEG)
     const textures = Object.fromEntries(Object.values(typonScene.materials).filter(m => m.image).map(m => [m.image.name, { mime: m.image.mime, data: Buffer.from(m.image.bytes).toString('base64'), vDown: true }]));   // glTF: v runs down the image
     for (const [kind, { W, H, px }] of Object.entries(SB.SAIL_PIXELS)) {       // her worn sails, as the page draws them (sailPixels)

@@ -2,7 +2,7 @@ import RealityKit
 import ReplayCore
 import UIKit
 
-/// Typon's helm and two trimmers, bent at the elbows and knees as they work: the page's setCrew (sailboat3d.js) on
+/// Typon's helm, two trimmers and the two for the kite, bent at the elbows and knees as they work: the page's setCrew (sailboat3d.js) on
 /// the pieces its model exports (models.json crewRig), posed by ReplayCore's CrewWork. In the boat's frame.
 @MainActor
 final class CrewEntity {
@@ -15,7 +15,8 @@ final class CrewEntity {
     private let people: [Person]
     private let points: [String: V3]
     /// the poses last drawn, and those being left behind when a second tack cuts the first short
-    private var shown: [CrewPose] = [], leaving: (poses: [CrewPose], at: Double)?
+    private(set) var shown: [CrewPose] = []
+    private var leaving: (poses: [CrewPose], at: Double)?
     private var lastTack: Double?
     /// the winch handle (CrewWork.handle): which winch it is in and the way it points; nil out of them; and whether they wind it
     private(set) var handle: (side: Double, angle: Double)?
@@ -47,7 +48,9 @@ final class CrewEntity {
             return [[a[0], b[0], c[0]], [a[1], b[1], c[1]]]
         }
         var made: [Person] = []
-        for torso in rig.torsos {
+        // the kite's two wear the forward trimmer's clothes; with a models.json from before them, there are three
+        let kitePair = CrewWork.kiteAnchors.allSatisfy { points[$0] != nil } ? [rig.torsos[1], rig.torsos[1]] : []
+        for torso in rig.torsos + kitePair {
             let p = Person(upper: part(torso), head: kinds.head.clone(recursive: true), arms: limbs(kinds.arm, kinds.forearm, kinds.elbow), legs: limbs(kinds.thigh, kinds.shin, kinds.knee),
                            shoulders: two(kinds.shoulder), gloves: two(kinds.glove), boots: two(kinds.boot))
             p.root.addChild(p.upper)
@@ -62,9 +65,10 @@ final class CrewEntity {
     }
 
     /// x: seconds from the boom's crossing (nil: none near); clock: real seconds; tackedAt: which tack this is, when
-    /// you sail her yourself (nil in the replay); helmShown: false when you are the helm.
-    func update(x: Double?, side: Double, kite: Bool, clock: Double, wheel: Double, heel: Double, tackedAt: Double?, helmShown: Bool) {
-        var poses = CrewWork.crew(x: x, side: side, kite: kite, clock: clock, wheel: wheel, anchors: points)
+    /// you sail her yourself (nil in the replay); helmShown: false when you are the helm;
+    /// up: how far the kite's two are to their work (KiteLog).
+    func update(x: Double?, side: Double, kite: Bool, up: Double, clock: Double, wheel: Double, heel: Double, tackedAt: Double?, helmShown: Bool) {
+        var poses = CrewWork.crew(x: x, side: side, kite: kite, clock: clock, wheel: wheel, up: up, anchors: points)
         // your next tack can come while they still work the last: they turn to it over a second, not in a jump
         if let now = tackedAt, let was = lastTack, now != was, !shown.isEmpty { leaving = (shown, clock) }
         lastTack = tackedAt

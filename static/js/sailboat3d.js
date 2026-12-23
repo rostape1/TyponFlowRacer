@@ -596,7 +596,7 @@ export function sideWires(lines = TYPON_LINES, H = 0.65) {
 // side by side midships (the owner), between the aft lower shroud (7.25) and the stanchion at 8.6; the guy's way aft
 export function kiteAnchors(lines = TYPON_LINES) {
     const { HB, S, Z } = linesFns(lines), W = lines.winches.top.find(([zb]) => zb === lines.spinSheet.winch), deck = (zb, inn) => [-(HB(zb) - inn), S(zb) + 0.03, Z(zb)];
-    return { kite_winch_port: [-W[1], S(W[0]) + lines.TH + 0.15, Z(W[0])], kite_floor: S(W[0]) + 0.03, kite_deck_trim: deck(8.5, 0.5), kite_rail_trim: deck(7.65, 0.5), kite_rail_guy: deck(8.27, 0.5), kite_way_guy: deck(11.8, 0.55) };
+    return { kite_winch_port: [-W[1], S(W[0]) + lines.TH + 0.15, Z(W[0])], kite_floor: [0, S(W[0]) + 0.03, Z(W[0])], kite_deck_trim: deck(8.5, 0.5), kite_rail_trim: deck(7.65, 0.5), kite_rail_guy: deck(8.27, 0.5), kite_way_guy: deck(12, 0.16) };
 }
 // the genoa sheets go TURNS times round the primary winches' drums, up into the self-tailer and down to a coil
 // on the cockpit bench (winchWrap). The page, the AR export and the Vision app all draw these.

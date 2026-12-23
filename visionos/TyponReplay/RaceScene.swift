@@ -18,6 +18,8 @@ final class RaceScene {
     let playback: Playback
     var clock: ReplayClock { playback.clock }
     private var rigs: [Rig] = []
+    /// the kite since you took the helm, for how far its two crew are to their work
+    private var helmKite = KiteLog()
     private var ghostRig: Rig?
     /// Typon's heel and pitch (radians) and heave (board units) this frame, and the eased copy the Onboard view
     /// moves you with
@@ -125,6 +127,8 @@ final class RaceScene {
         var crossings: [Crossing] = []
         /// the kite's sheet, and the mainsheet's three parts from the traveller car to the boom
         var spinSheet: Entity?
+        /// with the kite's two aboard: the guy, and the tails of the sheet and the guy to their hands
+        var guyLines: [Entity] = []
         var mainsheet: [Entity] = []
         /// the traveller's car, its two blocks and the block under the boom (the page's, left out of the export)
         var mainBlocks: [Entity] = []
@@ -255,6 +259,10 @@ final class RaceScene {
             }
             if model.spinSheet != nil, let frame = jib?.parent {
                 let e = Self.line(segments: 4, rope: model.rope); frame.addChild(e); rig.spinSheet = e
+                if rig.figures != nil, model.spinSheet?.tack != nil {
+                    rig.guyLines = [Self.line(segments: 2, rope: model.rope), Self.line(segments: 2, rope: model.rope), Self.line(segments: 2, rope: model.rope)]
+                    for e in rig.guyLines { frame.addChild(e) }
+                }
             }
             if model.mainsheet != nil, let frame = jib?.parent {
                 rig.mainsheet = (0..<3).map { _ in Self.line(segments: 1, material: Self.mainRope, rope: model.rope) }
@@ -554,12 +562,18 @@ final class RaceScene {
     /// they can only start on once the boom crosses.
     private func crewWork(_ r: Rig, _ c: CrewEntity, _ f: Frame, t: Double) {
         let clock = playback.clock
-        var x: Double?, side: Double = f.boom < 0 ? -1 : 1, kite = f.spin != nil, tackedAt: Double?
+        var x: Double?, side: Double = f.boom < 0 ? -1 : 1, kite = f.spin != nil, up: Double, tackedAt: Double?
         if let h = helm {
             tackedAt = h.sailing.s.tackedAt; side = Double(h.sailing.s.side)
             if let at = tackedAt, t >= at, t - at <= CrewWork.to { x = CrewWork.lateStart(t - at) }
-        } else if let m = CrewWork.moment(t, r.crossings, stretch: CrewWork.stretch(clock.playing ? (playback.slowed ? 3 : clock.speed) : 1)) { x = m.x; side = m.side; kite = m.kite }
-        c.update(x: x, side: side, kite: kite, clock: seaTime, wheel: helm.map { wheelAngle($0.wheel) } ?? replayWheel(r, t: t),
+            helmKite.add(t, up: kite); up = helmKite.station(t)
+        } else {
+            helmKite = KiteLog()
+            let k = CrewWork.stretch(clock.playing ? (playback.slowed ? 3 : clock.speed) : 1)
+            if let m = CrewWork.moment(t, r.crossings, stretch: k) { x = m.x; side = m.side; kite = m.kite }
+            up = r.track.kite(near: t, t0: race.replay.t0, stretch: k).station(t, stretch: k)
+        }
+        c.update(x: x, side: side, kite: kite, up: up, clock: seaTime, wheel: helm.map { wheelAngle($0.wheel) } ?? replayWheel(r, t: t),
                  heel: f.heel, tackedAt: tackedAt, helmShown: stance != .onboard)
     }
 
@@ -617,12 +631,24 @@ final class RaceScene {
     /// The kite's sheet: from its clew through the turning block on the clew's side, forward to the winch.
     private func kiteSheet(_ r: Rig, _ e: Entity, visible: Bool) {
         e.isEnabled = visible
+        if !visible { for g in r.guyLines { g.isEnabled = false } }
         guard visible, let sh = r.model.spinSheet, let spin = r.spin, sh.clew.count == 3, sh.lead.count == 2 else { return }
         let c4 = spin.transform.matrix * SIMD4<Float>(Float(sh.clew[0]), Float(sh.clew[1]), Float(sh.clew[2]), 1)
         let clew = SIMD3(c4.x, c4.y, c4.z), sx: Float = clew.x < 0 ? -1 : 1
         let lead = sh.lead.map { SIMD3(sx * Float($0[0]), Float($0[1]), Float($0[2])) }
         let mid = (clew + lead[0]) / 2 - SIMD3(0, 0.25, 0)                 // a little belly in the long run aft
         Self.draw(e, through: [clew, (clew + mid) / 2 - SIMD3(0, 0.06, 0), mid, lead[0], lead[1]])
+        // the guy: from the pole's end by the windward quarter's block to the winch there; the tails to the crew's hands
+        guard r.guyLines.count == 3, let tack = sh.tack, tack.count == 3, let c = r.figures, c.shown.count == 5 else { for g in r.guyLines { g.isEnabled = false }; return }
+        let t4 = spin.transform.matrix * SIMD4<Float>(Float(tack[0]), Float(tack[1]), Float(tack[2]), 1)
+        let wind = sh.lead.map { SIMD3(-sx * Float($0[0]), Float($0[1]), Float($0[2])) }
+        r.guyLines[0].isEnabled = true
+        Self.draw(r.guyLines[0], through: [SIMD3(t4.x, t4.y, t4.z), wind[0], wind[1]])
+        for (k, winch) in [lead[1], wind[1]].enumerated() {
+            let tail = CrewWork.tail(winch: V3(winch), c.shown[3 + k], guy: k == 1)
+            r.guyLines[1 + k].isEnabled = tail != nil
+            if let tail { Self.draw(r.guyLines[1 + k], through: tail.map { SIMD3<Float>($0) }) }
+        }
     }
 
     /// The mainsheet: three parts from the block on the traveller car (under the boom, within the track) up to
