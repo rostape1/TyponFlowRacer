@@ -14,7 +14,7 @@ class RaceView {
         this.course = null; this.idx = 0; this.done = [];
         this.res = null; this.resAt = 0; this.busy = 0; this.lookT = -1e9; this.asked = 0;
         this.play = { on: false, t: 0, rate: 30, last: 0 };
-        this.layersFor = null; this.tideMsg = '';
+        this.layersFor = null; this.tideMsg = ''; this.fcTide = this.fcWind = null; this.tideBusy = this.windBusy = false;
         this.saved = {};
         try { this.saved = JSON.parse(localStorage.getItem('raceNav') || '{}'); } catch (e) { /* private mode */ }
     }
@@ -83,7 +83,8 @@ class RaceView {
         this.fTwd.value = this.fTws.value = '';
         if (src === 'live') this.fStart.value = this.saved.start && this.saved.start > this._now() - 12 * 3600000 ? RaceView.local(this.saved.start) : '';
         this.worker && this.worker.postMessage({ layers: [], wind: null, fresh: true });
-        this.layersFor = null;
+        this.layersFor = null; this.tideMsg = ''; this.fcTide = this.fcWind = this.windGrid = null;
+        this.tideBusy = this.windBusy = false; this.fcAsk = (this.fcAsk || 0) + 1;
         if (src === 'live') {
             this.feed = this.live;
             this._setCourse(this.saved.course || null, this.saved.idx || 0);
@@ -141,7 +142,7 @@ class RaceView {
             const old = Math.round((Date.now() - this.typedAt) / 60000);
             return old < 45 ? { twd: +this.fTwd.value, tws: +this.fTws.value, from: 'wind you entered ' + old + ' min ago' } : null;
         }
-        const s = this.live.track[this.live.track.length - 1], f = s && this.windGrid && this.windGrid(s.lat, s.lon, t);
+        const s = this.live.track[this.live.track.length - 1], f = s && this.windGrid && this.windGrid.covers(t) && this.windGrid(s.lat, s.lon, t);
         return f ? { twd: f.twd, tws: f.tws, from: 'the forecast wind, ' + Math.round(f.twd) + '° true ' + Math.round(f.tws) + ' kn' } : null;
     }
 
@@ -153,7 +154,7 @@ class RaceView {
         let w = null;
         if (now) w = { twd: now.twd, tws: now.tws, from: 'the wind measured now' };
         else if (this.feed && this.feed.replay) { const first = NavAdvice.windTrend(this.feed.at(this.feed.start + 170).wind, this.feed.start + 170); if (first) w = { twd: first.twd, tws: first.tws, from: 'the wind logged just after the gun (a past race has no earlier one)' }; }
-        else if (this.windGrid) { const f = this.windGrid(this.course.start.lat, this.course.start.lon, this._startT()); if (f) w = { twd: f.twd, tws: f.tws, from: 'the forecast for the start' }; }
+        else if (this.windGrid && this.windGrid.covers(this._startT())) { const f = this.windGrid(this.course.start.lat, this.course.start.lon, this._startT()); w = { twd: f.twd, tws: f.tws, from: 'the forecast for the start' }; }
         if (!w) return null;
         return { twd: d == null ? w.twd : d, tws: k == null ? w.tws : k, from: w.from };
     }
@@ -171,35 +172,59 @@ class RaceView {
         if (this.src !== 'live' || typeof fetchCurrentField !== 'function') return;
         const s0 = this._startT(), skip = s0 ? Math.max(0, Math.floor((s0 - Date.now() / 1000) / 3600) - 1) : 0, asked = this.fcAsk = (this.fcAsk || 0) + 1;
         const hours = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(h => h + skip), kinds = [fetchCurrentFieldHighRes, fetchCurrentField];
-        this.fcTry = Date.now();
+        this.fcTry = Date.now(); this.tideBusy = true;
+        let refused = 0;                               // the age of a run too old to use
         // one after the other: the boat's link is slow
-        const grab = f => hours.reduce((p, h) => p.then(list => { const a = Date.now(); return f(h * 60).catch(() => null).then(g => { if (g && g.u && !g.unavailable) list.push({ h: h, g: g, a: a, b: Date.now() }); return list; }); }), Promise.resolve([]));
+        const grab = f => hours.reduce((p, h) => p.then(list => { const a = Date.now(); return f(h * 60).catch(() => null).then(g => { if (g && g.stale) refused = g.runAgeHours; if (g && g.u && !g.unavailable) list.push({ h: h, g: g, a: a, b: Date.now() }); return list; }); }), Promise.resolve([]));
         grab(kinds[0]).then(a => grab(kinds[1]).then(b => {
-            const run = getSfbofsRunTime(), layers = [];
+            const run = getSfbofsRunTime(), layers = [], held = [[], []];
             if (asked !== this.fcAsk) return;              // the start time changed meanwhile
+            this.tideBusy = false;
+            if (refused && !(this.fcTide && this.fcTide.run)) this.fcTide = { refused: refused };     // one still in use shows its own age
             if (!run || this.src !== 'live') { if (!this.layersFor) this.tideMsg = 'No tide forecast'; return; }
             // which hour of the run a file is hangs on the clock when it was asked for; if that hour turned meanwhile, or the run did, drop it
             const old = ms => Math.max(0, Math.floor((ms - run.getTime()) / 3600000)), latest = b.length ? b[b.length - 1].g.model_run : null;
-            [a, b].forEach(list => {
+            [a, b].forEach((list, k) => {
                 const l = NavFeed.tideGrids(list.filter(x => old(x.a) === old(x.b) && old(x.a) + x.h <= 48 && (!x.g.model_run || !latest || x.g.model_run === latest)).map(x => ({ t: run.getTime() / 1000 + (old(x.a) + x.h) * 3600, g: x.g })));
-                if (l && l.t.length > 1) layers.push(l);
+                if (l && l.t.length > 1) { layers.push(l); held[k] = l.t; }
             });
+            if (!layers.length && !refused && s0 && s0 > run.getTime() / 1000 + 47 * 3600) this.fcTide = { ends: run.getTime() / 1000 + 48 * 3600 };
             if (!layers.length) { if (!this.layersFor) this.tideMsg = 'No tide forecast'; return; }
-            this.tideMsg = 'NOAA tide forecast, run ' + this._clock(run.getTime() / 1000);
+            this.tideMsg = 'NOAA tide forecast, run ' + this._when(run.getTime() / 1000);
+            this.fcTide = { run: run.getTime() / 1000, t: held[1], fine: held[0] };
             this.worker.postMessage({ layers: layers });
             this.layersFor = Date.now(); this.lookT = -1e9;
-        })).then(() => typeof fetchWindField === 'function' ? fetchWindField(0) : null).then(w => {
-            if (!w || this.src !== 'live' || asked !== this.fcAsk) return;
-            const g0 = w.grid, b = g0.bounds, T = [], e = [], n = [], hour = Math.floor(Date.now() / 3600000) * 3600;
-            for (let h = 0; h <= 9 + skip; h++) {
+        })).catch(() => { if (asked === this.fcAsk) { this.tideBusy = false; if (!this.layersFor) this.tideMsg = 'No tide forecast'; } }).then(() => { if (asked === this.fcAsk) this._liveWind(); });
+    }
+    _liveWind() {
+        if (this.src !== 'live' || typeof fetchWindField !== 'function') return;
+        const s0 = this._startT(), now = Date.now(), asked = this.fcAsk, last = Math.max(now, s0 ? s0 * 1000 : 0) / 1000 + 9 * 3600;
+        this.windTry = now; this.windBusy = true;
+        fetchWindField(0).then(w => {
+            if (asked !== this.fcAsk) return;
+            this.windBusy = false;
+            if (!w) return;
+            // hour 0 is the hour the forecast was made for, not this one: the Pi may hand out one it fetched hours ago
+            const g0 = w.grid, b = g0.bounds, T = [], e = [], n = [], told = Date.parse(String(g0.fetched_at).replace(' UTC', ':00Z').replace(' ', 'T')) || now, made = Date.parse(g0.model_obs_time + ':00Z') || told;
+            const base = Math.floor(made / 3600000) * 3600, got = Math.min(told, made + 3600000);      // a cache may not say its age, but the forecast's own clock does
+            for (let h = Math.max(0, Math.floor((now / 1000 - base) / 3600)); base + h * 3600 <= last; h++) {
                 const g = getWindGridForHour(h);
                 if (!g) break;
-                T.push(hour + h * 3600); e.push([].concat.apply([], g.u)); n.push([].concat.apply([], g.v));
+                T.push(base + h * 3600); e.push([].concat.apply([], g.u)); n.push([].concat.apply([], g.v));
             }
+            if (T.length < 2) { this.fcWind = { got: got / 1000, t: [] }; return; }
             const W = { t: T, south: b.south, west: b.west, dlat: (b.north - b.south) / (g0.ny - 1), dlon: (b.east - b.west) / (g0.nx - 1), nx: g0.nx, ny: g0.ny, e: e, n: n };
-            this.windGrid = NavFeed.windGrid(W); this.lookT = -1e9;
+            this.windGrid = NavFeed.windGrid(W); this.fcWind = { got: got / 1000, t: T }; this.lookT = -1e9;
             this.worker.postMessage({ wind: W });
-        }).catch(() => { if (!this.layersFor) this.tideMsg = 'No tide forecast'; });
+        }).catch(() => { if (asked === this.fcAsk) this.windBusy = false; });
+    }
+    /** The forecasts, checked against the hours this race needs: from now or the start, to the finish we expect. */
+    _forecasts(t) {
+        const C = this.course, s0 = this._startT(), from = Math.max(t, s0 || 0), res = this.res;
+        let m = 0, p = this.idx ? C.marks[this.idx - 1] : C.start;
+        C.marks.slice(this.idx).forEach(k => { m += NavEngine.dist(p, k); p = k; });
+        const to = res && res.eta > from ? res.eta : from + Math.max(1800, m / (6 * NavEngine.KN));     // no route yet: at 6 kn round the marks
+        return NavFeed.forecasts({ now: t, from: from, to: to, tide: this.fcTide, wind: this.fcWind, tideBusy: this.tideBusy, windBusy: this.windBusy || !this.fcWind && this.tideBusy }, x => this._when(x));
     }
 
     // ------------------------------------------------------------ each second
@@ -212,6 +237,7 @@ class RaceView {
             if (!(this.client && this.client.isReplay) && typeof vessels !== 'undefined') vessels.forEach(v => { if (v.mmsi !== 338361814) this.live.ais(v, this._now()); });
         }
         if (this.src === 'live' && this.fcTry && wall - this.fcTry > (this.layersFor && wall - this.layersFor < 3600000 ? 3600000 : 300000)) this._liveForecast();
+        else if (this.src === 'live' && !this.tideBusy && !this.windBusy && !this.fcWind && this.windTry && wall - this.windTry > 900000) this._liveWind();
         if (!this.feed) return;
         if (this.feed.replay) {
             const p = this.play;
@@ -260,7 +286,7 @@ class RaceView {
         if (this.idx >= this.course.marks.length) return { kind: 'none', main: 'FINISHED', sub: '', why: [] };
         if (!this.feed || !this.inp) return { kind: 'none', main: 'LOADING', sub: '', why: [] };
         if (this._isPre(t)) {
-            const s = this._startT() - t, m = 'START in ' + (s < 3600 ? NavAdvice.mmss(s) : Math.floor(s / 3600) + ' h ' + Math.round(s % 3600 / 60) + ' min');
+            const s = this._startT() - t, m = 'START in ' + (s < 3600 ? NavAdvice.mmss(s) : Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min');
             if (!this.res) return { kind: 'plan', main: m, sub: this._preWind(t) ? 'working out the plan' : 'enter the wind to plan with', why: [] };
             return { kind: 'plan', main: m, sub: this.res.say.sub, why: this.res.say.why };
         }
@@ -311,6 +337,7 @@ class RaceView {
         this.fTwd.placeholder = this.fTws.placeholder = 'auto';
         this.preNote = this._el('div', 'race-note', side, '');
         this.bGps = this._button(this.pre, '', () => { this.saved.gps = !this.saved.gps; this._save(); this._gps(); this.lookT = -1e9; this._tick(); });
+        this.fcBox = this._el('div', 'race-card', side);
         this.next = this._el('div', 'race-card', side);
         this.doorBox = this._el('div', 'race-card', side);
         this.whyBox = this._el('div', 'race-card', side);
@@ -414,6 +441,7 @@ class RaceView {
     }
 
     // ------------------------------------------------------------ render
+    _when(t) { return new Date(t * 1000).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' }); }
     _clock(t) { return new Date(t * 1000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' }); }
     _lines(box, title, lines) { while (box.firstChild) box.removeChild(box.firstChild); this._el('div', 'race-k', box, title); lines.forEach(l => this._el('div', 'race-line', box, l)); }
     _draw() {
@@ -441,6 +469,15 @@ class RaceView {
         this.bGps.style.display = silent || this.src === 'live' && this.saved.gps ? '' : 'none';
         this.bGps.textContent = this.saved.gps ? 'Stop using this device\'s GPS' : 'No instruments? Use this device\'s GPS';
         if (!pre) this.preNote.textContent = silent && this.gpsMsg ? this.gpsMsg : backup ? 'BACKUP: position from this device, ' + this.hand.from + '. Magnetic wind plus 13° is true. No measured tide, no wind shifts. Enter the wind again when it changes.' : silent && this.saved.gps ? 'Enter the wind (true direction and knots); an entry counts for 45 min.' : '';
+        // what it plans with, live only: at the top until the start and whenever something is wrong, else under what it sees
+        this.fcBox.style.display = this.src === 'live' && C ? '' : 'none';
+        if (this.src === 'live' && C) {
+            const F = this._forecasts(t), bad = F.some(f => f.state === 'bad'), next = pre || bad ? this.next : this.marks;
+            if (this.fcBox.nextSibling !== next) this.fcBox.parentNode.insertBefore(this.fcBox, next);
+            this._lines(this.fcBox, 'Forecasts', []);
+            F.forEach(f => { const l = this._el('div', 'race-line race-fc race-fc-' + f.state, this.fcBox); this._el('b', '', l, f.name + ' '); this._el('span', '', l, f.text); });
+            if (F[1].state === 'bad') this._el('div', 'race-note', this.fcBox, pre ? this._preWind(t) ? 'Better to enter the wind above.' : 'Enter the wind above: there is none to plan with.' : 'The route uses the measured or entered wind.');
+        }
         const o = [];
         if (!pre && res && res.wind) o.push('Wind ' + Math.round(res.wind.twd) + '° true, ' + res.wind.tws.toFixed(0) + ' kn' + (res.wind.shift == null ? '' : ', ' + (Math.abs(res.wind.shift) < 5 ? 'steady' : Math.abs(Math.round(res.wind.shift)) + '° ' + (res.wind.shift > 0 ? 'right' : 'left') + ' of its 20 min average')));
         const tm = res && res.timing;

@@ -129,6 +129,19 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
     L.gps({ lat: 37.9, lon: -122.45, sog: 6, cog: 280 }, 1e12 + 199500); ok(L.at(1e9 + 200, W).st.lat < 37.83 && !L.at(1e9 + 200, W).st.backup, 'the boat comes first');
     ok(/old|stopped/.test(L.at(1e9 + 230).st.bad || ''), 'stale after 30 s');
 }
+// 8b. The Forecasts card: ready only when every hour of the race is there and fresh
+{
+    const H = 3600, hrs = (a, b, skip) => { const o = []; for (let h = a; h <= b; h++) if (h !== skip) o.push(h * H); return o; }, all = hrs(100, 108), base = { now: 100.5 * H, from: 102.2 * H, to: 105.5 * H, tide: { run: 96 * H, t: all, fine: all }, wind: { got: 100 * H, t: all } };
+    const f = o => F.forecasts({ ...base, ...o }, t => 'h' + t / H), T = o => f({ tide: { ...base.tide, ...o } })[0], W = o => f({ wind: { ...base.wind, ...o } })[1];
+    ok(f({}).every(x => x.state === 'ok') && f({})[0].text === 'ready: NOAA run h96, 5 h old, covers h100 to h108', f({})[0].text);
+    ok(T({ t: hrs(100, 108, 104) }).state === 'bad' && /1 HOUR MISSING, from h104/.test(T({ t: hrs(100, 108, 104) }).text), 'a hole in the race');
+    ok(T({ t: hrs(100, 108, 101) }).state === 'ok', 'a hole before the start does not matter'); ok(/DOES NOT COVER/.test(T({ t: hrs(100, 105) }).text) && T({ t: hrs(100, 106) }).state === 'ok', 'to the hour after the finish');
+    ok(/FINE GRID/.test(T({ fine: hrs(100, 104) }).text) && T({ fine: [] }).state === 'bad', 'the fine grid too');
+    ok(/TOO OLD/.test(T({ run: 88 * H }).text) && T({ run: 89 * H }).state === 'ok', 'tide: 12 h'); ok(/TOO OLD/.test(W({ got: 94 * H }).text) && W({ got: 95 * H }).state === 'ok', 'wind: 6 h');
+    ok(f({ tide: null })[0].text === 'NOT LOADED' && f({ wind: null })[1].text === 'NOT LOADED' && /14 h old/.test(f({ tide: { refused: 14 } })[0].text), 'nothing there'); ok(/TOO EARLY: .*h148/.test(f({ tide: { ends: 148 * H } })[0].text), 'a start past the end of the forecast');
+    ok(f({ tide: null, tideBusy: true })[0].state === 'wait' && f({ tideBusy: true })[0].state === 'ok', 'loading; a refresh does not hide what is held');
+    const g = F.windGrid({ t: [0, H], south: 37, west: -123, dlat: 1, dlon: 1, nx: 2, ny: 2, e: [[0, 0, 0, 0], [0, 0, 0, 0]], n: [[5, 5, 5, 5], [5, 5, 5, 5]] }); ok(g.covers(H) && !g.covers(2 * H), 'the wind forecast knows its hours');
+}
 // 9. Wiring: the page loads them in order, the worker loads the same files, nothing too new for the old iPads
 {
     const html = readFileSync(new URL('../static/index.html', import.meta.url), 'utf8'), order = ['helm-targets', 'helm-logic', 'helm', 'nav-engine', 'nav-advice', 'nav-feed', 'race-view', 'app'].map(f => html.indexOf(`loadScript('js/${f}.js`));

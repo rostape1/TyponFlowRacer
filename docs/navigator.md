@@ -10,6 +10,10 @@ closed areas in the course file, not depths, piers, moorings or traffic.
 - **Before the start**: set the start time. It plans the whole course with the tide of that hour and says which
   side to take first, or that neither is clearly better. Wind: what you type, else measured on board, else the
   forecast. Type other winds to compare. The dotted line is the other side.
+- **Forecasts card** (live): tide and wind, each with when it was made, its age and the hours it covers. Green: every hour
+  from now (or the start) to the expected finish is there. Red: not loaded, hours missing, too old (tide run over 12 h,
+  wind over 6 h), or the start is past the end of the forecast. Top of the page before the start and whenever
+  something is red, else under *What it sees*. Missing tide is asked for again every 5 min, missing wind every 15.
 - **After the start** it follows the instruments: a new look every minute, and at once after a tack or a rounding.
 - The banner says `TACK NOW` (a clear gain), counts down to a turn the route needs, or stays quiet. The Helm tab
   shows the same line when a turn is due within 5 minutes, live only.
