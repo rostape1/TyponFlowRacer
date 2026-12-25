@@ -31,6 +31,14 @@ class HelmView {
     show() { this.visible = true; this._draw(); }
     hide() { this.visible = false; }
 
+    /** The race navigator's line (race-view.js): a tack to make or one coming up. '' takes the row away. */
+    setNav(text, kind) {
+        if (!this.nav || this.nav.textContent === text) return;
+        this.nav.textContent = text;
+        this.nav.className = 'helm-nav' + (kind === 'tack' ? ' helm-nav-now' : '');
+        this.root.className = this.root.className.replace(/ ?has-nav/, '') + (text ? ' has-nav' : '');
+    }
+
     // stream time: log time in replay (so a paused replay is not "stale"), wall time live
     _now() {
         return this.client && this.client.isReplay ? this.store.state.lastUpdate : Date.now();
@@ -56,6 +64,7 @@ class HelmView {
         this.bMain = this._el('span', 'helm-banner-main', this.banner, '—');
         this.bSub = this._el('span', 'helm-banner-sub', this.banner, '');
         this.bVmg = this._el('span', 'helm-banner-vmg', this.banner, '');   // how well it is paying
+        this.nav = this._el('div', 'helm-nav', r, '');                       // the race navigator's one line; empty: no row
         const dial = this._el('div', 'helm-dial', r);
         this.svg = document.createElementNS(HelmView.NS, 'svg');
         this.svg.setAttribute('viewBox', '-16 70 432 318');

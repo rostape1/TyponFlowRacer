@@ -2652,6 +2652,10 @@ body.panel-collapsed #panel-toggle {
     grid-template-areas: "banner banner" "dial tiles" "foot foot";
     overflow: hidden;
 }
+.helm-nav { grid-area: nav; display: none; border-radius: 14px; padding: 4px 12px; text-align: center; background: #12384a; color: #7fe9ff; font-weight: 700; font-size: 4.4vmin; font-size: clamp(20px, 4.4vmin, 40px); }
+.helm-nav-now { background: #27e0ff; color: #0c111b; }
+#helm-view.has-nav .helm-nav { display: block; }
+#helm-view.has-nav { grid-template-rows: auto auto 1fr auto; grid-template-areas: "banner banner" "nav nav" "dial tiles" "foot foot"; }
 .helm-banner {
     grid-area: banner;
     border-radius: 14px;
@@ -2714,9 +2718,46 @@ body.panel-collapsed #panel-toggle {
         grid-template-rows: auto 1fr auto auto;
         grid-template-areas: "banner" "dial" "tiles" "foot";
     }
+    #helm-view.has-nav { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto auto; grid-template-areas: "banner" "nav" "dial" "tiles" "foot"; }
     .helm-banner-main { display: block; }
     .helm-banner-sub { display: block; margin-left: 0; }
     /* too narrow to share a line with a long instruction: its own line under it */
     .helm-banner-vmg { display: block; position: static; transform: none; -webkit-transform: none; }
     .helm-tiles { grid-template-columns: 1fr 1fr; grid-template-rows: auto; }
+}
+
+/* Race tab (js/race-view.js, docs/navigator.md): read at the wheel, in sun */
+#race-view { background: #161d2b; color: #e8edf5; padding: 8px; box-sizing: border-box; display: grid; grid-gap: 8px; gap: 8px;
+    grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "banner banner" "map side"; overflow: hidden; }
+.race-banner { grid-area: banner; border-radius: 14px; padding: 6px 12px; text-align: center; background: #2c3650; line-height: 1.15; }
+.race-banner-main { font-size: clamp(30px, 7.5vmin, 68px); font-weight: 800; }
+.race-banner-sub { font-size: clamp(16px, 3.4vmin, 28px); font-weight: 600; min-height: 1.15em; }
+.race-tack { background: #27e0ff; color: #0c111b; }
+.race-count { background: #12384a; color: #7fe9ff; }
+.race-bad { background: #5d6880; }
+.race-map { grid-area: map; border-radius: 14px; min-height: 0; background: #1b2c3f; }
+.race-fit { grid-area: map; align-self: start; justify-self: end; z-index: 500; padding: 8px; }
+.race-side { grid-area: side; overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; }
+.race-row { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 8px; }
+.race-row > * { margin-right: 8px; }
+.race-select, .race-btn { background: #2c3650; color: #e8edf5; border: 1px solid #56627c; border-radius: 10px; font-size: 17px; padding: 9px 10px; min-height: 44px; max-width: 100%; margin-bottom: 4px; }
+.race-btn:disabled { opacity: 0.45; }
+.race-slider { flex: 1 1 100px; min-width: 80px; height: 44px; }
+.race-clock { font-size: 17px; font-weight: 700; }
+.race-card { background: #252e42; border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
+.race-k { color: #a9b5c9; font-size: 15px; font-weight: 700; margin-bottom: 2px; }
+.race-big { font-size: clamp(22px, 4vmin, 34px); font-weight: 800; }
+.race-line { font-size: 18px; line-height: 1.35; margin: 3px 0; }
+.race-ai { font-size: 18px; line-height: 1.4; margin-top: 6px; white-space: pre-wrap; }
+.race-done { color: #8a97ad; }
+.race-now { color: #27e0ff; font-weight: 700; }
+.race-note { color: #a9b5c9; font-size: 14px; line-height: 1.35; padding: 0 4px 8px; }
+.race-bar { height: 8px; border-radius: 4px; background: #161d2b; margin-top: 6px; overflow: hidden; }
+.race-bar-in { height: 100%; background: #ffd23f; }
+.leaflet-tooltip.race-tip { background: rgba(12, 17, 27, 0.8); color: #fff; border: 0; box-shadow: none; font-size: 13px; font-weight: 600; padding: 2px 6px; }
+.leaflet-tooltip.race-tip::before { display: none; }
+.leaflet-tooltip.race-tip-next { background: #fff; color: #0c111b; font-size: 15px; }
+.leaflet-tooltip.race-tip-turn { background: #27e0ff; color: #0c111b; }
+@media (orientation: portrait) {
+    #race-view { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1.1fr) minmax(0, 1fr); grid-template-areas: "banner" "map" "side"; }
 }
