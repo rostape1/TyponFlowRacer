@@ -28,6 +28,7 @@ class RaceView {
         this.store.addEventListener('ais', e => this.live.ais(e.detail, now()));
         this.store.addEventListener('ais-batch', e => (e.detail || []).forEach(v => this.live.ais(v, now())));
         setInterval(() => this._tick(), 1000);
+        this._gps();
         this._load();
     }
     show() {
@@ -122,6 +123,28 @@ class RaceView {
         }
         this.lookT = -1e9; this.res = null; this.asked++; this.busy = 0; this._tick();
     }
+    // Backup when the boat's instruments are not reachable (on the website, or with the Pi down): this device's GPS
+    _gps() {
+        this.gpsMsg = '';
+        if (!this.saved.gps) { if (this.gpsId != null) navigator.geolocation.clearWatch(this.gpsId); this.gpsId = null; return; }
+        if (!navigator.geolocation || window.isSecureContext === false) { this.gpsMsg = 'This page may not use the device GPS (it needs https: use the website).'; return; }
+        if (this.gpsId != null) return;
+        this.gpsId = navigator.geolocation.watchPosition(p => {
+            this.gpsMsg = '';
+            if (Date.now() - p.timestamp < 15000 && p.coords.accuracy < 100) this.live.gps({ lat: p.coords.latitude, lon: p.coords.longitude, sog: p.coords.speed == null || isNaN(p.coords.speed) ? 0 : p.coords.speed / 0.514444, cog: p.coords.heading == null || isNaN(p.coords.heading) ? null : p.coords.heading }, p.timestamp);
+        }, e => { this.gpsMsg = e.code === 1 ? 'GPS not allowed for this site in the device settings.' : 'No GPS fix yet.'; }, { enableHighAccuracy: true, maximumAge: 5000 });
+    }
+    /** Wind for the backup: typed in within the last 45 min, else the forecast here and now. */
+    _handWind(t) {
+        if (this.src !== 'live' || !this.saved.gps || this.live.instruments(t)) return null;
+        if (this.fTwd.value !== '' && this.fTws.value !== '') {
+            const old = Math.round((Date.now() - this.typedAt) / 60000);
+            return old < 45 ? { twd: +this.fTwd.value, tws: +this.fTws.value, from: 'wind you entered ' + old + ' min ago' } : null;
+        }
+        const s = this.live.track[this.live.track.length - 1], f = s && this.windGrid && this.windGrid(s.lat, s.lon, t);
+        return f ? { twd: f.twd, tws: f.tws, from: 'the forecast wind, ' + Math.round(f.twd) + '° true ' + Math.round(f.tws) + ' kn' } : null;
+    }
+
     /** The wind to plan with: typed in, else measured on board, else the forecast at the start. */
     _preWind(t) {
         const d = this.fTwd.value === '' ? null : +this.fTwd.value, k = this.fTws.value === '' ? null : +this.fTws.value;
@@ -218,7 +241,8 @@ class RaceView {
                 if (g.idx !== this.idx) { this.idx = g.idx; this.saved.idx = g.idx; this.since = t; this._save(); this.res = null; this.lookT = -1e9; this.asked++; this.busy = 0; }
             }
             // look again each minute, at once after a tack, and when a seek moved the clock
-            const inp = this.feed.at(t), side = inp.st.side, due = t - this.lookT >= 60 || t < this.lookT - 5 || side !== this.lookSide;
+            this.hand = this._handWind(t);
+            const inp = this.feed.at(t, this.hand), side = inp.st.side, due = t - this.lookT >= 60 || t < this.lookT - 5 || side !== this.lookSide;
             this.inp = inp;
             if (due && !this.busy && this.idx < this.course.marks.length && this.worker) {
                 inp.marks = this.course.marks.slice(this.idx);
@@ -281,11 +305,12 @@ class RaceView {
         this.clock = this._el('span', 'race-clock', this.transport, '');
         // before the start: when, and the wind to plan with
         this.pre = this._el('div', 'race-row', side);
-        const field = (label, type, w) => { const l = this._el('label', 'race-field', this.pre, label + ' '), i = this._el('input', 'race-select', l); i.type = type; i.style.width = w; i.addEventListener('change', () => this._preChanged()); return i; };
+        const field = (label, type, w) => { const l = this._el('label', 'race-field', this.pre, label + ' '), i = this._el('input', 'race-select', l); i.type = type; i.style.width = w; i.addEventListener('change', () => { if (type === 'number') this.typedAt = Date.now(); this._preChanged(); }); return i; };
         this.fStart = field('Start', 'datetime-local', '215px'); this.fTwd = field('Wind from', 'number', '80px'); this.fTws = field('Knots', 'number', '70px');
         this.fTwd.min = 0; this.fTwd.max = 360; this.fTws.min = 0; this.fTws.max = 50;
         this.fTwd.placeholder = this.fTws.placeholder = 'auto';
         this.preNote = this._el('div', 'race-note', side, '');
+        this.bGps = this._button(this.pre, '', () => { this.saved.gps = !this.saved.gps; this._save(); this._gps(); this.lookT = -1e9; this._tick(); });
         this.next = this._el('div', 'race-card', side);
         this.doorBox = this._el('div', 'race-card', side);
         this.whyBox = this._el('div', 'race-card', side);
@@ -395,7 +420,7 @@ class RaceView {
         if (!this.visible || !this.root) return;
         const t = this._t(), pre = !!this.course && this._isPre(t), say = this._say(t), C = this.course, res = say.kind === 'bad' ? null : this.res;
         this.banner.className = 'race-banner race-' + say.kind;
-        this.bMain.textContent = say.main; this.bSub.textContent = say.sub;
+        this.bMain.textContent = say.main; this.bSub.textContent = (this.src === 'live' && this.course && this.inp && this.inp.st.backup && !pre && say.kind !== 'bad' ? 'BACKUP · ' : '') + say.sub;
         if (this.feed && this.feed.replay) { this.bPlay.textContent = this.play.on ? 'Pause' : 'Play'; this.bRate.textContent = this.play.rate + '×'; this.slider.value = Math.round(t); this.clock.textContent = this._clock(t); }
         // next mark and how far round we are
         const s = this.inp && this.inp.st, k = C && C.marks[this.idx], n = this.next;
@@ -411,7 +436,11 @@ class RaceView {
         this.doorBox.style.display = res && res.doors ? '' : 'none';
         if (res && res.doors) this._lines(this.doorBox, 'City or north, and when to cross', NavAdvice.doorWords(res.doors, pre ? res.t : t));
         this._lines(this.whyBox, 'Why', say.why.length ? say.why : ['—']);
-        this.fTwd.parentNode.style.display = this.fTws.parentNode.style.display = pre ? '' : 'none';
+        const silent = this.src === 'live' && !this.live.instruments(t), backup = silent && this.inp && this.inp.st.backup;
+        this.fTwd.parentNode.style.display = this.fTws.parentNode.style.display = pre || silent ? '' : 'none';
+        this.bGps.style.display = silent || this.src === 'live' && this.saved.gps ? '' : 'none';
+        this.bGps.textContent = this.saved.gps ? 'Stop using this device\'s GPS' : 'No instruments? Use this device\'s GPS';
+        if (!pre) this.preNote.textContent = silent && this.gpsMsg ? this.gpsMsg : backup ? 'BACKUP: position from this device, ' + this.hand.from + '. Magnetic wind plus 13° is true. No measured tide, no wind shifts. Enter the wind again when it changes.' : silent && this.saved.gps ? 'Enter the wind (true direction and knots); an entry counts for 45 min.' : '';
         const o = [];
         if (!pre && res && res.wind) o.push('Wind ' + Math.round(res.wind.twd) + '° true, ' + res.wind.tws.toFixed(0) + ' kn' + (res.wind.shift == null ? '' : ', ' + (Math.abs(res.wind.shift) < 5 ? 'steady' : Math.abs(Math.round(res.wind.shift)) + '° ' + (res.wind.shift > 0 ? 'right' : 'left') + ' of its 20 min average')));
         const tm = res && res.timing;
