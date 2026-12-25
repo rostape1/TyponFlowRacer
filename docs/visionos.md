@@ -213,6 +213,8 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   one before the boom crosses, so they start late and hurry (`lateStart`), and a second tack before they are done
   blends over a second. With a `models.json` from before `crewRig`, the crossing described above is still used, as
   it is for the rivals. Not yet seen running: written on Linux, build it on a Mac.
+- **On the page only so far:** the clouds you see and the boats' reflection (`skydome3d.js`, `mirror3d.js`), until the owner has
+  settled the look.
 - **The kite's two** (Dec 2026), as on the page: its trimmer on the windward side deck and one on the guy at the windward
   aft winch, side by side on the rail when the kite is down. `CrewWork.crew` returns five when the model has their anchors
   (`kite_*` in `crewRig.anchors`), three with an older `models.json`. `KiteLog` says how far they are to their places, from

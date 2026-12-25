@@ -156,6 +156,8 @@ import { cityTiles, cityMaterial, tileCorner, districtOf } from './js/city3d.js'
 import { SKY, sunAt, skyEquirect, threeDir } from './js/sky3d.js';
 import { makeWind, WIND_COLOURS } from './js/wind3d.js';
 import { tideArrows, tideAt, TIDE_COLOURS } from './js/tide.js';
+import { makeSkyDome, screenCorners } from './js/skydome3d.js';
+import { makeMirror, MIRROR } from './js/mirror3d.js';
 import { makeSea, makeWake, makeTrackRibbons, seaHeight } from './js/sea3d.js';
 import { crewAt, figure, handleAt, HANDLE, TACK, crossings, crewMoment, kiteStation, lateStart, stretch, wheelFor } from './js/crew.js';
 import { SPRAY, slamStep } from './js/spray.js';
@@ -354,10 +356,11 @@ function placeSun(sec, lat, lon) {
     const colour = new THREE.Color(0xffffff).lerp(new THREE.Color(0xffc890), Math.max(0, 1 - Math.sin(a) / 0.35));
     for (const l of sunLights) { l.position.copy(dir); l.intensity = l.userData.full * k; l.color.copy(colour); }
     sunDir.copy(dir); for (const b of boats) if (b.sun) shadowsFor(b);
-    sea.userData.setSun(dir);
     const cover = cloudAt(sec), grey = (a, b) => a.map((v, i) => v + (b[i] - v) * cover);   // the water mirrors the race's sky
     cityMat.uniforms.uSun.value.copy(dir); cityMat.uniforms.uSunK.value = k; cityMat.uniforms.uHorizon.value.setRGB(...grey(SKY.horizon, [0.83, 0.85, 0.87]), THREE.LinearSRGBColorSpace);
-    sea.userData.setSky(grey(SKY.zenith, [0.60, 0.64, 0.68]), grey(SKY.horizon, [0.83, 0.85, 0.87]), 1 - cover);
+    sea.userData.setSun(dir, 1 - cover);
+    const low = Math.min(cover, lowAt(sec) || 0);
+    dome.set({ sun: dir, low, high: cover - low, seed: Math.round(gunT / 3600) % 9973, zenith: grey(SKY.zenith, [0.32, 0.45, 0.66]), horizon: grey(SKY.horizon, [0.83, 0.85, 0.87]), sunK: 1 - 0.55 * cover });
     foamLight = Math.min(1, (0.55 + 0.75 * Math.sin(a)) * (1 - 0.2 * cover)); for (const b of boats) b.wake?.userData.setLight(foamLight);
     const deg = (az / DEG + 360) % 360;
     if (sunAz == null || Math.abs(deg - sunAz) > 1) { sunAz = deg; map.setPaintProperty('shade', 'hillshade-illumination-direction', deg); envDirty = true; }
@@ -417,7 +420,19 @@ function softShadow() {
 let renderer = null, boats = [], own = null, t = 0, playing = false, lastFrame = 0, grow = 1, wx = null;
 const wind = makeWind(THREE);
 // the sea around Typon, drawn first, then each boat with its wake (js/sea3d.js)
-const seaScene = new THREE.Scene(), sea = makeSea(THREE); seaScene.add(sea);
+// The sky and the boats' reflection it mirrors (js/skydome3d.js, js/mirror3d.js); on a phone both are smaller
+const LITE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+const dome = makeSkyDome(THREE, { lite: LITE }), mirror = makeMirror(THREE, { lite: LITE });
+const seaScene = new THREE.Scene(), sea = makeSea(THREE, { dome, mirror }); seaScene.add(sea);
+// the boats whose reflection shows: Typon and those near the camera, from as far as a hull is still some pixels long
+function mirroredBoats(main) {
+    if (!own?.at || !own.model || seaMpp > 0.6) return [];
+    const ce = map.transform.getCameraLngLat(), far = MIRROR.REACH * grow, up = map.transform.getCameraAltitude();
+    return boats.filter(b => b.at && b.model && b.scene).map(b => ({ b, d: Math.hypot(...eastSouth(ce.lat, ce.lng, b.at[1], b.at[0]), up) }))
+        .filter(x => x.b.own || (!LITE && x.d < far)).sort((p, q) => (q.b.own ? 1 : 0) - (p.b.own ? 1 : 0) || p.d - q.d).slice(0, MIRROR.MOST)
+        .map(({ b }) => ({ scene: b.scene, model: b.model, heave: b.heave || 0, at: eastSouth(own.at[1], own.at[0], b.at[1], b.at[0]), hdg: b.hdg || 0, size: grow,
+            view: main.clone().multiply(new THREE.Matrix4().fromArray(map.transform.getMatrixForModel(b.at, 0))) }));
+}
 let ribbons = null;      // the tracks again, over the sea (the map's own lines are under it)
 let typonBody;           // Typon's Blender body, loaded once (js/typon3d.js); false if it failed
 let startRibbon = null;  // the start line, likewise: white dashes
@@ -488,11 +503,16 @@ map.on('load', () => map.addLayer({ id: 'three', type: 'custom', renderingMode: 
         // viewport of the old height, shifted up off the water: floating above the horizon
         renderer.setViewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
         if (envDirty) { refreshEnv(); renderer.resetState(); }
+        const again = dome.bake(renderer), at = own?.at ?? map.getCenter().toArray(), here = main.clone().multiply(new THREE.Matrix4().fromArray(map.transform.getMatrixForModel(at, 0)));
+        const seen = mirroredBoats(main); mirror.draw(renderer, seen, here, WATERLINE[0]);
+        if (again) map.triggerRepaint();
+        renderer.resetState(); renderer.setViewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);   // back to the screen
+        dome.draw(renderer, screenCorners(THREE, here.clone().invert()));                                   // the sky, behind everything
         camera.projectionMatrix = main.clone().multiply(new THREE.Matrix4().fromArray(map.transform.getMatrixForModel(bridgeAt, 0)));
         renderer.render(bridge, camera);
         drawCity(main);
         if (own?.at) {
-            camera.projectionMatrix = main.clone().multiply(new THREE.Matrix4().fromArray(map.transform.getMatrixForModel(own.at, 0)));
+            camera.projectionMatrix = here;
             renderer.render(seaScene, camera);
         }
         for (const m of marks) {

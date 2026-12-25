@@ -377,7 +377,10 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   into the dark water below you and the sky in it further off. Ripples too fine for a pixel count as roughness
   instead of being dropped (Cox and Munk's slopes for the wind), so the far sea dulls and the sun's glint spreads
   into a path. The finest ripples, the gusts' dark patches and the foam's lace come from one 256 px tile made in
-  code (`seaNoise`). The water mirrors the race's sky (`setSky`: `sky3d.js` colours, greyer under cloud). The disc is a mesh of rings close together near Typon. It is raised by
+  code (`seaNoise`). The water mirrors the race's sky, clouds and all (`skydome3d.js`),
+  blurred by the ripples too small to see, and the boats: `mirror3d.js` draws Typon and up to three boats near the camera once more, turned over in
+  the waterline, into a small picture that the sea's shader looks up along each wavelet's reflected ray, so the chop
+  breaks it up; the water close under a hull is darker (`hullShade`). A phone mirrors Typon alone, smaller. The disc is a mesh of rings close together near Typon. It is raised by
   its deepest possible trough (`seaLift`), because where it dipped under the map's flat water the map's
   depth cut jagged holes in it; each boat and its wake are lifted onto the wave under them
   (`seaHeight`), and the waterline cut that hides the underbody moves with them (`b.heave`). The waves
@@ -565,8 +568,11 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   formula, checked against sunrise and solar noon at the Gate): it moves every scene's light, the sea's glint
   and the hills' shading, and goes weaker and warmer when low. Looking into it, the sails are backlit.
 - **The weather of the day**: hourly cloud cover and low cloud from Open-Meteo's history
-  (`archive-api.open-meteo.com`, about 25 km cells), fetched when a race loads. Cloud breaks up the reflected sky (`sky3d.js` `cloudAt`) and dims the
-  sun; the low cloud is in the note only (the haze stays thin, above). Not the forecast downloader (`data-loader.js` has
+  (`archive-api.open-meteo.com`, about 25 km cells), fetched when a race loads. The sky you see (`skydome3d.js`, from the owner's photos) is a plain
+  blue gradient with the sun on a clear day; the low cloud is drawn as heaps with grey bases that hide about their share
+  of it (`cloudLevel`), the rest of the cover as thin high streaks. It is worked out into one texture, a strip a frame, and
+  again only when the sun or the cover moves; the lowest few degrees stay the map's haze. Cloud also breaks up the sky
+  the boats reflect (`sky3d.js` `cloudAt`, a coarser field of its own) and dims the sun. The haze stays thin (above). Not the forecast downloader (`data-loader.js` has
   only the next 49 h), and not cached by `sw.js` (its Open-Meteo rule is the exact host `api.open-meteo.com`).
   If the fetch fails the sky is clear and the note says so.
 - Online only: MapLibre and three.js come from cdnjs and are not in `sw.js`'s `ASSETS`.

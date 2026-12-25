@@ -18,7 +18,8 @@
  * Units are metres, as in sailboat3d.js. Both are estimates for the picture: the waves come from Typon's
  * logged wind (the page averages it, replay3d.html seaWind), not from the logged pitch.
  */
-import { SKY } from './sky3d.js';
+import { makeSkyDome, SKY_LIGHT } from './skydome3d.js';
+import { makeMirror, MIRROR_GLSL } from './mirror3d.js';
 import { SPRAY, sprayDrive, burstOf, puff, flyPuff, wetBurst, wetDry } from './spray.js';
 // The wave trains, one table for the shader and for seaHeight (the boats ride the same sea): [heading off the
 // wind (rad), length and height as fractions of the dominant wave's, phase]. Longer and higher as the wind rises.
@@ -158,7 +159,8 @@ void main() {
 // far sea does. Total slope by the wind after Cox and Munk (0.003 + 0.0051 x m/s).
 const FRAG = WAVE_GLSL + `
 varying vec2 vW; varying float vR, vJ; varying vec3 vP;
-uniform vec3 uEye, uSun, uZenith, uHorizon; uniform float uSunK, uMpp, uRadius; uniform sampler2D uNoise;
+${SKY_LIGHT}${MIRROR_GLSL}
+uniform vec3 uEye, uSun; uniform float uSunK, uMpp, uRadius; uniform sampler2D uNoise; uniform float uSkyPx;
 float px, var;   // metres per pixel here; the slope variance of what is too small to see
 // one wave train: adds its slope to s and its height to h
 void wave(vec2 p, float ang, float len, float amp, float ph, inout vec2 s, inout float h) {
@@ -196,12 +198,15 @@ ${RIPPLES.map(([x, z, ph]) => { const len = RIPPLE_TILE / Math.hypot(x, z);
     // the mirror: weaker on a rough sea seen low (Bruneton et al. 2010)
     float fres = 0.02 + 0.98 * pow(1.0 - nv, 5.0 * exp(-2.69 * sig)) / (1.0 + 22.7 * pow(sig, 1.5));
     vec3 r = reflect(-v, n); float up = clamp(abs(r.y) + sig * 0.8, 0.0, 1.0);
-    vec3 sky = lin(mix(uHorizon, uZenith, pow(up, 0.6)));
+    // the sky there, its cloud blurred by the slopes too small to see (a slope turns the ray by twice itself, either way); the boats in front of it (mirror3d.js)
+    vec3 sky = lin(skyAt(normalize(vec3(r.x, up, r.z)), clamp(log2(4.0 * sig * uSkyPx), 0.0, 8.0)));
+    sky = mirrored(vP, r, sig, sky); float shade = hullShade(vP);
     // the water's own colour: dark teal, greener where the light comes through a crest toward you
     float light = 0.35 + 0.65 * clamp(sun.y * 1.6, 0.0, 1.0) * (0.4 + 0.6 * uSunK);
     vec3 body = lin(vec3(0.115, 0.24, 0.235)) * light;            // the Bay's grey-green, from the owner's clips
     float crest = clamp(h / (uA * 2.0), 0.0, 1.0), toSun = pow(max(dot(-v.xz, sun.xz), 0.0), 2.0);
     body += lin(vec3(0.21, 0.40, 0.33)) * light * crest * (0.3 + 1.1 * toSun * uSunK) * (1.0 - fres);
+    body *= 1.0 - 0.45 * shade;
     vec3 col = mix(body, sky, fres);
     // the sun: the chance that a facet here mirrors it at you
     vec3 hv = normalize(v + sun); vec2 dz = -hv.xz / max(hv.y, 0.05) - s;
@@ -252,7 +257,8 @@ function discGeometry(THREE, radius, rings = 170, segs = 180) {
     return g;
 }
 
-export function makeSea(THREE, { radius = 1500 } = {}) {
+/** dome: the sky it mirrors (skydome3d.js); mirror: the boats' reflection (mirror3d.js). */
+export function makeSea(THREE, { radius = 1500, dome = makeSkyDome(THREE), mirror = makeMirror(THREE) } = {}) {
     const geo = discGeometry(THREE, radius);
     const mat = new THREE.ShaderMaterial({
         vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false,
@@ -260,7 +266,8 @@ export function makeSea(THREE, { radius = 1500 } = {}) {
         polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4,
         uniforms: { uOrigin: { value: new THREE.Vector2() }, uRadius: { value: radius }, uTime: { value: 0 }, uWind: { value: 10 },
             uDir: { value: 0 }, uEye: { value: new THREE.Vector3(0, 10, 0) }, uSun: { value: new THREE.Vector3(-0.4, 0.8, -0.3) }, uSunK: { value: 1 },
-            uZenith: { value: new THREE.Vector3(...SKY.zenith) }, uHorizon: { value: new THREE.Vector3(...SKY.horizon) }, uMpp: { value: 0 }, uNoise: { value: seaNoiseTexture(THREE) },
+            uMpp: { value: 0 }, uNoise: { value: seaNoiseTexture(THREE) },
+            uClouds: dome.uClouds, uZenith: dome.uZenith, uHorizon: dome.uHorizon, uSkyPx: { value: dome.perRadian }, ...mirror.uniforms,
             uWaves: { value: WAVES.map(w => new THREE.Vector4(...w)) }, uL: { value: 7 }, uA: { value: 0.1 }, uAmp: { value: 1 } },
     });
     const sea = new THREE.Mesh(geo, mat);
@@ -274,9 +281,8 @@ export function makeSea(THREE, { radius = 1500 } = {}) {
         sea.position.y = 0.02 + seaLift(tws, amp);
         u.uEye.value.copy(eye); u.uMpp.value = mpp;
     };
-    sea.userData.setSun = dir => mat.uniforms.uSun.value.copy(dir);   // the glint follows the sun (replay3d.html sunAt)
-    // the sky it mirrors: zenith and horizon as sRGB [r, g, b] 0..1, and how much sun gets through the cloud, 0..1
-    sea.userData.setSky = (zenith, horizon, sunK) => { const u = mat.uniforms; u.uZenith.value.set(...zenith); u.uHorizon.value.set(...horizon); u.uSunK.value = sunK; };
+    // the glint follows the sun (replay3d.html sunAt); sunK: how much of it gets through the cloud, 0..1
+    sea.userData.setSun = (dir, sunK) => { mat.uniforms.uSun.value.copy(dir); mat.uniforms.uSunK.value = sunK; };
     return sea;
 }
 
