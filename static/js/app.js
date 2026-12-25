@@ -2878,6 +2878,11 @@ if (nmeaStore && nmeaClient) {
             if (radarEl) radarEl.style.display = targetId === 'radar-view' ? '' : 'none';
             const helmEl = document.getElementById('helm-view');
             if (helmEl) helmEl.style.display = targetId === 'helm-view' ? '' : 'none';
+            const raceEl = document.getElementById('race-view');
+            if (raceEl) raceEl.style.display = targetId === 'race-view' ? '' : 'none';
+            if (window._raceView) {
+                if (targetId === 'race-view') window._raceView.show(); else window._raceView.hide();
+            }
             if (window._helmView) {
                 if (targetId === 'helm-view') window._helmView.show(); else window._helmView.hide();
             }
@@ -2903,7 +2908,7 @@ if (nmeaStore && nmeaClient) {
         const hash = (location.hash || '').replace('#', '');
         if (!hash) return;
         const tabFor = { map: 'map-view', charts: 'charts-view', radar: 'radar-view',
-                         helm: 'helm-view', playback: 'map-view' };
+                         helm: 'helm-view', race: 'race-view', playback: 'map-view' };
         const targetId = tabFor[hash];
         if (!targetId) return;
         const btn = document.querySelector(`.tab-btn[data-tab="${targetId}"]`);
@@ -2942,6 +2947,15 @@ if (nmeaStore && nmeaClient) {
             const b = document.querySelector('.tab-btn[data-tab="helm-view"]');
             if (b) setTimeout(() => b.click(), 0);
         }
+    }
+
+    // Race navigator (docs/navigator.md): runs with the tab hidden too, for its line on the Helm tab
+    if (helmReady && typeof RaceView !== 'undefined' && typeof NavFeed !== 'undefined') {
+        window._raceView = new RaceView(nmeaStore, nmeaClient);
+        window._raceView.init();
+    } else {
+        const rv = document.getElementById('race-view');
+        if (rv) { rv.textContent = 'RACE NAVIGATOR UNAVAILABLE: its code did not load in this browser.'; rv.style.cssText += ';padding:24px;font-size:20px;color:#ff4fd8'; }
     }
 
     // NMEA status display

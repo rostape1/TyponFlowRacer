@@ -1,0 +1,120 @@
+/**
+ * Race navigator, its inputs: the same set of numbers from the boat's instruments or from a past race, so the
+ * rest cannot tell them apart. docs/navigator.md. No DOM, no fetch. Uses NavEngine and HelmLogic.
+ *
+ * at(t) -> {st: {t, lat, lon, side, bad}, tide: [{t, lat, lon, e, n, side}], wind: [{t, twd, tws}], own, boats}
+ * bad: why the numbers can't be trusted now (shown, and no advice is given). Nothing from after t is ever used.
+ */
+var NavFeed = (function () {
+    var E = typeof NavEngine !== 'undefined' ? NavEngine : require('./nav-engine.js');
+    var KEEP_S = 7200;
+    var VAR_E = 15.1;                                    // magnetic variation on the Bay (tools/build_polar.py VAR_E)
+    /** Compass error, degrees to add. Only the two beat headings are published from the September fit (docs/polar.md:
+     *  -4.3 at 198, +0.9 at 273): between them a line, fading to none 45 degrees outside. */
+    function deviation(h) {
+        h = E.norm(h);
+        if (h >= 198 && h <= 273) return -4.3 + 5.2 * (h - 198) / 75;
+        if (h > 153 && h < 198) return -4.3 * (h - 153) / 45;
+        if (h > 273 && h < 318) return 0.9 * (318 - h) / 45;
+        return 0;
+    }
+    function from(list, t) { var i = list.length; while (i && list[i - 1].t > t) i--; return i; }
+    function cut(list, t, keep) { var b = from(list, t), a = from(list, t - keep); return list.slice(a, b); }
+
+    /** A past race (static/races/<regatta>.json's race, its field names, the race's -fleet.json or null). */
+    function replay(race, fields, fleet) {
+        var me = race.boats[0], f = {}, side = 0, own = [], wind = [], tide = [];
+        fields.forEach(function (n, i) { f[n] = i; });
+        me.pts.forEach(function (r, i) {
+            var q = me.inst && me.inst[i] || [], heel = q[0], hdg = q[1], t = r[f.t], twa = r[f.twa];
+            if (heel != null && Math.abs(heel) >= 5) side = heel > 0 ? 1 : -1;      // heeled to starboard: wind from port
+            own.push({ t: t, lat: r[f.lat], lon: r[f.lon], side: side, spd: r[f.spd] });
+            if (hdg != null && twa != null && side) wind.push({ t: t, twd: E.norm(hdg - side * twa), tws: r[f.tws] });
+            // the file's current is a 5 min mean centred on its time: known only 150 s later
+            if (q[2] != null && side) tide.push({ t: t + 150, lat: r[f.lat], lon: r[f.lon], e: q[2], n: q[3], side: side });
+        });
+        var boats = race.boats.slice(1).map(function (b) { return { name: b.name, type: 36, pts: b.pts.map(function (r) { return { t: r[f.t], lat: r[f.lat], lon: r[f.lon] }; }) }; });
+        if (fleet) fleet.vessels.forEach(function (v) { boats.push({ name: v.name, type: null, pts: v.pts.map(function (r) { return { t: r[0], lat: r[1], lon: r[2] }; }) }); });
+        return {
+            replay: true, start: race.start / 1000, finish: race.finish / 1000, track: own,
+            at: function (t) {
+                var i = from(own, t) - 1, p = own[Math.max(0, i)];
+                return { st: { t: t, lat: p.lat, lon: p.lon, side: p.side, spd: p.spd, bad: i < 0 || t - p.t > 15 ? 'No position at this moment in the log' : null },
+                    tide: cut(tide, t, KEEP_S), wind: cut(wind, t, 1500), own: cut(own, t, 600),
+                    boats: boats.map(function (b) { return { name: b.name, type: b.type, pts: cut(b.pts, t, 600) }; }).filter(function (b) { return b.pts.length; }) };
+            }
+        };
+    }
+
+    /** The boat itself. feed(state, now ms) once a second with nmea-store's state; ais(vessel, now ms) per report. logic: HelmLogic. */
+    function live(logic) {
+        var own = [], wind = [], tide = [], boats = {}, buf = [], side = 0, sideT = null, lastPos = null, lastAny = 0, noTide = 'No measured tide yet';
+        function trim(list, t, keep) { while (list.length && list[0].t < t - keep) list.shift(); }
+        return {
+            replay: false,
+            feed: function (s, nowMs) {
+                var t = nowMs / 1000;
+                if (own.length && t < own[own.length - 1].t - 5) { own.length = wind.length = tide.length = buf.length = 0; side = 0; boats = {}; }   // a log replay sought back
+                if (s.lat != null && s.lastUpdate != null && nowMs - s.lastUpdate < 5000 && (!lastPos || lastPos.lat !== s.lat || lastPos.lon !== s.lon)) {
+                    lastPos = { t: t, lat: s.lat, lon: s.lon };
+                    if (!own.length || t - own[own.length - 1].t >= 5) own.push({ t: t, lat: s.lat, lon: s.lon, side: side });
+                }
+                var fresh = s.awa != null && s.aws != null && s.bsp != null && s.awaAt && nowMs - s.awaAt < 12000 && s.bspAt && nowMs - s.bspAt < 8000 && s.heading != null && s.headingAt && nowMs - s.headingAt < 3000;
+                if (fresh) {
+                    var c = logic.chain(s.awa, s.aws, s.bsp, s.rollAt && nowMs - s.rollAt < 5000 ? s.roll : 0);
+                    var hdg = E.norm(s.heading + VAR_E + deviation(s.heading + VAR_E)), sd = c.twa > 0 ? -1 : 1;    // wind from starboard (+): starboard tack
+                    // the side counts once it has lasted 10 s: a tack, not a luff
+                    if (sd !== side) { if (sideT == null) sideT = t; if (!side || t - sideT > 10) { side = sd; sideT = null; buf.length = 0; } } else sideT = null;
+                    lastAny = t;
+                    if (!wind.length || t - wind[wind.length - 1].t >= 5) wind.push({ t: t, twd: E.norm(hdg + c.twa), tws: c.tws10 });
+                    if (s.sog != null && s.cog != null && s.sog > 1 && sideT == null) {
+                        // tide = over the ground less through the water (heading, plus leeway away from the wind)
+                        var w = (hdg + side * c.lee) * Math.PI / 180, g = s.cog * Math.PI / 180;
+                        buf.push({ t: t, e: s.sog * Math.sin(g) - c.stw * Math.sin(w), n: s.sog * Math.cos(g) - c.stw * Math.cos(w) });
+                    }
+                }
+                trim(buf, t, 120); trim(own, t, 7200); trim(wind, t, 1500); trim(tide, t, KEEP_S);
+                if (buf.length >= 40 && lastPos && (!tide.length || t - tide[tide.length - 1].t >= 10)) {
+                    var e = 0, n = 0;
+                    buf.forEach(function (b) { e += b.e; n += b.n; });
+                    tide.push({ t: t, lat: lastPos.lat, lon: lastPos.lon, e: e / buf.length, n: n / buf.length, side: side });
+                }
+            },
+            ais: function (v, nowMs) {
+                if (!v || !v.mmsi || v.is_own_vessel || v.lat == null || v.lon == null) return;
+                var t = (v._reportedAt || nowMs) / 1000, b = boats[v.mmsi] || (boats[v.mmsi] = { name: '', type: null, pts: [] }), z = b.pts[b.pts.length - 1];
+                b.name = v.name || b.name || String(v.mmsi);
+                if (v.ship_type != null) b.type = v.ship_type;
+                if (z && (t - z.t < 5 || z.lat === v.lat && z.lon === v.lon)) return;
+                b.pts.push({ t: t, lat: v.lat, lon: v.lon });
+                trim(b.pts, t, 900);
+            },
+            track: own,
+            at: function (t) {
+                var bad = !lastPos ? 'No GPS position' : t - lastPos.t > 15 ? 'GPS position is ' + Math.round(t - lastPos.t) + ' s old'
+                    : !lastAny ? 'No wind, speed or heading' : t - lastAny > 15 ? 'Wind, speed or heading stopped ' + Math.round(t - lastAny) + ' s ago' : null;
+                return { st: { t: t, lat: lastPos && lastPos.lat, lon: lastPos && lastPos.lon, side: side, bad: bad },
+                    tide: tide.slice(), wind: wind.slice(), own: cut(own, t, 600),
+                    boats: Object.keys(boats).map(function (k) { return { name: boats[k].name, type: boats[k].type, pts: cut(boats[k].pts, t, 600) }; }).filter(function (b) { return b.pts.length; }) };
+            }
+        };
+    }
+
+    /** A past race's tide file, as a layer for NavEngine.makeTide: the plain model, not the fit to what we measured that day. */
+    function tideFile(f) {
+        var k = function (a) { return Float32Array.from(a, function (x) { return x / 100; }); };
+        return { t: f.hours, south: f.bounds.south, west: f.bounds.west, dlat: f.step, dlon: f.step, nx: f.nx, ny: f.ny, u: f.u.map(k), v: f.v.map(k) };
+    }
+    /** The live forecast's hourly grids [{t, g: {bounds, nx, ny, u: rows, v: rows}}] of one kind, as a layer. */
+    function tideGrids(list) {
+        if (!list.length) return null;
+        var g0 = list[0].g, b = g0.bounds;
+        function flat(rows) { var o = new Float32Array(g0.nx * g0.ny), i = 0; rows.forEach(function (r) { r.forEach(function (x) { o[i++] = x || 0; }); }); return o; }
+        list = list.filter(function (x) { return x.g.nx === g0.nx && x.g.ny === g0.ny; });
+        return { t: list.map(function (x) { return x.t; }), south: b.south, west: b.west, dlat: (b.north - b.south) / (g0.ny - 1), dlon: (b.east - b.west) / (g0.nx - 1), nx: g0.nx, ny: g0.ny,
+            u: list.map(function (x) { return flat(x.g.u); }), v: list.map(function (x) { return flat(x.g.v); }) };
+    }
+
+    return { replay: replay, live: live, tideFile: tideFile, tideGrids: tideGrids, deviation: deviation };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = NavFeed;

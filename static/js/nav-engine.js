@@ -1,0 +1,300 @@
+/**
+ * Race navigator, the routing: the fastest way round the marks still to come, from the wind and boat speed
+ * we have and the tide as it will be when we get there. docs/navigator.md. No DOM and no fetch: it runs in
+ * nav-worker.js on the boat's iPad and under node for tests/test_nav.mjs. No AI in here.
+ *
+ * Why not route-worker.js: that one is for passages. Its 60 s steps and 1 nm arrival radius are longer than
+ * a tack or a mark rounding. Here each leg is a best-first search over ~40-120 m cells, one per cell and
+ * tack, with the real cost of a tack in seconds.
+ *
+ * Units: positions in degrees outside, metres east/north of the leg's start inside; speeds in knots outside,
+ * m/s inside; times in unix seconds; angles in degrees true. side: +1 port tack, -1 starboard (as laylines.js).
+ */
+var NavEngine = (function () {
+    var KN = 0.514444, D2R = Math.PI / 180, M_LAT = 111320;
+    // Our share of the ORC certificate's speed, from the September logs (docs/polar.md)
+    var FACTOR_UP = 0.90, FACTOR_DOWN = 0.97;
+    var HALF_S = 300;               // s for half a wind shift to swing back (tools/nav_backtest.mjs sim)
+    var SHORE_M = 100;              // the owner's margin off the land (2026-12-25)
+    var TURN_WORTH_S = 10;          // a planned tack or gybe must win its own cost back, and this much more
+    var REACH_STEPS = [62, 78, 95, 115];
+
+    function wrap(a) { return ((a + 180) % 360 + 360) % 360 - 180; }
+    function norm(a) { return (a % 360 + 360) % 360; }
+    function clip(x, a, b) { return Math.min(Math.max(x, a), b); }
+    function mPerLon(lat) { return M_LAT * Math.cos(lat * D2R); }
+    function dist(a, b) { return Math.hypot((b.lon - a.lon) * mPerLon(a.lat), (b.lat - a.lat) * M_LAT); }
+    function bearing(a, b) { return norm(Math.atan2((b.lon - a.lon) * mPerLon(a.lat), (b.lat - a.lat) * M_LAT) / D2R); }
+    function offset(p, brg, m) { return { lat: p.lat + m * Math.cos(brg * D2R) / M_LAT, lon: p.lon + m * Math.sin(brg * D2R) / mPerLon(p.lat) }; }
+
+    // Seconds a tack or gybe costs in this wind (docs/polar.md section 6)
+    function tackCost(tws) { return tws < 13 ? 7.5 : tws < 16 ? 11 : 16; }
+
+    function inPoly(lat, lon, ring) {
+        var inside = false;
+        for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+            var a = ring[i], b = ring[j];
+            if ((a[0] > lat) !== (b[0] > lat) && lon < (b[1] - a[1]) * (lat - a[0]) / (b[0] - a[0]) + a[1]) inside = !inside;
+        }
+        return inside;
+    }
+    function decode(b64) {
+        var s = typeof atob === 'function' ? atob(b64) : Buffer.from(b64, 'base64').toString('binary'), out = new Uint8Array(s.length);
+        for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+        return out;
+    }
+
+    /** Where we may not sail: land and `margin` metres off it, and the course's exclusion zones
+     *  ({name, ring: [[lat, lon]…]} or {name, lat, lon, r}). Outside the map counts as closed, not as open water. */
+    function makeWater(shore, zones, margin) {
+        var g = shore.grid, land = decode(g.data), R = g.resolution, nx = g.cols, ny = g.rows;
+        var raw = new Uint8Array(nx * ny), shut = new Uint8Array(nx * ny), i, j, k;
+        for (k = 0; k < nx * ny; k++) raw[k] = land[k >> 3] >> (k & 7) & 1;
+        var dy = R * M_LAT, dx = R * mPerLon((g.south + g.north) / 2), m = margin == null ? SHORE_M : margin;
+        var disc = [], ry = Math.ceil(m / dy), rx = Math.ceil(m / dx);
+        for (j = -ry; j <= ry; j++) for (i = -rx; i <= rx; i++) if (Math.hypot(i * dx, j * dy) <= m) disc.push([i, j]);
+        for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) {
+            k = j * nx + i;
+            if (!raw[k]) continue;
+            // only the shoreline's own cells need spreading
+            if (i && j && i < nx - 1 && j < ny - 1 && raw[k - 1] && raw[k + 1] && raw[k - nx] && raw[k + nx]) { shut[k] = 1; continue; }
+            for (var d = 0; d < disc.length; d++) {
+                var x = i + disc[d][0], y = j + disc[d][1];
+                if (x >= 0 && y >= 0 && x < nx && y < ny) shut[y * nx + x] = 1;
+            }
+        }
+        (zones || []).forEach(function (z) {
+            for (var j = 0; j < ny; j++) for (var i = 0; i < nx; i++) {
+                var lat = g.south + (j + 0.5) * R, lon = g.west + (i + 0.5) * R;
+                if (z.ring ? inPoly(lat, lon, z.ring) : dist(z, { lat: lat, lon: lon }) < z.r) shut[j * nx + i] = 2;
+            }
+        });
+        function cell(lat, lon) {
+            var i = Math.floor((lon - g.west) / R), j = Math.floor((lat - g.south) / R);
+            return i < 0 || j < 0 || i >= nx || j >= ny ? -1 : j * nx + i;
+        }
+        return {
+            /** 0 open, 1 land or within the margin, 2 exclusion zone, 3 off the map */
+            at: function (lat, lon) { var k = cell(lat, lon); return k < 0 ? 3 : shut[k]; },
+            land: function (lat, lon) { var k = cell(lat, lon); return k < 0 || raw[k] === 1; }
+        };
+    }
+
+    /** The forecast tide. layers: finest first, each {t: [unix s], south, west, dlat, dlon, nx, ny, u: [Float array per
+     *  hour, knots east], v}; 0/0 is land. adj: {shiftS, local: {e, n, lat, lon, t}}: the model's clock error (+: the
+     *  water runs ahead of the forecast) and what is left of our own measurement, which fades (docs/navigator.md). */
+    var LOCAL_S = 420, LOCAL_M = 926;
+    function makeTide(layers, adj) {
+        adj = adj || {};
+        var shift = adj.shiftS || 0, loc = adj.local || null;
+        function cellAt(L, h, lat, lon) {
+            var fy = (lat - L.south) / L.dlat, fx = (lon - L.west) / L.dlon;
+            if (!(fy >= 0 && fx >= 0 && fy < L.ny - 1 && fx < L.nx - 1)) return null;
+            var y = Math.floor(fy), x = Math.floor(fx), a = fy - y, b = fx - x, U = L.u[h], V = L.v[h], w = 0, e = 0, n = 0;
+            for (var q = 0; q < 4; q++) {
+                var i = (y + (q >> 1)) * L.nx + x + (q & 1), wq = (q >> 1 ? a : 1 - a) * (q & 1 ? b : 1 - b);
+                if (!U[i] && !V[i]) continue;                    // a corner on land: the water's own corners count
+                w += wq; e += wq * U[i]; n += wq * V[i];
+            }
+            if (w > 0.2) return { e: e / w, n: n / w };
+            // close inshore the model's grid stops short: its nearest water within two cells
+            var best = 9, out = null;
+            for (var j = Math.max(0, y - 1); j < Math.min(L.ny, y + 3); j++) for (var k = Math.max(0, x - 1); k < Math.min(L.nx, x + 3); k++) {
+                var c = j * L.nx + k, d = Math.hypot(j - fy, k - fx);
+                if ((U[c] || V[c]) && d < best) { best = d; out = { e: U[c], n: V[c] }; }
+            }
+            return out;
+        }
+        /** the forecast itself, no adjustment; null where it has none */
+        function raw(lat, lon, t) {
+            for (var i = 0; i < layers.length; i++) {
+                var L = layers[i], T = L.t, n = T.length;
+                if (t < T[0] - 60 || t > T[n - 1] + 60) continue;
+                var h = 0;
+                while (h < n - 2 && T[h + 1] <= t) h++;
+                var a = cellAt(L, h, lat, lon), b = n > 1 ? cellAt(L, h + 1, lat, lon) : a;
+                if (!a || !b) continue;
+                var f = n > 1 ? clip((t - T[h]) / (T[h + 1] - T[h]), 0, 1) : 0;
+                return { e: a.e + f * (b.e - a.e), n: a.n + f * (b.n - a.n) };
+            }
+            return null;
+        }
+        function at(lat, lon, t) {
+            var c = raw(lat, lon, t + shift) || (shift ? raw(lat, lon, t) : null);
+            if (!loc || !c) return c;
+            var w = Math.exp(-Math.max(0, t - loc.t) / LOCAL_S - Math.hypot((lon - loc.lon) * mPerLon(lat), (lat - loc.lat) * M_LAT) / LOCAL_M);
+            return { e: c.e + w * loc.e, n: c.n + w * loc.n };
+        }
+        var end = layers.length ? Math.max.apply(null, layers.map(function (L) { return L.t[L.t.length - 1]; })) : 0;
+        return { raw: raw, at: at, end: end };
+    }
+
+    /** Wind ahead: what we measure now, turned and scaled by how the forecast says it changes from here and now.
+     *  A shift is taken to swing back: from now's direction toward the last 20 min's average (w.mean), by half every
+     *  w.half seconds. That is what makes it worth sailing the lifted tack first (docs/navigator.md, the backtest).
+     *  w: {twd, tws, lat, lon, t, mean?, half?, fc?(lat, lon, t) -> {twd, tws}, lift?: {brg, left, right}}. lift: the wind the
+     *  fleet sees to the left and right of the line to the mark, degrees from ours, felt fully 0.5 nm out. */
+    function makeWind(w) {
+        var base = w.fc ? w.fc(w.lat, w.lon, w.t) : null, back = w.mean == null ? 0 : clip(wrap(w.mean - w.twd), -20, 20), half = w.half || HALF_S;
+        return function (lat, lon, t) {
+            var twd = w.twd + (back ? back * (1 - Math.pow(0.5, Math.max(0, t - w.t) / half)) : 0), tws = w.tws, f = base && w.fc(lat, lon, t);
+            if (f) { twd += clip(wrap(f.twd - base.twd), -40, 40); tws *= clip(f.tws / Math.max(base.tws, 2), 0.6, 1.6); }
+            if (w.lift) {
+                var across = (lon - w.lon) * mPerLon(lat) * Math.cos(w.lift.brg * D2R) - (lat - w.lat) * M_LAT * Math.sin(w.lift.brg * D2R);
+                twd += (across > 0 ? w.lift.right : w.lift.left) * Math.min(1, Math.abs(across) / 926);
+            }
+            return { twd: twd, tws: tws };
+        };
+    }
+
+    /** Boat speed through the water, knots: the certificate's, times what we really get. logic: HelmLogic. */
+    function makePolar(logic) {
+        var tab = [], tg = [], i, a;
+        for (i = 0; i <= 60; i++) {                              // every half knot to 30, so the search only looks up
+            var tws = i / 2, row = new Float32Array(181), fade = tws < 4 ? tws / 4 : 1, up = logic.targets(tws, true), dn = logic.targets(tws, false);
+            for (a = 0; a <= 180; a++) {
+                var f = FACTOR_UP + (FACTOR_DOWN - FACTOR_UP) * clip((a - 60) / 60, 0, 1);
+                row[a] = a < up.twa - 8 ? 0 : logic.polarSpeed(a, tws) * f * fade;
+            }
+            tab.push(row);
+            tg.push({ up: up.twa, down: dn.twa, vmgUp: up.vmg * FACTOR_UP * fade, vmgDown: dn.vmg * FACTOR_DOWN * fade });
+        }
+        function k(tws) { return clip(Math.round(tws * 2), 0, 60); }
+        return {
+            speed: function (twa, tws) { twa = Math.abs(twa); var r = tab[k(tws)], i = Math.min(179, Math.floor(twa)); return r[i] + (twa - i) * (r[i + 1] - r[i]); },
+            target: function (tws) { return tg[k(tws)]; }
+        };
+    }
+
+    // a binary heap on .f
+    function push(h, n) { var i = h.length; h.push(n); while (i) { var p = i - 1 >> 1; if (h[p].f <= n.f) break; h[i] = h[p]; i = p; } h[i] = n; }
+    function pop(h) {
+        var top = h[0], n = h.pop(), i = 0, len = h.length;
+        if (len) {
+            for (;;) { var c = 2 * i + 1; if (c >= len) break; if (c + 1 < len && h[c + 1].f < h[c].f) c++; if (h[c].f >= n.f) break; h[i] = h[c]; i = c; }
+            h[i] = n;
+        }
+        return top;
+    }
+
+    /** The heading that makes good `brg` over the ground: {side, twa, sog (kn)}, or null when it is too close to the wind. */
+    function fetchTo(brg, w, c, polar) {
+        var h = brg, v = 0, twa = 0, e = 0, n = 0, tg = polar.target(w.tws);
+        for (var i = 0; i < 8; i++) {
+            twa = wrap(h - w.twd);
+            v = polar.speed(Math.max(Math.abs(twa), tg.up), w.tws);
+            e = v * Math.sin(h * D2R) + c.e; n = v * Math.cos(h * D2R) + c.n;
+            var err = wrap(brg - Math.atan2(e, n) / D2R);
+            if (Math.abs(err) < 0.3) break;
+            h += clip(err, -40, 40);
+        }
+        var sog = e * Math.sin(brg * D2R) + n * Math.cos(brg * D2R);
+        if (Math.abs(twa) < tg.up - 0.5 || sog < 0.3 || Math.abs(wrap(brg - Math.atan2(e, n) / D2R)) > 2) return null;
+        return { side: twa < 0 ? -1 : 1, twa: Math.abs(twa), sog: sog, hdg: norm(h) };
+    }
+
+    // Least time to go in still water and steady wind: straight there, or the two tacks' share of it
+    function stillTime(dx, dy, w, tg, polar) {
+        var d = Math.hypot(dx, dy);
+        if (d < 1) return 0;
+        var twa = Math.abs(wrap(Math.atan2(dx, dy) / D2R - w.twd));
+        var v = twa < tg.up ? tg.vmgUp / Math.cos(twa * D2R) : twa > tg.down ? -tg.vmgDown / Math.cos(twa * D2R) : polar.speed(twa, w.tws);
+        return d / (Math.max(v, 0.2) * KN);
+    }
+
+    /** One leg. from: {lat, lon, t, side (0: free)}; to: {lat, lon}. env: {water, tide, wind, polar}.
+     *  opts.hold: seconds the first tack must be kept; opts.turn: start by tacking (its cost is counted).
+     *  -> {ok, t (arrival), path: [{lat, lon, t, side, twa}], noTide: share of steps without a forecast} or {ok: false, why}. */
+    function solveLeg(from, to, env, opts) {
+        opts = opts || {};
+        var kx = mPerLon((from.lat + to.lat) / 2), X = (to.lon - from.lon) * kx, Y = (to.lat - from.lat) * M_LAT, D = Math.hypot(X, Y);
+        var dt = clip(D / 180, 20, 60) * (opts.coarse || 1), cell = dt * 2.1, limit = 1.8 * D + 1200;
+        var shutAtMark = env.water.land(to.lat, to.lon);
+        function open(x, y) {
+            var lat = from.lat + y / M_LAT, lon = from.lon + x / kx, k = env.water.at(lat, lon);
+            if (!k) return true;
+            // we may be, and the mark may be, inside the margin: leave or reach it, but never over land or a zone
+            return k === 1 && !env.water.land(lat, lon) && (Math.hypot(x, y) < 250 || Math.hypot(X - x, Y - y) < 250);
+        }
+        if (shutAtMark || env.water.at(to.lat, to.lon) === 3) return { ok: false, why: 'the mark is on land or off the map' };
+        if (env.water.at(from.lat, from.lon) === 3) return { ok: false, why: 'we are off the map' };
+
+        var side0 = opts.turn ? -from.side : from.side, w0 = env.wind(from.lat, from.lon, from.t);
+        var t0 = from.t + (opts.turn ? tackCost(w0.tws) : 0), lockT = opts.hold ? from.t + opts.hold : 0;
+        // the best tide anywhere could be this strong: keeps the estimate from hiding a good detour
+        var maxC = 0, i;
+        for (i = 0; i <= 8; i++) { var q = env.tide.at(from.lat + (to.lat - from.lat) * i / 8, from.lon + (to.lon - from.lon) * i / 8, from.t + i * 300); if (q) maxC = Math.max(maxC, Math.hypot(q.e, q.n)); }
+        var ease = 5.5 / (5.5 + Math.min(maxC, 3) + 0.4);
+        var heap = [], seen = {}, noTide = 0, steps = 0, best = null;
+        push(heap, { x: 0, y: 0, t: t0, side: side0, twa: null, prev: null, pen: 0, f: 0 });
+        while (heap.length && steps < 60000) {
+            var n = pop(heap);
+            if (n.done) { best = n; break; }
+            var key = (Math.round(n.x / cell) + 4096) * 16384 + (Math.round(n.y / cell) + 4096) * 2 + (n.side > 0 ? 1 : 0);
+            if (seen[key]) continue;
+            seen[key] = 1; steps++;
+            var lat = from.lat + n.y / M_LAT, lon = from.lon + n.x / kx, w = env.wind(lat, lon, n.t), c = env.tide.at(lat, lon, n.t);
+            if (!c) { noTide++; c = { e: 0, n: 0 }; }
+            var tg = env.polar.target(w.tws), dx = X - n.x, dy = Y - n.y, dGo = Math.hypot(dx, dy), brg = Math.atan2(dx, dy) / D2R, cost = tackCost(w.tws);
+            var aim = fetchTo(brg, w, c, env.polar), locked = n.t < lockT && n.side;
+            // straight to the mark from close by: exact, so a layline is a layline and not the nearest cell
+            if (aim && dGo < Math.max(700, 3 * cell) && !(locked && aim.side !== n.side)) {
+                var clear = true;
+                for (var s = 1; s * 60 < dGo && clear; s++) clear = open(n.x + dx * s * 60 / dGo, n.y + dy * s * 60 / dGo);
+                if (clear) {
+                    var tn = n.side && aim.side !== n.side ? 1 : 0, ta = n.t + dGo / (aim.sog * KN) + tn * cost;
+                    push(heap, { x: X, y: Y, t: ta, side: aim.side, twa: aim.twa, prev: n, f: ta + n.pen + tn * TURN_WORTH_S, done: true });
+                }
+            }
+            for (var sd = -1; sd <= 1; sd += 2) {
+                if (locked && sd !== n.side) continue;
+                var turn = n.side && sd !== n.side ? cost : 0;
+                var list = [tg.up, tg.up + 7, tg.down - 12, tg.down].concat(REACH_STEPS);
+                if (aim && aim.side === sd) list.push(aim.twa);
+                for (i = 0; i < list.length; i++) {
+                    var twa = list[i], v = env.polar.speed(twa, w.tws) * KN, h = (w.twd + sd * twa) * D2R;
+                    if (v < 0.2) continue;
+                    var x = n.x + (v * Math.sin(h) + c.e * KN) * dt, y = n.y + (v * Math.cos(h) + c.n * KN) * dt;
+                    var gx = X - x, gy = Y - y;
+                    if (Math.hypot(x, y) + Math.hypot(gx, gy) > limit) continue;
+                    var k2 = (Math.round(x / cell) + 4096) * 16384 + (Math.round(y / cell) + 4096) * 2 + (sd > 0 ? 1 : 0);
+                    if (seen[k2]) continue;
+                    var ok = true, m = Math.ceil(Math.hypot(x - n.x, y - n.y) / 60);
+                    for (var p = 1; p <= m && ok; p++) ok = open(n.x + (x - n.x) * p / m, n.y + (y - n.y) * p / m);
+                    if (!ok) continue;
+                    var t = n.t + dt + turn, pen = n.pen + (turn ? TURN_WORTH_S : 0);
+                    push(heap, { x: x, y: y, t: t, side: sd, twa: twa, prev: n, pen: pen, f: t + pen + stillTime(gx, gy, w, tg, env.polar) * ease });
+                }
+            }
+        }
+        if (!best) return { ok: false, why: 'no way through to the mark' };
+        var path = [];
+        for (n = best; n; n = n.prev) path.push({ lat: from.lat + n.y / M_LAT, lon: from.lon + n.x / kx, t: n.t, side: n.side, twa: n.twa });
+        path.reverse();
+        return { ok: true, t: best.t, path: path, noTide: steps ? noTide / steps : 0, steps: steps };
+    }
+
+    /** The turns on a leg's path: [{t, lat, lon, from, to, up}], the first being the next tack or gybe. */
+    function turnsOf(path) {
+        var out = [];
+        for (var i = 2; i < path.length; i++) if (path[i].side !== path[i - 1].side && path[i - 1].side)
+            out.push({ t: path[i - 1].t, lat: path[i - 1].lat, lon: path[i - 1].lon, from: path[i - 1].side, to: path[i].side, up: path[i].twa < 90 });
+        return out;
+    }
+
+    /** Round the marks still to come: boat {lat, lon, t, side}, marks [{lat, lon, …}]. -> {ok, eta, legs: [solveLeg's]} */
+    function solveCourse(boat, marks, env, opts) {
+        var at = boat, legs = [];
+        for (var i = 0; i < marks.length; i++) {
+            var r = solveLeg(at, marks[i], env, i ? { coarse: 1.4 } : opts);
+            if (!r.ok) return { ok: false, why: r.why, leg: i, legs: legs };
+            legs.push(r);
+            at = { lat: marks[i].lat, lon: marks[i].lon, t: r.t, side: 0 };
+        }
+        return { ok: true, eta: at.t, legs: legs };
+    }
+
+    return { KN: KN, SHORE_M: SHORE_M, wrap: wrap, norm: norm, clip: clip, dist: dist, bearing: bearing, offset: offset, tackCost: tackCost,
+        makeWater: makeWater, makeTide: makeTide, makeWind: makeWind, makePolar: makePolar, fetchTo: fetchTo, solveLeg: solveLeg, solveCourse: solveCourse, turnsOf: turnsOf };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = NavEngine;
