@@ -2742,6 +2742,9 @@ body.panel-collapsed #panel-toggle {
 .race-k { color: #a9b5c9; font-size: 15px; font-weight: 700; margin-bottom: 2px; }
 .race-big { font-size: 4vmin; font-size: clamp(22px, 4vmin, 34px); font-weight: 800; }
 .race-line { font-size: 18px; line-height: 1.35; margin: 3px 0; }
+.race-fc { border-left: 6px solid #8a97ad; padding: 4px 0 4px 10px; }
+.race-fc-ok { border-left-color: #35d07f; }
+.race-fc-bad { border-left-color: #ff4d4d; background: #7a1f27; color: #fff; border-radius: 0 8px 8px 0; }
 .race-ai { font-size: 18px; line-height: 1.4; margin-top: 6px; white-space: pre-wrap; }
 .race-check { display: block; padding: 6px 0; }
 .race-check input { width: 24px; height: 24px; vertical-align: middle; }
