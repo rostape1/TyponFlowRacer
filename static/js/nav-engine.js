@@ -13,7 +13,18 @@
 var NavEngine = (function () {
     var KN = 0.514444, D2R = Math.PI / 180, M_LAT = 111320;
     // Our share of the ORC certificate's speed, from the September logs (docs/polar.md)
-    var FACTOR_UP = 0.90, FACTOR_DOWN = 0.97;
+    // What Typon makes of its ORC speeds, by true wind angle and wind, from the six September 2026 races (docs/polar.md; docs/
+    // navigator.md, "Boat speed"). 40: her share of the rated VMG, for she cannot hold her speed that high; 48: her speed at
+    // the angle she sails. Down: her log against the rating, 4 deg shallower than the vane says (headings across nine gybes).
+    // All less 2 %: GPS less the forecast tide says the log reads that much high. Straight lines between; beyond, the nearest.
+    var SPEED_TWA = [40, 48, 120, 142, 156, 170], SPEED_TWS = [7, 11.5, 16],
+        SPEED = [[0.95, 0.90, 0.85], [0.99, 0.94, 0.89], [0.90, 0.89, 0.93], [0.95, 0.94, 0.95], [1.03, 1.01, 0.99], [1.12, 1.10, 1.02]];
+    function share(twa, tws) {
+        function on(X, x) { var i = 0; while (i < X.length - 2 && x > X[i + 1]) i++; return [i, clip((x - X[i]) / (X[i + 1] - X[i]), 0, 1)]; }
+        var a = on(SPEED_TWA, twa), w = on(SPEED_TWS, tws);
+        function row(i) { return SPEED[i][w[0]] * (1 - w[1]) + SPEED[i][w[0] + 1] * w[1]; }
+        return row(a[0]) * (1 - a[1]) + row(a[0] + 1) * a[1];
+    }
     var HALF_S = 300;               // s for half a wind shift to swing back (tools/nav_backtest.mjs sim)
     var SHORE_M = 100;              // the owner's margin off the land (2026-12-25)
     var TURN_WORTH_S = 10;          // a planned tack or gybe must win its own cost back, and this much more
@@ -154,11 +165,14 @@ var NavEngine = (function () {
         for (i = 0; i <= 60; i++) {                              // every half knot to 30, so the search only looks up
             var tws = i / 2, row = new Float32Array(181), fade = tws < 4 ? tws / 4 : 1, up = logic.targets(tws, true), dn = logic.targets(tws, false);
             for (a = 0; a <= 180; a++) {
-                var f = FACTOR_UP + (FACTOR_DOWN - FACTOR_UP) * clip((a - 60) / 60, 0, 1);
-                row[a] = a < up.twa - 8 ? 0 : logic.polarSpeed(a, tws) * f * fade;
+                row[a] = a < up.twa - 8 ? 0 : logic.polarSpeed(a, tws) * share(a, tws) * fade;
             }
+            // the best angle down moves with the shares; the best one up is left as rated
+            var down = 120, best = 0, vmg = function (x) { var i = Math.min(179, Math.floor(x)); return -(row[i] + (x - i) * (row[i + 1] - row[i])) * Math.cos(x * D2R); };
+            for (a = 120; a <= 178; a += 0.5) if (vmg(a) > best) { best = vmg(a); down = a; }
+            if (!best) { down = dn.twa; }
             tab.push(row);
-            tg.push({ up: up.twa, down: dn.twa, vmgUp: up.vmg * FACTOR_UP * fade, vmgDown: dn.vmg * FACTOR_DOWN * fade });
+            tg.push({ up: up.twa, down: down, vmgUp: up.vmg * share(up.twa, tws) * fade, vmgDown: best });
         }
         function k(tws) { return clip(Math.round(tws * 2), 0, 60); }
         return {

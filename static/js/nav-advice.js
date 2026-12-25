@@ -267,9 +267,9 @@ var NavAdvice = (function () {
         var all = [], best = null, tide = [null, null, null], w = mark.lon < st.lon ? -1 : 1, last = L[L.length - 1];
         // o: {seq, legs}: sail on to line k's doors, then the mark
         (function on(at, k, seq, path) {
-            if (k === L.length) { var m = E.solveLeg(at, mark, env, { coarse: 1.4 }); if (m.ok) all.push({ seq: seq, t: m.t, path: path.concat(m.path) }); return; }
+            if (k === L.length) { var m = E.solveLeg(at, mark, env, {}); if (m.ok) all.push({ seq: seq, t: m.t, path: path.concat(m.path) }); return; }
             L[k].at.forEach(function (lat, i) {
-                var d = { lat: lat, lon: L[k].lon }, r = E.solveLeg(at, d, env, k ? { coarse: 1.4 } : opt || {});
+                var d = { lat: lat, lon: L[k].lon }, r = E.solveLeg(at, d, env, k ? {} : opt || {});
                 if (!r.ok) return;
                 if (k === L.length - 1 && !tide[i]) { var q = env.tide.at(lat, d.lon, r.t); tide[i] = q ? q.e * w : null; }
                 on({ lat: lat, lon: d.lon, t: r.t, side: 0 }, k + 1, seq.concat(i), path.concat(r.path));

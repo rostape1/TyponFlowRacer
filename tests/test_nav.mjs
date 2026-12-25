@@ -7,7 +7,7 @@ const q = createRequire(import.meta.url), J = f => JSON.parse(readFileSync(new U
 const E = q('../static/js/nav-engine.js'), A = q('../static/js/nav-advice.js'), F = q('../static/js/nav-feed.js');
 const src = f => readFileSync(new URL('../static/js/' + f, import.meta.url), 'utf8');
 const box = {}; new Function('module', src('helm-targets.js') + src('helm-logic.js') + ';module.L=HelmLogic')(box);
-const polar = E.makePolar(box.L), courses = J('races/courses-bbs2026.json'), shore = J('races/bay_shore.json'), water = E.makeWater(shore, courses.zones);
+const logic = box.L, polar = E.makePolar(logic), courses = J('races/courses-bbs2026.json'), shore = J('races/bay_shore.json'), water = E.makeWater(shore, courses.zones);
 let bad = 0;
 const ok = (c, m) => { if (!c) { bad++; console.error('  FAIL: ' + m); } }, near = (a, b, tol, m) => ok(Math.abs(a - b) <= tol, `${m}: ${a} not within ${tol} of ${b}`);
 const open = { at: () => 0, land: () => false }, tideOf = f => ({ at: f, raw: f }), still = tideOf(() => ({ e: 0, n: 0 })), blow = (twd, tws) => () => ({ twd, tws });
@@ -101,6 +101,12 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
     ok(/go right/.test(P([grid(true)]).say.sub) && P([grid(true)]).alt, 'relief on the right: ' + P([grid(true)]).say.sub);
     ok(/go left/.test(P([grid(false)]).say.sub), 'relief on the left: ' + P([grid(false)]).say.sub);
     ok(/No tide forecast/.test(P([]).say.sub), 'no forecast');
+}
+// 7d. The boat's speed is hers, not the certificate's: ground made upwind and down as a share of the rating (docs/polar.md)
+{
+    const P = [[8, 0.93, 0.97, 0.97, 1.02], [11.5, 0.89, 0.93, 0.98, 1.05], [16, 0.83, 0.88, 0.95, 1.02]];
+    P.forEach(([w, u0, u1, d0, d1]) => { const t = polar.target(w), u = t.vmgUp / logic.targets(w, true).vmg, d = t.vmgDown / logic.targets(w, false).vmg; ok(u >= u0 && u <= u1 && d >= d0 && d <= d1, `${w} kn: up ${u.toFixed(3)}, down ${d.toFixed(3)} of rated`); });
+    for (let w = 4; w <= 25; w += 0.5) { const t = polar.target(w); let b = 0; for (let a = 120; a < 180; a++) b = Math.max(b, -polar.speed(a, w) * Math.cos(a * Math.PI / 180)); ok(Math.abs(b / t.vmgDown - 1) < 0.005, 'best run at ' + w); }
 }
 // 7e. Light wind: slow over the ground is still a way; too much tide is said, with its strength; a plan stops with the forecast
 {
