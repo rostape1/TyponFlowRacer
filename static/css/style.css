@@ -2722,10 +2722,12 @@ body.panel-collapsed #panel-toggle {
 #race-view { background: #161d2b; color: #e8edf5; padding: 8px; box-sizing: border-box; display: grid; grid-gap: 8px; gap: 8px;
     grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "banner banner" "map side"; overflow: hidden; }
 .race-banner { grid-area: banner; border-radius: 14px; padding: 6px 12px; text-align: center; background: #2c3650; line-height: 1.15; }
-.race-banner-main { font-size: clamp(30px, 7.5vmin, 68px); font-weight: 800; }
-.race-banner-sub { font-size: clamp(16px, 3.4vmin, 28px); font-weight: 600; min-height: 1.15em; }
+.race-banner-main { font-size: 7.5vmin; font-size: clamp(30px, 7.5vmin, 68px); font-weight: 800; }
+.race-banner-sub { font-size: 3.4vmin; font-size: clamp(16px, 3.4vmin, 28px); font-weight: 600; min-height: 1.15em; }
 .race-tack { background: #27e0ff; color: #0c111b; }
 .race-count { background: #12384a; color: #7fe9ff; }
+.race-plan { background: #33406b; }
+.race-field { font-size: 16px; color: #a9b5c9; }
 .race-bad { background: #5d6880; }
 .race-map { grid-area: map; border-radius: 14px; min-height: 0; background: #1b2c3f; }
 .race-fit { grid-area: map; align-self: start; justify-self: end; z-index: 500; padding: 8px; }
@@ -2738,9 +2740,11 @@ body.panel-collapsed #panel-toggle {
 .race-clock { font-size: 17px; font-weight: 700; }
 .race-card { background: #252e42; border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
 .race-k { color: #a9b5c9; font-size: 15px; font-weight: 700; margin-bottom: 2px; }
-.race-big { font-size: clamp(22px, 4vmin, 34px); font-weight: 800; }
+.race-big { font-size: 4vmin; font-size: clamp(22px, 4vmin, 34px); font-weight: 800; }
 .race-line { font-size: 18px; line-height: 1.35; margin: 3px 0; }
 .race-ai { font-size: 18px; line-height: 1.4; margin-top: 6px; white-space: pre-wrap; }
+.race-check { display: block; padding: 6px 0; }
+.race-check input { width: 24px; height: 24px; vertical-align: middle; }
 .race-done { color: #8a97ad; }
 .race-now { color: #27e0ff; font-weight: 700; }
 .race-note { color: #a9b5c9; font-size: 14px; line-height: 1.35; padding: 0 4px 8px; }

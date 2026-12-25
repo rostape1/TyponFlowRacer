@@ -1347,6 +1347,44 @@ finally:
     bs.HELM_KILL_S = _old_kill
 ok("a hung calculator (alive, silent) is killed and restarted", _h.restarts >= 1, f"restarts={_h.restarts}")
 
+
+# ---- Race AI: optional, and the key never leaves the server ----------------
+
+async def _race_ai():
+    from aiohttp.test_utils import TestClient, TestServer
+    asked = []
+
+    async def fake(facts):
+        asked.append(facts)
+        if len(asked) > 1:
+            raise RuntimeError("sk-ant-SECRET")
+        return "Hold: less foul tide."
+    keep = bs._ai_missing, bs._ask_claude, bs.AI_MIN_GAP_S
+    app = bs.web.Application()
+    app["race_ai"] = {"busy": False, "last": -1e9}
+    app.router.add_get("/api/race-ai", bs.handle_race_ai_state)
+    app.router.add_post("/api/race-ai", bs.handle_race_ai)
+    async with TestClient(TestServer(app)) as c:
+        bs._ask_claude = fake
+        bs._ai_missing = lambda: "AI is not set up"
+        r = await c.get("/api/race-ai")
+        eq("no key: not ready, and says why", await r.json(), {"ready": False, "why": "AI is not set up"})
+        eq("no key: a question is refused", (await c.post("/api/race-ai", json={"a": 1})).status, 503)
+        bs._ai_missing = lambda: None
+        eq("a form post (what another site could send) is refused", (await c.post("/api/race-ai", data="{}", headers={"Content-Type": "text/plain"})).status, 415)
+        eq("a huge body is refused", (await c.post("/api/race-ai", json={"a": "x" * 9000})).status, 413)
+        eq("none of those reached the AI", asked, [])
+        r = await c.post("/api/race-ai", json={"advice": "HOLD"})
+        eq("a question is answered", (await r.json()).get("text"), "Hold: less foul tide.")
+        eq("a second one straight after waits", (await c.post("/api/race-ai", json={"a": 1})).status, 429)
+        bs.AI_MIN_GAP_S = 0
+        r = await c.post("/api/race-ai", json={"a": 1})
+        ok("a failure is shown without its details", r.status == 502 and "SECRET" not in await r.text())
+    bs._ai_missing, bs._ask_claude, bs.AI_MIN_GAP_S = keep
+
+
+asyncio.run(_race_ai())
+
 # ---- Result --------------------------------------------------------------
 
 print()

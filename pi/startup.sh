@@ -22,7 +22,7 @@ exec > >(tee "$BOOT_LOG") 2>&1
 echo "[startup] $(date -u +%Y-%m-%dT%H:%M:%SZ) booting"
 
 echo "[startup] Pulling latest code..."
-if timeout 60 git fetch origin 2>&1 && git reset --hard origin/boat-mode 2>&1; then
+if timeout 60 git fetch origin boat-mode 2>&1 && git reset --hard origin/boat-mode 2>&1; then
     PULLED=1
 else
     echo "[startup] git update failed (offline?), starting on current code; will pull when online"
@@ -47,7 +47,7 @@ pull_when_online() {
     while [ "$SECONDS" -lt "$deadline" ]; do
         sleep 10
         getent hosts github.com >/dev/null 2>&1 || continue
-        timeout 60 git fetch origin 2>&1 || continue
+        timeout 60 git fetch origin boat-mode 2>&1 || continue
         before=$(git rev-parse HEAD)
         if [ "$(git rev-parse origin/boat-mode)" = "$before" ]; then
             echo "[startup] online after ${SECONDS}s; code already current (${before:0:7})"
