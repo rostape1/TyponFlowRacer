@@ -102,6 +102,25 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
     ok(/go left/.test(P([grid(false)]).say.sub), 'relief on the left: ' + P([grid(false)]).say.sub);
     ok(/No tide forecast/.test(P([]).say.sub), 'no forecast');
 }
+// 7e. Light wind: slow over the ground is still a way; too much tide is said, with its strength; a plan stops with the forecast
+{
+    const m = { ...E.offset(at, 270, 3000), name: 'M' }, B = { ...at, t: 0, side: 0 }, go = (e, k) => E.solveLeg(B, m, env({ water: open, wind: blow(0, k), tide: tideOf(() => ({ e, n: 0 })) }));
+    const v = polar.speed(90, 4), slow = go(v - 0.7, 4); ok(slow.ok && slow.t < 3000 / (0.6 * E.KN), '0.7 kn over the ground gets there: ' + (slow.t || slow.why));
+    ok(/^the tide \(5\.\d kn\) is too strong for this wind$/.test(go(5.5, 4).why), 'too much tide: ' + go(5.5, 4).why);
+    const grid = (e, end) => ({ t: [0, end], south: 37.7, west: -122.6, dlat: 0.01, dlon: 0.005, nx: 60, ny: 30, u: [0, 0].map(() => Float32Array.from({ length: 1800 }, (_, i) => e(37.7 + Math.floor(i / 60) * 0.01, i % 60 * 0.005 - 122.6))), v: [0, 0].map(() => new Float32Array(1800).fill(0.01)) });
+    const plan = (e, k, end, twd = 90) => A.prestart({ st: { t: 0, lat: at.lat, lon: at.lon, twd, tws: k }, marks: [m, { ...at, name: 'N' }] }, { water: open, polar, layers: [grid(e, end)] });
+    const short = plan(() => 0.1, 6, 600); ok(short.stuck && short.stuck.ends === 600 && short.stuck.leg === 1 && !short.eta && /forecast/.test(short.say.why[0]), 'no made-up slack water: ' + JSON.stringify(short.stuck));
+    const foul = plan(() => 5.5, 4, 90000); ok(foul.stuck && foul.stuck.leg === 0 && foul.stuck.foul > 5, 'the leg it could not plan is named');
+}
+// 7f. A long way round has to be clearly faster, and says so either way
+{
+    const f = { ...at, t: 0, side: 0 }, D = 6000, m = { ...E.offset(at, 270, D), name: 'M' }, lee = 0.022, W = { at: () => 0, land: () => false };
+    const run = e => E.solveCourse(f, [m], env({ water: W, wind: blow(0, 8), tide: tideOf(lat => ({ e: Math.abs(lat - at.lat) < lee ? e : -1, n: 0 })) }), { plain: true }).legs[0];
+    const wide = l => Math.max(...l.path.map(p => Math.abs(p.lat - at.lat))) > lee;
+    const big = run(4); ok(wide(big) && big.short !== undefined && (!big.short || big.short.t > big.t * 1.09), 'worth it: kept, with the short way beside it');
+    let kept = 0; for (let e = 0; e <= 4; e += 0.25) { const l = run(e); if (l.long) { kept++; ok(!wide(l) && l.t - l.long.t < Math.max(20, 0.1 * l.long.t), 'little gained: the short way, at ' + e); } else if (wide(l)) ok(l.short !== undefined, 'a detour is always explained, at ' + e); }
+    ok(kept > 0, 'and the case comes up');
+}
 // 7c. City or north: the foul tide's lee wins, on either shore; nothing to choose when the mark is on our side
 {
     const west = { lat: 37.818, lon: -122.51, name: 'W' }, from = { lat: 37.818, lon: -122.455, t: 0, side: -1 }, T = f => env({ water, wind: blow(270, 14), tide: tideOf(lat => ({ e: f(lat) ? 0.2 : 3, n: 0 })) });

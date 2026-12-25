@@ -10,6 +10,12 @@ closed areas in the course file, not depths, piers, moorings or traffic.
 - **Before the start**: set the start time. It plans the whole course with the tide of that hour and says which
   side to take first, or that neither is clearly better. Wind: what you type, else measured on board, else the
   forecast. Type other winds to compare. The dotted line is the other side.
+- **A long way round** (say, round Angel Island out of the foul tide) is planned only when it wins by more than 10 % of
+  that leg; otherwise the short way is, and *Why* gives both times and tides. The first leg's other way is the dotted line.
+- **A leg it cannot plan** is drawn dotted red with the reason: the tide too strong for the wind, or the end of the tide
+  forecast. Nothing after it is planned. 8 h of tide are loaded, 16 once a plan runs past that.
+- **Map**: + and −, pinch and drag. It stays where you put it until the leg changes or you press *Whole course* or *This
+  leg*. *Bigger map* hides the panel.
 - **Forecasts card** (live): tide and wind, each with when it was made, its age and the hours it covers. Green: every hour
   from now (or the start) to the expected finish is there. Red: not loaded, hours missing, too old (tide run over 12 h,
   wind over 6 h), or the start is past the end of the forecast. Top of the page before the start and whenever
@@ -60,6 +66,8 @@ and once along Typon's own track. Minutes:
 | BBS R3 | 174 | 186 | | 19 Apr 2025 | 157 | 165 |
 | BBS R4 | 42 | 46 | | 25 Apr 2026 | 179 | 188 |
 
+- The plan before the start, from the wind just after the gun, against the time Typon took (minutes): R1 243 / 248, R2 70 / 63,
+  R3 166 / 184, R4 46 / 47, R5 163 / 156, R6 123 / 119.
 - **4 % less time than our own route in all, as fast or faster (within 15 s) on 26 of 29 legs.** Slower than ours on: North Channel 21 to Anita
   Rock in R1 (4 min), out to the bank in R1 (0.5 min), and home in April 2025 (0.7 min).
 - On starts 15 min off the real ones, which the settings were not tuned on: 5 % less, 25 of 29. With the real tide
@@ -117,6 +125,9 @@ chmod 600 ~/.typon-ai-key
 Paste the key as the only line, then restart the server. `ANTHROPIC_API_KEY` works too. Never commit a key.
 
 ## Known gaps
+- In under about 5 kn of wind the tide decides nearly everything and times can be far out. It plans on sailing only: no
+  anchoring to wait for the tide.
+- The long-way-round rule is for the plan before the start; in the race the fastest route is shown.
 - Compass deviation is taken from two published headings only (`deviation` in `nav-feed.js`); a full fit needs the
   raw logs. It mostly affects the measured tide.
 - No laylines for mark-rounding side, no right-of-way, no wind shadow of land or boats.

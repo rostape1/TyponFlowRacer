@@ -311,6 +311,7 @@ var NavAdvice = (function () {
     /** Before the start: the course as forecast, and which side of the first leg to take. st: {t (the start), lat, lon, twd, tws}.
      *  -> as look(), with say.kind 'plan', and alt: the other side's path. Two starts, on starboard (left first) and on
      *  port (right first), each held 4 min, over the same what-ifs as in the race. */
+    var PLAN_WORTH_S = 45;                      // a plan hours ahead: fewer, clearer turns
     function prestart(inp, data) {
         var st = inp.st, marks = inp.marks, mark = marks[0], out = { t: st.t, plan: true, say: { kind: 'plan', main: '', sub: '', why: [] } };
         var tide = E.makeTide(data.layers);
@@ -327,7 +328,9 @@ var NavAdvice = (function () {
             if (l.ok && r.ok) gains.push(l.t - r.t);                        // + : right is quicker
         });
         var g = gains.length ? median(gains) : null, right = g > 0, agree = gains.filter(function (x) { return x > 0 === right; }).length;
-        var course = E.solveCourse({ lat: st.lat, lon: st.lon, t: st.t, side: g == null ? 0 : right ? 1 : -1 }, marks, env({}), g == null ? {} : { hold: 240 });
+        var course = E.solveCourse({ lat: st.lat, lon: st.lon, t: st.t, side: g == null ? 0 : right ? 1 : -1 }, marks, env({}), { hold: g == null ? 0 : 240, plain: true, slow: true, fine: st.tws < 8, worth: PLAN_WORTH_S });
+        // the leg it could not plan, for the map: from is where that leg starts
+        if (!course.ok) out.stuck = { leg: course.leg, why: course.why, ends: course.ends || null, foul: course.foul || 0, from: course.leg ? marks[course.leg - 1] : { lat: st.lat, lon: st.lon } };
         if (!course.legs.length) { out.why = out.say.sub = 'No route: ' + course.why; return out; }
         out.legs = course.legs.map(function (l) { return { t: l.t, noTide: l.noTide, path: l.path }; });
         out.eta = course.ok ? course.eta : null; out.why = course.ok ? null : course.why;
@@ -338,6 +341,17 @@ var NavAdvice = (function () {
         else if (Math.abs(g) < 10 || agree < 4) out.say.sub = 'neither side clearly better' + (Math.abs(g) >= 10 ? ' (' + (right ? 'right' : 'left') + ' in ' + agree + ' of ' + gains.length + ' what-ifs)' : '');
         else { out.say.sub = 'go ' + (right ? 'right' : 'left') + ' first, ' + secs(Math.abs(g)) + ' better'; out.alt = (right ? two.left : two.right).path; }
         var W = out.say.why, brg = E.bearing(st, mark);
+        if (out.stuck) W.push('No route from ' + out.stuck.from.name + ' to ' + marks[course.leg].name + ': ' + course.why + (out.stuck.foul ? '. More wind, or another start time, changes this' : ''));
+        if (st.tws < 5) W.push('Only ' + Math.round(st.tws) + ' kn of wind: the tide decides nearly everything, and times can be far out');
+        // a leg that goes a long way round has to say why, and so has one that could have
+        course.legs.forEach(function (l, i) {
+            var o = l.short || l.long, a = l.path[0], b = E.bearing(a, marks[i]);
+            function told(x) { var k = along(tide, x.path, b); return Math.round((x.t - a.t) / 60) + ' min' + (k == null ? '' : ', tide ' + kn(k)); }
+            if (l.long) W.push('To ' + marks[i].name + ' the short way: ' + told(l) + '. The long way round: ' + told(l.long) + ', too little gained to lean on the forecast for');
+            else if (l.short) W.push('To ' + marks[i].name + ' the long way round is faster: ' + told(l) + '. The short way: ' + told(l.short));
+            else if (l.short === false) W.push('To ' + marks[i].name + ' the long way round: ' + told(l) + '. The short way: the tide there is too strong for this wind');
+            if (!i && o) { out.alt = o.path; out.altWords = (l.long ? 'long way: ' : 'short way: ') + Math.max(1, Math.round(Math.abs(o.t - l.t) / 60)) + ' min ' + (l.long ? 'faster if the forecast holds' : 'slower'); }
+        });
         if (g != null && Math.abs(g) >= 10) W.push('Starting on ' + (right ? 'port' : 'starboard') + ' and going ' + (right ? 'right' : 'left') + ' is quicker to ' + mark.name + ' in ' + agree + ' of ' + gains.length + ' what-ifs (tide and wind a little off)');
         if (two.left && two.left.ok && two.right.ok) {
             var a = along(tide, early(two.left.path), brg), b = along(tide, early(two.right.path), brg);

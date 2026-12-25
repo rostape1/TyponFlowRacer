@@ -2765,6 +2765,15 @@ body.panel-collapsed #panel-toggle {
 .leaflet-tooltip.race-tip::before { display: none; }
 .leaflet-tooltip.race-tip-next { background: #fff; color: #0c111b; font-size: 15px; }
 .leaflet-tooltip.race-tip-turn { background: #27e0ff; color: #0c111b; }
+.leaflet-tooltip.race-tip-alt { background: #e8edf5; color: #0c111b; }
+.leaflet-tooltip.race-tip-bad { background: #b3202c; color: #fff; }
+/* the phone rules for the live map hide + and - and move them aside: here they are wanted, big enough for a wet finger */
+#race-view .leaflet-control-zoom { display: block !important; }
+#race-view .leaflet-top.leaflet-left { top: 0 !important; left: 0 !important; }
+#race-view .leaflet-control-zoom a { width: 44px !important; height: 44px !important; line-height: 44px !important; font-size: 24px !important; }
+.race-fit .race-btn { display: block; margin: 0 0 6px auto; }
 @media (orientation: portrait) {
     #race-view { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1.1fr) minmax(0, 1fr); grid-template-areas: "banner" "map" "side"; }
 }
+#race-view.race-big-map { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "banner" "map"; }
+#race-view.race-big-map .race-side { display: none; }
