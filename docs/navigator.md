@@ -34,7 +34,7 @@ closed areas in the course file, not depths, piers, moorings or traffic.
 
 ## How it decides
 `nav-engine.js` searches for the fastest path on each leg (best-first over cells of 40 to 120 m, one set per tack)
-with Typon's ORC polar at 90 % upwind and 97 % down, the NOAA tide **at the hour we will be there**, and the wind.
+with Typon's speeds (*Boat speed*, below), the NOAA tide **at the hour we will be there**, and the wind.
 `nav-advice.js` turns that into words.
 
 | Input | Used for |
@@ -54,6 +54,14 @@ It keeps 100 m off the shoreline and out of the `zones` in the course file. It s
 route off the map when the position, wind or heading is old, when there is no tide forecast for this place and
 hour, or when the last route is over 150 s old.
 
+### Boat speed
+`SPEED` in `nav-engine.js`: her share of the ORC speeds by wind angle and wind, from the six September 2026 races. Upwind she
+makes 95 % of the rated ground to windward in 7 kn and 85 % in 16; deep downwind she is slightly above the rating in light air.
+Until 25 Dec 2026 it was a flat 90 % up (that was her VMG, used as a speed) and 97 % down, too slow in light air and deep.
+Her own track timed with it, 25 legs: 4.3 % off per leg before, 2.2 % upwind and 3.3 % down now (on the races it was fitted to; an
+earlier version, each race left out in turn, 3.4 %). Not measured: under 7 kn, over 16, other sails. The vane reads about 4 deg too
+deep downwind (nine gybes); the logged tide cost about 15 min more over those legs than the forecast says, or the log reads high.
+
 ## How good is it
 `node tools/nav_bench.mjs` sails every leg of the eight races that have a tide file twice with the same model of Typon
 (polar, logged wind, NOAA tide): once doing exactly what the screen says, from only what was known at each minute,
@@ -61,17 +69,20 @@ and once along Typon's own track. Minutes:
 
 | Race | Navigator | Our track | | Race | Navigator | Our track |
 |---|---|---|---|---|---|---|
-| BBS R1 (ocean) | 247 | 248 | | BBS R5 | 151 | 155 |
-| BBS R2 | 60 | 65 | | BBS R6 | 112 | 121 |
-| BBS R3 | 174 | 186 | | 19 Apr 2025 | 157 | 165 |
-| BBS R4 | 42 | 46 | | 25 Apr 2026 | 179 | 188 |
+| BBS R1 (ocean) | 245 | 242 | | BBS R5 | 152 | 155 |
+| BBS R2 | 59 | 64 | | BBS R6 | 110 | 116 |
+| BBS R3 | 180 | 186 | | 19 Apr 2025 | 154 | 161 |
+| BBS R4 | 41 | 46 | | 25 Apr 2026 | 179 | 185 |
 
-- The plan before the start, from the wind just after the gun, against the time Typon took (minutes): R1 243 / 248, R2 70 / 63,
-  R3 166 / 184, R4 46 / 47, R5 163 / 156, R6 123 / 119.
-- **4 % less time than our own route in all, as fast or faster (within 15 s) on 26 of 29 legs.** Slower than ours on: North Channel 21 to Anita
-  Rock in R1 (4 min), out to the bank in R1 (0.5 min), and home in April 2025 (0.7 min).
-- On starts 15 min off the real ones, which the settings were not tuned on: 5 % less, 25 of 29. With the real tide
-  running 20 min ahead of the forecast: 4 % less, 26 of 29.
+- **3 % less time than our own route in all, as fast or faster (within 15 s) on 25 of 29 legs**: 1,120 min against 1,154. Typon really
+  took about 1,116 on them, so against the real boat it is level, not better. Some of our track's time is turns that never
+  happened: the boat rolling on a run reads as a gybe (R3's second leg).
+- With the speeds used until 25 Dec 2026, judged by the same corrected boat: 1,157 min, all of the difference on one leg (R1 to Anita
+  Rock); on the other 28 the choices are worth the same. Correcting the speeds made the times right, not the choices better.
+- The plan before the start, from the wind just after the gun, against the time Typon took (minutes): R1 236 / 248, R2 68 / 63,
+  R3 172 / 184, R4 45 / 47, R5 165 / 156, R6 121 / 119.
+- Checks made with the old speeds: starts 15 min off the real ones, 5 % less, 25 of 29; the real tide 20 min ahead of the
+  forecast, 4 % less, 26 of 29.
 - Knowing the whole wind and tide in advance would save a further 4 %. No boat can.
 - **Read it with care**: the model sails and judges both routes, so a wrong tide forecast or polar flatters the
   navigator; the crew in it turns the moment it is told to; there is no traffic, no wind shadow, no waves; and it is
@@ -81,17 +92,17 @@ and once along Typon's own track. Minutes:
 `node tools/nav_backtest.mjs [RACE]` replays a race minute by minute; `node tools/nav_compare.mjs` lays the routes beside
 real ones:
 
-- Same side of the leg as Typon on 15 of 16 legs that had a clear side, 306 m from our track on average (745 m if
-  its route is mirrored); the other boats were 407 m from each other. As most boats on only 6 of 12 legs.
+- Same side of the leg as Typon on 14 of 15 legs that had a clear side, 301 m from our track on average (738 m if
+  its route is mirrored); the other boats were 407 m from each other. As most boats on only 4 of 10 legs.
   The comparison helps it a little: it starts on our tack, and some marks are placed where we turned.
-- **City, middle or north at the bridge** (`nav_compare.mjs gate`): 178 passages in eight races, 156 of them (88 %)
+- **City, middle or north at the bridge** (`nav_compare.mjs gate`): 179 passages in eight races, 149 of them (83 %)
   through a door it called best or within 20 s of best. Do not read that as proof: most boats go city side, and it
   starts each boat about 1.5 miles before the bridge, where the side is often already chosen.
 - **It disagrees with the fleet on the hardest one.** Big Boat Series race 3, out against the flood: Typon and most of
   the racing boats went north. From the start area it says city side, north about 3 min slower, on the forecast tide.
   We cannot tell from tracks who was right. Treat *City or north* as a second opinion until it has been checked on
   the water.
-- Its first finish estimate was 4 to 12 % early.
+- Its first finish estimate was 4 to 12 % early (with the old speeds).
 
 ## Courses
 `static/races/courses-bbs2026.json`: `courses[]` with a number, the start, and marks with a side (`P` or `S`);
@@ -125,6 +136,7 @@ chmod 600 ~/.typon-ai-key
 Paste the key as the only line, then restart the server. `ANTHROPIC_API_KEY` works too. Never commit a key.
 
 ## Known gaps
+- It can aim to clear an island by the bare 100 m, and a header then pins it: in R1, off Alcatraz, that cost 10 min against our track.
 - In under about 5 kn of wind the tide decides nearly everything and times can be far out. It plans on sailing only: no
   anchoring to wait for the tide.
 - The long-way-round rule is for the plan before the start; in the race the fastest route is shown.

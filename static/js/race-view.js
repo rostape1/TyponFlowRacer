@@ -291,6 +291,7 @@ class RaceView {
         if (this._isPre(t)) {
             const s = this._startT() - t, m = 'START in ' + (s < 3600 ? NavAdvice.mmss(s) : Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min');
             if (!this.res) return { kind: 'plan', main: m, sub: this._preWind(t) ? 'working out the plan' : 'enter the wind to plan with', why: [] };
+            if (!this.res.legs && this.src === 'live' && (this.tideBusy || this.busy || this.lookT === -1e9)) return { kind: 'plan', main: m, sub: 'loading the tide forecast', why: [] };
             return { kind: 'plan', main: m, sub: this.res.say.sub, why: this.res.say.why };
         }
         if (this.inp.st.bad) return { kind: 'bad', main: 'NO ADVICE', sub: this.inp.st.bad, why: [] };
