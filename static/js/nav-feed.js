@@ -90,7 +90,23 @@ var NavFeed = (function () {
                 trim(b.pts, t, 900);
             },
             track: own,
-            at: function (t) {
+            // backup without the boat's instruments: this device's own GPS, only while the boat's position is missing
+            gps: function (p, nowMs) {
+                var t = nowMs / 1000;
+                if (lastPos && !lastPos.device && t - lastPos.t < 15) return;
+                lastPos = { t: t, lat: p.lat, lon: p.lon, device: true, sog: p.sog, cog: p.cog };
+                if (!own.length || t - own[own.length - 1].t >= 5) own.push({ t: t, lat: p.lat, lon: p.lon, side: 0 });
+                trim(own, t, 14400);
+            },
+            /** Are the boat's instruments talking? */
+            instruments: function (t) { return !!lastAny && t - lastAny <= 15; },
+            // hand: {twd, tws} typed in or forecast, used only while the instruments are silent
+            at: function (t, hand) {
+                if (hand && lastPos && t - lastPos.t <= 15 && !(lastAny && t - lastAny <= 15)) {
+                    var a = E.wrap(hand.twd - lastPos.cog), sd = lastPos.sog > 1 && lastPos.cog != null && Math.abs(a) < 175 ? a < 0 ? 1 : -1 : 0;
+                    return { st: { t: t, lat: lastPos.lat, lon: lastPos.lon, side: sd, bad: null, backup: true }, tide: [], wind: [{ t: t, twd: hand.twd, tws: hand.tws }], own: cut(own, t, 600),
+                        boats: Object.keys(boats).map(function (k) { return { name: boats[k].name, type: boats[k].type, pts: cut(boats[k].pts, t, 600) }; }).filter(function (b) { return b.pts.length; }) };
+                }
                 var bad = !lastPos ? 'No GPS position' : t - lastPos.t > 15 ? 'GPS position is ' + Math.round(t - lastPos.t) + ' s old'
                     : !lastAny ? 'No wind, speed or heading' : t - lastAny > 15 ? 'Wind, speed or heading stopped ' + Math.round(t - lastAny) + ' s ago' : null;
                 return { st: { t: t, lat: lastPos && lastPos.lat, lon: lastPos && lastPos.lon, side: side, bad: bad },

@@ -73,6 +73,11 @@ In the browser, in a worker (`nav-worker.js`): the Pi only serves the files and 
 0.4 s on a laptop, under 1 s with the processor slowed six times. No internet is needed except to fetch a new tide
 or wind forecast; the Pi keeps the last one, and pre-warms the fine tide grid for the first 24 h of each run.
 
+**Backup when the Pi or the instruments are down**: open the public website on an iPad or phone with internet, Race
+tab, *Use this device's GPS*, and type the true wind (an entry counts for 45 min; blank uses the forecast). It then
+routes on GPS, that wind and the forecast tide, marked BACKUP: no measured tide and no wind shifts. The Pi's own page
+cannot use the device GPS, because browsers allow that only over https.
+
 ## AI option
 Off by default, for races whose rules allow it. *Ask AI* sends the numbers on the screen to Claude, once per press,
 through `POST /api/race-ai` on the boat's server, and shows a short opinion marked as AI. It never routes or

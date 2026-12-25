@@ -113,6 +113,11 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
     ok(!g.st.bad && g.st.side === -1, 'starboard tack: ' + g.st.side + ' ' + g.st.bad);
     near(z.e, 7 * Math.sin(Math.PI / 4) - c.stw * Math.sin(h), 0.01, 'tide east'); near(z.n, 7 * Math.cos(Math.PI / 4) - c.stw * Math.cos(h), 0.01, 'tide north');
     near(g.wind.at(-1).twd, E.norm(45.1 + c.twa), 0.1, 'true wind from true heading');
+    // the backup: device GPS and typed wind stand in only while the boat is silent, and go stale too
+    const B = F.live(box.L), W = { twd: 240, tws: 15 }; ok(B.at(1e9, W).st.bad, 'no position, no backup');
+    B.gps({ lat: 37.82, lon: -122.45, sog: 6, cog: 280 }, 1e12); const b = B.at(1e9 + 2, W);
+    ok(b.st.backup && b.st.side === 1 && b.wind[0].twd === 240 && !b.tide.length, 'wind 40 to port: port tack'); ok(B.at(1e9 + 30, W).st.bad && B.at(1e9 + 2).st.bad, 'old GPS, or no wind: no advice');
+    L.gps({ lat: 37.9, lon: -122.45, sog: 6, cog: 280 }, 1e12 + 199500); ok(L.at(1e9 + 200, W).st.lat < 37.83 && !L.at(1e9 + 200, W).st.backup, 'the boat comes first');
     ok(/old|stopped/.test(L.at(1e9 + 230).st.bad || ''), 'stale after 30 s');
 }
 // 9. Wiring: the page loads them in order, the worker loads the same files, nothing too new for the old iPads
