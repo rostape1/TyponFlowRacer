@@ -49,6 +49,7 @@ class RaceView {
         Promise.all([this._json('races/courses-bbs2026.json'), this._json('races/bay_shore.json')]).then(a => {
             this.doc = a[0]; this.shore = a[1];
             this._startWorker();
+            this._drawLand();
             this._fillCourses();
             this._setSource(this.saved.src || 'live');
         }).catch(e => this._fail('Courses or shoreline did not load: ' + e.message));
@@ -63,6 +64,8 @@ class RaceView {
             if (m.id !== this.asked) return;            // an answer for a course or race since left
             this.busy = 0;
             if (m.error) { this.res = null; this.err = 'Routing failed: ' + m.error; } else { this.res = m.res; this.err = ''; this.resAt = this._t(); }
+            // a slow course outlasts the 8 h first loaded: fetch the rest, once
+            if (this.res && this.res.stuck && this.res.stuck.ends && this.src === 'live' && !this.fcHours) { this.fcHours = 16; this._liveForecast(); }
             this._draw();
         };
         this._sendWater();
@@ -167,11 +170,11 @@ class RaceView {
         this.res = null; this.lookT = -1e9; this.asked++; this.busy = 0; this._draw();
     }
 
-    // The tide forecast (100 m near the Gate, 1 km cells round it) and the wind forecast, for the next 8 h
+    // The tide forecast (100 m near the Gate, 1 km cells round it) and the wind forecast, for the next 8 h; 16 once a plan runs past that
     _liveForecast() {
         if (this.src !== 'live' || typeof fetchCurrentField !== 'function') return;
         const s0 = this._startT(), skip = s0 ? Math.max(0, Math.floor((s0 - Date.now() / 1000) / 3600) - 1) : 0, asked = this.fcAsk = (this.fcAsk || 0) + 1;
-        const hours = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(h => h + skip), kinds = [fetchCurrentFieldHighRes, fetchCurrentField];
+        const hours = Array.from({ length: (this.fcHours || 8) + 1 }, (_, h) => h + skip), kinds = [fetchCurrentFieldHighRes, fetchCurrentField];
         this.fcTry = Date.now(); this.tideBusy = true;
         let refused = 0;                               // the age of a run too old to use
         // one after the other: the boat's link is slow
@@ -198,7 +201,7 @@ class RaceView {
     }
     _liveWind() {
         if (this.src !== 'live' || typeof fetchWindField !== 'function') return;
-        const s0 = this._startT(), now = Date.now(), asked = this.fcAsk, last = Math.max(now, s0 ? s0 * 1000 : 0) / 1000 + 9 * 3600;
+        const s0 = this._startT(), now = Date.now(), asked = this.fcAsk, last = Math.max(now, s0 ? s0 * 1000 : 0) / 1000 + ((this.fcHours || 8) + 1) * 3600;
         this.windTry = now; this.windBusy = true;
         fetchWindField(0).then(w => {
             if (asked !== this.fcAsk) return;
@@ -318,6 +321,7 @@ class RaceView {
         this.bSub = this._el('div', 'race-banner-sub', this.banner, '');
         this.mapEl = this._el('div', 'race-map', r);
         this.bFit = this._button(this._el('div', 'race-fit', r), 'Whole course', () => { this.whole = !this.whole; this.bFit.textContent = this.whole ? 'This leg' : 'Whole course'; this._fit(); });
+        this.bBig = this._button(this.bFit.parentNode, 'Bigger map', () => { const on = this.root.classList.toggle('race-big-map'); this.bBig.textContent = on ? 'Smaller map' : 'Bigger map'; this.map.invalidateSize(); if (!this.held) this._fit(); });
         const side = this._el('div', 'race-side', r), top = this._el('div', 'race-row', side);
         this.sSrc = this._el('select', 'race-select', top); this.sSrc.setAttribute('aria-label', 'Live or a past race');
         this.sCourse = this._el('select', 'race-select', top); this.sCourse.setAttribute('aria-label', 'Course number');
@@ -374,23 +378,27 @@ class RaceView {
     // ------------------------------------------------------------ map
     _buildMap() {
         const m = this.map = L.map(this.mapEl, { zoomControl: true, attributionControl: true }).setView([37.822, -122.45], 12);
-        // the shoreline itself, under the tiles: still a chart of sorts when none load
-        const g = this.shore && this.shore.grid;
-        if (g) {
-            m.createPane('land'); m.getPane('land').style.zIndex = 150;
-            const cv = document.createElement('canvas'), bits = atob(g.data); cv.width = g.cols; cv.height = g.rows;
-            const c = cv.getContext('2d'); c.fillStyle = '#4a4f45';
-            for (let j = 0; j < g.rows; j++) for (let i = 0; i < g.cols; i++) { const k = j * g.cols + i; if (bits.charCodeAt(k >> 3) >> (k & 7) & 1) c.fillRect(i, g.rows - 1 - j, 1, 1); }
-            L.imageOverlay(cv.toDataURL(), [[g.south, g.west], [g.north, g.east]], { pane: 'land' }).addTo(m);
-        }
+        // a finger or the wheel takes the map over: it stays where it is put until the leg changes or a button asks (fitBounds here is not animated)
+        m.on('zoomstart dragstart', () => { if (!this.fitting) this.held = true; });
+        this._drawLand();
         const T = _tileTemplates(_tilesFromDisk);
         L.tileLayer(T.dark, Object.assign({ attribution: '© Esri', maxZoom: 16 }, _nativeZoomOpts(_tilesFromDisk))).addTo(m);
         this.gCourse = L.layerGroup().addTo(m); this.gRoute = L.layerGroup().addTo(m); this.gBoats = L.layerGroup().addTo(m);
         if (this.course) this._drawCourse();
     }
+    // the shoreline itself, under the tiles: still a chart of sorts when none load. The map and the shoreline arrive in either order
+    _drawLand() {
+        const g = this.shore && this.shore.grid, m = this.map;
+        if (!g || !m || m.getPane('land')) return;
+        m.createPane('land'); m.getPane('land').style.zIndex = 150;
+        const cv = document.createElement('canvas'), bits = atob(g.data); cv.width = g.cols; cv.height = g.rows;
+        const c = cv.getContext('2d'); c.fillStyle = '#4a4f45';
+        for (let j = 0; j < g.rows; j++) for (let i = 0; i < g.cols; i++) { const k = j * g.cols + i; if (bits.charCodeAt(k >> 3) >> (k & 7) & 1) c.fillRect(i, g.rows - 1 - j, 1, 1); }
+        L.imageOverlay(cv.toDataURL(), [[g.south, g.west], [g.north, g.east]], { pane: 'land' }).addTo(m);
+    }
     _label(latlng, text, cls, dir) {
         const span = document.createElement('span'); span.textContent = text;
-        return L.tooltip({ permanent: true, direction: dir || 'right', className: 'race-tip ' + (cls || ''), offset: [dir === 'left' ? -8 : 8, 0] }).setLatLng(latlng).setContent(span);
+        return L.tooltip({ permanent: true, direction: dir || 'right', className: 'race-tip ' + (cls || ''), offset: [dir === 'left' ? -8 : dir === 'top' || dir === 'bottom' ? 0 : 8, dir === 'bottom' ? 24 : 0] }).setLatLng(latlng).setContent(span);
     }
     _drawCourse() {
         const g = this.gCourse; g.clearLayers();
@@ -412,9 +420,14 @@ class RaceView {
     _fit() {
         if (!this.map || !this.course || !this.visible) return;
         const s = this.inp && this.inp.st, k = this.course.marks[this.idx], near = !this.whole && k && s && s.lat != null && NavEngine.dist(s, k) < 30000;
-        const p = near ? [k, s].concat(this.res && this.res.legs ? this.res.legs[0].path : []) : [this.course.start].concat(this.course.marks);
-        this.map.fitBounds(p.map(q => [q.lat, q.lon]), { padding: [50, 50], maxZoom: 15 }); this.fitted = this.whole ? 'whole' : near && this.res && this.res.legs ? 'leg' + this.idx : false;
+        const legs = this.res && this.res.legs || [];
+        const p = near ? [k, s].concat(legs.length ? legs[0].path : []) : legs.reduce((a, l) => a.concat(l.path), [this.course.start].concat(this.course.marks));
+        this.fitting = true;
+        this.map.fitBounds(p.map(q => [q.lat, q.lon]), { padding: [50, 50], maxZoom: 15, animate: false });
+        this.fitting = this.held = false; this.fitted = this._view();
     }
+    // what the map was last fitted to: it moves by itself only when this changes
+    _view() { return (this.whole ? 'whole' : 'leg' + this.idx) + (this.whole || !this.res || !this.res.legs ? '' : this.res.plan ? 'plan' : 'route'); }
     _drawMap(t, say) {
         if (!this.map) return;
         const G = this.gRoute, B = this.gBoats, res = this.res; G.clearLayers(); B.clearLayers();
@@ -424,9 +437,16 @@ class RaceView {
         }
         if (this.course && this.course.marks[this.idx]) { const k = this.course.marks[this.idx]; L.circleMarker([k.lat, k.lon], { radius: 13, color: '#fff', weight: 2, fill: false }).addTo(G); this._label([k.lat, k.lon], k.name + (k.est ? ' (est.)' : ''), 'race-tip-next', 'bottom').addTo(G); }
         if (res && res.alt && say.kind === 'plan') L.polyline(res.alt.map(p => [p.lat, p.lon]), { color: '#e8edf5', weight: 2, dashArray: '2 7', opacity: 0.7, interactive: false }).addTo(G);
+        if (res && res.altWords && res.alt && say.kind === 'plan') { const m = res.alt[res.alt.length >> 1]; this._label([m.lat, m.lon], res.altWords, 'race-tip-alt', 'top').addTo(G); }
+        // a leg without a route is drawn as one, never left out in silence
+        if (res && res.stuck && this.course && say.kind === 'plan') {
+            const a = res.stuck.from, b = this.course.marks[res.stuck.leg];
+            L.polyline([[a.lat, a.lon], [b.lat, b.lon]], { color: '#ff5a5a', weight: 4, dashArray: '2 9', interactive: false }).addTo(G);
+            this._label([(a.lat + b.lat) / 2, (a.lon + b.lon) / 2], 'No route: ' + (res.stuck.ends ? 'forecast ends ' + this._clock(res.stuck.ends) : res.stuck.foul ? 'tide too strong' : 'no way through'), 'race-tip-bad', 'bottom').addTo(G);
+        }
         if (res && res.legs && say.kind !== 'bad') {
             res.legs.forEach((l, i) => {
-                L.polyline(l.path.filter((p, j) => i || p.t >= t || j === l.path.length - 1 || l.path[j + 1].t >= t).map(p => [p.lat, p.lon]), i ? { color: '#4fb3ff', weight: 2, dashArray: '6 6', opacity: 0.8, interactive: false } : { color: '#27e0ff', weight: 5, interactive: false }).addTo(G);
+                L.polyline(l.path.filter((p, j) => i || p.t >= t || j === l.path.length - 1 || l.path[j + 1].t >= t).map(p => [p.lat, p.lon]), i ? { color: '#4fb3ff', weight: 3, dashArray: '7 5', opacity: 0.9, interactive: false } : { color: '#27e0ff', weight: 5, interactive: false }).addTo(G);
             });
             (res.turns || []).filter(u => u.t > t).slice(0, 2).forEach(u => {
                 L.circleMarker([u.lat, u.lon], { radius: 5, color: '#0c111b', weight: 1, fillColor: '#27e0ff', fillOpacity: 1 }).addTo(G);
@@ -458,7 +478,7 @@ class RaceView {
             this._el('div', 'race-big', n, k.name);
             if (s && s.lat != null && !s.bad) this._el('div', 'race-line', n, (NavEngine.dist(s, k) / 1852).toFixed(2) + ' nm at ' + Math.round(NavEngine.bearing(s, k)) + '° true' +
                 (res && res.legs ? ' · ' + Math.max(0, Math.round((res.legs[0].t - t) / 60)) + ' min, ' + this._clock(res.legs[0].t) : ''));
-            if (res) this._el('div', 'race-line', n, res.eta ? 'Finish about ' + this._clock(res.eta) : res.why ? 'Later marks: ' + res.why : '');
+            if (res) this._el('div', 'race-line', n, res.eta ? 'Finish about ' + this._clock(res.eta) : res.why ? 'No finish time: ' + res.why : '');
             const bar = this._el('div', 'race-bar', n), f = this._el('div', 'race-bar-in', bar); f.style.width = Math.round(100 * this._share(s)) + '%';
         }
         this.doorBox.style.display = res && res.doors ? '' : 'none';
@@ -490,7 +510,8 @@ class RaceView {
         this._lines(this.obs, 'What it sees', o);
         this._marks(C);
         this._drawMap(t, say);
-        if (this.fitted !== (this.whole ? 'whole' : 'leg' + this.idx) && this.res) this._fit();
+        const v = this._view();
+        if (this.res && this.fitted !== v) { if (this.held && String(this.fitted).split(/plan|route/)[0] === v.split(/plan|route/)[0]) this.fitted = v; else this._fit(); }
     }
     _vec(c) { return Math.hypot(c.e, c.n).toFixed(1) + ' kn toward ' + Math.round(NavEngine.norm(Math.atan2(c.e, c.n) * 180 / Math.PI)) + '°'; }
     _share(s) {
