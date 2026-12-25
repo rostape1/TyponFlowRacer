@@ -64,8 +64,11 @@ class RaceView {
             if (m.error) { this.res = null; this.err = 'Routing failed: ' + m.error; } else { this.res = m.res; this.err = ''; this.resAt = this._t(); }
             this._draw();
         };
-        this.worker.postMessage({ water: { shore: this.shore, zones: this.doc.zones } });
+        this._sendWater();
     }
+    // the closed areas in force: all of them, less those the crew has opened for today's race
+    _zones() { const off = this.saved.open || []; return this.doc.zones.filter(z => off.indexOf(z.name) < 0); }
+    _sendWater() { this.worker.postMessage({ water: { shore: this.shore, zones: this._zones() } }); }
     _fail(msg) { this.err = msg; this.res = null; this.busy = 0; this._draw(); }
 
     _setSource(src) {
@@ -75,6 +78,9 @@ class RaceView {
         this.sSrc.value = src;
         this.res = null; this.feed = null; this.err = ''; this.asked++; this.busy = 0; this.lookT = -1e9; this.fitted = false;
         this.transport.style.display = src === 'live' ? 'none' : '';
+        this.fStart.parentNode.style.display = src === 'live' ? '' : 'none';
+        this.fTwd.value = this.fTws.value = '';
+        if (src === 'live') this.fStart.value = this.saved.start && this.saved.start > this._now() - 12 * 3600000 ? RaceView.local(this.saved.start) : '';
         this.worker && this.worker.postMessage({ layers: [], wind: null, fresh: true });
         this.layersFor = null;
         if (src === 'live') {
@@ -89,8 +95,8 @@ class RaceView {
             if (this.src !== src) return;
             this.feed = NavFeed.replay(a[0].races.filter(r => r.id === src)[0], a[0].fields, a[1]);
             this.worker.postMessage({ layers: [NavFeed.tideFile(a[2])], wind: null, fresh: true });
-            this.play.t = this.feed.start + 60;
-            this.slider.min = Math.round(this.feed.start); this.slider.max = Math.round(this.feed.finish);
+            this.play.t = this.feed.start - 600;
+            this.slider.min = Math.round(this.feed.start - 600); this.slider.max = Math.round(this.feed.finish);
             this.play.on = true;
             this._fit(); this._tick();
         }).catch(e => this._fail('This race did not load: ' + e.message));
@@ -106,6 +112,29 @@ class RaceView {
         if (this.map) { this._drawCourse(); this._fit(); }
         this._draw();
     }
+    // ------------------------------------------------------------ before the start
+    _startT() { return this.src === 'live' ? this.fStart.value ? new Date(this.fStart.value).getTime() / 1000 : null : this.feed && this.feed.start; }
+    _isPre(t) { const s = this._startT(); return s != null && t < s; }
+    _preChanged() {
+        if (this.src === 'live') {
+            const old = this.saved.start; this.saved.start = this.fStart.value ? new Date(this.fStart.value).getTime() : null; this._save();
+            if (this.saved.start !== old) { if (this.saved.start > this._now()) { this.idx = this.saved.idx = 0; this._save(); } this._liveForecast(); }
+        }
+        this.lookT = -1e9; this.res = null; this.asked++; this.busy = 0; this._tick();
+    }
+    /** The wind to plan with: typed in, else measured on board, else the forecast at the start. */
+    _preWind(t) {
+        const d = this.fTwd.value === '' ? null : +this.fTwd.value, k = this.fTws.value === '' ? null : +this.fTws.value;
+        if (d != null && k != null) return { twd: d, tws: k, from: 'the wind you entered' };
+        const now = this.inp && NavAdvice.windTrend(this.inp.wind, t);
+        let w = null;
+        if (now) w = { twd: now.twd, tws: now.tws, from: 'the wind measured now' };
+        else if (this.feed && this.feed.replay) { const first = NavAdvice.windTrend(this.feed.at(this.feed.start + 170).wind, this.feed.start + 170); if (first) w = { twd: first.twd, tws: first.tws, from: 'the wind logged just after the gun (a past race has no earlier one)' }; }
+        else if (this.windGrid) { const f = this.windGrid(this.course.start.lat, this.course.start.lon, this._startT()); if (f) w = { twd: f.twd, tws: f.tws, from: 'the forecast for the start' }; }
+        if (!w) return null;
+        return { twd: d == null ? w.twd : d, tws: k == null ? w.tws : k, from: w.from };
+    }
+
     // the crew's word over ours: which mark is next
     _step(d) {
         if (!this.course) return;
@@ -117,31 +146,37 @@ class RaceView {
     // The tide forecast (100 m near the Gate, 1 km cells round it) and the wind forecast, for the next 8 h
     _liveForecast() {
         if (this.src !== 'live' || typeof fetchCurrentField !== 'function') return;
-        const hours = [0, 1, 2, 3, 4, 5, 6, 7, 8], kinds = [fetchCurrentFieldHighRes, fetchCurrentField];
-        const started = Date.now();
+        const s0 = this._startT(), skip = s0 ? Math.max(0, Math.floor((s0 - Date.now() / 1000) / 3600) - 1) : 0, asked = this.fcAsk = (this.fcAsk || 0) + 1;
+        const hours = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(h => h + skip), kinds = [fetchCurrentFieldHighRes, fetchCurrentField];
+        this.fcTry = Date.now();
         // one after the other: the boat's link is slow
-        const grab = f => hours.reduce((p, h) => p.then(list => f(h * 60).catch(() => null).then(g => { if (g && g.u && !g.unavailable) list.push({ h: h, g: g }); return list; })), Promise.resolve([]));
+        const grab = f => hours.reduce((p, h) => p.then(list => { const a = Date.now(); return f(h * 60).catch(() => null).then(g => { if (g && g.u && !g.unavailable) list.push({ h: h, g: g, a: a, b: Date.now() }); return list; }); }), Promise.resolve([]));
         grab(kinds[0]).then(a => grab(kinds[1]).then(b => {
             const run = getSfbofsRunTime(), layers = [];
-            if (!run || this.src !== 'live') { this.tideMsg = 'No tide forecast'; return; }
-            const first = Math.max(0, Math.floor((started - run.getTime()) / 3600000));
+            if (asked !== this.fcAsk) return;              // the start time changed meanwhile
+            if (!run || this.src !== 'live') { if (!this.layersFor) this.tideMsg = 'No tide forecast'; return; }
+            // which hour of the run a file is hangs on the clock when it was asked for; if that hour turned meanwhile, or the run did, drop it
+            const old = ms => Math.max(0, Math.floor((ms - run.getTime()) / 3600000)), latest = b.length ? b[b.length - 1].g.model_run : null;
             [a, b].forEach(list => {
-                const l = NavFeed.tideGrids(list.filter(x => first + x.h <= 48).map(x => ({ t: run.getTime() / 1000 + (first + x.h) * 3600, g: x.g })));
+                const l = NavFeed.tideGrids(list.filter(x => old(x.a) === old(x.b) && old(x.a) + x.h <= 48 && (!x.g.model_run || !latest || x.g.model_run === latest)).map(x => ({ t: run.getTime() / 1000 + (old(x.a) + x.h) * 3600, g: x.g })));
                 if (l && l.t.length > 1) layers.push(l);
             });
-            this.tideMsg = layers.length ? 'NOAA forecast run ' + this._clock(run.getTime() / 1000) : 'No tide forecast';
+            if (!layers.length) { if (!this.layersFor) this.tideMsg = 'No tide forecast'; return; }
+            this.tideMsg = 'NOAA tide forecast, run ' + this._clock(run.getTime() / 1000);
             this.worker.postMessage({ layers: layers });
-            this.layersFor = started; this.lookT = -1e9;
+            this.layersFor = Date.now(); this.lookT = -1e9;
         })).then(() => typeof fetchWindField === 'function' ? fetchWindField(0) : null).then(w => {
-            if (!w || this.src !== 'live') return;
+            if (!w || this.src !== 'live' || asked !== this.fcAsk) return;
             const g0 = w.grid, b = g0.bounds, T = [], e = [], n = [], hour = Math.floor(Date.now() / 3600000) * 3600;
-            for (let h = 0; h <= 9; h++) {
+            for (let h = 0; h <= 9 + skip; h++) {
                 const g = getWindGridForHour(h);
                 if (!g) break;
                 T.push(hour + h * 3600); e.push([].concat.apply([], g.u)); n.push([].concat.apply([], g.v));
             }
-            this.worker.postMessage({ wind: { t: T, south: b.south, west: b.west, dlat: (b.north - b.south) / (g0.ny - 1), dlon: (b.east - b.west) / (g0.nx - 1), nx: g0.nx, ny: g0.ny, e: e, n: n } });
-        }).catch(() => { this.tideMsg = 'No tide forecast'; });
+            const W = { t: T, south: b.south, west: b.west, dlat: (b.north - b.south) / (g0.ny - 1), dlon: (b.east - b.west) / (g0.nx - 1), nx: g0.nx, ny: g0.ny, e: e, n: n };
+            this.windGrid = NavFeed.windGrid(W); this.lookT = -1e9;
+            this.worker.postMessage({ wind: W });
+        }).catch(() => { if (!this.layersFor) this.tideMsg = 'No tide forecast'; });
     }
 
     // ------------------------------------------------------------ each second
@@ -153,7 +188,7 @@ class RaceView {
             this.pollAt = wall;
             if (!(this.client && this.client.isReplay) && typeof vessels !== 'undefined') vessels.forEach(v => { if (v.mmsi !== 338361814) this.live.ais(v, this._now()); });
         }
-        if (this.src === 'live' && this.layersFor && wall - this.layersFor > 3600000) { this.layersFor = wall; this._liveForecast(); }
+        if (this.src === 'live' && this.fcTry && wall - this.fcTry > (this.layersFor && wall - this.layersFor < 3600000 ? 3600000 : 300000)) this._liveForecast();
         if (!this.feed) return;
         if (this.feed.replay) {
             const p = this.play;
@@ -162,7 +197,17 @@ class RaceView {
             if (p.t >= this.feed.finish) p.on = false;
         }
         const t = this._t();
-        if (this.course) {
+        if (this.course && this._isPre(t)) {
+            this.inp = this.feed.at(t);
+            const w = this._preWind(t), key = w && [Math.round(w.twd / 3), Math.round(w.tws), this._startT()].join();
+            if (this.idx) { this.idx = 0; this.done = []; }
+            this.preNote.textContent = w ? 'Planned with ' + Math.round(w.twd) + '° true, ' + Math.round(w.tws) + ' kn: ' + w.from + '. Type another wind to try it. After the start it follows the instruments.' : '';
+            if (w && !this.busy && this.worker && (key !== this.preKey || !this.res || !this.res.plan || this.lookT === -1e9)) {
+                this.preKey = key; this.lookT = t; this.busy = wall; this.asked++;
+                this.worker.postMessage({ id: this.asked, plan: { st: { t: this._startT(), lat: this.course.start.lat, lon: this.course.start.lon, twd: w.twd, tws: w.tws }, marks: this.course.marks } });
+            }
+        } else if (this.course) {
+            if (this.res && this.res.plan) { this.res = null; this.lookT = -1e9; this.asked++; this.busy = 0; this.since = t; this.preNote.textContent = ''; }
             if (this.feed.replay) {
                 const g = NavAdvice.progress(this.feed.track.filter(p => p.t <= t), this.course.marks, 0, this.feed.start);
                 const n = Math.max(0, Math.min(this.course.marks.length, g.idx + this.shiftIdx));
@@ -190,10 +235,16 @@ class RaceView {
         if (!this.course) return { kind: 'none', main: 'PICK A COURSE', sub: 'by its number', why: [] };
         if (this.idx >= this.course.marks.length) return { kind: 'none', main: 'FINISHED', sub: '', why: [] };
         if (!this.feed || !this.inp) return { kind: 'none', main: 'LOADING', sub: '', why: [] };
+        if (this._isPre(t)) {
+            const s = this._startT() - t, m = 'START in ' + (s < 3600 ? NavAdvice.mmss(s) : Math.floor(s / 3600) + ' h ' + Math.round(s % 3600 / 60) + ' min');
+            if (!this.res) return { kind: 'plan', main: m, sub: this._preWind(t) ? 'working out the plan' : 'enter the wind to plan with', why: [] };
+            return { kind: 'plan', main: m, sub: this.res.say.sub, why: this.res.say.why };
+        }
         if (this.inp.st.bad) return { kind: 'bad', main: 'NO ADVICE', sub: this.inp.st.bad, why: [] };
         if (!this.res) return { kind: 'none', main: '…', sub: 'working out the route', why: [] };
         if (t - this.res.t > RaceView.STALE_S * Math.max(1, this.feed.replay ? this.play.rate / 10 : 1)) return { kind: 'bad', main: 'NO ADVICE', sub: 'the last route is ' + Math.round((t - this.res.t) / 60) + ' min old', why: [] };
         const s = this.res.say;
+        if (!this.res.legs) return { kind: 'bad', main: 'NO ADVICE', sub: s.sub || this.res.why, why: [] };
         if (s.kind !== 'count') return { kind: s.kind, main: s.main || '—', sub: s.sub, why: s.why };
         const left = s.at - t, word = s.main.split(' ')[0];
         return left < 3 ? { kind: 'tack', main: word + ' NOW', sub: s.sub, why: s.why, left: 0 } : { kind: 'count', main: word + ' in ' + NavAdvice.mmss(left), sub: s.sub, why: s.why, left: left };
@@ -228,10 +279,19 @@ class RaceView {
         this.slider = this._el('input', 'race-slider', this.transport); this.slider.type = 'range'; this.slider.setAttribute('aria-label', 'Time in the race');
         this.slider.addEventListener('input', () => { this.play.t = +this.slider.value; this._tick(); });
         this.clock = this._el('span', 'race-clock', this.transport, '');
+        // before the start: when, and the wind to plan with
+        this.pre = this._el('div', 'race-row', side);
+        const field = (label, type, w) => { const l = this._el('label', 'race-field', this.pre, label + ' '), i = this._el('input', 'race-select', l); i.type = type; i.style.width = w; i.addEventListener('change', () => this._preChanged()); return i; };
+        this.fStart = field('Start', 'datetime-local', '215px'); this.fTwd = field('Wind from', 'number', '80px'); this.fTws = field('Knots', 'number', '70px');
+        this.fTwd.min = 0; this.fTwd.max = 360; this.fTws.min = 0; this.fTws.max = 50;
+        this.fTwd.placeholder = this.fTws.placeholder = 'auto';
+        this.preNote = this._el('div', 'race-note', side, '');
         this.next = this._el('div', 'race-card', side);
+        this.doorBox = this._el('div', 'race-card', side);
         this.whyBox = this._el('div', 'race-card', side);
         this.obs = this._el('div', 'race-card', side);
         this.marks = this._el('div', 'race-card', side);
+        this.zoneBox = this._el('div', 'race-card', side);
         const ai = this._el('div', 'race-card', side), row = this._el('div', 'race-row', ai);
         this._el('div', 'race-k', row, 'Routing');
         this.sMode = this._el('select', 'race-select', row); this.sMode.setAttribute('aria-label', 'Routing mode');
@@ -247,6 +307,15 @@ class RaceView {
         const o = (sel, v, text) => { const e = this._el('option', '', sel, text); e.value = v; };
         o(this.sSrc, 'live', 'Live: the boat');
         o(this.sCourse, '', 'Course…');
+        this._el('div', 'race-k', this.zoneBox, 'Closed areas: the route keeps out. Set from the sailing instructions');
+        this.doc.zones.forEach(z => {
+            const l = this._el('label', 'race-line race-check', this.zoneBox), i = this._el('input', '', l); i.type = 'checkbox'; i.checked = this._zones().indexOf(z) >= 0; this._el('span', '', l, ' ' + z.name);
+            i.addEventListener('change', () => {
+                this.saved.open = (this.saved.open || []).filter(n => n !== z.name).concat(i.checked ? [] : [z.name]); this._save();
+                this._sendWater(); if (this.map) this._drawCourse();
+                this.res = null; this.lookT = -1e9; this.asked++; this.busy = 0; this._tick();
+            });
+        });
         this.doc.courses.forEach(c => { o(this.sSrc, c.race, 'Past race: ' + this.doc.regatta + ' R' + c.race.slice(-1)); o(this.sCourse, c.number, 'Course ' + c.number + ': ' + c.name); });
     }
 
@@ -273,7 +342,7 @@ class RaceView {
     }
     _drawCourse() {
         const g = this.gCourse; g.clearLayers();
-        this.doc.zones.forEach(z => { L.polygon(z.ring, { color: '#ff5a5a', weight: 1, fillOpacity: 0.3 }).addTo(g); });
+        this._zones().forEach(z => { L.polygon(z.ring, { color: '#ff5a5a', weight: 1, fillOpacity: 0.3 }).addTo(g); });
         this.drawnIdx = null;
         if (!this.course) return;
         const C = this.course, pts = [C.start].concat(C.marks).map(p => [p.lat, p.lon]);
@@ -302,13 +371,14 @@ class RaceView {
             if (tr.length > 1) L.polyline(tr.map(p => [p.lat, p.lon]), { color: '#ffd23f', weight: 3, opacity: 0.8, interactive: false }).addTo(G);
         }
         if (this.course && this.course.marks[this.idx]) { const k = this.course.marks[this.idx]; L.circleMarker([k.lat, k.lon], { radius: 13, color: '#fff', weight: 2, fill: false }).addTo(G); this._label([k.lat, k.lon], k.name + (k.est ? ' (est.)' : ''), 'race-tip-next', 'bottom').addTo(G); }
+        if (res && res.alt && say.kind === 'plan') L.polyline(res.alt.map(p => [p.lat, p.lon]), { color: '#e8edf5', weight: 2, dashArray: '2 7', opacity: 0.7, interactive: false }).addTo(G);
         if (res && res.legs && say.kind !== 'bad') {
             res.legs.forEach((l, i) => {
                 L.polyline(l.path.filter((p, j) => i || p.t >= t || j === l.path.length - 1 || l.path[j + 1].t >= t).map(p => [p.lat, p.lon]), i ? { color: '#4fb3ff', weight: 2, dashArray: '6 6', opacity: 0.8, interactive: false } : { color: '#27e0ff', weight: 5, interactive: false }).addTo(G);
             });
             (res.turns || []).filter(u => u.t > t).slice(0, 2).forEach(u => {
                 L.circleMarker([u.lat, u.lon], { radius: 5, color: '#0c111b', weight: 1, fillColor: '#27e0ff', fillOpacity: 1 }).addTo(G);
-                this._label([u.lat, u.lon], (u.up ? 'tack ' : 'gybe ') + NavAdvice.mmss(u.t - t) + ' · ' + NavAdvice.WHY[u.why], 'race-tip-turn', 'left').addTo(G);
+                this._label([u.lat, u.lon], (u.up ? 'tack ' : 'gybe ') + NavAdvice.mmss(u.t - (say.kind === 'plan' ? res.t : t)) + ' · ' + NavAdvice.WHY[u.why], 'race-tip-turn', 'left').addTo(G);
             });
         }
         (res && res.fleet && say.kind !== 'bad' ? res.fleet.boats : []).forEach(b => {
@@ -323,7 +393,7 @@ class RaceView {
     _lines(box, title, lines) { while (box.firstChild) box.removeChild(box.firstChild); this._el('div', 'race-k', box, title); lines.forEach(l => this._el('div', 'race-line', box, l)); }
     _draw() {
         if (!this.visible || !this.root) return;
-        const t = this._t(), say = this._say(t), C = this.course, res = say.kind === 'bad' ? null : this.res;
+        const t = this._t(), pre = !!this.course && this._isPre(t), say = this._say(t), C = this.course, res = say.kind === 'bad' ? null : this.res;
         this.banner.className = 'race-banner race-' + say.kind;
         this.bMain.textContent = say.main; this.bSub.textContent = say.sub;
         if (this.feed && this.feed.replay) { this.bPlay.textContent = this.play.on ? 'Pause' : 'Play'; this.bRate.textContent = this.play.rate + '×'; this.slider.value = Math.round(t); this.clock.textContent = this._clock(t); }
@@ -338,9 +408,12 @@ class RaceView {
             if (res) this._el('div', 'race-line', n, res.eta ? 'Finish about ' + this._clock(res.eta) : res.why ? 'Later marks: ' + res.why : '');
             const bar = this._el('div', 'race-bar', n), f = this._el('div', 'race-bar-in', bar); f.style.width = Math.round(100 * this._share(s)) + '%';
         }
+        this.doorBox.style.display = res && res.doors ? '' : 'none';
+        if (res && res.doors) this._lines(this.doorBox, 'City or north, and when to cross', NavAdvice.doorWords(res.doors, pre ? res.t : t));
         this._lines(this.whyBox, 'Why', say.why.length ? say.why : ['—']);
+        this.fTwd.parentNode.style.display = this.fTws.parentNode.style.display = pre ? '' : 'none';
         const o = [];
-        if (res && res.wind) o.push('Wind ' + Math.round(res.wind.twd) + '° true, ' + res.wind.tws.toFixed(0) + ' kn' + (res.wind.shift == null ? '' : ', ' + (Math.abs(res.wind.shift) < 5 ? 'steady' : Math.abs(Math.round(res.wind.shift)) + '° ' + (res.wind.shift > 0 ? 'right' : 'left') + ' of its 20 min average')));
+        if (!pre && res && res.wind) o.push('Wind ' + Math.round(res.wind.twd) + '° true, ' + res.wind.tws.toFixed(0) + ' kn' + (res.wind.shift == null ? '' : ', ' + (Math.abs(res.wind.shift) < 5 ? 'steady' : Math.abs(Math.round(res.wind.shift)) + '° ' + (res.wind.shift > 0 ? 'right' : 'left') + ' of its 20 min average')));
         const tm = res && res.timing;
         if (tm && tm.measured && tm.forecast) o.push('Tide here: measured ' + this._vec(tm.measured) + ', forecast ' + this._vec(tm.forecast) + (tm.both ? '' : ' (measured on one tack only: unconfirmed)'));
         else if (tm) o.push('Tide here: not measured yet, forecast only');
@@ -390,12 +463,12 @@ class RaceView {
     }
     _askAI() {
         const t = this._t(), say = this._say(t), r = this.res;
-        if (!r || !r.legs || say.kind === 'bad') { this.aiText.textContent = 'No route to explain right now.'; return; }
+        if (!r || !r.legs || say.kind === 'bad' || r.plan) { this.aiText.textContent = 'No route to explain right now.'; return; }
         const round = x => x == null ? null : Math.round(x * 10) / 10, T = r.timing, F = r.fleet;
         const facts = { advice: say.main + (say.sub ? ', ' + say.sub : ''), reasons: say.why, next_mark: this.course.marks[this.idx].name, marks_after: this.course.marks.slice(this.idx + 1).map(k => k.name),
             distance_nm: round(NavEngine.dist(this.inp.st, this.course.marks[this.idx]) / 1852), bearing_true: Math.round(NavEngine.bearing(this.inp.st, this.course.marks[this.idx])), leg: r.up ? 'upwind' : 'downwind or reach',
             tack: this.inp.st.side > 0 ? 'port' : 'starboard', wind_true: Math.round(r.wind.twd), wind_kn: round(r.wind.tws), shift_from_20min_mean_deg: round(r.wind.shift),
-            planned_turns: (r.turns || []).map(u => ({ in_s: Math.round(u.t - t), why: NavAdvice.WHY[u.why] })), minutes_to_mark: round((r.legs[0].t - t) / 60),
+            city_or_north: r.doors ? NavAdvice.doorWords(r.doors, t).join('. ') : null, planned_turns: (r.turns || []).map(u => ({ in_s: Math.round(u.t - t), why: NavAdvice.WHY[u.why] })), minutes_to_mark: round((r.legs[0].t - t) / 60),
             seconds_gained_by_turning_now: r.tack ? r.tack.gains.map(Math.round) : null, tide_measured_kn_toward: T.measured ? this._vec(T.measured) : null, tide_forecast_kn_toward: T.forecast ? this._vec(T.forecast) : null,
             tide_minutes_ahead_of_forecast: T.known ? Math.round(T.shiftS / 60) : null, other_boats: F ? { left: F.left, right: F.right, right_minus_left_kn_toward_mark: round(F.gain), wind_right_minus_left_deg: F.lift ? round(F.lift.seen) : null } : null };
         this.bAsk.disabled = true; this.aiText.textContent = 'Asking…';
@@ -405,3 +478,5 @@ class RaceView {
     }
 }
 RaceView.STALE_S = 150;
+// a time as a datetime-local field wants it, in the device's own zone
+RaceView.local = ms => { const d = new Date(ms); return new Date(ms - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };

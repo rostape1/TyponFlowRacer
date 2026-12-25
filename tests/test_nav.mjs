@@ -1,0 +1,125 @@
+/**
+ * The race navigator (static/js/nav-engine.js, nav-advice.js, nav-feed.js). Run: node tests/test_nav.mjs
+ * No network. docs/navigator.md
+ */
+import { createRequire } from 'module'; import { readFileSync } from 'fs';
+const q = createRequire(import.meta.url), J = f => JSON.parse(readFileSync(new URL('../static/' + f, import.meta.url)));
+const E = q('../static/js/nav-engine.js'), A = q('../static/js/nav-advice.js'), F = q('../static/js/nav-feed.js');
+const src = f => readFileSync(new URL('../static/js/' + f, import.meta.url), 'utf8');
+const box = {}; new Function('module', src('helm-targets.js') + src('helm-logic.js') + ';module.L=HelmLogic')(box);
+const polar = E.makePolar(box.L), courses = J('races/courses-bbs2026.json'), shore = J('races/bay_shore.json'), water = E.makeWater(shore, courses.zones);
+let bad = 0;
+const ok = (c, m) => { if (!c) { bad++; console.error('  FAIL: ' + m); } }, near = (a, b, tol, m) => ok(Math.abs(a - b) <= tol, `${m}: ${a} not within ${tol} of ${b}`);
+const open = { at: () => 0, land: () => false }, tideOf = f => ({ at: f, raw: f }), still = tideOf(() => ({ e: 0, n: 0 })), blow = (twd, tws) => () => ({ twd, tws });
+const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: open, tide: still, wind: blow(0, 12), polar, ...o }), tg = polar.target(12);
+
+// 1. The search finds what arithmetic says, in open water and steady wind
+{
+    const up = E.solveLeg(at, E.offset(at, 0, 3704), env()), dn = E.solveLeg(at, E.offset(at, 180, 3704), env()), rch = E.solveLeg(at, E.offset(at, 90, 3704), env());
+    near(up.t, 3704 / (tg.vmgUp * E.KN), 60, 'beat 2 nm');
+    near(dn.t, 3704 / (tg.vmgDown * E.KN), 60, 'run 2 nm');
+    near(rch.t, 3704 / (polar.speed(90, 12) * E.KN), 20, 'reach 2 nm');
+    ok(E.turnsOf(up.path).length <= 2 && E.turnsOf(rch.path).length === 0, 'no turns that do not pay');
+    const drift = E.solveLeg(at, E.offset(at, 90, 3704), env({ tide: tideOf(() => ({ e: 1, n: 0 })) }));
+    near(drift.t, 3704 / ((polar.speed(90, 12) + 1) * E.KN), 25, 'a knot with us');
+}
+// 2. Tide: it crosses to the relief, and it uses the tide of the hour it gets there
+{
+    const foul = tideOf((lat, lon) => ({ e: 0, n: lon > -122.45 + 0.003 ? 0 : -2 })), r = E.solveLeg(at, E.offset(at, 0, 5000), env({ tide: foul }));
+    ok(r.path.filter(p => p.lon > -122.447).length > r.path.length / 2, 'beats in the slack water to the right');
+    const L = { t: [0, 3600, 7200], south: 37.7, west: -122.6, dlat: 0.1, dlon: 0.1, nx: 4, ny: 4, u: [0, 1, 2].map(k => new Float32Array(16).fill(k || 0.001)), v: [0, 0, 0].map(() => new Float32Array(16)) };
+    near(E.makeTide([L]).at(37.82, -122.45, 5400).e, 1.5, 0.01, 'between the hours');
+    near(E.makeTide([L], { shiftS: 1800 }).at(37.82, -122.45, 3600).e, 1.5, 0.01, 'a tide 30 min early is the forecast of 30 min later');
+    const loc = E.makeTide([L], { local: { e: 0.5, n: 0, lat: 37.82, lon: -122.45, t: 3600 } });
+    near(loc.at(37.82, -122.45, 3600).e, 1.5, 0.01, 'our measurement, here and now');
+    ok(loc.at(37.82, -122.45, 5400).e < 1.52, 'and gone half an hour on');
+    ok(E.makeTide([L]).at(37.82, -122.45, 9000) === null, 'past the forecast: none, not the last one');
+}
+// 3. The clock: samples from a tide 30 min early are recognised; noise alone moves nothing
+{
+    const tide = E.makeTide([F.tideFile(J('races/tide/BBS2026-R4.json'))]), t0 = J('races/tide/BBS2026-R4.json').hours[1], S = sh => Array.from({ length: 200 }, (_, i) => {
+        const t = t0 + i * 25, lat = 37.85, lon = -122.39 - 0.00004 * i, c = tide.raw(lat, lon, t + sh); return { t, lat, lon, e: c.e, n: c.n, side: i % 40 < 20 ? 1 : -1 }; });
+    ok(A.tideTiming(S(1800), tide, t0 + 5000).shiftS >= 1080, 'early tide seen');
+    ok(A.tideTiming(S(-1800), tide, t0 + 5000).shiftS <= -1080, 'late tide seen');
+    const n = A.tideTiming(S(0).map((s, i) => ({ ...s, e: s.e + 0.3 * Math.sin(i * 7.3), n: s.n + 0.3 * Math.cos(i * 5.1) })), tide, t0 + 5000);
+    ok(n.shiftS === 0 && n.known, 'noise is not a shift');
+    ok(!A.tideTiming(S(1800).slice(0, 40), tide, t0 + 1000).known, 'too little to say');
+}
+// 4. Land, the margin and the closed zone; every course can be sailed without touching them
+{
+    ok(water.at(37.80, -122.44) === 1 && water.at(37.8262, -122.4229) === 1, 'the city and Alcatraz are land');
+    ok(water.at(37.8200, -122.4500) === 0 && water.at(37.8135, -122.4778) === 2 && water.at(37.8095, -122.457) === 2 && water.at(37.812, -122.4568) === 0 && water.at(40, -122) === 3, 'open water, the south tower, off the map');
+    courses.courses.forEach(c => {
+        const tide = E.makeTide([F.tideFile(J('races/tide/' + c.race + '.json'))]), t = J('races/tide/' + c.race + '.json').hours[1], r = E.solveCourse({ ...c.start, t, side: -1 }, c.marks, { water, tide, wind: blow(235, 14), polar });
+        ok(r.ok, `course ${c.number}: ${r.why}`);
+        r.legs.forEach((l, i) => l.path.forEach(p => ok(!water.land(p.lat, p.lon) && water.at(p.lat, p.lon) !== 2, `course ${c.number} leg ${i + 1} crosses land or a closed area at ${p.lat},${p.lon}`)));
+        c.marks.forEach(k => ok(k.finish || k.side === 'P' || k.side === 'S', 'a side for ' + k.name));
+    });
+    ok(!E.solveLeg(at, { lat: 37.78, lon: -122.45 }, env({ water })).ok, 'a mark in the city is refused');
+}
+// 5. What it says: a tack only for a clear gain net of its cost, twice running; silence when the inputs are bad
+{
+    const mark = { ...E.offset(at, 0, 4000), name: 'M' }, st = o => ({ t: 1000, lat: at.lat, lon: at.lon, side: 1, twd: 0, tws: 12, ...o });
+    const plan = (gain, agree) => ({ ok: true, tideNow: still, turns: [], course: { legs: [{ path: [{ ...at }, { ...mark, t: 900 }] }] }, tack: { gain, agree, hold: 0, cost: 7.5, gains: [gain] } });
+    const say = (v, t, p, o) => v.say(st({ t, ...o }), mark, p, null, null).kind;
+    let v = A.create(); say(v, 0, plan(40, 1));
+    ok(say(v, 100, plan(40, 1)) === 'hold' && say(v, 160, plan(40, 1)) === 'tack', 'a clear gain, on the second look');
+    ok(say(v, 170, plan(40, 1), { side: -1 }) === 'none', 'quiet after the tack');
+    ok(say(v, 240, plan(40, 1), { side: -1 }) === 'hold' && say(v, 300, plan(40, 1), { side: -1 }) === 'hold', 'no change of mind within 3 min');
+    v = A.create(); say(v, 0, plan(15, 1)); say(v, 100, plan(15, 1)); ok(say(v, 160, plan(15, 1)) === 'hold', '15 s is not worth a tack');
+    v = A.create(); say(v, 0, plan(40, 0.6)); say(v, 100, plan(40, 0.6)); ok(say(v, 160, plan(40, 0.6)) === 'hold', 'nor a gain the what-ifs dispute');
+    v = A.create(); say(v, 0, plan(40, 1)); say(v, 100, plan(40, 1)); ok(say(v, 160, plan(40, 1), { bad: 'GPS position is 20 s old' }) === 'none', 'nothing on stale inputs');
+}
+// 6. A header is worth tacking on when shifts swing back, and a lift is not
+{
+    const m = E.offset(at, 0, 4000), T = shift => { const wind = E.makeWind({ twd: shift, mean: 0, tws: 12, lat: at.lat, lon: at.lon, t: 0 }), e = env({ wind }); return E.solveLeg(at, m, e, { hold: 150 }).t - E.solveLeg(at, m, e, { hold: 150, turn: true }).t; };
+    ok(T(-12) > 20, 'starboard, wind 12 left: headed, tack ' + T(-12)); ok(T(12) < -20, 'wind 12 right: lifted, hold ' + T(12));
+}
+// 7. Past races use nothing from the future, and count the marks as they were rounded
+{
+    const doc = J('races/bbs2026.json'), race = doc.races.find(r => r.id === 'BBS2026-R3'), feed = F.replay(race, doc.fields, J('races/BBS2026-R3-fleet.json')), t = feed.start + 3000, inp = feed.at(t);
+    ok([inp.tide, inp.wind, inp.own, ...inp.boats.map(b => b.pts)].every(l => l.every(p => p.t <= t)) && inp.tide.length > 50, 'nothing after now');
+    const C = courses.courses[2], g = A.progress(feed.track, C.marks, 0, feed.start);
+    ok(g.idx === C.marks.length, 'round the course: ' + g.idx); [81, 131, 181, 184].forEach((m, i) => near((g.at[i] - feed.start) / 60, m, 2, 'mark ' + (i + 1)));
+    inp.marks = C.marks; const r = A.look(inp, { water, polar, layers: [F.tideFile(J('races/tide/BBS2026-R3.json'))] }, A.create());
+    ok(r.legs.length === 4 && r.eta > t && r.fleet.n > 0, 'a whole look');
+    inp.marks = C.marks; ok(A.look(feed.at(t).st && { ...feed.at(t), marks: C.marks }, { water, polar, layers: [] }, A.create()).say.sub.includes('No tide forecast'), 'no forecast is said');
+}
+// 7b. Before the start: the side with the better tide, both ways round; no forecast is said
+{
+    const grid = east => ({ t: [0, 36000], south: 37.7, west: -122.6, dlat: 0.01, dlon: 0.005, nx: 60, ny: 30, u: [0, 0].map(() => new Float32Array(1800)), v: [0, 0].map(() => Float32Array.from({ length: 1800 }, (_, i) => (i % 60 * 0.005 > 0.15) === east ? -0.1 : -2)) });
+    const m = [{ ...E.offset(at, 0, 4000), name: 'M' }], P = l => A.prestart({ st: { t: 3600, lat: at.lat, lon: at.lon, twd: 0, tws: 12 }, marks: m }, { water: open, polar, layers: l });
+    ok(/go right/.test(P([grid(true)]).say.sub) && P([grid(true)]).alt, 'relief on the right: ' + P([grid(true)]).say.sub);
+    ok(/go left/.test(P([grid(false)]).say.sub), 'relief on the left: ' + P([grid(false)]).say.sub);
+    ok(/No tide forecast/.test(P([]).say.sub), 'no forecast');
+}
+// 7c. City or north: the foul tide's lee wins, on either shore; nothing to choose when the mark is on our side
+{
+    const west = { lat: 37.818, lon: -122.51, name: 'W' }, from = { lat: 37.818, lon: -122.455, t: 0, side: -1 }, T = f => env({ water, wind: blow(270, 14), tide: tideOf(lat => ({ e: f(lat) ? 0.2 : 3, n: 0 })) });
+    const c = A.doors(from, west, T(l => l < 37.817)), n = A.doors(from, west, T(l => l > 37.822));
+    ok(c.loss[0] === 0 && c.loss[2] > 60, 'relief by the city: ' + c.loss); ok(n.loss[2] < 60 && n.loss[0] > 60, 'relief to the north: ' + n.loss);
+    ok(Math.abs(c.tide[2] + 3) < 0.01 && /north side: .*slower, tide 3.0 kn against/.test(A.doorWords(c, 0).join('|')), A.doorWords(c, 0).join('|'));
+    // foul everywhere but along the city as far as the front, and to the north at the bridge: hug the city, then cross
+    const far = { ...from, lon: -122.425, lat: 37.813 }, late = A.doors(far, { ...west, lat: 37.8235 }, { ...T(), tide: tideOf((lat, lon) => ({ e: lon > -122.455 ? lat < 37.816 ? 0 : 3 : lat > 37.821 ? 0 : 3, n: 0 })) });
+    ok(late.lines.length === 2 && late.best[0] === 0 && late.best[1] === 2, 'city, then across: ' + late.best); ok(late.cross && late.cross.to === 2 && /Cross to the north side in about \d+ min/.test(A.doorWords(late, 0)[1]), 'and when');
+    A.DOORS.forEach(d => d.at.forEach(l => ok(water.at(l, d.lon) === 0, `door in open water: ${l}, ${d.lon}`)));
+    ok(A.doors(from, { lat: 37.82, lon: -122.46 }, env({ water })) === null, 'no door on the way');
+}
+// 8. The boat's own numbers: tide = over the ground less through the water; a stopped sensor stops the advice
+{
+    const L = F.live(box.L), s = { lat: 37.82, lon: -122.45, awa: 45, aws: 18, bsp: 6, roll: -15, heading: 30, sog: 7, cog: 45 };
+    for (let i = 0; i < 200; i++) { const n = 1e12 + i * 1000; L.feed({ ...s, lat: s.lat + i * 1e-5, lastUpdate: n, awaAt: n, bspAt: n, rollAt: n, headingAt: n }, n); }
+    const g = L.at(1e9 + 199), c = box.L.chain(45, 18, 6, -15), h = (30 + 15.1 + F.deviation(45.1) - c.lee) * Math.PI / 180, z = g.tide.at(-1);
+    ok(!g.st.bad && g.st.side === -1, 'starboard tack: ' + g.st.side + ' ' + g.st.bad);
+    near(z.e, 7 * Math.sin(Math.PI / 4) - c.stw * Math.sin(h), 0.01, 'tide east'); near(z.n, 7 * Math.cos(Math.PI / 4) - c.stw * Math.cos(h), 0.01, 'tide north');
+    near(g.wind.at(-1).twd, E.norm(45.1 + c.twa), 0.1, 'true wind from true heading');
+    ok(/old|stopped/.test(L.at(1e9 + 230).st.bad || ''), 'stale after 30 s');
+}
+// 9. Wiring: the page loads them in order, the worker loads the same files, nothing too new for the old iPads
+{
+    const html = readFileSync(new URL('../static/index.html', import.meta.url), 'utf8'), order = ['helm-targets', 'helm-logic', 'helm', 'nav-engine', 'nav-advice', 'nav-feed', 'race-view', 'app'].map(f => html.indexOf(`loadScript('js/${f}.js`));
+    ok(order.every((x, i) => x > 0 && (!i || x > order[i - 1])), 'script order');
+    ['nav-engine.js', 'nav-advice.js', 'nav-feed.js', 'nav-worker.js', 'race-view.js'].forEach(f => ok(!/\?\.[a-zA-Z([]|\?\?|\.at\(-|\.flat\(|replaceAll|\*\*/.test(src(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), f + ' uses syntax older iPads lack'));
+    ok(!/innerHTML/.test(src('race-view.js')), 'no innerHTML (P19)');
+}
+console.log(bad ? `${bad} failed` : 'nav: all passed'); process.exit(bad ? 1 : 0);

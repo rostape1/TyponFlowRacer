@@ -1,0 +1,94 @@
+# Race navigator (Race tab)
+
+Routes the boat round the course from what is known now, says when to tack or gybe and why, and shows the route
+and our progress on a map. First version, 2026-12-25. **Not for navigation**: it knows the shoreline and the
+closed areas in the course file, not depths, piers, moorings or traffic.
+
+## Using it
+- **Race tab**, or `#race`. Pick **Live** or a past race, and the course by its number. The mark list reads the
+  course back: check it against the sailing instructions.
+- **Before the start**: set the start time. It plans the whole course with the tide of that hour and says which
+  side to take first, or that neither is clearly better. Wind: what you type, else measured on board, else the
+  forecast. Type other winds to compare. The dotted line is the other side.
+- **After the start** it follows the instruments: a new look every minute, and at once after a tack or a rounding.
+- The banner says `TACK NOW` (a clear gain), counts down to a turn the route needs, or stays quiet. The Helm tab
+  shows the same line when a turn is due within 5 minutes, live only.
+- A mark counts as rounded once we came within 150 m of it and have opened 60 m. *Rounded it* and *Previous mark*
+  correct that.
+
+- **City or north, and when to cross**: for a leg through the Gate or along the city front, the time each choice
+  costs: stay city side, cross early, cross late, stay north, with the tide met there. Under 20 s apart is called
+  level. Also shown before the start.
+- **Closed areas**: a tick for each. Ticked, the route keeps out. The south tower and the inside of Anita Rock are
+  ticked by default; untick one only when the sailing instructions open it.
+
+## How it decides
+`nav-engine.js` searches for the fastest path on each leg (best-first over cells of 40 to 120 m, one set per tack)
+with Typon's ORC polar at 90 % upwind and 97 % down, the NOAA tide **at the hour we will be there**, and the wind.
+`nav-advice.js` turns that into words.
+
+| Input | Used for |
+|---|---|
+| NOAA SFBOFS tide forecast (100 m cells near the Gate, about 1 km round it) | the tide along the route, hour by hour |
+| Our measured tide (over the ground less through the water) | is the forecast early or late? That moves its clock, by up to an hour. The measured difference itself is only trusted near here, and fades in minutes |
+| Our true wind | a shift from its 20 min mean is assumed to swing back, half in 5 min: tack on a header only if it pays |
+| Other boats' AIS tracks | which side of the leg is gaining toward the mark. Any boat that looks like it sails our course |
+
+**What a tack costs** (7 to 8 s of lost speed) is in every route, and each planned turn must win 10 s more than
+that. `TACK NOW` needs 20 s left after the cost, in at least 4 of 5 what-ifs (tide and wind a little off), on two
+looks running, and never within 3 minutes of the last turn.
+
+It keeps 100 m off the shoreline and out of the `zones` in the course file. It says **NO ADVICE** and takes the
+route off the map when the position, wind or heading is old, when there is no tide forecast for this place and
+hour, or when the last route is over 150 s old.
+
+## How good is it
+`node tools/nav_backtest.mjs [RACE]` replays a race minute by minute from what was known; `... sim` sails the
+navigator against a boat that only tacks on the laylines; `node tools/nav_compare.mjs` lays its routes beside
+real ones. On the six Big Boat Series 2026 races:
+
+- Sailed by the simulator: about 1 min faster than laylines only in three races, level in one, 0.8 min slower in
+  one, and 25 min faster in the ocean race, which is one outlier. **Small gains, small sample**.
+- Same side of the leg as Typon on 15 of 16 legs that had a clear side, 307 m from our track on average (746 m if
+  its route is mirrored); the other boats were 407 m from each other. As most boats on only 6 of 12 legs.
+  The comparison helps it a little: it starts on our tack, and some marks are placed where we turned.
+- **City, middle or north at the bridge** (`nav_compare.mjs gate`): 179 passages in eight races, 156 of them (87 %)
+  through a door it called best or within 20 s of best. Do not read that as proof: most boats go city side, and it
+  starts each boat about 1.5 miles before the bridge, where the side is often already chosen.
+- **It disagrees with the fleet on the hardest one.** Big Boat Series race 3, out against the flood: Typon and most of
+  the racing boats went north. From the start area it says city side, north about 3 min slower, on the forecast tide.
+  We cannot tell from tracks who was right. Treat *City or north* as a second opinion until it has been checked on
+  the water.
+- Its first finish estimate was 4 to 12 % early.
+
+## Courses
+`static/races/courses-bbs2026.json`: `courses[]` with a number, the start, and marks with a side (`P` or `S`);
+`zones[]` are closed areas. To add race options, add entries there. `est: true` marks are where Typon turned, not
+charted positions. The south tower and Anita Rock zones are the owner's
+word, drawn by eye: check them against the sailing instructions.
+`bay_shore.json` is the shoreline (`tools/bay_shore.mjs`).
+
+## Where it runs
+In the browser, in a worker (`nav-worker.js`): the Pi only serves the files and the forecast. A look takes 0.1 to
+0.4 s on a laptop, under 1 s with the processor slowed six times. No internet is needed except to fetch a new tide
+or wind forecast; the Pi keeps the last one, and pre-warms the fine tide grid for the first 24 h of each run.
+
+## AI option
+Off by default, for races whose rules allow it. *Ask AI* sends the numbers on the screen to Claude, once per press,
+through `POST /api/race-ai` on the boat's server, and shows a short opinion marked as AI. It never routes or
+changes the advice. It needs internet, the `anthropic` package and a key on the machine that runs
+`pi/boat_server.py`; the public website has no key and says so.
+
+```bash
+pip3 install --break-system-packages anthropic
+nano ~/.typon-ai-key
+chmod 600 ~/.typon-ai-key
+```
+
+Paste the key as the only line, then restart the server. `ANTHROPIC_API_KEY` works too. Never commit a key.
+
+## Known gaps
+- Compass deviation is taken from two published headings only (`deviation` in `nav-feed.js`); a full fit needs the
+  raw logs. It mostly affects the measured tide.
+- No laylines for mark-rounding side, no right-of-way, no wind shadow of land or boats.
+- Not yet tried on the water.

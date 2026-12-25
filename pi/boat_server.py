@@ -615,6 +615,99 @@ def _process_alive(needle: str) -> Optional[dict]:
     return None
 
 
+# ---- Race AI: the Race tab's optional second opinion (docs/navigator.md) ----
+#
+# Never needed: the routing runs in the browser, offline, with no AI. This only explains a route it is handed,
+# when the crew has chosen the AI mode and pressed the button. The key stays on this machine: ANTHROPIC_API_KEY,
+# or the one line in ~/.typon-ai-key. It is never sent to a browser, logged, or put in the repo.
+
+AI_KEY_FILE = Path.home() / ".typon-ai-key"
+AI_MODEL = "claude-opus-5-6"
+AI_MIN_GAP_S = 15          # one question at a time, and not more often than this
+AI_MAX_BODY = 8 * 1024
+AI_SYSTEM = (
+    "You are the tactician's second opinion aboard a Swan 47 racing on San Francisco Bay. You get the onboard "
+    "router's numbers as JSON. In at most 90 words of plain text for a helm reading at a glance: say whether you "
+    "agree with its call, why the boat should go that way (tide first, then wind shift, then what the other boats "
+    "show), and what would change your mind. A turn's cost in lost speed is already taken off the seconds gained. "
+    "Use only the numbers given: never invent a wind, a tide, a depth or a boat, and say so when the data is thin. "
+    "No headings, no lists. You cannot see traffic or depths, so do not say a course is safe."
+)
+
+
+def _ai_key() -> Optional[str]:
+    key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    if key:
+        return key
+    try:
+        return AI_KEY_FILE.read_text().strip() or None
+    except OSError:
+        return None
+
+
+def _ai_missing() -> Optional[str]:
+    try:
+        import anthropic  # noqa: F401  (optional: only the AI mode needs it)
+    except ImportError:
+        return "AI is not set up on this server: run pip3 install anthropic there, then restart it."
+    if not _ai_key():
+        return "AI is not set up on this server: put an Anthropic API key in ~/.typon-ai-key there."
+    return None
+
+
+async def _ask_claude(facts: str) -> str:
+    import anthropic
+    async with anthropic.AsyncAnthropic(api_key=_ai_key(), timeout=60.0, max_retries=1) as client:
+        msg = await client.beta.messages.create(
+            model=AI_MODEL, max_tokens=4000, system=AI_SYSTEM,
+            output_config={"effort": "low"},
+            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+            messages=[{"role": "user", "content": facts}],
+        )
+    if msg.stop_reason == "refusal":
+        return ""
+    return " ".join(b.text for b in msg.content if b.type == "text").strip()
+
+
+async def handle_race_ai_state(request: web.Request) -> web.Response:
+    why = _ai_missing()
+    return web.json_response({"ready": why is None, "why": why}, headers={"Cache-Control": "no-store"})
+
+
+async def handle_race_ai(request: web.Request) -> web.Response:
+    def no(status, text):
+        return web.json_response({"error": text}, status=status, headers={"Cache-Control": "no-store"})
+    # JSON only: another site's page cannot send that here without this server's leave, so it cannot spend the key
+    if request.content_type != "application/json":
+        return no(415, "JSON only")
+    if (request.content_length or 0) > AI_MAX_BODY:
+        return no(413, "too much data")
+    try:
+        facts = await request.json()
+    except (ValueError, UnicodeDecodeError):
+        return no(400, "not JSON")
+    if not isinstance(facts, dict) or len(json.dumps(facts)) > AI_MAX_BODY:
+        return no(400, "not a route")
+    why = _ai_missing()
+    if why:
+        return no(503, why)
+    st = request.app["race_ai"]
+    if st["busy"] or time.monotonic() - st["last"] < AI_MIN_GAP_S:
+        return no(429, "one question at a time: try again in a few seconds")
+    st["busy"] = True
+    try:
+        text = await _ask_claude(json.dumps(facts))
+    except Exception as e:  # any failure is only a missing opinion; the reason is shown, never the key
+        log.warning("race AI failed: %s", type(e).__name__)
+        kind = {"AuthenticationError": "the API key was refused", "RateLimitError": "the AI service is busy",
+                "APIConnectionError": "no internet", "APITimeoutError": "no answer in time"}.get(type(e).__name__, "it failed (" + type(e).__name__ + ")")
+        return no(502, kind + ". The onboard route does not need it.")
+    finally:
+        st["busy"] = False
+        st["last"] = time.monotonic()
+    return web.json_response({"text": text} if text else {"error": "no answer"}, headers={"Cache-Control": "no-store"})
+
+
 async def handle_health(request: web.Request) -> web.Response:
     """What is actually running on this Pi, answerable over HTTP.
 
@@ -1030,6 +1123,17 @@ async def sfbofs_prewarm_loop(app: web.Application):
                     else:
                         cycle_failed = True
                     await asyncio.sleep(PREWARM_REQUEST_GAP_S)
+                # The fine grid round the Golden Gate, for the race navigator (docs/navigator.md): the browser asks
+                # for the hours from now, so the first day of the run. A missing one is not a failure: it falls
+                # back to the grid above.
+                for h in range(0, 25):
+                    url = f"{base}/data/sfbofs_gg/hour_{h:02d}.json"
+                    res = await _prewarm_url(app, url, f"sfbofs_gg:hour_{h:02d}", ttl_s=TTL_SFBOFS_S, timeout=DATA_TIMEOUT)
+                    if res == "missing":
+                        break
+                    if res != "ok":
+                        cycle_failed = True
+                    await asyncio.sleep(PREWARM_REQUEST_GAP_S)
                 # NDBC + miscellaneous /data/* one-shots.
                 for relpath in ("data/wind/stations.json", "data/land_mask.json", "data/meta.json"):
                     url = f"{base}/{relpath}"
@@ -1245,6 +1349,9 @@ def build_app(args) -> web.Application:
     app.router.add_get("/logs/{filename}", handle_log_file)
     app.router.add_get("/api/logs", handle_logs_api)
     app.router.add_get("/api/health", handle_health)
+    app["race_ai"] = {"busy": False, "last": -1e9}
+    app.router.add_get("/api/race-ai", handle_race_ai_state)
+    app.router.add_post("/api/race-ai", handle_race_ai)
     app.router.add_get("/api/noaa/{tail:.*}", handle_proxy_noaa)
     app.router.add_get("/api/open-meteo/{tail:.*}", handle_proxy_open_meteo)
     app.router.add_get("/data/meta.json", handle_meta)

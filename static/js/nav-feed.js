@@ -115,6 +115,22 @@ var NavFeed = (function () {
             u: list.map(function (x) { return flat(x.g.u); }), v: list.map(function (x) { return flat(x.g.v); }) };
     }
 
-    return { replay: replay, live: live, tideFile: tideFile, tideGrids: tideGrids, deviation: deviation };
+    // the wind forecast, sampled by the page: {t: [unix s], south, west, dlat, dlon, nx, ny, e: [per hour], n} in knots, blowing toward
+    function windGrid(g) {
+        if (!g || g.t.length < 2) return null;
+        return function (lat, lon, t) {
+            var h = 0, T = g.t;
+            while (h < T.length - 2 && T[h + 1] <= t) h++;
+            var f = E.clip((t - T[h]) / (T[h + 1] - T[h]), 0, 1);
+            var y = E.clip((lat - g.south) / g.dlat, 0, g.ny - 1.001), x = E.clip((lon - g.west) / g.dlon, 0, g.nx - 1.001), j = Math.floor(y), i = Math.floor(x), e = 0, n = 0;
+            for (var q = 0; q < 4; q++) {
+                var k = (j + (q >> 1)) * g.nx + i + (q & 1), w = (q >> 1 ? y - j : 1 - y + j) * (q & 1 ? x - i : 1 - x + i);
+                e += w * (g.e[h][k] * (1 - f) + g.e[h + 1][k] * f); n += w * (g.n[h][k] * (1 - f) + g.n[h + 1][k] * f);
+            }
+            return { twd: E.norm(Math.atan2(-e, -n) * 180 / Math.PI), tws: Math.hypot(e, n) };
+        };
+    }
+
+    return { windGrid: windGrid, replay: replay, live: live, tideFile: tideFile, tideGrids: tideGrids, deviation: deviation };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = NavFeed;

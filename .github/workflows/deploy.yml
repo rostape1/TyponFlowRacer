@@ -76,6 +76,9 @@ jobs:
       - name: Who is ahead (3D page and Vision Pro)
         run: node tests/test_ahead.mjs
 
+      - name: Race navigator
+        run: node tests/test_nav.mjs
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
