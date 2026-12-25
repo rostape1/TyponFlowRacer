@@ -13,8 +13,11 @@ var NavAdvice = (function () {
         HOLD_LOOKS: 2,         // replans in a row it must last
         QUIET_TACK_S: 60,      // say nothing this long after a tack: speed first
         QUIET_FLIP_S: 180,     // no change of mind on the side within this
-        NEAR_MARK_M: 250,
+        NEAR_MARK_M: 80,       // the last few lengths are the crew's
+        EARLY_LOSS_S: 15,      // no countdown to a turn that would lose more than this if made now, inside HOLD_S of it
+        HOLD_S: 150,           // a what-if keeps its first tack this long
         COUNTDOWN_S: 900,      // a planned tack further off than this is not worth a countdown
+        HALF_S: 300,           // a wind shift has swung half way back to its mean in this
         STALE_S: 15,           // no position, wind or heading for this long: no advice
         FLEET_STALE_S: 150,
         SHIFTS_MIN: [-60, -50, -40, -30, -20, -10, 0, 10, 20, 30, 40, 50, 60]
@@ -133,7 +136,7 @@ var NavAdvice = (function () {
         var adj = { shiftS: data.timing ? data.timing.shiftS : 0, local: data.timing ? data.timing.local : null };
         var tide = E.makeTide(data.layers, adj);
         function env(c) {
-            var w = E.makeWind({ twd: E.norm(st.twd + (c.twd || 0)), tws: st.tws, mean: st.mean == null ? null : E.norm(st.mean + (c.twd || 0)), lat: st.lat, lon: st.lon, t: st.t, fc: data.fc, lift: data.lift });
+            var w = E.makeWind({ twd: E.norm(st.twd + (c.twd || 0)), tws: st.tws, mean: st.mean == null ? null : E.norm(st.mean + (c.twd || 0)), lat: st.lat, lon: st.lon, t: st.t, fc: data.fc, lift: data.lift, half: C.HALF_S });
             var T = !c.tide ? tide : { at: function (lat, lon, t) { var q = tide.at(lat, lon, t); if (!q) return q; var k = 1 + c.tide / Math.max(0.35, Math.hypot(q.e, q.n)); return { e: q.e * k, n: q.n * k }; } };
             return { water: data.water, tide: T, wind: w, polar: data.polar };
         }
@@ -143,7 +146,7 @@ var NavAdvice = (function () {
         if (st.side && E.dist(st, marks[0]) > 600) {
             var gains = [], two = null;
             CASES.forEach(function (c) {
-                var e = env(c), a = E.solveLeg(st, marks[0], e, { hold: 150, coarse: 1.4 }), b = E.solveLeg(st, marks[0], e, { hold: 150, turn: true, coarse: 1.4 });
+                var e = env(c), a = E.solveLeg(st, marks[0], e, { hold: C.HOLD_S, coarse: 1.4 }), b = E.solveLeg(st, marks[0], e, { hold: C.HOLD_S, turn: true, coarse: 1.4 });
                 if (!two) two = { keep: a.ok ? a.path : null, turn: b.ok ? b.path : null };
                 gains.push(a.ok && b.ok ? a.t - b.t : b.ok ? 999 : a.ok ? -999 : 0);
             });
@@ -202,13 +205,18 @@ var NavAdvice = (function () {
                     last = 'tack';
                     return { kind: 'tack', main: word + ' NOW', sub: shut ? 'no room ahead' : secs(tk.gain) + ' better', why: why, conf: tk.agree === 1 ? 'high' : 'fair' };
                 }
-                if (first && first.t - st.t < C.COUNTDOWN_S && tk && tk.gain > -999) {
+                // a shore, a closed area or the layline makes its own case; a turn for tide or shift must also stand up by itself
+                var forced = first && (first.why === 'shore' || first.why === 'zone' || first.why === 'layline');
+                var now = first && first.t - st.t < 5;
+                if (now && forced && (!tk || tk.gain > -C.EARLY_LOSS_S)) { last = 'tack'; return { kind: 'tack', main: word + ' NOW', sub: WHY[first.why], why: why, conf: 'fair' }; }
+                if (now) first = p.turns[1];                                     // the route would turn now, but not for a clear gain: not said
+                if (first && first.t - st.t < C.COUNTDOWN_S && (forced || !tk || first.t - st.t > C.HOLD_S || tk.gain > -C.EARLY_LOSS_S)) {
                                         last = 'count';
                     return { kind: 'count', main: word + ' in ' + mmss(first.t - st.t), at: first.t, sub: WHY[first.why], why: why, conf: 'fair' };
                 }
                 last = 'hold';
                 var sure = tk && tk.hold >= C.AGREE;
-                return { kind: 'hold', main: 'HOLD', sub: first ? 'next ' + word.toLowerCase() + ' in ' + Math.round((first.t - st.t) / 60) + ' min, ' + WHY[first.why] : 'laying ' + mark.name, why: why, conf: sure ? 'high' : 'fair' };
+                return { kind: 'hold', main: 'HOLD', sub: now ? 'no clear gain in turning yet' : first ? 'next ' + word.toLowerCase() + ' in ' + Math.round((first.t - st.t) / 60) + ' min, ' + WHY[first.why] : 'laying ' + mark.name, why: why, conf: sure ? 'high' : 'fair' };
             }
         };
     }

@@ -15,7 +15,9 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
 
 // 1. The search finds what arithmetic says, in open water and steady wind
 {
-    const up = E.solveLeg(at, E.offset(at, 0, 3704), env()), dn = E.solveLeg(at, E.offset(at, 180, 3704), env()), rch = E.solveLeg(at, E.offset(at, 90, 3704), env());
+    const up = E.solveLeg(at, E.offset(at, 0, 3704), env()), dn = E.solveLeg(at, E.offset(at, 180, 3704), env()), east = E.offset(at, 90, 3704), rch = E.solveLeg({ ...at, side: 1 }, east, env());
+    ok(E.turnsOf(E.solveLeg(at, east, env()).path)[0].t - at.t < 1, 'on the wrong tack: the turn is now');
+    ok(!E.turnsOf(E.solveLeg({ ...at, side: 0 }, east, env()).path).length, 'no tack known: no turn invented');
     near(up.t, 3704 / (tg.vmgUp * E.KN), 60, 'beat 2 nm');
     near(dn.t, 3704 / (tg.vmgDown * E.KN), 60, 'run 2 nm');
     near(rch.t, 3704 / (polar.speed(90, 12) * E.KN), 20, 'reach 2 nm');
@@ -69,6 +71,12 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
     v = A.create(); say(v, 0, plan(15, 1)); say(v, 100, plan(15, 1)); ok(say(v, 160, plan(15, 1)) === 'hold', '15 s is not worth a tack');
     v = A.create(); say(v, 0, plan(40, 0.6)); say(v, 100, plan(40, 0.6)); ok(say(v, 160, plan(40, 0.6)) === 'hold', 'nor a gain the what-ifs dispute');
     v = A.create(); say(v, 0, plan(40, 1)); say(v, 100, plan(40, 1)); ok(say(v, 160, plan(40, 1), { bad: 'GPS position is 20 s old' }) === 'none', 'nothing on stale inputs');
+    // the route's own next turn: counted down, but not when making it now would lose; a shore or layline makes its own case
+    const next = (inS, why, gain, more) => { const v = A.create(); say(v, 0, plan(gain, 0)); return v.say(st({ t: 160 }), mark, { ...plan(gain, 0), turns: [{ t: 160 + inS, why, up: true }].concat(more || []) }, null, null); };
+    ok(next(100, 'tide', -60).kind === 'hold' && next(100, 'tide', -5).kind === 'count', 'no countdown to a turn for tide that loses now');
+    ok(next(400, 'tide', -60).kind === 'count' && next(100, 'layline', -60).kind === 'count', 'one further off, or on the layline, is counted down');
+    ok(next(0, 'layline', 5).kind === 'tack' && next(0, 'layline', -60).kind !== 'tack', 'on the layline now: turn, unless every what-if loses by it');
+    const later = next(0, 'tide', 5, [{ t: 560, why: 'layline', up: true }]); ok(later.kind === 'count' && later.at === 560, 'no clear gain now: count to the one after');
 }
 // 6. A header is worth tacking on when shifts swing back, and a lift is not
 {
@@ -78,6 +86,7 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
 // 7. Past races use nothing from the future, and count the marks as they were rounded
 {
     const doc = J('races/bbs2026.json'), race = doc.races.find(r => r.id === 'BBS2026-R3'), feed = F.replay(race, doc.fields, J('races/BBS2026-R3-fleet.json')), t = feed.start + 3000, inp = feed.at(t);
+    ok(inp.tide.at(-1).t > t - 60 && inp.tide.every(p => feed.at(p.t - 1).tide.every(q => q.t < p.t)), 'a measured tide is known only when its average is complete');
     ok([inp.tide, inp.wind, inp.own, ...inp.boats.map(b => b.pts)].every(l => l.every(p => p.t <= t)) && inp.tide.length > 50, 'nothing after now');
     const C = courses.courses[2], g = A.progress(feed.track, C.marks, 0, feed.start);
     ok(g.idx === C.marks.length, 'round the course: ' + g.idx); [81, 131, 181, 184].forEach((m, i) => near((g.at[i] - feed.start) / 60, m, 2, 'mark ' + (i + 1)));

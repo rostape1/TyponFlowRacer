@@ -224,7 +224,8 @@ var NavEngine = (function () {
         // the best tide anywhere could be this strong: keeps the estimate from hiding a good detour
         var maxC = 0, i;
         for (i = 0; i <= 8; i++) { var q = env.tide.at(from.lat + (to.lat - from.lat) * i / 8, from.lon + (to.lon - from.lon) * i / 8, from.t + i * 300); if (q) maxC = Math.max(maxC, Math.hypot(q.e, q.n)); }
-        var ease = 5.5 / (5.5 + Math.min(maxC, 3) + 0.4);
+        // (and 0.7: the wind may freshen on the way. Without it a leg in strong tide came out up to 6 min slower: tools/nav_bench.mjs)
+        var ease = (opts.coarse > 1 ? 0.85 : 0.7) * 5.5 / (5.5 + Math.min(maxC, 3) + 0.4);
         var heap = [], seen = {}, noTide = 0, steps = 0, best = null;
         push(heap, { x: 0, y: 0, t: t0, side: side0, twa: null, prev: null, pen: 0, f: 0 });
         while (heap.length && steps < 60000) {
@@ -274,10 +275,10 @@ var NavEngine = (function () {
         return { ok: true, t: best.t, path: path, noTide: steps ? noTide / steps : 0, steps: steps };
     }
 
-    /** The turns on a leg's path: [{t, lat, lon, from, to, up}], the first being the next tack or gybe. */
+    /** The turns on a leg's path: [{t, lat, lon, from, to, up}], the first being the next tack or gybe, which may be now. */
     function turnsOf(path) {
         var out = [];
-        for (var i = 2; i < path.length; i++) if (path[i].side !== path[i - 1].side && path[i - 1].side)
+        for (var i = 1; i < path.length; i++) if (path[i - 1].side && path[i].side !== path[i - 1].side)
             out.push({ t: path[i - 1].t, lat: path[i - 1].lat, lon: path[i - 1].lon, from: path[i - 1].side, to: path[i].side, up: path[i].twa < 90 });
         return out;
     }
