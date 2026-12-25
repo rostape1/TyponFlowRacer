@@ -36,23 +36,43 @@ with Typon's ORC polar at 90 % upwind and 97 % down, the NOAA tide **at the hour
 
 **What a tack costs** (7 to 8 s of lost speed) is in every route, and each planned turn must win 10 s more than
 that. `TACK NOW` needs 20 s left after the cost, in at least 4 of 5 what-ifs (tide and wind a little off), on two
-looks running, and never within 3 minutes of the last turn.
+looks running, and never within 3 minutes of the last turn. It also says so when the route itself turns now at the shore,
+a closed area or the layline. A turn planned for tide or shift within 150 s is not counted down while making it now would
+lose more than 15 s.
 
 It keeps 100 m off the shoreline and out of the `zones` in the course file. It says **NO ADVICE** and takes the
 route off the map when the position, wind or heading is old, when there is no tide forecast for this place and
 hour, or when the last route is over 150 s old.
 
 ## How good is it
-`node tools/nav_backtest.mjs [RACE]` replays a race minute by minute from what was known; `... sim` sails the
-navigator against a boat that only tacks on the laylines; `node tools/nav_compare.mjs` lays its routes beside
-real ones. On the six Big Boat Series 2026 races:
+`node tools/nav_bench.mjs` sails every leg of the eight races that have a tide file twice with the same model of Typon
+(polar, logged wind, NOAA tide): once doing exactly what the screen says, from only what was known at each minute,
+and once along Typon's own track. Minutes:
 
-- Sailed by the simulator: about 1 min faster than laylines only in three races, level in one, 0.8 min slower in
-  one, and 25 min faster in the ocean race, which is one outlier. **Small gains, small sample**.
-- Same side of the leg as Typon on 15 of 16 legs that had a clear side, 307 m from our track on average (746 m if
+| Race | Navigator | Our track | | Race | Navigator | Our track |
+|---|---|---|---|---|---|---|
+| BBS R1 (ocean) | 247 | 248 | | BBS R5 | 151 | 155 |
+| BBS R2 | 60 | 65 | | BBS R6 | 112 | 121 |
+| BBS R3 | 174 | 186 | | 19 Apr 2025 | 157 | 165 |
+| BBS R4 | 42 | 46 | | 25 Apr 2026 | 179 | 188 |
+
+- **4 % less time than our own route in all, as fast or faster (within 15 s) on 26 of 29 legs.** Slower than ours on: North Channel 21 to Anita
+  Rock in R1 (4 min), out to the bank in R1 (0.5 min), and home in April 2025 (0.7 min).
+- On starts 15 min off the real ones, which the settings were not tuned on: 5 % less, 25 of 29. With the real tide
+  running 20 min ahead of the forecast: 4 % less, 26 of 29.
+- Knowing the whole wind and tide in advance would save a further 4 %. No boat can.
+- **Read it with care**: the model sails and judges both routes, so a wrong tide forecast or polar flatters the
+  navigator; the crew in it turns the moment it is told to; there is no traffic, no wind shadow, no waves; and it is
+  29 legs on one patch of water.
+- The settings hardly matter: 11 other values of six of them came out between 0.4 % better and 2.4 % worse.
+
+`node tools/nav_backtest.mjs [RACE]` replays a race minute by minute; `node tools/nav_compare.mjs` lays the routes beside
+real ones:
+
+- Same side of the leg as Typon on 15 of 16 legs that had a clear side, 306 m from our track on average (745 m if
   its route is mirrored); the other boats were 407 m from each other. As most boats on only 6 of 12 legs.
   The comparison helps it a little: it starts on our tack, and some marks are placed where we turned.
-- **City, middle or north at the bridge** (`nav_compare.mjs gate`): 179 passages in eight races, 156 of them (87 %)
+- **City, middle or north at the bridge** (`nav_compare.mjs gate`): 178 passages in eight races, 156 of them (88 %)
   through a door it called best or within 20 s of best. Do not read that as proof: most boats go city side, and it
   starts each boat about 1.5 miles before the bridge, where the side is often already chosen.
 - **It disagrees with the fleet on the hardest one.** Big Boat Series race 3, out against the flood: Typon and most of
@@ -69,8 +89,8 @@ word, drawn by eye: check them against the sailing instructions.
 `bay_shore.json` is the shoreline (`tools/bay_shore.mjs`).
 
 ## Where it runs
-In the browser, in a worker (`nav-worker.js`): the Pi only serves the files and the forecast. A look takes 0.1 to
-0.4 s on a laptop, under 1 s with the processor slowed six times. No internet is needed except to fetch a new tide
+In the browser, in a worker (`nav-worker.js`): the Pi only serves the files and the forecast. A look takes 0.2 to
+0.5 s on a laptop, and 1.6 to 2.6 s with the processor slowed six times, once a minute. No internet is needed except to fetch a new tide
 or wind forecast; the Pi keeps the last one, and pre-warms the fine tide grid for the first 24 h of each run.
 
 **Backup when the Pi or the instruments are down**: open the public website on an iPad or phone with internet, Race
