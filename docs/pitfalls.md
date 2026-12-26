@@ -1053,6 +1053,25 @@ Rules:
 
 Guarded by `test_staleness.mjs` (files of two runs, an old wind) and `test_invariants.mjs` (the real `fetch` handler).
 
+## The free weather service refuses a phone, and the plan has no wind [P56]
+
+Planning a race at home showed "enter the wind to plan with", no tide colours and no track. Two causes. Open-Meteo's free
+tier counts each of our 176 points against a daily limit per internet address, and phones on one network share an address:
+it answered 429 on the first request of the day. And the plan asked for the wind only after 18 tide files, one by one.
+
+- **`static/data/wind/grid.json` comes first**: NOAA's HRRR (3 km), made hourly by `.github/scripts/fetch_wind.py` in
+  `sfbofs.yml` (one job, so two do not overwrite each other's `env-data` cache). `_fetchWindGridFromAPI()` asks Open-Meteo
+  only when that file is missing, 3 h old or from a model run over 6 h old, and keeps whichever was made last.
+- The age is the **model run's** (`runs`, `model_run`), never the hour the file was written: a job that finds no new run
+  rewrites the file with old wind and a new time. `current.time` only says which hour the first one is.
+- Limit the whole body, not the headers (`_fetchJsonWithTimeout`), or a stalled file keeps the reserve from being asked.
+- HRRR's u and v lie along its own grid, 15 deg off true here. Unturned, the wind is 15 deg wrong and looks fine: checked
+  over 339 places against NOAA's global model (4 deg apart as made, 21 unturned).
+- The file holds 48 hours or fewer: an hour it lacks is no wind (`null`), never 0 kn.
+- Never ask the user for what the app can fetch. Say what is loading, what failed, and that it is trying again.
+
+Guarded by `test_wind_forecast.py` and `test_staleness.mjs` (our file first, Open-Meteo in reserve).
+
 ## Adding a pitfall
 
 Writeup goes here under a new `## <one-line title> [Pnn]` heading with the next unused number.

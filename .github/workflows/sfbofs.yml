@@ -15,7 +15,7 @@ permissions:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v6
@@ -37,6 +37,15 @@ jobs:
 
       - name: Fetch SFBOFS data
         run: python .github/scripts/fetch_sfbofs.py
+
+      # The wind, in the same hourly job so that two jobs do not overwrite each other's cache. The tide goes out without it.
+      # (Not the other way round: a failed tide run may have cleared its files, and saving would publish that. Then the app uses its reserve.)
+      - name: Fetch the wind forecast (HRRR)
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          pip install -q eccodes==2.50.2
+          python .github/scripts/fetch_wind.py
 
       - name: Save data cache
         uses: actions/cache/save@v5

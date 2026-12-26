@@ -1509,6 +1509,8 @@ function _allCategoriesDone() {
 
 async function _autoDownload() {
     if (_downloadingOffline) return;
+    // the race plan's own hours first: both at once on a phone's link and the plan waits for a day nobody asked about
+    if (window._raceView && window._raceView.tideBusy && performance.now() < 120000) { setTimeout(_autoDownload, 5000); return; }
     await downloadForOffline(true);
     if (!_allCategoriesDone()) {
         // Some categories failed — schedule retry with backoff
@@ -1920,8 +1922,8 @@ async function loadWindField() {
             const src = data.grid.source || 'HRRR';
             const stationCount = data.stations ? data.stations.length : 0;
             const stationStr = stationCount ? ` · ${stationCount} stations` : '';
-            const obs = data.grid.model_obs_time
-                ? ` · model: ${formatModelTime(data.grid.model_obs_time)}`
+            const obs = data.grid.model_run || data.grid.model_obs_time
+                ? ` · model: ${formatModelTime(data.grid.model_run || data.grid.model_obs_time)}`
                 : '';
             const fcst = forecastMinutes > 0 ? ` · forecast: ${forecastTargetLabel()}` : '';
             renderLegendSource(sourceEl, {

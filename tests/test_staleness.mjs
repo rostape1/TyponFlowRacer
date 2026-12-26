@@ -162,6 +162,30 @@ console.log('Route, tide and wind for the same clock hour (P55):');
     }
 }
 
+console.log('Our wind file first, Open-Meteo in reserve (P56):');
+{
+    const clock = Date.UTC(2026, 11, 26, 20, 5), H = 3600000;
+    const pts = (hoursOld, n, kn) => Array(176).fill({ current: { time: new Date(clock - 300000 - hoursOld * H).toISOString().slice(0, 16), wind_speed_10m: kn, wind_direction_10m: 270 }, hourly: { wind_speed_10m: Array(n).fill(kn), wind_direction_10m: Array(n).fill(270), wind_gusts_10m: Array(n).fill(kn) } });
+    const run = async (file, meteo, runs) => {
+        const asked = []; class D extends Date { constructor(...a) { super(...(a.length ? a : [clock])); } static now() { return clock; } }
+        const sb = { Date: D, AbortController, setTimeout: (f, ms) => setTimeout(f, ms / 100), clearTimeout, window: undefined, console: { log() {}, warn() {} }, fetch: async (url) => {
+            const h = { headers: { get: () => null } }, body = url.includes('grid.json') ? file && { source: 'NOAA HRRR', fetched_at: '2026-12-26 20:00 UTC', points: file, runs } : url.includes('open-meteo') ? (asked.push(1), meteo) : null;
+            return body ? { ...h, ok: true, status: 200, json: () => file === 'hang' && url.includes('grid.json') ? new Promise(() => {}) : Promise.resolve(body) } : { ...h, ok: false, status: 429 };
+        } };
+        const api = new Function(...Object.keys(sb), src + '\n; return { fetchWindField, getWindGridAt };')(...Object.values(sb)), w = await api.fetchWindField(0);
+        return { w: w && w.grid, asked: asked.length, at: (h) => api.getWindGridAt(clock + h * H) };
+    };
+    let r = await run(pts(0, 40, 12), pts(0, 49, 7));
+    check('a fresh file is used and Open-Meteo not asked', r.w.source === 'NOAA HRRR' && r.asked === 0 && Math.abs(r.w.u[0][0] - 12) < 0.01, JSON.stringify(r.asked));
+    check('an hour the file does not have is no wind, not a calm', r.at(39) && r.at(40) === null, String(r.at(40)));
+    r = await run(pts(5, 48, 12), pts(0, 49, 7)); check('an old file: Open-Meteo', r.w.source === 'Open-Meteo' && r.asked === 1, r.w.source);
+    r = await run(pts(5, 48, 12), null); check('an old file and Open-Meteo refused: the file, with its age', r.w.source === 'NOAA HRRR' && r.w.forecast_hour === 5, r.w.source);
+    r = await run(pts(0, 48, 12), pts(0, 49, 7), Array(48).fill('2026-12-26T12:00')); check('a new file from an old model run: Open-Meteo', r.w.source === 'Open-Meteo', r.w.source);
+    r = await run(pts(0, 48, 12), null, Array(48).fill('2026-12-26T12:00')); check('and refused: the file, saying which run', r.w.model_run === '2026-12-26T12:00', r.w.model_run);
+    r = await run('hang', pts(0, 49, 7)); check('a file that hangs half way: Open-Meteo', r.w && r.w.source === 'Open-Meteo', 'hung');
+    r = await run(null, null); check('neither: none', !r.w, 'something');
+}
+
 // The phone, the same evening: an 11 h old wind out of the cache was held for 30 minutes, and its hour 0 read as now.
 console.log('An old wind out of a cache (P55):');
 {

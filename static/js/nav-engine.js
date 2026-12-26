@@ -144,13 +144,16 @@ var NavEngine = (function () {
     /** Wind ahead: what we measure now, turned and scaled by how the forecast says it changes from here and now.
      *  A shift is taken to swing back: from now's direction toward the last 20 min's average (w.mean), by half every
      *  w.half seconds. That is what makes it worth sailing the lifted tack first (docs/navigator.md, the backtest).
-     *  w: {twd, tws, lat, lon, t, mean?, half?, fc?(lat, lon, t) -> {twd, tws}, lift?: {brg, left, right}}. lift: the wind the
+     *  plain: twd and tws are the forecast's own, so it is followed as it is, without limits on its change.
+     *  w: {twd, tws, lat, lon, t, plain?, mean?, half?, fc?(lat, lon, t) -> {twd, tws}, lift?: {brg, left, right}}. lift: the wind the
      *  fleet sees to the left and right of the line to the mark, degrees from ours, felt fully 0.5 nm out. */
     function makeWind(w) {
         var base = w.fc ? w.fc(w.lat, w.lon, w.t) : null, back = w.mean == null ? 0 : clip(wrap(w.mean - w.twd), -20, 20), half = w.half || HALF_S;
         return function (lat, lon, t) {
             var twd = w.twd + (back ? back * (1 - Math.pow(0.5, Math.max(0, t - w.t) / half)) : 0), tws = w.tws, f = base && w.fc(lat, lon, t);
-            if (f) { twd += clip(wrap(f.twd - base.twd), -40, 40); tws *= clip(f.tws / Math.max(base.tws, 2), 0.6, 1.6); }
+            // a plan made from the forecast itself follows it: a calm morning is no reason to doubt the afternoon's breeze
+            if (f && w.plain) { twd += wrap(f.twd - base.twd); tws = f.tws; }
+            else if (f) { twd += clip(wrap(f.twd - base.twd), -40, 40); tws *= clip(f.tws / Math.max(base.tws, 2), 0.6, 1.6); }
             if (w.lift) {
                 var across = (lon - w.lon) * mPerLon(lat) * Math.cos(w.lift.brg * D2R) - (lat - w.lat) * M_LAT * Math.sin(w.lift.brg * D2R);
                 twd += (across > 0 ? w.lift.right : w.lift.left) * Math.min(1, Math.abs(across) / 926);
@@ -329,8 +332,15 @@ var NavEngine = (function () {
         for (var i = 0; i < marks.length; i++) {
             if (opts && opts.plain && env.tide.end && at.t > env.tide.end) return { ok: false, why: 'past the end of the tide forecast', ends: env.tide.end, leg: i, legs: legs };
             var o = i ? { coarse: 1.4, fine: opts && opts.fine, worth: opts && opts.worth, slow: opts && opts.slow } : opts, r = solveLeg(at, marks[i], env, o);
+            // too little wind for the tide just now: a crew anchors till it eases, so a plan does too, and says so (wait, s)
+            for (var z = 1; !r.ok && opts && opts.plain && z <= 10; z++) {
+                var later = at.t + z * 1800;
+                if (env.tide.end && later > env.tide.end) break;
+                var g = solveLeg({ lat: at.lat, lon: at.lon, t: later, side: 0 }, marks[i], env, o);
+                if (g.ok) { g.wait = z * 1800; g.path.unshift({ lat: at.lat, lon: at.lon, t: at.t, side: 0, twa: null }); r = g; }
+            }
             if (!r.ok) return { ok: false, why: r.why, foul: r.foul, leg: i, legs: legs };
-            if (opts && opts.plain && Math.abs(wrap(bearing(at, marks[i]) - env.wind(at.lat, at.lon, at.t).twd)) >= 60 && round(r.path, marks[i]) > 1.25) {
+            if (opts && opts.plain && Math.abs(wrap(bearing(at, marks[i]) - env.wind(at.lat, at.lon, at.t).twd)) >= 60 && !r.wait && round(r.path, marks[i]) > 1.25) {
                 var s = solveLeg(at, marks[i], env, { coarse: o.coarse, fine: o.fine, worth: o.worth, slow: o.slow, hold: o.hold, reach: 1.25 });
                 if (s.ok && s.t - r.t < Math.max(20, PLAIN * (r.t - at.t))) { s.long = { path: r.path, t: r.t }; r = s; }
                 else r.short = s.ok ? { path: s.path, t: s.t } : false;

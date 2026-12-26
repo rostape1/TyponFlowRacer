@@ -116,6 +116,10 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
     const grid = (e, end) => ({ t: [0, end], south: 37.7, west: -122.6, dlat: 0.01, dlon: 0.005, nx: 60, ny: 30, u: [0, 0].map(() => Float32Array.from({ length: 1800 }, (_, i) => e(37.7 + Math.floor(i / 60) * 0.01, i % 60 * 0.005 - 122.6))), v: [0, 0].map(() => new Float32Array(1800).fill(0.01)) });
     const plan = (e, k, end, twd = 90) => A.prestart({ st: { t: 0, lat: at.lat, lon: at.lon, twd, tws: k }, marks: [m, { ...at, name: 'N' }] }, { water: open, polar, layers: [grid(e, end)] });
     const short = plan(() => 0.1, 6, 600); ok(short.stuck && short.stuck.ends === 600 && short.stuck.leg === 1 && !short.eta && /forecast/.test(short.say.why[0]), 'no made-up slack water: ' + JSON.stringify(short.stuck));
+    const turn = grid(() => 5.5, 90000), weak = grid(() => 0.1, 90000).u[0]; turn.t = [0, 3600, 4500, 90000]; turn.u = [turn.u[0], turn.u[0], weak, weak]; turn.v = [0, 1, 2, 3].map(() => turn.v[0]);
+    const eases = A.prestart({ st: { t: 0, lat: at.lat, lon: at.lon, twd: 90, tws: 4 }, marks: [m] }, { water: open, polar, layers: [turn] }); ok(!eases.stuck && eases.wait >= 3600 && eases.wait <= 5400 && /anchor/.test(eases.say.why[0]), 'too little wind for the tide: the plan waits till it eases ' + JSON.stringify([eases.stuck, eases.wait]));
+    const fc = (la, lo, t) => t < 3600 ? { twd: 0, tws: 2 } : { twd: 150, tws: 12 }, W = o => E.makeWind({ twd: 0, tws: 2, lat: 37.8, lon: -122.4, t: 0, fc, ...o })(37.8, -122.4, 7200);
+    ok(W({ plain: true }).tws === 12 && W({ plain: true }).twd === 150 && W({}).tws < 4 && W({}).twd === 40, 'a plan follows the forecast as it is; in the race its change is limited');
     const foul = plan(() => 5.5, 4, 90000); ok(foul.stuck && foul.stuck.leg === 0 && foul.stuck.foul > 5, 'the leg it could not plan is named');
 }
 // 7f. A long way round has to be clearly faster, and says so either way

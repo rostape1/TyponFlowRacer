@@ -449,7 +449,7 @@ async def handle_proxy_open_meteo(request: web.Request) -> web.Response:
     )
 
 
-def _make_gh_pages_handler(subpath: str, ttl_s: float, max_stale_s: float = MAX_STALE_DEFAULT_S):
+def _make_gh_pages_handler(subpath: str, ttl_s: float, max_stale_s: float = MAX_STALE_DEFAULT_S, timeout=None):
     async def handler(request: web.Request) -> web.Response:
         tail = request.match_info["tail"]
         if not _DATA_FILE.match(tail):
@@ -458,7 +458,7 @@ def _make_gh_pages_handler(subpath: str, ttl_s: float, max_stale_s: float = MAX_
         upstream = f"{base}/{subpath}/{tail}"
         return await proxy_with_cache(
             request, upstream, request.app["cache"],
-            ttl_s=ttl_s, max_stale_s=max_stale_s, timeout=DATA_TIMEOUT,
+            ttl_s=ttl_s, max_stale_s=max_stale_s, timeout=timeout or DATA_TIMEOUT,
         )
     return handler
 
@@ -1135,7 +1135,7 @@ async def sfbofs_prewarm_loop(app: web.Application):
                         cycle_failed = True
                     await asyncio.sleep(PREWARM_REQUEST_GAP_S)
                 # NDBC + miscellaneous /data/* one-shots.
-                for relpath in ("data/wind/stations.json", "data/land_mask.json", "data/meta.json"):
+                for relpath in ("data/wind/stations.json", "data/wind/grid.json", "data/land_mask.json", "data/meta.json"):
                     url = f"{base}/{relpath}"
                     if await _prewarm_url(
                         app, url, relpath, timeout=DATA_TIMEOUT
@@ -1357,7 +1357,7 @@ def build_app(args) -> web.Application:
     app.router.add_get("/data/meta.json", handle_meta)
     app.router.add_get("/data/sfbofs/{tail:.*}", _make_gh_pages_handler("data/sfbofs", TTL_SFBOFS_S, MAX_STALE_SFBOFS_S))
     app.router.add_get("/data/sfbofs_gg/{tail:.*}", _make_gh_pages_handler("data/sfbofs_gg", TTL_SFBOFS_S, MAX_STALE_SFBOFS_S))
-    app.router.add_get("/data/wind/{tail:.*}", _make_gh_pages_handler("data/wind", TTL_NDBC_S, MAX_STALE_NDBC_S))
+    app.router.add_get("/data/wind/{tail:.*}", _make_gh_pages_handler("data/wind", TTL_NDBC_S, MAX_STALE_NDBC_S, DEFAULT_TIMEOUT))  # small files: our copy before the page gives up at 20 s
     app.router.add_get("/data/hycom/{tail:.*}", _make_gh_pages_handler("data/hycom", TTL_SFBOFS_S, MAX_STALE_SFBOFS_S))
     # Catch-all for any other /data/<file>.json (land_mask.json, etc.) —
     # cache + GH Pages + local-static fallback so the router never breaks.

@@ -317,7 +317,7 @@ var NavAdvice = (function () {
         var tide = E.makeTide(data.layers);
         if (!tide.at(st.lat, st.lon, st.t)) { out.say.sub = out.why = 'No tide forecast for the start'; return out; }
         function env(c) {
-            return { water: data.water, polar: data.polar, wind: E.makeWind({ twd: E.norm(st.twd + (c.twd || 0)), tws: st.tws, lat: st.lat, lon: st.lon, t: st.t, fc: data.fc }),
+            return { water: data.water, polar: data.polar, wind: E.makeWind({ twd: E.norm(st.twd + (c.twd || 0)), tws: st.tws, lat: st.lat, lon: st.lon, t: st.t, fc: data.fc, plain: st.forecast }),
                 tide: !c.tide ? tide : { at: function (lat, lon, t) { var q = tide.at(lat, lon, t); if (!q) return q; var k = 1 + c.tide / Math.max(0.35, Math.hypot(q.e, q.n)); return { e: q.e * k, n: q.n * k }; } } };
         }
         function leg(side, c) { return E.solveLeg({ lat: st.lat, lon: st.lon, t: st.t, side: side }, mark, env(c), { hold: 240, coarse: 1.4 }); }
@@ -343,6 +343,8 @@ var NavAdvice = (function () {
         var W = out.say.why, brg = E.bearing(st, mark);
         if (out.stuck) W.push('No route from ' + out.stuck.from.name + ' to ' + marks[course.leg].name + ': ' + course.why + (out.stuck.foul ? '. More wind, or another start time, changes this' : ''));
         if (st.tws < 5) W.push('Only ' + Math.round(st.tws) + ' kn of wind: the tide decides nearly everything, and times can be far out');
+        course.legs.forEach(function (l, i) { if (l.wait) W.unshift('Too little wind against the tide for the leg to ' + marks[i].name + ': the plan waits at anchor about ' + Math.round(l.wait / 60) + ' min before it'); });
+        out.wait = course.legs.reduce(function (a, l) { return a + (l.wait || 0); }, 0);
         // a leg that goes a long way round has to say why, and so has one that could have
         course.legs.forEach(function (l, i) {
             var o = l.short || l.long, a = l.path[0], b = E.bearing(a, marks[i]);
