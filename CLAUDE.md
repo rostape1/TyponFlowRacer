@@ -278,6 +278,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 - SW cache-first by host served 3-hour-old tide gauges as live, inverting the verdict `P44`
 - Forecast URLs outlive their answers: check each file's own run, never trust the cached copy's hour `P55`
 - Wind is our own HRRR file first (winds turned to true north); Open-Meteo refuses shared addresses `P56`
+- Saved tide files are reused only when `meta.json` names their very run `P57`
 - Bump `TILE_CACHE`'s version when the tile CDN changes, or dead tiles serve forever `P17`
 - `hostname.endsWith(host)` also matches `evil<host>` — use exact or `'.'+host` `P18`
 - Legend text interpolates fetched JSON, so `innerHTML` there is an injection sink `P19`
@@ -459,7 +460,7 @@ CI runs all twelve in `deploy.yml`'s `test` job, plus `py_compile` on the Pi/roo
 on the boat shell scripts.
 
 **26 of the 49 pitfalls are mechanically enforced** — a test fails if you undo the fix. Those are
-`P01` `P03` `P06` `P07` `P08` `P10` `P11` `P15` `P16` `P18` `P20` `P21` `P22` `P24` `P33` `P34` `P36` `P37` `P40` `P41` `P42` `P43` `P44` `P45` `P48` `P49` `P55` `P56`. The rest are
+`P01` `P03` `P06` `P07` `P08` `P10` `P11` `P15` `P16` `P18` `P20` `P21` `P22` `P24` `P33` `P34` `P36` `P37` `P40` `P41` `P42` `P43` `P44` `P45` `P48` `P49` `P55` `P56` `P57`. The rest are
 documentation-only: the index is the only thing standing between you and re-introducing them. If you
 fix a doc-only pitfall's code area, consider whether an assertion could move it into the enforced set.
 

@@ -186,6 +186,24 @@ console.log('Our wind file first, Open-Meteo in reserve (P56):');
     r = await run(null, null); check('neither: none', !r.w, 'something');
 }
 
+console.log('Saved tide files, and only a check for a newer run (P57):');
+{
+    const clock = Date.UTC(2026, 11, 26, 20, 5);
+    const run = async (site, savedRun) => {
+        const net = []; class D extends Date { constructor(...a) { super(...(a.length ? a : [clock])); } static now() { return clock; } }
+        const file = (url, r) => ({ model_run: r, u: [[1]], v: [[1]], from: url.includes('grid') ? 'w' : r });
+        const ok = (b) => ({ ok: true, status: 200, headers: { get: () => null }, json: async () => b });
+        const sb = { Date: D, AbortController, setTimeout, clearTimeout, window: undefined, console: { log() {}, warn() {} },
+            caches: { match: async (url) => savedRun && url.includes('sfbofs') ? ok({ ...file(url, savedRun), saved: true }) : undefined },
+            fetch: async (url, o) => { net.push(url); if (url.includes('meta')) { if (!site) throw new Error('offline'); return ok({ sfbofs_run: site, reload: o.cache }); } return ok(file(url, 't15z 12/26')); } };
+        const api = new Function(...Object.keys(sb), src + '\n; return { fetchCurrentField };')(...Object.values(sb));
+        const g = await api.fetchCurrentField(120); return { g, files: net.filter((u) => u.includes('sfbofs/')).length };
+    };
+    let r = await run('20261226_t15z', 't15z 12/26'); check('the site has the same run: the saved file, nothing downloaded', r.g.saved && r.files === 0, JSON.stringify(r));
+    r = await run('20261226_t15z', 't09z 12/26'); check('a newer run: downloaded, the saved one left', !r.g.saved && r.g.model_run === 't15z 12/26' && r.files > 0, JSON.stringify(r));
+    r = await run(null, 't15z 12/26'); check('no answer: asked for as before', !r.g.saved && r.files > 0, JSON.stringify(r));
+}
+
 // The phone, the same evening: an 11 h old wind out of the cache was held for 30 minutes, and its hour 0 read as now.
 console.log('An old wind out of a cache (P55):');
 {
@@ -233,7 +251,7 @@ function buildDl(behave) {
         parseInt, parseFloat, isNaN, AbortController, setTimeout, clearTimeout, Promise,
         window: undefined,
         fetch: async (url) => {
-            const m = url.match(/hour_(\d+)\.json/);
+            const m = url.match(/sfbofs\/hour_(\d+)\.json/);
             if (!m) return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({}) };
             const h = Number(m[1]);
             attempts[h] = (attempts[h] || 0) + 1;

@@ -276,8 +276,34 @@ async function fetchCurrentFieldHighRes(minutesOffset = 0) {
 
 // Fetch one SFBOFS hour file, updating the known run time from its metadata.
 // Returns null on any HTTP failure.
+// Which run the site has now, as the files write it ("t15z 12/26"): one tiny file, from the network, asked once a minute.
+// null: not known, and then every file is asked for as before.
+let _siteRun = { at: 0, p: null };
+function _siteSfbofsRun() {
+    if (_siteRun.p && Date.now() - _siteRun.at < 60000) return _siteRun.p;
+    _siteRun = { at: Date.now(), p: _fetchJsonWithTimeout(`${dataBase()}/meta.json`, 5000, { cache: 'reload' }).then(({ json }) => {
+        const m = json && /^\d{4}(\d\d)(\d\d)_t(\d\d)z$/.exec(json.sfbofs_run);
+        return m ? `t${m[3]}z ${m[1]}/${m[2]}` : null;
+    }).catch(() => null) };
+    return _siteRun.p;
+}
+async function _saved(url) {
+    if (typeof caches === 'undefined') return null;       // the Pi over http: its server keeps the files
+    try { const res = await caches.match(url); return res ? await res.json() : null; } catch (e) { return null; }
+}
+// A tide file saved on this device, when the site has no newer run: an hour of a run never changes (P57)
+async function _savedSfbofs(url) {
+    if (typeof caches === 'undefined') return null;
+    const run = await _siteSfbofsRun();
+    if (!run) return null;
+    const data = await _saved(url);
+    return data && data.model_run === run ? data : null;
+}
+
 async function _fetchSfbofsHour(fileIndex, dir = 'sfbofs') {
     const url = `${dataBase()}/${dir}/hour_${String(fileIndex).padStart(2, '0')}.json`;
+    const held = await _savedSfbofs(url);
+    if (held) { _noteSfbofsRun(_parseSfbofsRunTime(held.model_run)); return held; }
     // Swallow network/abort errors into the same null contract as an HTTP
     // failure, so callers get {unavailable:true} instead of a thrown abort.
     let res;
@@ -324,7 +350,10 @@ async function _fetchWindGridFromAPI(options) {
     const begins = (g) => Date.parse(g.get(0).model_obs_time + 'Z') || 0;
     let ours = null;
     try {
-        const { res, json: file } = await _fetchJsonWithTimeout(`${dataBase()}/wind/grid.json`, 20000, options);
+        // made hourly: one under an hour old on this device is the newest there is
+        const url = `${dataBase()}/wind/grid.json`, held = options ? null : await _saved(url);
+        const age = held ? Date.now() - Date.parse(String(held.fetched_at).replace(' UTC', ':00Z').replace(' ', 'T')) : NaN;
+        const { res, json: file } = age >= 0 && age < 3600000 ? { res: null, json: held } : await _fetchJsonWithTimeout(url, 20000, options);
         if (file) ours = _windGrids(file.points, file.source, file.fetched_at, _readCacheMeta(res), file.runs);
     } catch (e) { /* the reserve */ }
     if (ours && Date.now() - made(ours) < WIND_RUN_FRESH_MS && Date.now() - begins(ours) < 3 * 3600000) return ours;
@@ -838,14 +867,16 @@ async function downloadAllForOffline(onProgress, onCategory) {
     let flowMaxHour = -1;
     const flowGaps = [];
 
-    async function _tryHour(h) {
-        // → { ok: true, resp } | { notFound: true } | { failed: true }
+    async function _tryHour(h, dir = 'sfbofs') {
+        // → { ok: true, data } | { notFound: true } | { failed: true }
         try {
+            const url = `${dataBase()}/${dir}/hour_${String(h).padStart(2, '0')}.json`, held = await _savedSfbofs(url);
+            if (held) return { ok: true, data: held };
             // 'reload': from the network, or not at all. A copy already on this device is not a download.
-            const resp = await _fetchWithTimeout(`${dataBase()}/sfbofs/hour_${String(h).padStart(2, '0')}.json`, 30000, { cache: 'reload' });
+            const resp = await _fetchWithTimeout(url, 30000, { cache: 'reload' });
             if (resp.status === 404) return { notFound: true };
             if (!resp.ok) return { failed: true };
-            return { ok: true, resp };
+            return { ok: true, data: await resp.json() };
         } catch (e) {
             return { failed: true };
         }
@@ -860,13 +891,12 @@ async function downloadAllForOffline(onProgress, onCategory) {
         flowOk++;
         if (h > flowMaxHour) flowMaxHour = h;
         if (h === 0) {
-            try {
-                const d = await r.resp.json();
-                flowModelRun = d.model_run;
-                _noteSfbofsRun(_parseSfbofsRunTime(d.model_run));
-            } catch (e) {}
+            flowModelRun = r.data.model_run;
+            _noteSfbofsRun(_parseSfbofsRunTime(flowModelRun));
         }
     }
+    // the 100 m grid near the Gate, for the race plan
+    for (let h = 0; h <= flowMaxHour; h++) if ((await _tryHour(h, 'sfbofs_gg')).notFound) break;
     tick();
     if (onCategory) {
         onCategory('flow', flowOk > 0

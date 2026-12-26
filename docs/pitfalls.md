@@ -1072,6 +1072,17 @@ it answered 429 on the first request of the day. And the plan asked for the wind
 
 Guarded by `test_wind_forecast.py` and `test_staleness.mjs` (our file first, Open-Meteo in reserve).
 
+## The plan downloaded tide files the device already had [P57]
+
+The app saves the next 48 h of tide after opening, then the race plan and the next page load downloaded the same files again.
+
+- `meta.json` (300 bytes, from the network, once a minute) says which run the site has. A saved file whose own `model_run`
+  is that run is used without asking: an hour of a run never changes. Any other file, or no answer, goes the P55 way.
+- A saved wind file under an hour old is used as it is. A download (`{ cache: 'reload' }`) always asks.
+- Never skip the comparison: a saved file of an older run is a wrong tide that looks live.
+
+Guarded by `test_staleness.mjs`.
+
 ## Adding a pitfall
 
 Writeup goes here under a new `## <one-line title> [Pnn]` heading with the next unused number.
