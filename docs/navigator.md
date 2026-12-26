@@ -7,7 +7,8 @@ closed areas in the course file, not depths, piers, moorings or traffic.
 ## Using it
 - **Race tab**, or `#race`. Pick **Live** or a past race, and the course by its number. The mark list reads the
   course back: check it against the sailing instructions.
-- **Before the start**: set the start time. It plans the whole course with the tide of that hour and says which
+- **Before the start**: set the start time. It is San Francisco's time whatever zone the device is in (`RaceView.at`/`local`);
+  away from the course with no start ahead the page says SET THE START, with a Tomorrow button (`_away`, 15 nm). It plans the whole course with the tide of that hour and says which
   side to take first, or that neither is clearly better. Wind: what you type, else measured on board, else the
   forecast. Type other winds to compare. The dotted line is the other side.
 - **A long way round** (say, round Angel Island out of the foul tide) is planned only when it wins by more than 10 % of
