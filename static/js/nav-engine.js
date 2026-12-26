@@ -322,11 +322,39 @@ var NavEngine = (function () {
 
     // how far round a path goes: the widest detour point, as a share of the straight line
     function round(path, to) { return Math.max.apply(null, path.map(function (p) { return dist(path[0], p) + dist(p, to); })) / dist(path[0], to); }
+    /** In light air one knot decides the way to go, and no forecast is that good. So a long way round (r, the fastest in the
+     *  forecast wind) is held against the best near the straight line, each sailed in the forecast wind and with 1 and 2 kn more
+     *  (light air is seldom lighter than forecast, and the masthead has more than 10 m up). The long way is taken only when it
+     *  is 5 % faster on average: a bet that pays 20 min and can cost 48 is not made.
+     *  env.more(kn) -> env with that much more wind. -> r or the straighter one, with other: the way not taken:
+     *  {path, t, by: [min it is faster (+) or slower (-) in each of the three], long: it is the long one}. */
+    var MORE = [0, 1, 2], LOST_S = 6 * 3600;
+    function steady(at, to, env, o, r) {
+        if (round(r.path, to) <= 1.25) return r;
+        var envs = MORE.map(function (k) { return k ? env.more(k) : env; }), pt = null, top = 0, near = null, reach = 0;
+        function go(from, mark, e, max) { return solveLeg(from, mark, e, { coarse: 1.4, fine: true, slow: true, worth: o.worth, reach: max }); }
+        [1.25, 1.5].forEach(function (x) { if (!near) { var s = go(at, to, env, x); if (s.ok) { near = s; reach = x; } } });
+        if (!near) { r.other = null; return r; }
+        // the long way in other winds: by the point where it is furthest round
+        r.path.forEach(function (p) { var d = dist(at, p) + dist(p, to); if (d > top) { top = d; pt = p; } });
+        function mins(t) { return Math.min(LOST_S, t - at.t) / 60; }
+        var a = envs.map(function (e, k) {
+            if (!k) return mins(r.t);
+            var x = go(at, pt, e), y = x.ok && go({ lat: pt.lat, lon: pt.lon, t: x.t, side: x.path[x.path.length - 1].side }, to, e);
+            return y && y.ok ? mins(y.t) : LOST_S / 60;
+        }), b = envs.map(function (e, k) { var x = k ? go(at, to, e, reach) : near; return x.ok ? mins(x.t) : LOST_S / 60; });
+        function sum(x) { return x[0] + x[1] + x[2]; }
+        var far = sum(a) < (1 - PLAIN / 2) * sum(b), best = far ? r : near, not = far ? near : r, m = far ? a : b, n = far ? b : a;
+        best.other = { path: not.path, t: not.t, by: m.map(function (x, k) { return Math.round(x - n[k]); }), long: !far };
+        return best;
+    }
+
     /** Round the marks still to come: boat {lat, lon, t, side}, marks [{lat, lon, …}]. -> {ok, eta, legs: [solveLeg's]}
      *  opts.plain (the plan before the start): a leg that is no beat and goes a long way round is held against the best route
      *  that does not. The long way must win by 20 s and by PLAIN of the leg, for it leans on the forecast all the way; else the
      *  plain route is taken and carries the other as long: {path, t}. A long one kept carries short: {path, t}, or false: none.
      *  A plan stops where the tide forecast does (env.tide.end): slack water made up is no plan. */
+    var LIGHT = 5;                              // kn: under this the plan is checked for a little more wind
     function solveCourse(boat, marks, env, opts) {
         var at = boat, legs = [];
         for (var i = 0; i < marks.length; i++) {
@@ -340,7 +368,8 @@ var NavEngine = (function () {
                 if (g.ok) { g.wait = z * 1800; g.path.unshift({ lat: at.lat, lon: at.lon, t: at.t, side: 0, twa: null }); r = g; }
             }
             if (!r.ok) return { ok: false, why: r.why, foul: r.foul, leg: i, legs: legs };
-            if (opts && opts.plain && Math.abs(wrap(bearing(at, marks[i]) - env.wind(at.lat, at.lon, at.t).twd)) >= 60 && !r.wait && round(r.path, marks[i]) > 1.25) {
+            if (opts && opts.plain && env.more && !r.wait && env.wind(at.lat, at.lon, at.t).tws < LIGHT) r = steady(at, marks[i], env, o, r);
+            else if (opts && opts.plain && Math.abs(wrap(bearing(at, marks[i]) - env.wind(at.lat, at.lon, at.t).twd)) >= 60 && !r.wait && round(r.path, marks[i]) > 1.25) {
                 var s = solveLeg(at, marks[i], env, { coarse: o.coarse, fine: o.fine, worth: o.worth, slow: o.slow, hold: o.hold, reach: 1.25 });
                 if (s.ok && s.t - r.t < Math.max(20, PLAIN * (r.t - at.t))) { s.long = { path: r.path, t: r.t }; r = s; }
                 else r.short = s.ok ? { path: s.path, t: s.t } : false;

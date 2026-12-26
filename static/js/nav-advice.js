@@ -311,14 +311,32 @@ var NavAdvice = (function () {
     /** Before the start: the course as forecast, and which side of the first leg to take. st: {t (the start), lat, lon, twd, tws}.
      *  -> as look(), with say.kind 'plan', and alt: the other side's path. Two starts, on starboard (left first) and on
      *  port (right first), each held 4 min, over the same what-ifs as in the race. */
-    var PLAN_WORTH_S = 45;                      // a plan hours ahead: fewer, clearer turns
+    var PLAN_WORTH_S = 45, LIGHT_WORTH_S = 120;  // a plan hours ahead: fewer, clearer turns; in light air fewer still (15 gybes for 7: 1 min in 4 h)
+    /** Too little wind to beat the tide, and the search gybes on the spot to stay where it is: the longest stretch of 25 min or
+     *  more within 400 m, made one slow line without its gybes. -> {path, stall: {from, to} or null} */
+    function calm(path) {
+        var a = 0, b = 0;
+        for (var i = 0; i < path.length; i++) {
+            for (var j = i; j + 1 < path.length && E.dist(path[i], path[j + 1]) < 400; j++);
+            if (path[j].t - path[i].t > path[b].t - path[a].t) { a = i; b = j; }
+        }
+        if (path[b].t - path[a].t < 1500) return { path: path, stall: null };
+        return { path: path.slice(0, a + 1).concat(path.slice(b)), stall: { from: path[a].t, to: path[b].t } };
+    }
+    // the way not taken in light air, and what it would win or lose
+    function otherWay(o) {
+        function by(m) { return Math.abs(m) < 1 ? 'the same' : Math.abs(m) + ' min ' + (m > 0 ? 'faster' : 'slower'); }
+        return (o.long ? 'the long way' : 'the straighter way') + ': ' + by(o.by[0]) + ' as forecast, ' + by(o.by[1]) + ' with 1 kn more wind';
+    }
     function prestart(inp, data) {
         var st = inp.st, marks = inp.marks, mark = marks[0], out = { t: st.t, plan: true, say: { kind: 'plan', main: '', sub: '', why: [] } };
         var tide = E.makeTide(data.layers);
         if (!tide.at(st.lat, st.lon, st.t)) { out.say.sub = out.why = 'No tide forecast for the start'; return out; }
         function env(c) {
-            return { water: data.water, polar: data.polar, wind: E.makeWind({ twd: E.norm(st.twd + (c.twd || 0)), tws: st.tws, lat: st.lat, lon: st.lon, t: st.t, fc: data.fc, plain: st.forecast }),
+            var e = { water: data.water, polar: data.polar, wind: E.makeWind({ twd: E.norm(st.twd + (c.twd || 0)), tws: st.tws, lat: st.lat, lon: st.lon, t: st.t, fc: data.fc, plain: st.forecast }),
                 tide: !c.tide ? tide : { at: function (lat, lon, t) { var q = tide.at(lat, lon, t); if (!q) return q; var k = 1 + c.tide / Math.max(0.35, Math.hypot(q.e, q.n)); return { e: q.e * k, n: q.n * k }; } } };
+            e.more = function (kn) { return { water: e.water, polar: e.polar, tide: e.tide, wind: function (lat, lon, t) { var w = e.wind(lat, lon, t); return { twd: w.twd, tws: w.tws + kn }; } }; };
+            return e;
         }
         function leg(side, c) { return E.solveLeg({ lat: st.lat, lon: st.lon, t: st.t, side: side }, mark, env(c), { hold: 240, coarse: 1.4 }); }
         var up = Math.abs(E.wrap(E.bearing(st, mark) - st.twd)) < 60, gains = [], two = {};
@@ -328,11 +346,12 @@ var NavAdvice = (function () {
             if (l.ok && r.ok) gains.push(l.t - r.t);                        // + : right is quicker
         });
         var g = gains.length ? median(gains) : null, right = g > 0, agree = gains.filter(function (x) { return x > 0 === right; }).length;
-        var course = E.solveCourse({ lat: st.lat, lon: st.lon, t: st.t, side: g == null ? 0 : right ? 1 : -1 }, marks, env({}), { hold: g == null ? 0 : 240, plain: true, slow: true, fine: st.tws < 8, worth: PLAN_WORTH_S });
+        var course = E.solveCourse({ lat: st.lat, lon: st.lon, t: st.t, side: g == null ? 0 : right ? 1 : -1 }, marks, env({}), { hold: g == null ? 0 : 240, plain: true, slow: true, fine: st.tws < 8, worth: st.tws < 5 ? LIGHT_WORTH_S : PLAN_WORTH_S });
         // the leg it could not plan, for the map: from is where that leg starts
         if (!course.ok) out.stuck = { leg: course.leg, why: course.why, ends: course.ends || null, foul: course.foul || 0, from: course.leg ? marks[course.leg - 1] : { lat: st.lat, lon: st.lon } };
         if (!course.legs.length) { out.why = out.say.sub = 'No route: ' + course.why; return out; }
-        out.legs = course.legs.map(function (l) { return { t: l.t, noTide: l.noTide, path: l.path }; });
+        course.legs.forEach(function (l) { var c = l.wait ? { path: l.path, stall: null } : calm(l.path); l.path = c.path; l.stall = c.stall; });
+        out.legs = course.legs.map(function (l) { return { t: l.t, stall: l.stall, noTide: l.noTide, path: l.path, other: l.other && { path: l.other.path, says: otherWay(l.other) } }; });
         out.eta = course.ok ? course.eta : null; out.why = course.ok ? null : course.why;
         out.turns = E.turnsOf(course.legs[0].path);
         explain({ course: course, turns: out.turns }, st, mark, data.water, tide);
@@ -343,6 +362,8 @@ var NavAdvice = (function () {
         var W = out.say.why, brg = E.bearing(st, mark);
         if (out.stuck) W.push('No route from ' + out.stuck.from.name + ' to ' + marks[course.leg].name + ': ' + course.why + (out.stuck.foul ? '. More wind, or another start time, changes this' : ''));
         if (st.tws < 5) W.push('Only ' + Math.round(st.tws) + ' kn of wind: the tide decides nearly everything, and times can be far out');
+        course.legs.forEach(function (l, i) { if (l.stall) W.push('To ' + marks[i].name + ', the boat hardly moves for ' + Math.round((l.stall.to - l.stall.from) / 60) + ' min: the tide is as strong as the wind can push it'); });
+        course.legs.forEach(function (l, i) { if (l.other) W.push('To ' + marks[i].name + ', ' + otherWay(l.other)); });
         course.legs.forEach(function (l, i) { if (l.wait) W.unshift('Too little wind against the tide for the leg to ' + marks[i].name + ': the plan waits at anchor about ' + Math.round(l.wait / 60) + ' min before it'); });
         out.wait = course.legs.reduce(function (a, l) { return a + (l.wait || 0); }, 0);
         // a leg that goes a long way round has to say why, and so has one that could have

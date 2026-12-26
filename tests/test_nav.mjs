@@ -122,6 +122,14 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
     ok(W({ plain: true }).tws === 12 && W({ plain: true }).twd === 150 && W({}).tws < 4 && W({}).twd === 40, 'a plan follows the forecast as it is; in the race its change is limited');
     const foul = plan(() => 5.5, 4, 90000); ok(foul.stuck && foul.stuck.leg === 0 && foul.stuck.foul > 5, 'the leg it could not plan is named');
 }
+// 7e2. Light air: a long way that only wins in exactly the forecast wind is not taken; one that wins in more wind too is
+{
+    const f = { ...at, t: 0, side: 0 }, m = { ...E.offset(at, 270, 6000), name: 'M' }, W = { at: () => 0, land: () => false }, tide = foul => tideOf(lat => ({ e: Math.abs(lat - at.lat) < 0.022 ? foul : -0.6, n: 0 }));
+    const go = (kn, foul, more) => { const e = env({ water: W, wind: blow(0, kn), tide: tide(foul) }); if (more) e.more = k => env({ water: W, wind: blow(0, kn + k), tide: tide(foul) }); return E.solveCourse(f, [m], e, { slow: true, worth: 120, plain: true }).legs[0]; };
+    const far = l => Math.max(...l.path.map(p => Math.abs(p.lat - at.lat))) > 0.02, a = go(2.5, 1.4, 1), b = go(2.5, 2.6, 1);
+    ok(far(go(2.5, 1.4)) && !far(a) && a.other && a.other.long && a.other.by[1] < 0, 'near the line, the long way named with what it can cost: ' + JSON.stringify([far(a), a.other && a.other.by]));
+    ok(far(b), 'a tide too strong in every one of the winds: the long way');
+}
 // 7f. A long way round has to be clearly faster, and says so either way
 {
     const f = { ...at, t: 0, side: 0 }, D = 6000, m = { ...E.offset(at, 270, D), name: 'M' }, lee = 0.022, W = { at: () => 0, land: () => false };
