@@ -2877,8 +2877,9 @@ body.panel-collapsed #panel-toggle {
 }
 
 /* Race tab (js/race-view.js, docs/navigator.md): read at the wheel, in sun */
-#race-view { background: #161d2b; color: #e8edf5; padding: 8px; box-sizing: border-box; display: grid; grid-gap: 8px; gap: 8px;
-    grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "banner banner" "map side"; overflow: hidden; }
+#race-view { color: #e8edf5; padding: 8px; box-sizing: border-box; display: grid; grid-gap: 8px; gap: 8px; z-index: 1010; pointer-events: none;
+    grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "banner banner" "map side" "time side"; overflow: hidden; }
+#race-view > * { pointer-events: auto; }
 .race-banner { grid-area: banner; border-radius: 14px; padding: 6px 12px; text-align: center; background: #2c3650; line-height: 1.15; }
 .race-banner-main { font-size: 7.5vmin; font-size: clamp(30px, 7.5vmin, 68px); font-weight: 800; }
 .race-banner-sub { font-size: 3.4vmin; font-size: clamp(16px, 3.4vmin, 28px); font-weight: 600; min-height: 1.15em; }
@@ -2887,15 +2888,35 @@ body.panel-collapsed #panel-toggle {
 .race-plan { background: #33406b; }
 .race-field { font-size: 16px; color: #a9b5c9; }
 .race-bad { background: #5d6880; }
-.race-map { grid-area: map; border-radius: 14px; min-height: 0; background: #1b2c3f; }
-.race-fit { grid-area: map; align-self: start; justify-self: end; z-index: 500; padding: 8px; }
-.race-side { grid-area: side; overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; }
+#race-view > .race-map { grid-area: map; min-height: 0; pointer-events: none; }
+.race-fit { grid-area: map; align-self: start; justify-self: end; }
+.race-exit { grid-area: map; align-self: start; justify-self: start; }
+.race-time { grid-area: time; background: #161d2b; background: rgba(22, 29, 43, 0.94); border-radius: 14px; padding: 8px 10px; }
+.race-side { grid-area: side; background: #161d2b; border-radius: 14px; padding: 8px; overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; }
 .race-row { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 8px; }
 .race-row > * { margin-right: 8px; }
 .race-select, .race-btn { background: #2c3650; color: #e8edf5; border: 1px solid #56627c; border-radius: 10px; font-size: 17px; padding: 9px 10px; min-height: 44px; max-width: 100%; margin-bottom: 4px; }
 .race-btn:disabled { opacity: 0.45; }
 .race-slider { flex: 1 1 100px; min-width: 80px; height: 44px; }
-.race-clock { font-size: 17px; font-weight: 700; }
+.race-clock { font-size: 19px; font-weight: 700; text-align: center; }
+.race-later { color: #ff8ad8; }
+.race-here { font-size: 16px; text-align: center; min-height: 1.3em; }
+.race-warn { background: #7a1f27; color: #fff; border-radius: 8px; font-size: 16px; padding: 6px 10px; margin-top: 6px; }
+.race-warn:empty { display: none; }
+.race-key { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; padding: 1px 6px; border-radius: 4px; margin-top: 4px;
+    background: linear-gradient(to right, rgb(20,30,120) 0%, rgb(25,80,200) 7.5%, rgb(0,140,190) 15%, rgb(0,150,110) 22.5%, rgb(70,160,40) 30%, rgb(200,160,0) 37.5%, rgb(235,115,0) 50%, rgb(210,40,25) 70%, rgb(150,10,80) 100%); }
+.race-transport > *:last-child { margin-right: 0; }
+.race-transport { flex-wrap: nowrap; margin: 0; }
+.race-transport .race-btn { margin-bottom: 0; }
+.race-ghost { width: 0; height: 0; margin: 0 5px; border: 10px solid transparent; border-top: 0; border-bottom: 28px solid #ff8ad8; -webkit-filter: drop-shadow(0 0 2px #000); filter: drop-shadow(0 0 2px #000); }
+.leaflet-tooltip.race-tip.race-tip-ghost { background: #ff8ad8; color: #0c111b; }
+/* race mode: the Map's own bars give way, a boat of another time than the one shown fades, a past race hides them */
+#race-mode-btn { position: absolute; top: 10px; right: 10px; z-index: 1000; background: #27e0ff; color: #0c111b; border: 0; border-radius: 10px; font-size: 17px; font-weight: 800; padding: 10px 18px; min-height: 44px; cursor: pointer; }
+.race-on #race-mode-btn, .race-on #status-bar, .race-on #timeline-strip, .race-on #layers-tray, .race-on #forecast-quick-btns, .race-on #legends, .race-on #panel, .race-on #panel-toggle,
+.race-on #mobile-vessel-list, .race-on #route-panel, .race-on #nofeed-banner, .race-on #ais-feed-banner, .race-on #map .leaflet-top { display: none !important; }
+.race-on .vessel-ship { opacity: 0.5; }
+.race-peek .vessel-icon { opacity: 0.35; }
+.race-peek .own-arrow-tide, .race-peek .own-arrow-wind, .race-peek .competitor-tooltip, .race-past .vessel-icon, .race-past .competitor-tooltip { display: none; }
 .race-card { background: #252e42; border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
 .race-k { color: #a9b5c9; font-size: 15px; font-weight: 700; margin-bottom: 2px; }
 .race-big { font-size: 4vmin; font-size: clamp(22px, 4vmin, 34px); font-weight: 800; }
@@ -2918,12 +2939,10 @@ body.panel-collapsed #panel-toggle {
 .leaflet-tooltip.race-tip-alt { background: #e8edf5; color: #0c111b; }
 .leaflet-tooltip.race-tip-bad { background: #b3202c; color: #fff; }
 /* the phone rules for the live map hide + and - and move them aside: here they are wanted, big enough for a wet finger */
-#race-view .leaflet-control-zoom { display: block !important; }
-#race-view .leaflet-top.leaflet-left { top: 0 !important; left: 0 !important; }
-#race-view .leaflet-control-zoom a { width: 44px !important; height: 44px !important; line-height: 44px !important; font-size: 24px !important; }
 .race-fit .race-btn { display: block; margin: 0 0 6px auto; }
 @media (orientation: portrait) {
-    #race-view { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1.1fr) minmax(0, 1fr); grid-template-areas: "banner" "map" "side"; }
+    #race-view { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "banner" "map" "time" "side"; }
+    .race-side { max-height: 38vh; }
 }
 /* the 2D replay page (race.html) on a phone: boxes a thumb can hit */
 @media (max-width: 600px) {
@@ -2932,16 +2951,131 @@ body.panel-collapsed #panel-toggle {
 }
 /* a phone: what comes next stands above the set-up, which the first row already chose */
 @media (max-width: 600px) and (orientation: portrait) {
-    #race-view { padding: 6px; grid-gap: 6px; gap: 6px; grid-template-rows: auto minmax(0, 0.85fr) minmax(0, 1.15fr); }
-    .race-side { display: flex; flex-direction: column; }
-    .race-side > * { flex: none; order: 2; }
-    .race-side > .race-pick, .race-side > .race-transport { order: 0; }
-    .race-side > .race-next { order: 1; }
-    .race-pick { flex-wrap: nowrap; }
-    .race-pick > * { flex: 1 1 0; min-width: 0; margin-right: 6px; }
-    .race-pick > *:last-child { flex-grow: 1.4; margin-right: 0; }
-    .race-fit { padding: 6px; }
+    #race-view { padding: 6px; grid-gap: 6px; gap: 6px; }
+    .race-side { max-height: 46vh; }
+    #race-view:not(.race-closed) .race-time > :not(.race-sum):not(.race-warn) { display: none !important; }
+    .race-zoom { display: none; }
+    .race-row { margin-bottom: 4px; }
+    .race-select, .race-btn { margin-bottom: 2px; }
+    .race-here { font-size: 15px; }
+    .race-exit .race-btn,
     .race-fit .race-btn { font-size: 15px; padding: 6px 9px; }
 }
-#race-view.race-big-map { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "banner" "map"; }
-#race-view.race-big-map .race-side { display: none; }
+#race-view.race-closed { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "banner" "map" "time"; }
+#race-view.race-closed .race-side { display: none; }
+
+/* ==== The look, for every tab: system font, frosted panels, one accent (iOS dark colours). Last, so it wins.
+   Helm keeps its own high contrast: it is read in sun. */
+body, button, select, input, .leaflet-container { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+#instrument-panel, #radar-view, .radar-title, #radar-up, #radar-view *, .comp-stats { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+
+#tab-bar, #status-bar, #flow-legend, #wind-legend, #layers-tray, #forecast-quick-btns, #timeline-strip, #panel, #time-picker-panel, #route-panel, .race-banner, .race-time, .race-side,
+.race-fit .race-btn, .race-exit .race-btn, .competitor-tooltip.leaflet-tooltip {
+    background-color: rgba(28, 28, 30, 0.82); border-color: rgba(255, 255, 255, 0.1);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
+
+/* the menu: a segmented control */
+#tab-bar { padding: 0 6px; }
+#tab-bar .tab-btn { box-sizing: border-box; height: 40px; line-height: 20px; border: solid transparent; border-width: 4px 0; background-clip: padding-box; border-radius: 13px; color: rgba(235, 235, 245, 0.75); font-weight: 500; }
+#tab-bar .tab-btn.active { color: #fff; font-weight: 600; background-color: rgba(120, 120, 128, 0.45); }
+
+/* map controls */
+#flow-legend, #wind-legend { border-radius: 16px; border: 0; padding: 10px 14px; }
+.flow-legend-bar, .wind-legend-bar { border-radius: 4px; height: 8px; }
+.flow-legend-title, .wind-legend-title { font-weight: 600; color: #fff; }
+.leaflet-control-layers { border-radius: 12px !important; border: 0 !important; background-color: rgba(28, 28, 30, 0.82) !important; }
+.leaflet-bar { border: 0 !important; border-radius: 12px; overflow: hidden; }
+.leaflet-bar a { background: rgba(28, 28, 30, 0.88) !important; color: #0a84ff !important; border-color: rgba(255, 255, 255, 0.12) !important; }
+#layers-tray button, .fcst-quick-btn, #nmea-connect-btn, .nmea-file-label, #replay-toggle, .radar-zoom-btn, #layers-btn {
+    border: 0 !important; border-radius: 12px !important; background: rgba(120, 120, 128, 0.32) !important; color: #fff; font-weight: 500; }
+#nmea-connect-btn, .nmea-file-label, #replay-toggle { color: #4da3ff !important; }
+#layers-tray #flow-toggle:not(.flow-off), #layers-tray #wind-toggle:not(.wind-off), #layers-tray #tide-toggle:not(.tide-off), #layers-tray #labels-toggle:not(.labels-off), body.mobile-controls-open #layers-btn, .fcst-now-btn.active {
+    background: #0a6fdc !important; color: #fff !important; }
+#layers-tray .timeline-dl-btn { color: #4da3ff; }
+#fcst-label { color: #fff; }
+#fcst-label.ahead, .race-later { color: #ffb340; }
+#nmea-ws-url { border: 0; border-radius: 12px; background: rgba(120, 120, 128, 0.24); }
+
+/* Charts and Radar: black, quiet labels in words */
+#charts-view, #nmea-source-bar, #radar-view, #radar-container { background: #000; }
+#nmea-source-bar { border-color: rgba(255, 255, 255, 0.12); }
+.fr-section, .fr-border-right { border-color: rgba(255, 255, 255, 0.12); }
+.fr-label { letter-spacing: 0; font-weight: 600; color: rgba(235, 235, 245, 0.75); }
+.fr-hero-num, .fr-big-num, .fr-medium-num, .fr-small-num { letter-spacing: -0.01em; font-weight: 600; }
+.fr-hero-unit, .fr-big-unit, .fr-medium-unit, .fr-small-unit { color: rgba(235, 235, 245, 0.6); }
+.radar-title { font-weight: 700; letter-spacing: 0; }
+.radar-legend-item { letter-spacing: 0; text-transform: none; }
+
+/* race mode */
+#race-mode-btn { background: #0a6fdc; color: #fff; font-weight: 600; border-radius: 22px; padding: 10px 20px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
+.race-banner { border-radius: 20px; padding: 8px 14px; }
+.race-banner-main { letter-spacing: -0.02em; font-weight: 700; }
+.race-banner-sub { font-weight: 500; }
+.race-tack { background: #27e0ff; }
+.race-bad { background: #48484a; }
+.race-time, .race-side { border-radius: 20px; padding: 12px 14px; }
+.race-card { background: rgba(120, 120, 128, 0.2); border-radius: 16px; padding: 12px 14px; }
+.race-k, .race-field, .race-note { color: rgba(235, 235, 245, 0.7); }
+.race-k { font-weight: 600; }
+.race-now { color: #64d2ff; }
+.race-select { border: 0; border-radius: 12px; background-color: rgba(120, 120, 128, 0.32); }
+.race-btn { border: 0; border-radius: 22px; background: rgba(120, 120, 128, 0.32); color: #6cb6ff; font-weight: 600; padding: 9px 16px; }
+.race-fit .race-btn, .race-exit .race-btn { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); color: #fff; }
+.race-exit .race-btn, .race-zoom .race-btn { width: 44px; padding: 0; }
+.race-clock { font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; margin: 2px 0; }
+.race-here { color: rgba(235, 235, 245, 0.8); }
+.race-warn { background: #8f1d18; border-radius: 12px; }
+.race-slider { -webkit-appearance: none; appearance: none; background: none; }
+.race-slider::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: rgba(120, 120, 128, 0.6); }
+.race-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); }
+.race-slider::-moz-range-track { height: 6px; border-radius: 3px; background: rgba(120, 120, 128, 0.6); }
+.race-slider::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: #fff; }
+.leaflet-tooltip.race-tip { background: rgba(28, 28, 30, 0.85); border-radius: 9px; padding: 3px 8px; }
+.leaflet-tooltip.race-tip-next { background: #fff; }
+.leaflet-tooltip.race-tip-turn { background: #27e0ff; }
+.leaflet-tooltip.race-tip-alt { background: #e8edf5; }
+.leaflet-tooltip.race-tip-bad { background: #b3202c; }
+.leaflet-tooltip.competitor-tooltip { border: 0; border-radius: 10px; }
+.competitor-tooltip .comp-name { color: #fff; font-size: 13px; letter-spacing: 0; }
+.competitor-tooltip .comp-stats { font-size: 12px; }
+.race-ghost { border-bottom-color: #ffb340; }
+.leaflet-tooltip.race-tip.race-tip-ghost { background: #ffb340; }
+
+/* what is planned, in one line: tap it to change it */
+.race-sum { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0; margin: 0 0 6px; border: 0; background: none; color: #fff; text-align: left; cursor: pointer; }
+.race-sum-words { flex: 1 1 0; min-width: 0; }
+.race-sum-main { display: block; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+.race-sum-sub { display: block; font-size: 14px; color: rgba(235, 235, 245, 0.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.race-sum-do { flex: none; margin-left: 12px; font-size: 17px; font-weight: 600; color: #6cb6ff; }
+.race-list { background: rgba(120, 120, 128, 0.2); border-radius: 16px; padding: 0 14px; margin-bottom: 6px; }
+.race-item { display: flex; align-items: center; min-height: 50px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.race-item:first-child { border-top: 0; }
+.race-item-k { flex: none; font-size: 17px; margin-right: 14px; }
+.race-item-k small { display: block; font-size: 12px; color: rgba(235, 235, 245, 0.6); }
+.race-value { flex: 1 1 0; min-width: 0; height: 44px; border: 0; outline-offset: -2px; background: none; color: #6cb6ff; font-size: 17px; text-align: right; padding: 0; -webkit-appearance: none; appearance: none; -moz-appearance: textfield; color-scheme: dark; }
+select.race-value { text-align-last: right; text-overflow: ellipsis; padding-right: 18px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='16' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6l3-3 3 3M2 10l3 3 3-3'/%3E%3C/svg%3E") no-repeat right center; }
+select.race-value option { color: #000; background: #fff; }
+.race-value::-webkit-date-and-time-value { text-align: right; }
+.race-value::-webkit-datetime-edit { text-align: right; }
+.race-value::-webkit-calendar-picker-indicator { margin-left: 6px; }
+.race-value::-webkit-inner-spin-button { -webkit-appearance: none; }
+.race-value::-webkit-input-placeholder { color: rgba(235, 235, 245, 0.75); }
+.race-value::placeholder { color: rgba(235, 235, 245, 0.75); opacity: 1; }
+.race-plan-row { margin: 0; justify-content: center; }
+.race-plan-row .race-btn { background: #0a6fdc; color: #fff; }
+
+@media (max-width: 600px) and (orientation: portrait) {
+    /* a sheet from the bottom edge */
+    #race-view { padding: 6px 0 0; }
+    .race-banner, .race-exit { margin-left: 8px; }
+    .race-banner, .race-fit { margin-right: 8px; }
+    .race-time { border-radius: 24px 24px 0 0; padding: 14px 16px 16px; }
+    #race-view:not(.race-closed) .race-time { padding-bottom: 4px; }
+    #race-view:not(.race-closed) .race-side { margin-top: -6px; border-radius: 0; padding: 6px 16px 16px; }
+    #tab-bar .tab-btn { padding: 6px 9px; }
+}
+@media (min-width: 601px) {
+    #race-mode-btn { left: 60px; right: auto; }      /* the vessel panel stands on the right */
+}
+#flow-legend-source, #flow-legend-confidence, #flow-legend-confidence *, #wind-legend-source, .flow-legend-labels, .wind-legend-labels,
+#layers-tray .flow-off, #layers-tray .wind-off, #layers-tray .tide-off, #layers-tray .labels-off, #layers-tray .route-off, #layers-tray .vessels-off, #status-bar { color: rgba(235, 235, 245, 0.85) !important; opacity: 1; }

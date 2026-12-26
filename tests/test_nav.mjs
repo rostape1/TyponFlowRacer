@@ -173,6 +173,14 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
     ok(order.every((x, i) => x > 0 && (!i || x > order[i - 1])), 'script order');
     ['nav-engine.js', 'nav-advice.js', 'nav-feed.js', 'nav-worker.js', 'race-view.js'].forEach(f => ok(!/\?\.[a-zA-Z([]|\?\?|\.at\(-|\.flat\(|replaceAll|\*\*/.test(src(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), f + ' uses syntax older iPads lack'));
     ok(!/innerHTML/.test(src('race-view.js')), 'no innerHTML (P19)');
+    // the slider: where the plan has us, and the tide of that minute
+    const V = new Function('NavEngine', src('race-view.js') + '\n;return RaceView;')(E), legs = [{ path: [{ lat: 37.8, lon: -122.4, t: 1000 }, { lat: 37.81, lon: -122.4, t: 1600 }] }, { path: [{ lat: 37.81, lon: -122.4, t: 1600 }, { lat: 37.81, lon: -122.38, t: 2200 }] }];
+    const g = V.along(legs, 1300), g2 = V.along(legs, 1900);
+    ok(Math.abs(g.lat - 37.805) < 1e-9 && Math.abs(g.hdg) < 0.01 && Math.abs(g2.lon + 122.39) < 1e-9 && Math.abs(g2.hdg - 90) < 0.1, 'half way along each leg');
+    ok(V.along(legs, 900) === null && V.along(legs, 2300) === null && V.along([], 1) === null, 'no boat before the start or after the finish');
+    const lay = { t: [0, 3600], south: 37, west: -123, dlat: 1, dlon: 1, nx: 2, ny: 2, u: [[0, 1, 2, 3], [0, 3, 2, 1]], v: [[0, 0, 0, 0], [0, 4, 0, 0]] }, tm = V.tideMap(lay, 900);
+    ok(tm.u[0][1] === 1.5 && tm.v[0][1] === 1 && tm.u[1][0] === 2 && tm.u[0][0] === 0 && tm.bounds.north === 38, 'the tide a quarter past the hour is a quarter of the way');
+    ok(V.tideMap(lay, 3700) === null && V.tideMap(lay, -100) === null, 'no tide drawn past the forecast');
     // the start is San Francisco's time on a phone in any zone, summer and winter
     const zone = process.env.TZ, R = new Function(src('race-view.js') + '\n;return RaceView;')();
     ['America/Denver', 'Europe/Budapest', 'America/Los_Angeles'].forEach(z => {

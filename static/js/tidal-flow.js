@@ -329,7 +329,6 @@ class TidalFlowOverlay {
             u: data.u,
             v: data.v,
         };
-        console.log(`Tidal flow grid loaded: ${data.nx}x${data.ny}`);
         this._renderHeatmapImage();
         this._drawHeatmap();
     }

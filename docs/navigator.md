@@ -1,11 +1,17 @@
-# Race navigator (Race tab)
+# Race navigator (Race on the Map)
 
 Routes the boat round the course from what is known now, says when to tack or gybe and why, and shows the route
 and our progress on a map. First version, 2026-12-25. **Not for navigation**: it knows the shoreline and the
 closed areas in the course file, not depths, piers, moorings or traffic.
 
 ## Using it
-- **Race tab**, or `#race`. Pick **Live** or a past race, and the course by its number. The mark list reads the
+- **Race** button on the Map, or `#race`; ✕ closes it. It is laid over the Map's own chart (`_raceMode`, `_syncRace` in app.js), stays
+  on while other tabs are open, and shows every AIS boat with its name (ships dimmed). Pick the course by its number; the line at the bottom
+  says what is planned, *Edit* opens the settings (course, start, wind, boat or a past race) and the reasons.
+- **One time slider**: before the start it runs from the start to the finish and puts the boat where the plan has it, over the tide of
+  that minute (the hours before and after, mixed: `RaceView.tideMap`, the same files the route uses). *Play* runs it at 300×. In a race it
+  looks ahead from now: orange clock with NOT now, our real boats faded, back to now after 30 s; the banner always speaks of now.
+  The Map's own tide refresh, wind and tide-height layers are off meanwhile (`_mapLayers`), since they only know their own time. The mark list reads the
   course back: check it against the sailing instructions.
 - **Before the start**: set the start time. It is San Francisco's time whatever zone the device is in (`RaceView.at`/`local`);
   away from the course with no start ahead the page says SET THE START, with a Tomorrow button (`_away`, 15 nm). It plans the whole course with the tide of that hour and says which
@@ -16,7 +22,7 @@ closed areas in the course file, not depths, piers, moorings or traffic.
 - **A leg it cannot plan** is drawn dotted red with the reason: the tide too strong for the wind, or the end of the tide
   forecast. Nothing after it is planned. 8 h of tide are loaded, 16 once a plan runs past that.
 - **Map**: + and −, pinch and drag. It stays where you put it until the leg changes or you press *Whole course* or *This
-  leg*. *Bigger map* hides the panel.
+  leg*. *Done* gives the chart the whole screen.
 - **Forecasts card** (live): tide and wind, each with when it was made, its age and the hours it covers. Green: every hour
   from now (or the start) to the expected finish is there. Red: not loaded, hours missing, too old (tide run over 12 h,
   wind over 6 h), or the start is past the end of the forecast. Top of the page before the start and whenever

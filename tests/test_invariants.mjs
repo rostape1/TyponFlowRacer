@@ -514,7 +514,8 @@ section('P55 — after a download, model files come from the network when it ans
 {
   const app = read('static/js/app.js'), bar = /<div id="tab-bar">([\s\S]*?)<\/div>/.exec(read('static/index.html'))[1];
   const want = [...bar.matchAll(/class="tab-btn[^>]*>([^<]+)</g)].map(m => m[1]);
-  ok('the tab bar has tabs: ' + want, want.length >= 6);
+  ok('the tab bar has tabs: ' + want, String(want) === 'Map,Charts,Radar,Helm,Replay');
+  ok('Race is a button on the Map, and #race opens it', /id="map-view"[^]*id="race-mode-btn"[^]*end map-view/.test(read('static/index.html')) && read('static/js/app.js').includes("if (hash === 'race') _raceOn = true;"));
   for (const f of ['race.html', 'replay3d.html']) {
     const h = read('static/' + f), nav = /<nav class="site-nav"[^>]*>([\s\S]*?)<\/nav>/.exec(h), links = nav ? [...nav[1].matchAll(/href="([^"]+)"[^>]*>([^<]+)</g)] : [];
     eq(f + ' has the same tabs', links.map(m => m[2]).join(), want.join());

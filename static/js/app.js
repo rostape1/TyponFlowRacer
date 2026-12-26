@@ -255,7 +255,7 @@ function createVesselIcon(vessel) {
         </svg>`;
         return L.divIcon({
             html: svg,
-            className: 'vessel-icon',
+            className: 'vessel-icon' + (vessel.ship_category && !/^(Unknown|Sailing|Pleasure)/.test(vessel.ship_category) ? ' vessel-ship' : ''),
             iconSize: [size, size],
             iconAnchor: [size / 2, size / 2],
         });
@@ -1646,6 +1646,7 @@ function initFlowLegend() {
 initFlowLegend();
 
 async function loadCurrentField() {
+    if (window._raceView && window._raceView.visible) return;      // race mode draws the tide of the time on its slider
     const flowLegendEl = document.getElementById('flow-legend');
     const flowSourceEl = document.getElementById('flow-legend-source');
     // Also make the legend visible: an error written into a still-hidden
@@ -1661,7 +1662,7 @@ async function loadCurrentField() {
         }
         const ask = _forecastAsk;
         const data = await fetchCurrentField(forecastMinutes);
-        if (ask !== _forecastAsk) return;
+        if (ask !== _forecastAsk || window._raceView && window._raceView.visible) return;
         if (!data) {
             if (tidalFlow) tidalFlow.setGrid(null);
             showErr('Currents unavailable \u2014 Pi offline?');
@@ -2949,6 +2950,23 @@ const nmeaClient = nmeaStore ? new NmeaClient(nmeaStore) : null;
 const sailingCharts = nmeaStore && typeof SailingCharts !== 'undefined' ? new SailingCharts(nmeaStore) : null;
 
 if (nmeaStore && nmeaClient) {
+    // Race mode is the Map with the navigator laid over it (js/race-view.js). It stays on while other tabs are open.
+    let _raceOn = false;
+    function _syncRace() {
+        const el = document.getElementById('race-view'), rv = window._raceView;
+        const on = _raceOn && document.getElementById('map-view').style.display !== 'none';
+        document.body.classList.toggle('race-on', on);
+        if (el) el.style.display = on ? '' : 'none';
+        if (rv && rv.visible !== on) { if (on) rv.show(); else rv.hide(); }
+    }
+    window._raceMode = on => {
+        _raceOn = !!on;
+        if (!on && location.hash === '#race') history.replaceState(null, '', location.pathname + location.search);
+        _syncRace();
+    };
+    const raceModeBtn = document.getElementById('race-mode-btn');
+    if (raceModeBtn) raceModeBtn.addEventListener('click', () => window._raceMode(true));
+
     // Tab switching
     document.querySelectorAll('.tab-btn:not(.tab-link)').forEach(btn => {    // .tab-link: a page link (Replay), not a view
         btn.addEventListener('click', () => {
@@ -2961,11 +2979,6 @@ if (nmeaStore && nmeaClient) {
             if (radarEl) radarEl.style.display = targetId === 'radar-view' ? '' : 'none';
             const helmEl = document.getElementById('helm-view');
             if (helmEl) helmEl.style.display = targetId === 'helm-view' ? '' : 'none';
-            const raceEl = document.getElementById('race-view');
-            if (raceEl) raceEl.style.display = targetId === 'race-view' ? '' : 'none';
-            if (window._raceView) {
-                if (targetId === 'race-view') window._raceView.show(); else window._raceView.hide();
-            }
             if (window._helmView) {
                 if (targetId === 'helm-view') window._helmView.show(); else window._helmView.hide();
             }
@@ -2981,6 +2994,7 @@ if (nmeaStore && nmeaClient) {
             });
 
             if (targetId === 'map-view') map.invalidateSize();
+            _syncRace();
             if (targetId === 'radar-view' && window._radarView) window._radarView.show();
         });
     });
@@ -2991,10 +3005,12 @@ if (nmeaStore && nmeaClient) {
         const hash = (location.hash || '').replace('#', '');
         if (!hash) return;
         const tabFor = { map: 'map-view', charts: 'charts-view', radar: 'radar-view',
-                         helm: 'helm-view', race: 'race-view', playback: 'map-view' };
+                         helm: 'helm-view', race: 'map-view', playback: 'map-view' };
         const targetId = tabFor[hash];
         if (!targetId) return;
         const btn = document.querySelector(`.tab-btn[data-tab="${targetId}"]`);
+        if (hash === 'race') _raceOn = true;
+        if (hash === 'playback') _raceOn = false;
         if (btn) btn.click();
         if (hash === 'playback' && window._openPlayback) window._openPlayback();
     }
