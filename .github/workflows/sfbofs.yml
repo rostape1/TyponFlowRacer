@@ -44,7 +44,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 4
         run: |
-          pip install -q eccodes==2.50.2
+          pip install -q eccodes==2.51.0
           python .github/scripts/fetch_wind.py
 
       - name: Save data cache
