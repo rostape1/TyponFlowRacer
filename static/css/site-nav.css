@@ -1,0 +1,14 @@
+/* The app's tab bar on the pages outside it (race.html, replay3d.html): plain links, so it works even if a script fails.
+   Same tabs in the same order as index.html's #tab-bar (tests/test_invariants.mjs checks). */
+.site-nav { display: flex; gap: 4px; font: 600 13px system-ui, sans-serif; }
+.site-nav a { display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 10px; box-sizing: border-box;
+    color: #8395a7; text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent; }
+.site-nav a:hover { color: #c8d6e5; }
+.site-nav a[aria-current] { color: #3498db; border-bottom-color: #3498db; }
+.dims { display: flex; border: 1px solid #3a5480; border-radius: 6px; overflow: hidden; font: 600 13px system-ui, sans-serif; }
+.dims a { display: flex; align-items: center; min-height: 32px; padding: 0 12px; color: #c8d6e5; text-decoration: none; }
+.dims a[aria-current] { background: #3498db; color: #08131f; }
+@media (max-width: 640px) {
+    .site-nav { width: 100%; gap: 0; }
+    .site-nav a { flex: 1; padding: 0 4px; }
+}
