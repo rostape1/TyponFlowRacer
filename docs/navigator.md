@@ -23,6 +23,10 @@ closed areas in the course file, not depths, piers, moorings or traffic.
   forecast. Type other winds to compare. The dotted line is the other side.
 - **A long way round** (say, round Angel Island out of the foul tide) is planned only when it wins by more than 10 % of
   that leg; otherwise the short way is, and *Why* gives both times and tides. The first leg's other way is the dotted line.
+- **Light air (under 5 kn at the start of a leg)**: a long way round is held against the straighter one in the forecast wind and with 1 and
+  2 kn more, and taken only when 5 % faster on average. On 27 Dec 2026, course 5 at 8:00, the city front was 21 min faster to Little Harding
+  in exactly the forecast 3 kn and 73 min slower with 1 kn more. The way not taken is dotted, with both numbers under the slider.
+- **Hardly moving**: a stretch of 25 min or more within 400 m (wind and foul tide even) is drawn as one line and said, not shown as gybes.
 - **A leg it cannot plan** is drawn dotted red with the reason: the tide too strong for the wind, or the end of the tide
   forecast. Nothing after it is planned. 8 h of tide are loaded, 16 once a plan runs past that.
 - **Too little wind for the tide just now**: the plan waits at anchor, in half hours up to 5 h, until the leg can be sailed, and the banner
