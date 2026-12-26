@@ -54,6 +54,17 @@ It keeps 100 m off the shoreline and out of the `zones` in the course file. It s
 route off the map when the position, wind or heading is old, when there is no tide forecast for this place and
 hour, or when the last route is over 150 s old.
 
+### Wind shifts
+A shift is the last 3 min against the 20 min before. The navigator takes all of it to swing back, half in 5 min (`HALF_S`). In the six
+September 2026 races more was left (200 looks, shifts of 5 to 45 deg): 64 % after 5 min, 55 % after 10, 51 % after 15; nearly all in R5,
+none in R2. What stays is a lasting shift or the wind bending round the land; one boat's log cannot tell them apart.
+Tried on 26 Dec 2026 and **not kept**: half of a shift stays, and no tack back within 3 min of a turn. The 29 legs with the real starts,
+10 min and 15 min off: 1,119, 1,107 and 1,132 min, against 1,120, 1,107 and 1,113 as it is. Nearly all of the loss is R1 past Alcatraz
+and home in April 2026, where a small change in any setting moves the time by 10 min either way.
+A map of bends made from the other five races did not guess the wind better (4 races better, 2 worse): off Crissy the wind was 16 to 20 deg
+right of its mean in R1 and R5, within 1 deg in R2, R3 and R6. That needs more race days.
+200 m off the land instead of 100 m: 10 min gained in R1 past Alcatraz, nothing on the other 28 legs.
+
 ### Boat speed
 `SPEED` in `nav-engine.js`: her share of the ORC speeds by wind angle and wind, from the six September 2026 races. Upwind she
 makes 95 % of the rated ground to windward in 7 kn and 85 % in 16; deep downwind she is slightly above the rating in light air.
@@ -136,7 +147,7 @@ chmod 600 ~/.typon-ai-key
 Paste the key as the only line, then restart the server. `ANTHROPIC_API_KEY` works too. Never commit a key.
 
 ## Known gaps
-- It can aim to clear an island by the bare 100 m, and a header then pins it: in R1, off Alcatraz, that cost 10 min against our track.
+- It can aim to clear an island by the bare 100 m, and a lift then turns it at the land: in R1, off Alcatraz, that cost 10 min against our track.
 - In under about 5 kn of wind the tide decides nearly everything and times can be far out. It plans on sailing only: no
   anchoring to wait for the tide.
 - The long-way-round rule is for the plan before the start; in the race the fastest route is shown.
