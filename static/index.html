@@ -22,7 +22,6 @@
         <button class="tab-btn" data-tab="charts-view">Charts</button>
         <button class="tab-btn" data-tab="radar-view">Radar</button>
         <button class="tab-btn" data-tab="helm-view">Helm</button>
-        <button class="tab-btn" data-tab="race-view">Race</button>
         <a class="tab-btn tab-link" href="replay3d.html" title="Past races, in 3D or on the chart">Replay</a>
         <span id="nmea-status" class="nmea-status">NMEA: Off</span>
     </div>
@@ -30,6 +29,7 @@
     <!-- Map view -->
     <div id="map-view" class="view-container">
     <div id="map"></div>
+    <button id="race-mode-btn" title="Plan and sail a race on this map">Race</button>
     <div id="ais-feed-banner" class="ais-feed-banner hidden" role="status"></div>
 
     <!-- Offline banner -->
@@ -344,7 +344,7 @@
     <!-- Radar view -->
     <!-- Helm view: race steering display, built by js/helm.js (docs/helm.md) -->
     <div id="helm-view" class="view-container" style="display:none"></div>
-    <!-- Race view: course, suggested route, progress and why, built by js/race-view.js (docs/navigator.md) -->
+    <!-- Race mode of the Map, laid over it: built by js/race-view.js (docs/navigator.md) -->
     <div id="race-view" class="view-container" style="display:none"></div>
 
     <div id="radar-view" class="view-container" style="display:none">
