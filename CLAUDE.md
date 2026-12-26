@@ -228,7 +228,8 @@ its freshness. **Audit before changing offline behavior.** Mechanics and rationa
 | SFBOFS currents | `/data/sfbofs/{hour}.json` | ✓ hours 0-48 | ✓ flow legend | GH Pages → Pi cache |
 | SFBOFS GG hi-res | `/data/sfbofs_gg/{hour}.json` | ✓ hours 0-24 | ✓ | the race navigator's fine tide near the Gate |
 | HYCOM currents | `/data/hycom/*` | ✗ | ✗ | optional, outside SF Bay |
-| Wind grid (Open-Meteo) | `/api/open-meteo/v1/forecast` | ✓ `env_prewarm_loop` | ✓ wind legend | batched lat/lon array, 176 points |
+| Wind grid (NOAA HRRR) | `/data/wind/grid.json` | ✓ `env_prewarm_loop` | ✓ wind legend | made hourly in `sfbofs.yml`, 176 points |
+| Wind grid in reserve (Open-Meteo) | `/api/open-meteo/v1/forecast` | ✓ `env_prewarm_loop` | ✓ wind legend | when ours is missing or 3 h old |
 | Wind stations (NDBC) | `/data/wind/stations.json` | ✓ | ✗ | static JSON |
 | Tide predictions | `/api/noaa/api/prod/datagetter` | ✓ `env_prewarm_loop` | ✗ ← **gap** | 16 stations |
 | Currents predictions | `/api/noaa/api/prod/datagetter` | ✓ `env_prewarm_loop` | ✗ ← **gap** | 6 stations |
@@ -272,6 +273,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 - SW quota eviction deleted the app shell, and the forecast hours being sailed `P16`
 - SW cache-first by host served 3-hour-old tide gauges as live, inverting the verdict `P44`
 - Forecast URLs outlive their answers: check each file's own run, never trust the cached copy's hour `P55`
+- Wind is our own HRRR file first (winds turned to true north); Open-Meteo refuses shared addresses `P56`
 - Bump `TILE_CACHE`'s version when the tile CDN changes, or dead tiles serve forever `P17`
 - `hostname.endsWith(host)` also matches `evil<host>` — use exact or `'.'+host` `P18`
 - Legend text interpolates fetched JSON, so `innerHTML` there is an injection sink `P19`
@@ -410,6 +412,7 @@ SQLite schema they use (`vessels`, `positions`, WAL mode) is superseded in the b
 | `tests/test_replay.mjs` | Playback scrub (`nmea-client.js`) in a sandbox with a fake store and controllable clock. The invariant: seeking to N leaves the store identical to playing through to N. Mutation-tested. In CI. |
 | `tests/test_vessel_names.mjs` | The MMSI→name database: layer precedence, cleaning, persistence and its failure paths, replay learning, pasted-reference parsing, `P19`. In CI. |
 | `tests/test_log_clock.py` | The GPS-derived log clock (`P42`): checksum + fix-status rejection, two-reading adoption, rotation on a clock step, the `_noclock` marker, and the optional system-clock push. Mutation-tested with seven bugs. In CI. |
+| `tests/test_wind_forecast.py` | The hourly wind file (`P56`): HRRR cells against eccodes, winds turned to true north, the grid equal to the app's, which run each hour comes from. In CI. |
 | `tests/test_helm.mjs` | Helm tab: Python↔JS parity of the calibration chain, target angle and polar (fixture from `build_polar.py --write-js`, `P20`), every rule and boundary, the engine (fail-visible states, banner hold, tack/reach detection, replay seek), heel sign on a real log line. Mutation-tested. In CI. |
 | `tests/test_helm_calc.mjs` | The StopWatch's helm calculator (`pi/helm_calc.js`): numbers and instruction equal the Helm tab's, a number that cannot be corrected is null (never raw), replay runs on log time. Mutation-tested. In CI. |
 | `tests/test_nav.mjs` | Race navigator: routes against arithmetic, tide by the hour and its clock, land and closed areas on every course, when it may say tack, the plan before the start, nothing from the future in a past race, stale inputs. Mutation-checked. In CI. |
@@ -424,6 +427,7 @@ node tests/test_replay.mjs         # playback seek/scrub invariant
 python3 tests/test_boat_server.py  # Pi proxy/cache + JS↔Python parity
 node tests/test_vessel_names.mjs   # MMSI→name database
 python3 tests/test_log_clock.py    # GPS-derived log clock
+python3 tests/test_wind_forecast.py # hourly wind file
 node tests/test_helm.mjs           # Helm tab rules + Python parity
 node tests/test_helm_calc.mjs      # StopWatch helm calculator
 node tests/test_nav.mjs            # Race navigator
@@ -455,7 +459,7 @@ so the trap is discoverable from the code, not only from this file.
 | Tides (16 stations) | NOAA CO-OPS | 3-day predictions, 6-min interval, 6h TTL |
 | Water levels (6 stations) | NOAA CO-OPS `product=water_level` | Latest gauge reading, 10-min TTL |
 | Currents (6 stations) | NOAA CO-OPS | 3-day predictions, 6-min interval, 6h TTL |
-| Wind grid (11×16 = 176 points) | Open-Meteo | 49 forecast hours, **1 batched request**, 30-min TTL |
+| Wind grid (11×16 = 176 points) | NOAA HRRR from S3 (`fetch_wind.py`), else Open-Meteo | 48 forecast hours, one 41 KB file |
 
 | External service | Auth |
 |---------|------|

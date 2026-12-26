@@ -59,6 +59,9 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Run wind forecast tests
+        run: python3 tests/test_wind_forecast.py
+
       - name: Install Pi server deps
         run: pip install -r pi/requirements.txt
 

@@ -13,6 +13,10 @@ closed areas in the course file, not depths, piers, moorings or traffic.
   looks ahead from now: orange clock with NOT now, our real boats faded, back to now after 30 s; the banner always speaks of now.
   The Map's own tide refresh, wind and tide-height layers are off meanwhile (`_mapLayers`), since they only know their own time. The mark list reads the
   course back: check it against the sailing instructions.
+- **When we are at each mark**: the row under the slider lists every stop with its time. Tap one, or the mark on the map, and the boat and
+  the tide jump to that moment. A mark rounded twice goes to the next time round.
+- **One track**: the leg being sailed at the time shown is bright and wide, the others pale. Marks are small numbered buttons, red ring to
+  port, green to starboard. In a race a two-way switch shows *This leg* or *Course*; a plan always shows the whole course.
 - **Before the start**: set the start time. It is San Francisco's time whatever zone the device is in (`RaceView.at`/`local`);
   away from the course with no start ahead the page says SET THE START, with a Tomorrow button (`_away`, 15 nm). It plans the whole course with the tide of that hour and says which
   side to take first, or that neither is clearly better. Wind: what you type, else measured on board, else the
@@ -21,12 +25,14 @@ closed areas in the course file, not depths, piers, moorings or traffic.
   that leg; otherwise the short way is, and *Why* gives both times and tides. The first leg's other way is the dotted line.
 - **A leg it cannot plan** is drawn dotted red with the reason: the tide too strong for the wind, or the end of the tide
   forecast. Nothing after it is planned. 8 h of tide are loaded, 16 once a plan runs past that.
-- **Map**: + and −, pinch and drag. It stays where you put it until the leg changes or you press *Whole course* or *This
-  leg*. *Done* gives the chart the whole screen.
+- **Too little wind for the tide just now**: the plan waits at anchor, in half hours up to 5 h, until the leg can be sailed, and the banner
+  says for how long.
+- **Map**: + and −, pinch and drag. It stays where you put it until the leg changes or you press *Re-centre*. *Done* gives the chart the whole screen.
 - **Forecasts card** (live): tide and wind, each with when it was made, its age and the hours it covers. Green: every hour
   from now (or the start) to the expected finish is there. Red: not loaded, hours missing, too old (tide run over 12 h,
   wind over 6 h), or the start is past the end of the forecast. Top of the page before the start and whenever
-  something is red, else under *What it sees*. Missing tide is asked for again every 5 min, missing wind every 15.
+  something is red, else under *What it sees*. Hours that did not come are asked for again after 20 s,
+  three times, then every 5 min; missing wind every minute. The app never asks the crew for a wind: it is NOAA's HRRR, made hourly (`P56`).
 - **After the start** it follows the instruments: a new look every minute, and at once after a tack or a rounding.
 - The banner says `TACK NOW` (a clear gain), counts down to a turn the route needs, or stays quiet. The Helm tab
   shows the same line when a turn is due within 5 minutes, live only.
@@ -71,6 +77,9 @@ and home in April 2026, where a small change in any setting moves the time by 10
 A map of bends made from the other five races did not guess the wind better (4 races better, 2 worse): off Crissy the wind was 16 to 20 deg
 right of its mean in R1 and R5, within 1 deg in R2, R3 and R6. That needs more race days.
 200 m off the land instead of 100 m: 10 min gained in R1 past Alcatraz, nothing on the other 28 legs.
+
+A plan made from the forecast follows it as it is. Only a wind we measured or typed is turned and scaled by the forecast's change, at most
+40° and 0.6 to 1.6 times: with those limits on a plan, a calm morning stayed calm all day and the last leg waited 4 h for a wind that was there.
 
 ### Boat speed
 `SPEED` in `nav-engine.js`: her share of the ORC speeds by wind angle and wind, from the six September 2026 races. Upwind she

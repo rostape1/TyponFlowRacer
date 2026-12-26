@@ -3,7 +3,7 @@
  * and provides client-side interpolation for tides and currents.
  *
  * Tides & currents: direct NOAA CO-OPS API
- * Wind grid: batched Open-Meteo API
+ * Wind grid: our hourly file from NOAA's HRRR, else the batched Open-Meteo API
  * SFBOFS & NDBC: static JSON from GitHub Pages (server-side processing)
  */
 
@@ -88,6 +88,21 @@ async function _fetchWithTimeout(url, timeoutMs = 15000, options = {}) {
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
         return await fetch(url, { ...options, signal: controller.signal });
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+// The whole answer within the time, not just its headers: on a weak link the rest can hang for ever. -> {res, json (null when not ok)}
+async function _fetchJsonWithTimeout(url, timeoutMs, options = {}) {
+    const controller = new AbortController();
+    let timer;
+    const late = new Promise((_, no) => { timer = setTimeout(() => { controller.abort(); no(new Error('timeout')); }, timeoutMs); });
+    try {
+        return await Promise.race([late, (async () => {
+            const res = await fetch(url, { ...options, signal: controller.signal });
+            return { res, json: res.ok ? await res.json() : null };
+        })()]);
     } finally {
         clearTimeout(timer);
     }
@@ -279,7 +294,7 @@ async function _fetchSfbofsHour(fileIndex, dir = 'sfbofs') {
     return data;
 }
 
-// --- Wind Field (batched Open-Meteo API) ---
+// --- Wind Field ---
 
 const WIND_BOUNDS = { south: 36.40, north: 38.10, west: -122.95, east: -121.80 };
 const WIND_NX = 11;
@@ -301,7 +316,24 @@ function _windAskAgain() {
 // A newer answer reached the Service Worker's cache: read it now if ours is old. If ours is fresh, asking again would go on for ever.
 function noteWindRefreshed() { if (_windGridCache && _windIsOld(_windGridCache)) _windGridCache.fetchedAt = 0; }
 
+// Our own file first: one small file made every hour from NOAA's HRRR (.github/scripts/fetch_wind.py). Open-Meteo, whose free
+// tier counts 176 points a time against a daily limit that phones on one network share, is the reserve (P56).
+const WIND_RUN_FRESH_MS = 6 * 3600000;       // the model run behind it, not when the file was written
 async function _fetchWindGridFromAPI(options) {
+    const made = (g) => Date.parse((g.get(0).model_run || g.get(0).model_obs_time) + 'Z') || 0;
+    const begins = (g) => Date.parse(g.get(0).model_obs_time + 'Z') || 0;
+    let ours = null;
+    try {
+        const { res, json: file } = await _fetchJsonWithTimeout(`${dataBase()}/wind/grid.json`, 20000, options);
+        if (file) ours = _windGrids(file.points, file.source, file.fetched_at, _readCacheMeta(res), file.runs);
+    } catch (e) { /* the reserve */ }
+    if (ours && Date.now() - made(ours) < WIND_RUN_FRESH_MS && Date.now() - begins(ours) < 3 * 3600000) return ours;
+    let theirs = null;
+    if (Date.now() > _windRateLimitedUntil) try { theirs = await _fetchOpenMeteoWind(options); } catch (e) { if (!ours) throw e; }
+    return ours && theirs ? (made(theirs) > made(ours) ? theirs : ours) : theirs || ours;
+}
+
+async function _fetchOpenMeteoWind(options) {
     // Generate lat/lon pairs in row-major order (iy,ix)
     const lats = [];
     const lons = [];
@@ -319,20 +351,22 @@ async function _fetchWindGridFromAPI(options) {
         + '&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m'
         + '&models=gfs_seamless&wind_speed_unit=kn&forecast_hours=49';
 
-    const res = await _fetchWithTimeout(url, 15000, options);
+    const { res, json } = await _fetchJsonWithTimeout(url, 20000, options);
     if (res.status === 429) {
         _windRateLimitedUntil = Date.now() + 5 * 60000;
         console.warn('Open-Meteo rate limited — backing off 5 min');
         return null;
     }
     if (!res.ok) return null;
-    const data = await res.json();
     const cacheMeta = _readCacheMeta(res);
+    return _windGrids(json, 'Open-Meteo', _responseFetchedAt(res, cacheMeta), cacheMeta);
+}
 
-    // Response is an array of objects (one per coordinate pair)
-    if (!Array.isArray(data) || data.length !== lats.length) return null;
-
-    const fetchedAtStr = _responseFetchedAt(res, cacheMeta);
+// Both answers have one shape: a point each, row by row from the south west, hour 0 = current.time. -> Map<hour, grid>
+function _windGrids(data, source, fetchedAtStr, cacheMeta, runs) {
+    if (!Array.isArray(data) || data.length !== WIND_NX * WIND_NY) return null;
+    const have = data[0].hourly && data[0].hourly.wind_speed_10m ? Math.min(49, data[0].hourly.wind_speed_10m.length) : 0;     // an hour it does not have is no hour, not a calm
+    if (!have) return null;
     // Open-Meteo's `current.time` is the most recent assimilation/observation
     // time the model has — use it as the "model run" indicator so the user
     // sees which forecast snapshot they're looking at, not just when the
@@ -340,7 +374,7 @@ async function _fetchWindGridFromAPI(options) {
     const obsTime = (data[0] && data[0].current && data[0].current.time) || null;
     const grids = new Map();
 
-    for (let hour = 0; hour < 49; hour++) {
+    for (let hour = 0; hour < have; hour++) {
         const u = Array.from({ length: WIND_NY }, () => new Array(WIND_NX).fill(0));
         const v = Array.from({ length: WIND_NY }, () => new Array(WIND_NX).fill(0));
         const gusts = Array.from({ length: WIND_NY }, () => new Array(WIND_NX).fill(0));
@@ -373,10 +407,11 @@ async function _fetchWindGridFromAPI(options) {
             bounds: WIND_BOUNDS,
             nx: WIND_NX,
             ny: WIND_NY,
-            model: 'GFS Seamless',
-            source: 'Open-Meteo',
+            model: source === 'Open-Meteo' ? 'GFS Seamless' : source,
+            source,
             fetched_at: fetchedAtStr,
             model_obs_time: obsTime,
+            model_run: runs && runs[hour] || null,
             forecast_hour: hour,
             u,
             v,
@@ -391,8 +426,7 @@ async function _fetchWindGridFromAPI(options) {
 let _windRateLimitedUntil = 0;
 
 async function fetchWindField(minutesOffset = 0) {
-    // Skip if rate-limited
-    if (_windAskAgain() && Date.now() > _windRateLimitedUntil) {
+    if (_windAskAgain()) {
         try {
             const grids = await _fetchWindGridFromAPI();
             if (grids) {
@@ -866,7 +900,7 @@ async function downloadAllForOffline(onProgress, onCategory) {
     }
     if (onCategory) onCategory('currents', currOk > 0);
 
-    // Wind grid — single batched Open-Meteo request
+    // Wind grid
     let windOk = 0;
     try {
         const windResult = await _fetchWindGridFromAPI({ cache: 'reload' });

@@ -171,7 +171,7 @@ var NavFeed = (function () {
             return { name: name, state: 'ok', text: 'ready: ' + about };
         }
         var T = i.tide, W = i.wind;
-        return [one('Tide', T, i.tideBusy, T && T.t, T && T.run, 12, 'NOAA run', T && (T.fine || [])), one('Wind', W, i.windBusy, W && W.t, W && W.got, 6, 'fetched')];
+        return [one('Tide', T, i.tideBusy, T && T.t, T && T.run, 12, 'NOAA run', T && (T.fine || [])), one('Wind', W, i.windBusy, W && W.t, W && (W.made || W.got), 6, 'forecast of')];
     }
 
     return { VAR_E: VAR_E, forecasts: forecasts, windGrid: windGrid, replay: replay, live: live, tideFile: tideFile, tideGrids: tideGrids, deviation: deviation };
