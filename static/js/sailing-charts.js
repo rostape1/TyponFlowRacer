@@ -184,12 +184,15 @@ class SailingCharts {
         ctx.strokeStyle = 'rgba(255,255,255,0.10)';
         ctx.lineWidth = 1;
         ctx.textBaseline = 'top';
+        // on a phone not every minute's label fits: name every 2nd, 5th or 10th, never one on top of another
+        const room = ctx.measureText(`-${minutes}m`).width * 1.4, every = [1, 2, 5, 10].find(k => k * w / minutes >= room) || minutes;
         for (let m = 0; m <= minutes; m++) {
             const x = w - (m / minutes) * w;
             ctx.beginPath();
             ctx.moveTo(x, plotBottom);
             ctx.lineTo(x, plotBottom + 2);
             ctx.stroke();
+            if (m % every) continue;
             const label = m === 0 ? 'now' : `-${m}m`;
             const tw = ctx.measureText(label).width;
             // Clamp labels so they don't clip past the canvas edges.

@@ -1026,6 +1026,28 @@ Rules:
 - A stand-in mesh is not a test of this script: it passed on Linux with clean shapes and failed on its first
   real Hunyuan output.
 
+## A forecast's URL stays the same while its answer changes: ask the file which hour it is [P55]
+
+A phone showed "SFBOFS model run is 20h old" and "Wind TOO OLD, 11 h" on 2026-12-25 while the site served a 9 h old
+run and Open-Meteo a fresh one. After an offline download `sw.js` answered `/data/*.json` and the Open-Meteo forecast
+from its cache first. The page then believed that copy for 60 s (tide) or 30 min (wind), and the Race tab for an hour.
+
+The worse half was silent. `hour_09.json` means "9 h after the run", and Open-Meteo's hour 0 means "when I was asked".
+The page worked out the file number from one run and could be handed a file of another, so it drew **the tide or wind
+of the wrong hour as now**, and each old file set the known run back again.
+
+Rules:
+
+- **`networkOrCopy()` in `sw.js`** serves both: the network for 3 s, then the copy, then a message when the network
+  lands. `isCacheFirstSafe()` must not list the Open-Meteo forecast.
+- **`_sfbofsGrid()` returns a grid only when the file's own `model_run` and number give the hour asked for**; it carries
+  that hour in `_t`. The known run only moves forward. Wind hours count from the answer's own `current.time`.
+- **A download uses `{ cache: 'reload' }`**, which the Service Worker answers from the network or with a 503. A copy
+  already on the device had counted as downloaded.
+- A refresh message makes the page fetch again. Send it only when a copy was served and the bytes differ, or it loops.
+
+Guarded by `test_staleness.mjs` (files of two runs, an old wind) and `test_invariants.mjs` (the real `fetch` handler).
+
 ## Adding a pitfall
 
 Writeup goes here under a new `## <one-line title> [Pnn]` heading with the next unused number.

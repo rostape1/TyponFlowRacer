@@ -150,6 +150,8 @@ body {
     50% { opacity: 0.4; }
 }
 
+.dl-text { display: none; }
+
 .dl-badge.loading {
     background: rgba(241, 196, 15, 0.2);
     color: #b8960a;
@@ -1435,7 +1437,7 @@ body.panel-collapsed #panel-toggle {
 
     /* === Status bar: bottom row (60px for touch targets) === */
     #status-bar {
-        height: 60px;
+        height: 48px;
         flex-wrap: nowrap;
         justify-content: flex-start;
         align-items: center;
@@ -1476,7 +1478,17 @@ body.panel-collapsed #panel-toggle {
     #connection-status.needs-key::after { display: none; }
 
     #vessel-count { font-size: 12px; }
-    #message-count { display: none; }
+    #message-count { display: none !important; }
+    #status-bar > span { flex: 0 1 auto; min-width: 0; white-space: nowrap; }
+    #status-bar .offline-dl-age { display: block; overflow: hidden; text-overflow: ellipsis; color: #8fa5bc; }
+    #status-bar .dl-badge { color: #8fa5bc; }
+    #status-bar .dl-badge.done { color: #2ecc71; }
+    #status-bar .dl-badge.partial { color: #f39c4a; }
+    #status-bar .dl-badge.loading { color: #f1c40f; }
+    /* which build this is: with the tray, in place of the AIS count */
+    #app-build { display: none !important; }
+    body.mobile-controls-open #app-build { display: block !important; opacity: 1; color: #8fa5bc; font-size: 10px; }
+    body.mobile-controls-open #vessel-count { display: none; }
 
     /* === Layers button: visible on mobile, in status bar === */
     #layers-btn {
@@ -1490,24 +1502,19 @@ body.panel-collapsed #panel-toggle {
         color: #c8d6e5;
         cursor: pointer;
         transition: all 0.2s;
-        /* Large touch target for easy tapping */
-        min-width: 56px;
-        min-height: 56px;
-        font-size: 28px;
+        flex: none;
+        width: 52px;
+        height: 44px;
+        padding: 0;
+        font-size: 24px;
     }
     #layers-btn:active { background: rgba(100, 150, 200, 0.35); }
-
-    /* When controls are open, keep it tappable */
-    body.mobile-controls-open #layers-btn {
-        min-width: 56px;
-        min-height: 56px;
-        font-size: 28px;
-    }
+    body.mobile-controls-open #layers-btn { background: rgba(52, 152, 219, 0.45); color: #fff; }
 
     /* === Layers tray: 2 rows on mobile === */
     #layers-tray {
         position: fixed;
-        bottom: 120px; /* 60px status + 60px forecast */
+        bottom: 108px; /* 48px status + 60px time slider */
         left: 0;
         right: 0;
         z-index: 1003;
@@ -1529,8 +1536,8 @@ body.panel-collapsed #panel-toggle {
     }
 
     #layers-tray button {
-        font-size: 12px;
-        padding: 6px 10px;
+        font-size: 13px;
+        padding: 6px 4px;
         height: 44px;
         flex: 1;
         text-align: center;
@@ -1539,7 +1546,15 @@ body.panel-collapsed #panel-toggle {
     /* Download button: full-width top row */
     #layers-tray .timeline-dl-btn {
         flex: 0 0 100%;
+        color: #d5f5e3;
     }
+    #layers-tray .dl-text { display: inline; }
+    #layers-tray #flow-toggle:not(.flow-off) { color: #8fd0ff; background: rgba(60, 160, 220, 0.35); }
+    #layers-tray #wind-toggle:not(.wind-off) { color: #e3c2f2; background: rgba(170, 70, 190, 0.35); }
+    #layers-tray #tide-toggle:not(.tide-off) { color: #8ff0ff; background: rgba(0, 212, 255, 0.25); }
+    /* off is a grey box, but still words to read in the sun */
+    #layers-tray .flow-off, #layers-tray .wind-off, #layers-tray .tide-off, #layers-tray .vessels-off,
+    #layers-tray .labels-off, #layers-tray .route-off, #layers-tray .replay-off { color: #c8d6e5 !important; }
 
     /* Hide desktop NOW/calendar on mobile (mobile has its own forecast buttons) */
     #layers-tray .timeline-now-btn,
@@ -1551,7 +1566,7 @@ body.panel-collapsed #panel-toggle {
     #forecast-quick-btns {
         display: flex;
         position: fixed;
-        bottom: 60px; /* above status bar */
+        bottom: 48px; /* above status bar */
         left: 0;
         right: 0;
         z-index: 1002;
@@ -1576,7 +1591,7 @@ body.panel-collapsed #panel-toggle {
         background: rgba(100, 100, 100, 0.2);
         border: 1px solid rgba(100, 100, 100, 0.3);
         border-radius: 3px;
-        color: #7a8fa6;
+        color: #c8d6e5;
         font-size: 12px;
         font-weight: 600;
         cursor: pointer;
@@ -1696,12 +1711,6 @@ body.panel-collapsed #panel-toggle {
         display: none !important;
     }
 
-    /* === Leaflet layer switcher: offset for iPhone safe area === */
-    .leaflet-top.leaflet-left {
-        top: 44px !important;
-        left: 44px !important;
-    }
-
     /* === Hide panel toggle on mobile (use Vessels button instead) === */
     #panel-toggle {
         display: none !important;
@@ -1727,21 +1736,41 @@ body.panel-collapsed #panel-toggle {
         font-size: 16px;
     }
 
-    /* === Legends: reposition above 3-row bar (60+60+60=180) === */
-    #flow-legend { bottom: 260px; }
-    #wind-legend { bottom: 344px; }
-
-    /* When controls collapsed, move legends down */
-    body:not(.mobile-controls-open) #flow-legend { bottom: 66px; }
-    body:not(.mobile-controls-open) #wind-legend { bottom: 150px; }
+    /* === Legends: thin strips one above the other, over the time slider (and over the playback bar when that is up). The open
+       tray is in their place. === */
+    #legends {
+        position: fixed;
+        left: 8px;
+        right: 8px;
+        bottom: 114px;
+        bottom: max(114px, calc(var(--replay-cover, 0px) + 6px));
+        z-index: 1000;
+        display: flex;
+        flex-direction: column-reverse;
+    }
+    body.mobile-controls-open #legends { display: none; }
+    #flow-legend, #wind-legend {
+        position: static;
+        width: auto;
+        padding: 6px 10px;
+        margin-top: 6px;
+        font-size: 11px;
+        color: #c8d6e5;
+    }
+    .flow-legend-title, .wind-legend-title { font-size: 11px; color: #c8d6e5; margin-bottom: 3px; }
+    .flow-legend-labels, .wind-legend-labels { font-size: 11px; }
+    .flow-legend-source, .wind-legend-source { font-size: 11px; margin-top: 2px; padding-top: 2px; color: #a9bccf; }
+    .flow-legend-confidence { font-size: 11px; margin-top: 1px; }
+    .flow-legend-confidence span { color: #c8d6e5 !important; }
+    #flow-legend:not(.open) .flow-why { display: none; }
 
     /* === Mobile vessel list === */
     .mobile-vessel-list {
-        bottom: 250px; /* 60+60 forecast+status + ~120px 2-row tray + gap */
+        bottom: 268px; /* status 48 + slider 60 + the 3-row tray 160 */
     }
 
     body:not(.mobile-controls-open) .mobile-vessel-list {
-        bottom: 60px;
+        bottom: 108px;
     }
 
     /* === Leaflet controls: larger touch targets === */
@@ -1754,16 +1783,16 @@ body.panel-collapsed #panel-toggle {
 
     /* === Time picker and offline download panels === */
     .time-picker-panel {
-        bottom: 260px;
+        bottom: 276px;
     }
     .offline-dl-panel {
-        bottom: 260px;
+        bottom: 276px;
     }
     body:not(.mobile-controls-open) .time-picker-panel {
-        bottom: 66px;
+        bottom: 116px;
     }
     body:not(.mobile-controls-open) .offline-dl-panel {
-        bottom: 66px;
+        bottom: 116px;
     }
 }
 
@@ -2424,7 +2453,6 @@ body.panel-collapsed #panel-toggle {
     flex-direction: column;
     background: #0a0a0a;
     overflow: hidden;
-    height: 100%;
 }
 
 #radar-container {
@@ -2653,21 +2681,43 @@ body.panel-collapsed #panel-toggle {
         padding: 4px;
         min-height: 30px;
     }
+    .fr-shift-labels { bottom: auto !important; top: 4px; }
 
     #nmea-source-bar {
-        flex-direction: column;
-        align-items: stretch;
-        padding: 4px 10px;
+        padding: 6px 10px;
     }
 
     .nmea-source-controls {
-        flex-direction: column;
-        gap: 4px;
+        flex: 1;
+        flex-wrap: nowrap;
     }
 
     #nmea-ws-url {
-        width: 100%;
+        flex: 1 1 60px;
+        min-width: 0;
+        width: auto;
     }
+
+    #nmea-connect-btn,
+    .nmea-file-label,
+    #nmea-ws-url {
+        height: 40px;
+        box-sizing: border-box;
+        display: inline-flex;
+        align-items: center;
+        white-space: nowrap;
+    }
+    .nmea-divider { display: none; }
+
+    /* iOS zooms the whole page in on a box with smaller text, and leaves it zoomed */
+    input:not([type=range]):not([type=checkbox]), select, textarea { font-size: 16px !important; }
+
+    #radar-header { padding: 10px 12px 6px; }
+    .radar-title { font-size: 16px; white-space: nowrap; }
+    #radar-count { color: rgba(255, 255, 255, 0.7) !important; letter-spacing: 0 !important; text-align: right; }
+    .radar-legend-item { letter-spacing: 0.05em; font-size: 11px; color: rgba(255, 255, 255, 0.75); }
+    .radar-zoom-btn { width: 44px; height: 44px; color: #fff; border-color: rgba(255, 255, 255, 0.35); }
+    .fr-label { font-size: 11px !important; letter-spacing: 0.12em !important; color: #a9bccf; }
 
     .tab-btn {
         flex: 1;
@@ -2855,6 +2905,24 @@ body.panel-collapsed #panel-toggle {
 .race-fit .race-btn { display: block; margin: 0 0 6px auto; }
 @media (orientation: portrait) {
     #race-view { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1.1fr) minmax(0, 1fr); grid-template-areas: "banner" "map" "side"; }
+}
+/* the 2D replay page (race.html) on a phone: boxes a thumb can hit */
+@media (max-width: 600px) {
+    #rp-top select, #rp-top button, #rp-bottom select, #rp-bottom button { height: 40px; }
+    #rp-scrub { height: 40px; min-width: 100px !important; }
+}
+/* a phone: what comes next stands above the set-up, which the first row already chose */
+@media (max-width: 600px) and (orientation: portrait) {
+    #race-view { padding: 6px; grid-gap: 6px; gap: 6px; grid-template-rows: auto minmax(0, 0.85fr) minmax(0, 1.15fr); }
+    .race-side { display: flex; flex-direction: column; }
+    .race-side > * { flex: none; order: 2; }
+    .race-side > .race-pick, .race-side > .race-transport { order: 0; }
+    .race-side > .race-next { order: 1; }
+    .race-pick { flex-wrap: nowrap; }
+    .race-pick > * { flex: 1 1 0; min-width: 0; margin-right: 6px; }
+    .race-pick > *:last-child { flex-grow: 1.4; margin-right: 0; }
+    .race-fit { padding: 6px; }
+    .race-fit .race-btn { font-size: 15px; padding: 6px 9px; }
 }
 #race-view.race-big-map { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "banner" "map"; }
 #race-view.race-big-map .race-side { display: none; }

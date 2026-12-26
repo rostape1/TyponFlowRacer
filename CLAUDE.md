@@ -275,6 +275,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 - Local tiles exist only at z10-15, and "not github.io" wrongly captured localhost `P15`
 - SW quota eviction deleted the app shell, and the forecast hours being sailed `P16`
 - SW cache-first by host served 3-hour-old tide gauges as live, inverting the verdict `P44`
+- Forecast URLs outlive their answers: check each file's own run, never trust the cached copy's hour `P55`
 - Bump `TILE_CACHE`'s version when the tile CDN changes, or dead tiles serve forever `P17`
 - `hostname.endsWith(host)` also matches `evil<host>` — use exact or `'.'+host` `P18`
 - Legend text interpolates fetched JSON, so `innerHTML` there is an injection sink `P19`
@@ -454,7 +455,7 @@ CI runs all twelve in `deploy.yml`'s `test` job, plus `py_compile` on the Pi/roo
 on the boat shell scripts.
 
 **26 of the 49 pitfalls are mechanically enforced** — a test fails if you undo the fix. Those are
-`P01` `P03` `P06` `P07` `P08` `P10` `P11` `P15` `P16` `P18` `P20` `P21` `P22` `P24` `P33` `P34` `P36` `P37` `P40` `P41` `P42` `P43` `P44` `P45` `P48` `P49`. The rest are
+`P01` `P03` `P06` `P07` `P08` `P10` `P11` `P15` `P16` `P18` `P20` `P21` `P22` `P24` `P33` `P34` `P36` `P37` `P40` `P41` `P42` `P43` `P44` `P45` `P48` `P49` `P55`. The rest are
 documentation-only: the index is the only thing standing between you and re-introducing them. If you
 fix a doc-only pitfall's code area, consider whether an assertion could move it into the enforced set.
 
@@ -581,9 +582,9 @@ sudo journalctl -u ais-tracker -f
   blue→cyan→green→yellow→red by speed.
 - **Desktop bottom bar** — timeline strip (scrollable hours + GO) above the status bar, button bar
   above that; all buttons 28px.
-- **Mobile bottom bar** — 3-row stack (download + layer toggles → forecast quick buttons → status),
-  collapsible via hamburger, expanded by default. No timeline strip.
-- **Mobile status bar** — `● AIS` · vessel count · [Flow][Wind][Tide][Curr] · DL age · ☰
+- **Mobile bottom bar** — a time slider (now + 24 clock hours) over the status bar, always there; ☰ opens the tray
+  (download + layer toggles), closed at first. Legends are thin strips above the slider. No timeline strip.
+- **Mobile status bar** — `● AIS` · vessel count · [Flow][Wind][Tide][Curr] · DL age · ☰; the build replaces the count while the tray is open
 - **Tide Flow button** is one toggle for particles + heatmap.
 
 ---

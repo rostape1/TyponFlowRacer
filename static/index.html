@@ -90,7 +90,7 @@
     <div id="layers-tray" class="layers-tray">
         <button id="timeline-now" class="timeline-now-btn" title="Reset to now">NOW</button>
         <button id="timeline-calendar" class="timeline-cal-btn" title="Pick a date for tide forecast">&#x1F4C5;</button>
-        <button id="offline-download" class="timeline-dl-btn" title="Download 24h for offline use">&#x2B07;</button>
+        <button id="offline-download" class="timeline-dl-btn" title="Download 24h for offline use">&#x2B07;<span class="dl-text"> Download 24 h for offline use</span></button>
         <button id="flow-toggle" title="Toggle tidal flow animation and heatmap">Tide Flow: ON</button>
         <button id="wind-toggle" title="Toggle wind overlay">Wind: OFF</button>
         <button id="tide-toggle" title="Toggle tide height stations">Tide: OFF</button>
@@ -173,6 +173,7 @@
     </div>
 
     <!-- Current flow legend -->
+    <div id="legends">
     <div id="flow-legend">
         <div class="flow-legend-title">Current Speed (kn)</div>
         <div class="flow-legend-bar" id="flow-legend-bar"></div>
@@ -191,6 +192,7 @@
             <span>0</span><span>8</span><span>15</span><span>25</span><span>35+</span>
         </div>
         <div class="wind-legend-source" id="wind-legend-source"></div>
+    </div>
     </div>
 
     <!-- Side panel -->
