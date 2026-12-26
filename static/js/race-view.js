@@ -178,17 +178,16 @@ class RaceView {
         this.fcTry = Date.now(); this.tideBusy = true;
         let refused = 0;                               // the age of a run too old to use
         // one after the other: the boat's link is slow
-        const grab = f => hours.reduce((p, h) => p.then(list => { const a = Date.now(); return f(h * 60).catch(() => null).then(g => { if (g && g.stale) refused = g.runAgeHours; if (g && g.u && !g.unavailable) list.push({ h: h, g: g, a: a, b: Date.now() }); return list; }); }), Promise.resolve([]));
+        const grab = f => hours.reduce((p, h) => p.then(list => { return f(h * 60).catch(() => null).then(g => { if (g && g.stale) refused = g.runAgeHours; if (g && g.u && !g.unavailable) list.push({ g: g }); return list; }); }), Promise.resolve([]));
         grab(kinds[0]).then(a => grab(kinds[1]).then(b => {
-            const run = getSfbofsRunTime(), layers = [], held = [[], []];
+            const last = b.length ? b[b.length - 1].g : a.length ? a[a.length - 1].g : null, run = last && _parseSfbofsRunTime(last.model_run), layers = [], held = [[], []];
             if (asked !== this.fcAsk) return;              // the start time changed meanwhile
             this.tideBusy = false;
             if (refused && !(this.fcTide && this.fcTide.run)) this.fcTide = { refused: refused };     // one still in use shows its own age
             if (!run || this.src !== 'live') { if (!this.layersFor) this.tideMsg = 'No tide forecast'; return; }
-            // which hour of the run a file is hangs on the clock when it was asked for; if that hour turned meanwhile, or the run did, drop it
-            const old = ms => Math.max(0, Math.floor((ms - run.getTime()) / 3600000)), latest = b.length ? b[b.length - 1].g.model_run : null;
+            // each file says which hour it is for (_t); keep those of the last one's run
             [a, b].forEach((list, k) => {
-                const l = NavFeed.tideGrids(list.filter(x => old(x.a) === old(x.b) && old(x.a) + x.h <= 48 && (!x.g.model_run || !latest || x.g.model_run === latest)).map(x => ({ t: run.getTime() / 1000 + (old(x.a) + x.h) * 3600, g: x.g })));
+                const l = NavFeed.tideGrids(list.filter(x => x.g._t && !x.g._pastEnd && x.g.model_run === last.model_run).map(x => ({ t: x.g._t, g: x.g })));
                 if (l && l.t.length > 1) { layers.push(l); held[k] = l.t; }
             });
             if (!layers.length && !refused && s0 && s0 > run.getTime() / 1000 + 47 * 3600) this.fcTide = { ends: run.getTime() / 1000 + 48 * 3600 };
@@ -240,7 +239,8 @@ class RaceView {
             if (!(this.client && this.client.isReplay) && typeof vessels !== 'undefined') vessels.forEach(v => { if (v.mmsi !== 338361814) this.live.ais(v, this._now()); });
         }
         if (this.src === 'live' && this.fcTry && wall - this.fcTry > (this.layersFor && wall - this.layersFor < 3600000 ? 3600000 : 300000)) this._liveForecast();
-        else if (this.src === 'live' && !this.tideBusy && !this.windBusy && !this.fcWind && this.windTry && wall - this.windTry > 900000) this._liveWind();
+        // an old wind is asked for again every 5 min, none at all every 15
+        else if (this.src === 'live' && !this.tideBusy && !this.windBusy && this.windTry && wall - this.windTry > (this.fcWind ? 330000 : 900000) && !(this.fcWind && wall / 1000 - this.fcWind.got < 5400)) this._liveWind();
         if (!this.feed) return;
         if (this.feed.replay) {
             const p = this.play;
@@ -497,7 +497,7 @@ class RaceView {
             if (this.fcBox.nextSibling !== next) this.fcBox.parentNode.insertBefore(this.fcBox, next);
             this._lines(this.fcBox, 'Forecasts', []);
             F.forEach(f => { const l = this._el('div', 'race-line race-fc race-fc-' + f.state, this.fcBox); this._el('b', '', l, f.name + ' '); this._el('span', '', l, f.text); });
-            if (F[1].state === 'bad') this._el('div', 'race-note', this.fcBox, pre ? this._preWind(t) ? 'Better to enter the wind above.' : 'Enter the wind above: there is none to plan with.' : 'The route uses the measured or entered wind.');
+            if (F[1].state === 'bad') this._el('div', 'race-note', this.fcBox, (F[1].text.indexOf('TOO OLD') ? '' : 'Trying for a newer one every 5 min. ') + (pre ? this._preWind(t) ? 'Better to enter the wind above.' : 'Enter the wind above: there is none to plan with.' : 'The route uses the measured or entered wind.'));
         }
         const o = [];
         if (!pre && res && res.wind) o.push('Wind ' + Math.round(res.wind.twd) + '° true, ' + res.wind.tws.toFixed(0) + ' kn' + (res.wind.shift == null ? '' : ', ' + (Math.abs(res.wind.shift) < 5 ? 'steady' : Math.abs(Math.round(res.wind.shift)) + '° ' + (res.wind.shift > 0 ? 'right' : 'left') + ' of its 20 min average')));

@@ -39,12 +39,12 @@ function isEnvApiHost(hostname) {
 // water levels have one URL and a new answer every 6 minutes; matched by host
 // alone they were served hours old, and the flow-confidence check said "water
 // much lower" during a king tide (P44).
+// The Open-Meteo forecast counts its hours from now under one URL, so it is not fixed either: see networkOrCopy (P55).
 const CACHE_FIRST_NOAA_PRODUCTS = ['predictions', 'currents_predictions'];
 
 function isCacheFirstSafe(url) {
   const date = url.searchParams.get('date');
   if (date === 'latest' || date === 'recent') return false;
-  if (url.hostname === 'api.open-meteo.com') return url.pathname === '/v1/forecast';
   if (url.hostname === 'api.tidesandcurrents.noaa.gov') {
     return CACHE_FIRST_NOAA_PRODUCTS.includes(url.searchParams.get('product'));
   }
@@ -148,6 +148,51 @@ async function evictFarthestForecast() {
   await Promise.all(ranked.slice(0, toDelete).map((e) => cache.delete(e.key)));
 }
 
+// After an offline download, how long a data file may take before the copy on this device is used instead.
+const DATA_WAIT_MS = 3000;
+
+// The page re-reads a layer when told of fresh bytes, which fetches again: say so only when they did change, or it never ends.
+function sameBytes(a, b) {
+  const tag = (r) => (r && r.headers && r.headers.get && (r.headers.get('ETag') || r.headers.get('Last-Modified'))) || null;
+  return tag(a) !== null && tag(a) === tag(b);
+}
+
+// A model's answer under a URL that stays the same (tide and wind forecasts): the network if it answers within DATA_WAIT_MS,
+// else the copy on this device, and then the page is told when the network does land (P55).
+function networkOrCopy(request) {
+  return caches.open(DATA_CACHE).then((cache) => cache.match(request).then((cached) => {
+    let servedCached = false;
+    const networkFetch = fetch(request).then((response) => {
+      if (response.ok) {
+        safeCachePut(DATA_CACHE, request, response.clone());
+        if (servedCached && !sameBytes(cached, response)) notifyClientsRefreshed(request.url);
+      }
+      return response;
+    }).catch(() => null);
+
+    if (cached) {
+      return Promise.race([networkFetch, new Promise((done) => setTimeout(done, DATA_WAIT_MS, null))]).then((resp) => {
+        if (resp && resp.ok) return resp;
+        servedCached = true;
+        return cached;
+      });
+    }
+    return networkFetch.then((resp) => resp || offlineAnswer());
+  }));
+}
+
+// A download: from the network, or it did not happen.
+function networkOnly(request) {
+  return fetch(request).then((response) => {
+    if (response.ok) safeCachePut(DATA_CACHE, request, response.clone());
+    return response;
+  }).catch(offlineAnswer);
+}
+
+function offlineAnswer() {
+  return new Response('{"error":"offline"}', { status: 503, headers: { 'Content-Type': 'application/json' } });
+}
+
 // Tell every open client that a stale-while-revalidate background fetch
 // produced fresh bytes. Clients can re-render the affected layer instead of
 // waiting up to 5 minutes for the next periodic refresh tick.
@@ -178,35 +223,13 @@ self.addEventListener('fetch', (event) => {
   // briefly flaps. Bypass the SW entirely.
   if (url.pathname === '/config.json') return;
 
-  // Data JSON files (data/**/*.json) — stale-while-revalidate when downloaded
+  // Data JSON files (data/**/*.json) — after a download: the network for DATA_WAIT_MS, then the copy
+  // The same URL gets a new answer with every model run, so the copy on this device is for a slow link, not a fast one (P55).
   if (url.pathname.includes('/data/') && url.pathname.endsWith('.json')) {
-    if (_dataCacheFirst) {
-      event.respondWith(
-        caches.open(DATA_CACHE).then((cache) =>
-          cache.match(event.request).then((cached) => {
-            // Background refresh
-            const networkFetch = fetch(event.request).then((response) => {
-              if (response.ok) {
-                safeCachePut(DATA_CACHE, event.request, response.clone());
-                if (cached) notifyClientsRefreshed(event.request.url);
-              }
-              return response;
-            }).catch(() => null);
-
-            if (cached) {
-              networkFetch; // fire-and-forget
-              return cached;
-            }
-            return networkFetch.then((resp) => {
-              if (resp) return resp;
-              return new Response('{"error":"offline"}', {
-                status: 503,
-                headers: { 'Content-Type': 'application/json' },
-              });
-            });
-          })
-        )
-      );
+    if (event.request.cache === 'reload') {
+      event.respondWith(networkOnly(event.request));
+    } else if (_dataCacheFirst) {
+      event.respondWith(networkOrCopy(event.request));
     } else {
       // Network-first with cache fallback
       event.respondWith(
@@ -234,7 +257,11 @@ self.addEventListener('fetch', (event) => {
   // External environmental APIs — network-first, never cache errors.
   // Cache-first after an offline download only for answers fixed per URL (P44).
   if (isEnvApiHost(url.hostname)) {
-    if (_dataCacheFirst && isCacheFirstSafe(url)) {
+    if (event.request.cache === 'reload') {
+      event.respondWith(networkOnly(event.request));
+    } else if (_dataCacheFirst && url.hostname === 'api.open-meteo.com') {
+      event.respondWith(networkOrCopy(event.request));
+    } else if (_dataCacheFirst && isCacheFirstSafe(url)) {
       event.respondWith(
         caches.open(DATA_CACHE).then((cache) =>
           cache.match(event.request).then((cached) => {

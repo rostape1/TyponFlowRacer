@@ -103,6 +103,7 @@ const hiddenVessels = new Set();  // mmsi values of vessels hidden from map
 
 // --- Forecast time shift ---
 let forecastMinutes = 0;  // 0 = real-time, >0 = minutes into the future
+let _forecastAsk = 0;     // goes up each time another time is asked for: an answer to an earlier ask is not drawn
 let autoRefreshTimers = { currents: null, field: null, wind: null, tide: null };
 let tidalFlow = null;  // initialized later after TidalFlowOverlay loads
 let windOverlay = null;  // initialized later after WindOverlay loads
@@ -1572,7 +1573,9 @@ function createCurrentArrow(station) {
 
 async function loadCurrents() {
     try {
+        const ask = _forecastAsk;
         const stations = await fetchCurrents(forecastMinutes);
+        if (ask !== _forecastAsk) return;
         currentStationsData = stations;
 
         // Clear old markers
@@ -1661,7 +1664,9 @@ async function loadCurrentField() {
         if (flowSourceEl && !flowSourceEl.textContent) {
             flowSourceEl.innerHTML = '<span style="opacity:0.6">Loading current data\u2026</span>';
         }
+        const ask = _forecastAsk;
         const data = await fetchCurrentField(forecastMinutes);
+        if (ask !== _forecastAsk) return;
         if (!data) {
             showErr('Currents unavailable \u2014 Pi offline?');
             return;
@@ -1675,7 +1680,7 @@ async function loadCurrentField() {
         if (data.unavailable) {
             if (tidalFlow) tidalFlow.setGrid(null);
             if (data.stale) {
-                showErr(`SFBOFS model run is ${data.runAgeHours}h old — fetch pipeline stalled`);
+                showErr(`Tide forecast is ${data.runAgeHours} h old, too old to show`);
             } else {
                 if (flowLegendEl) flowLegendEl.classList.add('visible');
                 if (flowSourceEl) {
@@ -1886,7 +1891,9 @@ async function loadWindField() {
         if (sourceEl && !sourceEl.textContent) {
             sourceEl.innerHTML = '<span style="opacity:0.6">Loading wind data\u2026</span>';
         }
+        const ask = _forecastAsk;
         const data = await fetchWindField(forecastMinutes);
+        if (ask !== _forecastAsk) return;
         if (!data) {
             showWindErr('Wind unavailable — Pi offline?');
             return;
@@ -1940,13 +1947,16 @@ let tideMarkersVisible = false;
 
 async function loadTideHeight() {
     try {
+        const ask = _forecastAsk;
         const data = await fetchTideHeights(forecastMinutes);
+        if (ask !== _forecastAsk) return;
         if (Array.isArray(data)) {
             tideStations = data;
             // Fetch real-time observations only in real-time mode
             if (forecastMinutes === 0) {
                 try {
                     const obs = await fetchWaterLevels();
+                    if (ask !== _forecastAsk) return;
                     for (const s of tideStations) {
                         const wl = obs.get(s.station_id);
                         if (wl) {
@@ -2285,6 +2295,7 @@ function selectTimelineHour(el, minutes) {
 }
 
 function updateTimeShiftUI() {
+    _syncFcstSlider();
     const isForecast = forecastMinutes > 0;
     const statusBar = document.getElementById('status-bar');
 
@@ -2392,6 +2403,7 @@ function manageAutoRefresh() {
 }
 
 async function reloadEnvironmentalData() {
+    _forecastAsk++;
     manageAutoRefresh();
     const hasCachedDl = !!_getLastDlTime();
     if (!hasCachedDl) setForecastLoading(true);
@@ -2507,45 +2519,87 @@ buildTimeline();
 // MOBILE FORECAST QUICK BUTTONS
 // =============================================================================
 
+// The phone's time slider: now, then the next 24 whole hours, by the clock. The time picked stays that time: as the minutes
+// pass, forecastMinutes shrinks, and at the hour itself the map is live again.
+let _syncFcstSlider = function() {};
+
 (function() {
     const fcstNowBtn = document.getElementById('fcst-now');
     const fcstSetTimeBtn = document.getElementById('fcst-set-time');
-    const hourBtns = document.querySelectorAll('.fcst-hour-btn');
-    const allFcstBtns = document.querySelectorAll('.fcst-quick-btn');
+    const slider = document.getElementById('fcst-slider');
+    const label = document.getElementById('fcst-label');
+    const ticks = document.getElementById('fcst-ticks');
+    const HOUR = 3600000;
+    let target = null;        // ms, the time picked on the slider; null = now, or a time set elsewhere
+    let timer = null;
 
-    function clearFcstActive() {
-        allFcstBtns.forEach(b => b.classList.remove('active'));
+    const say = (ms, opts) => new Date(ms).toLocaleString('en-US', Object.assign({ timeZone: 'America/Los_Angeles' }, opts));
+    const hourAt = (i) => (Math.floor(Date.now() / HOUR) + i) * HOUR;
+    const minutesTo = (ms) => Math.max(0, Math.ceil((ms - Date.now()) / 60000));
+
+    function showLabel(ms) {
+        const now = ms === null;
+        label.textContent = now ? 'Now, ' + say(Date.now(), { hour: 'numeric', minute: '2-digit' })
+            : say(ms, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+        slider.setAttribute('aria-valuetext', label.textContent);
+        label.classList.toggle('ahead', !now);
+        if (fcstNowBtn) fcstNowBtn.classList.toggle('active', now);
+    }
+    function drawTicks() {
+        ticks.textContent = '';
+        for (let i = 1; i <= +slider.max; i++) {
+            const h = parseInt(say(hourAt(i), { hour: 'numeric', hour12: false }), 10);
+            if (h % 3) continue;
+            const t = document.createElement('span');
+            t.textContent = say(hourAt(i), { hour: 'numeric' }).replace(/\s/g, '').replace('M', '').toLowerCase();
+            t.style.left = (i / +slider.max * 100) + '%';
+            ticks.appendChild(t);
+        }
+    }
+    function load() {
+        if (_selectedHourEl) _selectedHourEl.classList.remove('selected');
+        _selectedHourEl = null;
+        timelineGoBtn.classList.add('hidden');
+        updateTimeShiftUI();
+        reloadEnvironmentalData();
+    }
+    function pick(ms) {
+        target = ms;
+        forecastMinutes = ms === null ? 0 : minutesTo(ms);
+        load();
+    }
+
+    // Whatever set the time (this slider, the date picker, NOW), show it. A time past the slider's end stands at its end.
+    _syncFcstSlider = function() {
+        if (!slider) return;
+        if (forecastMinutes === 0) target = null;
+        else if (target === null || Math.abs(minutesTo(target) - forecastMinutes) > 1) target = Date.now() + forecastMinutes * 60000;
+        slider.value = target === null ? 0 : Math.max(1, Math.min(+slider.max, Math.round((target - hourAt(0)) / HOUR)));
+        drawTicks();
+        showLabel(target);
+    };
+
+    if (slider) {
+        // the time shows while it slides; the map loads when it rests
+        slider.addEventListener('input', () => { clearTimeout(timer); showLabel(+slider.value ? hourAt(+slider.value) : null); });
+        slider.addEventListener('change', () => {
+            clearTimeout(timer);
+            const i = +slider.value;
+            timer = setTimeout(() => pick(i ? hourAt(i) : null), 200);
+        });
+        setInterval(() => {
+            if (slider === document.activeElement && slider.matches(':active')) return;      // a finger is on it
+            if (target !== null) {
+                forecastMinutes = minutesTo(target);
+                if (!forecastMinutes) { pick(null); return; }
+            }
+            _syncFcstSlider();
+        }, 30000);
+        _syncFcstSlider();
     }
 
     // NOW button
-    if (fcstNowBtn) {
-        fcstNowBtn.classList.add('active'); // default active
-        fcstNowBtn.addEventListener('click', () => {
-            clearFcstActive();
-            fcstNowBtn.classList.add('active');
-            forecastMinutes = 0;
-            if (_selectedHourEl) _selectedHourEl.classList.remove('selected');
-            _selectedHourEl = null;
-            timelineGoBtn.classList.add('hidden');
-            updateTimeShiftUI();
-            reloadEnvironmentalData();
-        });
-    }
-
-    // +1h, +2h, +3h, +4h buttons
-    hourBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-            const hours = parseInt(btn.dataset.hours);
-            clearFcstActive();
-            btn.classList.add('active');
-            forecastMinutes = hours * 60;
-            // Also update the desktop timeline if visible
-            if (_selectedHourEl) _selectedHourEl.classList.remove('selected');
-            _selectedHourEl = null;
-            updateTimeShiftUI();
-            reloadEnvironmentalData();
-        });
-    });
+    if (fcstNowBtn) fcstNowBtn.addEventListener('click', () => pick(null));
 
     // Set FCST TIME button — opens the date/time picker
     if (fcstSetTimeBtn) {
@@ -2759,10 +2813,32 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (e) => {
         if (!e.data || e.data.type !== 'DATA_REFRESHED') return;
         const url = e.data.url || '';
-        if (url.includes('/data/sfbofs') || url.includes('/data/hycom')) _scheduleRefresh('flow');
-        else if (url.includes('/data/wind') || url.includes('open-meteo')) _scheduleRefresh('wind');
+        if (url.includes('/data/sfbofs') || url.includes('/data/hycom')) { noteSfbofsRefreshed(); _scheduleRefresh('flow'); }
+        else if (url.includes('/data/wind') || url.includes('open-meteo')) {
+            noteWindRefreshed();
+            _scheduleRefresh('wind');
+            if (window._raceView) window._raceView.windTry = 1;      // it looks again if its own is old
+        }
     });
 }
+
+// The page is one screen that never scrolls. A phone's keyboard pushes it up to show the box being typed in, and some browsers
+// leave it there after: the top hidden behind the tabs, an empty strip below. Put it back when nobody is typing.
+function _settlePage() {
+    const a = document.activeElement;
+    if (a && (a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.tagName === 'INPUT' && !/^(range|checkbox|radio|button|file)$/.test(a.type))) return;
+    const root = document.scrollingElement || document.documentElement;
+    if (root.scrollTop) root.scrollTop = 0;
+    if (document.body.scrollTop) document.body.scrollTop = 0;
+}
+(function() {
+    let timer = null;
+    const soon = () => { clearTimeout(timer); timer = setTimeout(_settlePage, 250); };
+    document.addEventListener('focusout', soon);
+    window.addEventListener('scroll', soon);
+    window.addEventListener('resize', soon);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', soon);
+})();
 
 function _getLastDlTime() {
     return localStorage.getItem('ais_offline_dl_time');
@@ -2836,6 +2912,8 @@ async function downloadForOffline(silent = false) {
         localStorage.setItem('ais_offline_dl_time', new Date().toISOString());
     }
     _notifySwCacheReady();
+    noteSfbofsRefreshed();
+    loadCurrentField();                 // draw what was just downloaded
 
     // Done
     _downloadingOffline = false;
@@ -2867,7 +2945,7 @@ const sailingCharts = nmeaStore && typeof SailingCharts !== 'undefined' ? new Sa
 
 if (nmeaStore && nmeaClient) {
     // Tab switching
-    document.querySelectorAll('.tab-btn:not(.tab-link)').forEach(btn => {    // .tab-link: a page link (3D), not a view
+    document.querySelectorAll('.tab-btn:not(.tab-link)').forEach(btn => {    // .tab-link: a page link (Replay), not a view
         btn.addEventListener('click', () => {
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');

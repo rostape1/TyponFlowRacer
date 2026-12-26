@@ -84,7 +84,7 @@ function loadSw(caches, fetchImpl = () => {}) {
     `${src}\n;return {${exportList.join(',')}};`
   );
   const sw = factory(self, caches, class { constructor(body, init) { this.body = body; Object.assign(this, init); } }, fetchImpl, URL);
-  sw.listeners = listeners;
+  sw.listeners = listeners; sw.self = self;
   return sw;
 }
 
@@ -365,8 +365,8 @@ section('P44 — real-time env-API answers are never served cache-first');
     swPlain.isCacheFirstSafe(q('begin_date=20261124&end_date=20261127&station=9414290&product=predictions&interval=6')));
   ok('current predictions are cache-first safe',
     swPlain.isCacheFirstSafe(q('begin_date=20261124&end_date=20261127&station=SFB1201&product=currents_predictions&interval=6')));
-  ok('the Open-Meteo forecast is cache-first safe',
-    swPlain.isCacheFirstSafe(new URL('https://api.open-meteo.com/v1/forecast?latitude=37.8&longitude=-122.4')));
+  ok('the Open-Meteo forecast is NOT: its hours count from now under one URL (P55)',
+    !swPlain.isCacheFirstSafe(new URL('https://api.open-meteo.com/v1/forecast?latitude=37.8&longitude=-122.4')));
   ok('date=latest water level is NOT cache-first safe',
     !swPlain.isCacheFirstSafe(q('date=latest&station=9414290&product=water_level')));
   ok('date=latest is unsafe whatever the product',
@@ -469,6 +469,45 @@ section('Cloud AIS feed — the map says when vessels are not live');
   ok('SW registration is skipped on localhost unless ?sw=1',
     /isLocalDev[\s\S]{0,200}has\('sw'\)[\s\S]{0,80}register\('sw\.js'\)/.test(html));
   ok('index.html has the #ais-feed-banner element', /id="ais-feed-banner"/.test(read('static/index.html')));
+}
+
+section('P55 — after a download, model files come from the network when it answers (functional)');
+{
+  const body = (tag, etag) => ({ tag, ok: true, headers: { get: (k) => k === 'ETag' ? etag : null }, clone() { return this; } });
+  const old = body('old run', 'a'), told = [], cache = new FakeCache(); cache.match = async () => old;
+  const get = async (net, how = 'default', url = 'https://x.test/data/sfbofs/hour_00.json') => {
+    let out; const sw = loadSw({ async open() { return cache; } }, net);
+    sw.self.clients.matchAll = async () => [{ postMessage: (m) => told.push(m) }];
+    sw.listeners.message({ data: { type: 'ENV_CACHE_READY' }, ports: [] });
+    sw.listeners.fetch({ request: { url, cache: how }, respondWith: (p) => { out = p; } });
+    return out;
+  };
+  const late = (r, ms) => () => new Promise((d) => setTimeout(d, ms, r)), wait = (ms) => new Promise((d) => setTimeout(d, ms));
+  eq('the network answers: the new run, not the copy', (await get(async () => body('new run', 'b'))).tag, 'new run');
+  eq('no network: the copy', (await get(async () => { throw new Error('offline'); })).tag, 'old run');
+  const wind = 'https://api.open-meteo.com/v1/forecast?latitude=37.8&longitude=-122.4';
+  eq('wind: the network answers', (await get(async () => body('new wind', null), 'default', wind)).tag, 'new wind');
+  eq('wind: no network, the copy', (await get(async () => { throw new Error('offline'); }, 'default', wind)).tag, 'old run');
+  eq('wind: a download is never the copy', (await get(async () => { throw new Error('offline'); }, 'reload', wind)).status, 503);
+  eq('a download is never the copy', (await get(async () => { throw new Error('offline'); }, 'reload')).status, 503);
+  eq('nobody was told anything', told.length, 0);
+  const [slow, same] = await Promise.all([get(late(body('new run', 'b'), 3200)), get(late(body('same', 'a'), 3200))]);
+  eq('a slow link: the copy', slow.tag + ', ' + same.tag, 'old run, old run');
+  await wait(500);
+  eq('then the page is told, once: only the bytes that changed', told.length, 1);
+}
+
+// ── The same tabs, in the same order, on every page a tab leads to: nobody gets stuck in a replay ──
+{
+  const app = read('static/js/app.js'), bar = /<div id="tab-bar">([\s\S]*?)<\/div>/.exec(read('static/index.html'))[1];
+  const want = [...bar.matchAll(/class="tab-btn[^>]*>([^<]+)</g)].map(m => m[1]);
+  ok('the tab bar has tabs: ' + want, want.length >= 6);
+  for (const f of ['race.html', 'replay3d.html']) {
+    const h = read('static/' + f), nav = /<nav class="site-nav"[^>]*>([\s\S]*?)<\/nav>/.exec(h), links = nav ? [...nav[1].matchAll(/href="([^"]+)"[^>]*>([^<]+)</g)] : [];
+    eq(f + ' has the same tabs', links.map(m => m[2]).join(), want.join());
+    ok(f + ': each tab link opens its view', links.filter(m => m[1].startsWith('./#')).length === want.length - 1 && links.every(m => m[1] === 'replay3d.html' || new RegExp(`\\b${m[1].slice(3)}: '${m[2].toLowerCase()}-view'`).test(app)));
+    ok(f + ' links the other replay', h.includes(f === 'race.html' ? 'id="to3d" href="replay3d.html"' : 'id="to2d" href="race.html"'));
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -23,7 +23,7 @@
         <button class="tab-btn" data-tab="radar-view">Radar</button>
         <button class="tab-btn" data-tab="helm-view">Helm</button>
         <button class="tab-btn" data-tab="race-view">Race</button>
-        <a class="tab-btn tab-link" href="replay3d.html" title="3D race replay">3D</a>
+        <a class="tab-btn tab-link" href="replay3d.html" title="Past races, in 3D or on the chart">Replay</a>
         <span id="nmea-status" class="nmea-status">NMEA: Off</span>
     </div>
 
@@ -102,12 +102,13 @@
 
     <!-- Forecast quick buttons (mobile only, replaces timeline scroll) -->
     <div id="forecast-quick-btns" class="forecast-quick-btns">
-        <button id="fcst-now" class="fcst-quick-btn fcst-now-btn">NOW</button>
-        <button class="fcst-quick-btn fcst-hour-btn" data-hours="1">+1h</button>
-        <button class="fcst-quick-btn fcst-hour-btn" data-hours="2">+2h</button>
-        <button class="fcst-quick-btn fcst-hour-btn" data-hours="3">+3h</button>
-        <button class="fcst-quick-btn fcst-hour-btn" data-hours="4">+4h</button>
-        <button id="fcst-set-time" class="fcst-quick-btn fcst-set-btn">Set FCST TIME</button>
+        <button id="fcst-now" class="fcst-quick-btn fcst-now-btn active">NOW</button>
+        <div class="fcst-slide">
+            <output id="fcst-label" for="fcst-slider"></output>
+            <input type="range" id="fcst-slider" min="0" max="24" step="1" value="0" aria-label="Forecast time">
+            <div id="fcst-ticks" class="fcst-ticks" aria-hidden="true"></div>
+        </div>
+        <button id="fcst-set-time" class="fcst-quick-btn fcst-set-btn" title="Pick any date and time">Other<br>time</button>
     </div>
 
     <!-- Mobile vessel list (shown when vessels toggle is ON) -->
