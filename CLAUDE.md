@@ -271,6 +271,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 - Local tiles exist only at z10-15, and "not github.io" wrongly captured localhost `P15`
 - SW quota eviction deleted the app shell, and the forecast hours being sailed `P16`
 - SW cache-first by host served 3-hour-old tide gauges as live, inverting the verdict `P44`
+- Forecast URLs outlive their answers: check each file's own run, never trust the cached copy's hour `P55`
 - Bump `TILE_CACHE`'s version when the tile CDN changes, or dead tiles serve forever `P17`
 - `hostname.endsWith(host)` also matches `evil<host>` — use exact or `'.'+host` `P18`
 - Legend text interpolates fetched JSON, so `innerHTML` there is an injection sink `P19`
@@ -559,9 +560,9 @@ sudo journalctl -u ais-tracker -f
   blue→cyan→green→yellow→red by speed.
 - **Desktop bottom bar** — timeline strip (scrollable hours + GO) above the status bar, button bar
   above that; all buttons 28px.
-- **Mobile bottom bar** — 3-row stack (download + layer toggles → forecast quick buttons → status),
-  collapsible via hamburger, expanded by default. No timeline strip.
-- **Mobile status bar** — `● AIS` · vessel count · [Flow][Wind][Tide][Curr] · DL age · ☰
+- **Mobile bottom bar** — a time slider (now + 24 clock hours) over the status bar, always there; ☰ opens the tray
+  (download + layer toggles), closed at first. Legends are thin strips above the slider. No timeline strip.
+- **Mobile status bar** — `● AIS` · vessel count · [Flow][Wind][Tide][Curr] · DL age · ☰; the build replaces the count while the tray is open
 - **Tide Flow button** is one toggle for particles + heatmap.
 
 ---

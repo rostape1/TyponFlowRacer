@@ -323,12 +323,12 @@ class RaceView {
         this.mapEl = this._el('div', 'race-map', r);
         this.bFit = this._button(this._el('div', 'race-fit', r), 'Whole course', () => { this.whole = !this.whole; this.bFit.textContent = this.whole ? 'This leg' : 'Whole course'; this._fit(); });
         this.bBig = this._button(this.bFit.parentNode, 'Bigger map', () => { const on = this.root.classList.toggle('race-big-map'); this.bBig.textContent = on ? 'Smaller map' : 'Bigger map'; this.map.invalidateSize(); if (!this.held) this._fit(); });
-        const side = this._el('div', 'race-side', r), top = this._el('div', 'race-row', side);
+        const side = this._el('div', 'race-side', r), top = this._el('div', 'race-row race-pick', side);
         this.sSrc = this._el('select', 'race-select', top); this.sSrc.setAttribute('aria-label', 'Live or a past race');
         this.sCourse = this._el('select', 'race-select', top); this.sCourse.setAttribute('aria-label', 'Course number');
         this.sSrc.addEventListener('change', () => this._setSource(this.sSrc.value));
         this.sCourse.addEventListener('change', () => this._setCourse(this.sCourse.value, 0));
-        this.transport = this._el('div', 'race-row', side);
+        this.transport = this._el('div', 'race-row race-transport', side);
         this.bPlay = this._button(this.transport, 'Pause', () => { this.play.on = !this.play.on; this.play.last = Date.now(); this._draw(); });
         this.bRate = this._button(this.transport, '30×', () => { const R = [1, 10, 30, 60]; this.play.rate = R[(R.indexOf(this.play.rate) + 1) % R.length]; this._draw(); });
         this.slider = this._el('input', 'race-slider', this.transport); this.slider.type = 'range'; this.slider.setAttribute('aria-label', 'Time in the race');
@@ -343,7 +343,7 @@ class RaceView {
         this.preNote = this._el('div', 'race-note', side, '');
         this.bGps = this._button(this.pre, '', () => { this.saved.gps = !this.saved.gps; this._save(); this._gps(); this.lookT = -1e9; this._tick(); });
         this.fcBox = this._el('div', 'race-card', side);
-        this.next = this._el('div', 'race-card', side);
+        this.next = this._el('div', 'race-card race-next', side);
         this.doorBox = this._el('div', 'race-card', side);
         this.whyBox = this._el('div', 'race-card', side);
         this.obs = this._el('div', 'race-card', side);
@@ -424,7 +424,9 @@ class RaceView {
         const legs = this.res && this.res.legs || [];
         const p = near ? [k, s].concat(legs.length ? legs[0].path : []) : legs.reduce((a, l) => a.concat(l.path), [this.course.start].concat(this.course.marks));
         this.fitting = true;
-        this.map.fitBounds(p.map(q => [q.lat, q.lon]), { padding: [50, 50], maxZoom: 15, animate: false });
+        // on a phone the buttons cover a good part of the map: keep the course out from under them
+        const small = this.mapEl.clientWidth < 500, left = small ? 62 : 50, right = small ? 112 : 50, edge = small ? 28 : 50;
+        this.map.fitBounds(p.map(q => [q.lat, q.lon]), { paddingTopLeft: [left, edge], paddingBottomRight: [right, edge], maxZoom: 15, animate: false });
         this.fitting = this.held = false; this.fitted = this._view();
     }
     // what the map was last fitted to: it moves by itself only when this changes
@@ -474,6 +476,7 @@ class RaceView {
         // next mark and how far round we are
         const s = this.inp && this.inp.st, k = C && C.marks[this.idx], n = this.next;
         while (n.firstChild) n.removeChild(n.firstChild);
+        n.style.display = k ? '' : 'none';
         if (k) {
             this._el('div', 'race-k', n, 'Next: mark ' + (this.idx + 1) + ' of ' + C.marks.length + (k.finish ? '' : k.side === 'S' ? ', leave to starboard' : ', leave to port'));
             this._el('div', 'race-big', n, k.name);

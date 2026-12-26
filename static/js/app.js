@@ -1098,28 +1098,23 @@ if (_isMobile) {
     panel.classList.add('collapsed');
     document.body.classList.add('panel-collapsed');
     document.getElementById('panel-toggle').textContent = getPanelArrow(true);
-
-    // Hide layers tray on mobile (toggled via layers button)
-    const layersTray = document.getElementById('layers-tray');
-    if (layersTray && window.innerWidth <= 600) layersTray.classList.remove('hidden');
 }
 
 // --- Layers tray + forecast quick buttons toggle (mobile) ---
 const _layersBtn = document.getElementById('layers-btn');
 const _layersTray = document.getElementById('layers-tray');
-const _fcstQuickBtns = document.getElementById('forecast-quick-btns');
 
-// Default: expanded on mobile
-if (window.innerWidth <= 600) {
-    document.body.classList.add('mobile-controls-open');
-}
+// On a phone the map comes first: the tray opens with its button. The time slider stays.
+if (window.innerWidth <= 600 && _layersTray) _layersTray.classList.add('hidden');
+
+// ...and the legend is short, with the gauge check's reasons a tap away
+document.getElementById('flow-legend').addEventListener('click', function() { this.classList.toggle('open'); });
 
 if (_layersBtn && _layersTray) {
     _layersBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         const isOpen = document.body.classList.toggle('mobile-controls-open');
         _layersTray.classList.toggle('hidden', !isOpen);
-        if (_fcstQuickBtns) _fcstQuickBtns.classList.toggle('hidden', !isOpen);
         // Hide vessel list when closing the tray
         if (!isOpen && _mobileVesselsOn) {
             _mobileVesselsOn = false;
@@ -2111,7 +2106,7 @@ function updateFlowConfidence() {
             why = '(no gauge readings)';
             detail = 'Gauges unreachable — can\'t confirm current predictions';
         }
-        el.innerHTML = `<span>⚪ Gauge check unavailable</span> ${dim(why)}<br>${dim(detail)}`;
+        el.innerHTML = `<span>⚪ Gauge check unavailable</span> <span class="flow-why">${dim(why)}<br>${dim(detail)}</span>`;
         return;
     }
 
@@ -2137,7 +2132,7 @@ function updateFlowConfidence() {
             : 'Water much lower — expect weaker currents & later slack times';
     }
 
-    el.innerHTML = `<span>${dot} ${label}</span> <span style="color:#4a6a8a">(avg Δ${avgDelta.toFixed(1)}ft ${avgSign})</span><br><span style="color:#4a6a8a">${detail}</span>`;
+    el.innerHTML = `<span>${dot} ${label}</span> <span style="color:#4a6a8a">(avg Δ${avgDelta.toFixed(1)}ft ${avgSign})</span><span class="flow-why"><br><span style="color:#4a6a8a">${detail}</span></span>`;
 }
 
 // Gated on /config.json so the NOAA tide/water-level requests resolve to the Pi
