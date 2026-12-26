@@ -173,5 +173,15 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
     ok(order.every((x, i) => x > 0 && (!i || x > order[i - 1])), 'script order');
     ['nav-engine.js', 'nav-advice.js', 'nav-feed.js', 'nav-worker.js', 'race-view.js'].forEach(f => ok(!/\?\.[a-zA-Z([]|\?\?|\.at\(-|\.flat\(|replaceAll|\*\*/.test(src(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), f + ' uses syntax older iPads lack'));
     ok(!/innerHTML/.test(src('race-view.js')), 'no innerHTML (P19)');
+    // the start is San Francisco's time on a phone in any zone, summer and winter
+    const zone = process.env.TZ, R = new Function(src('race-view.js') + '\n;return RaceView;')();
+    ['America/Denver', 'Europe/Budapest', 'America/Los_Angeles'].forEach(z => {
+        process.env.TZ = z;
+        ok(R.at('2026-12-27T09:00') === Date.UTC(2026, 11, 27, 17) && R.at('2026-07-04T09:00') === Date.UTC(2026, 6, 4, 16), 'the start read on a phone in ' + z);
+        ok(R.local(Date.UTC(2026, 11, 27, 8, 5)) === '2026-12-27T00:05', 'and shown there, midnight too: ' + R.local(Date.UTC(2026, 11, 27, 8, 5)));
+    });
+    if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+    ok(R.tomorrow('2026-12-26T09:00', Date.UTC(2026, 11, 27, 6)) === '2026-12-27T09:00' && R.tomorrow('', Date.UTC(2026, 11, 26, 17)) === '2026-12-27T10:00', 'Tomorrow is San Francisco\'s');
+    ok(isNaN(R.at('')), 'no time is no start');
 }
 console.log(bad ? `${bad} failed` : 'nav: all passed'); process.exit(bad ? 1 : 0);

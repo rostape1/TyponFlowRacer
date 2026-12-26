@@ -118,11 +118,17 @@ class RaceView {
         this._draw();
     }
     // ------------------------------------------------------------ before the start
-    _startT() { return this.src === 'live' ? this.fStart.value ? new Date(this.fStart.value).getTime() / 1000 : null : this.feed && this.feed.start; }
+    _startT() { return this.src === 'live' ? this.fStart.value ? RaceView.at(this.fStart.value) / 1000 || null : null : this.feed && this.feed.start; }
+    // At home, not on the Bay: this device's GPS is far from the course, or there is no position at all and no start was set
+    _away(t) {
+        if (this.src !== 'live' || !this.course || this._isPre(t) || this.live.instruments(t)) return false;
+        const p = this.live.track[this.live.track.length - 1];
+        return p ? NavEngine.dist(p, this.course.start) > RaceView.AWAY_M : this._startT() == null;
+    }
     _isPre(t) { const s = this._startT(); return s != null && t < s; }
     _preChanged() {
         if (this.src === 'live') {
-            const old = this.saved.start; this.saved.start = this.fStart.value ? new Date(this.fStart.value).getTime() : null; this._save();
+            const old = this.saved.start; this.saved.start = this.fStart.value ? RaceView.at(this.fStart.value) || null : null; this._save();
             if (this.saved.start !== old) { if (this.saved.start > this._now()) { this.idx = this.saved.idx = 0; this._save(); } this._liveForecast(); }
         }
         this.lookT = -1e9; this.res = null; this.asked++; this.busy = 0; this._tick();
@@ -294,6 +300,7 @@ class RaceView {
             if (!this.res.legs && this.src === 'live' && (this.tideBusy || this.busy || this.lookT === -1e9)) return { kind: 'plan', main: m, sub: 'loading the tide forecast', why: [] };
             return { kind: 'plan', main: m, sub: this.res.say.sub, why: this.res.say.why };
         }
+        if (this._away(t)) return { kind: 'plan', main: 'SET THE START', sub: this._startT() ? 'that start has passed: tap Tomorrow, or pick a time' : 'pick the day and time below to see the route', why: ['You are not at the course, so there is no route from here. With a start time ahead, it plans the whole race from the start line.'] };
         if (this.inp.st.bad) return { kind: 'bad', main: 'NO ADVICE', sub: this.inp.st.bad, why: [] };
         if (!this.res) return { kind: 'none', main: '…', sub: 'working out the route', why: [] };
         if (t - this.res.t > RaceView.STALE_S * Math.max(1, this.feed.replay ? this.play.rate / 10 : 1)) return { kind: 'bad', main: 'NO ADVICE', sub: 'the last route is ' + Math.round((t - this.res.t) / 60) + ' min old', why: [] };
@@ -337,7 +344,9 @@ class RaceView {
         // before the start: when, and the wind to plan with
         this.pre = this._el('div', 'race-row', side);
         const field = (label, type, w) => { const l = this._el('label', 'race-field', this.pre, label + ' '), i = this._el('input', 'race-select', l); i.type = type; i.style.width = w; i.addEventListener('change', () => { if (type === 'number') this.typedAt = Date.now(); this._preChanged(); }); return i; };
-        this.fStart = field('Start', 'datetime-local', '215px'); this.fTwd = field('Wind from', 'number', '80px'); this.fTws = field('Knots', 'number', '70px');
+        this.fStart = field('Start (San Francisco time)', 'datetime-local', '215px');
+        this.bTomorrow = this._button(this.pre, 'Tomorrow', () => { this.fStart.value = RaceView.tomorrow(this.fStart.value, this._now()); this._preChanged(); });
+        this.fTwd = field('Wind from', 'number', '80px'); this.fTws = field('Knots', 'number', '70px');
         this.fTwd.min = 0; this.fTwd.max = 360; this.fTws.min = 0; this.fTws.max = 50;
         this.fTwd.placeholder = this.fTws.placeholder = 'auto';
         this.preNote = this._el('div', 'race-note', side, '');
@@ -469,9 +478,9 @@ class RaceView {
     _lines(box, title, lines) { while (box.firstChild) box.removeChild(box.firstChild); this._el('div', 'race-k', box, title); lines.forEach(l => this._el('div', 'race-line', box, l)); }
     _draw() {
         if (!this.visible || !this.root) return;
-        const t = this._t(), pre = !!this.course && this._isPre(t), say = this._say(t), C = this.course, res = say.kind === 'bad' ? null : this.res;
+        const t = this._t(), pre = !!this.course && this._isPre(t), say = this._say(t), C = this.course, res = say.kind === 'bad' || this._away(t) ? null : this.res;
         this.banner.className = 'race-banner race-' + say.kind;
-        this.bMain.textContent = say.main; this.bSub.textContent = (this.src === 'live' && this.course && this.inp && this.inp.st.backup && !pre && say.kind !== 'bad' ? 'BACKUP · ' : '') + say.sub;
+        this.bMain.textContent = say.main; this.bSub.textContent = (this.src === 'live' && this.course && this.inp && this.inp.st.backup && !pre && say.kind !== 'bad' && !this._away(t) ? 'BACKUP · ' : '') + say.sub;
         if (this.feed && this.feed.replay) { this.bPlay.textContent = this.play.on ? 'Pause' : 'Play'; this.bRate.textContent = this.play.rate + '×'; this.slider.value = Math.round(t); this.clock.textContent = this._clock(t); }
         // next mark and how far round we are
         const s = this.inp && this.inp.st, k = C && C.marks[this.idx], n = this.next;
@@ -480,7 +489,7 @@ class RaceView {
         if (k) {
             this._el('div', 'race-k', n, 'Next: mark ' + (this.idx + 1) + ' of ' + C.marks.length + (k.finish ? '' : k.side === 'S' ? ', leave to starboard' : ', leave to port'));
             this._el('div', 'race-big', n, k.name);
-            if (s && s.lat != null && !s.bad) this._el('div', 'race-line', n, (NavEngine.dist(s, k) / 1852).toFixed(2) + ' nm at ' + Math.round(NavEngine.bearing(s, k)) + '° true' +
+            if (s && s.lat != null && !s.bad && !pre && !this._away(t)) this._el('div', 'race-line', n, (NavEngine.dist(s, k) / 1852).toFixed(2) + ' nm at ' + Math.round(NavEngine.bearing(s, k)) + '° true' +
                 (res && res.legs ? ' · ' + Math.max(0, Math.round((res.legs[0].t - t) / 60)) + ' min, ' + this._clock(res.legs[0].t) : ''));
             if (res) this._el('div', 'race-line', n, res.eta ? 'Finish about ' + this._clock(res.eta) : res.why ? 'No finish time: ' + res.why : '');
             const bar = this._el('div', 'race-bar', n), f = this._el('div', 'race-bar-in', bar); f.style.width = Math.round(100 * this._share(s)) + '%';
@@ -490,6 +499,7 @@ class RaceView {
         this._lines(this.whyBox, 'Why', say.why.length ? say.why : ['—']);
         const silent = this.src === 'live' && !this.live.instruments(t), backup = silent && this.inp && this.inp.st.backup;
         this.fTwd.parentNode.style.display = this.fTws.parentNode.style.display = pre || silent ? '' : 'none';
+        this.bTomorrow.style.display = this.src === 'live' && !pre && silent ? '' : 'none';
         this.bGps.style.display = silent || this.src === 'live' && this.saved.gps ? '' : 'none';
         this.bGps.textContent = this.saved.gps ? 'Stop using this device\'s GPS' : 'No instruments? Use this device\'s GPS';
         if (!pre) this.preNote.textContent = silent && this.gpsMsg ? this.gpsMsg : backup ? 'BACKUP: position from this device, ' + this.hand.from + '. Magnetic wind plus 13° is true. No measured tide, no wind shifts. Enter the wind again when it changes.' : silent && this.saved.gps ? 'Enter the wind (true direction and knots); an entry counts for 45 min.' : '';
@@ -570,4 +580,20 @@ class RaceView {
 }
 RaceView.STALE_S = 150;
 // a time as a datetime-local field wants it, in the device's own zone
-RaceView.local = ms => { const d = new Date(ms); return new Date(ms - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+// The start is a time in San Francisco, wherever this device's clock is set: a phone one zone east planned the tide of an hour too early.
+// local: ms -> '2026-12-27T09:00' there; at: back to ms (NaN when it is not a time).
+RaceView.local = ms => {
+    const p = {};
+    new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(ms)).forEach(x => { p[x.type] = x.value; });
+    return p.year + '-' + p.month + '-' + p.day + 'T' + (p.hour === '24' ? '00' : p.hour) + ':' + p.minute;
+};
+RaceView.at = text => {
+    if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(text)) return NaN;
+    const utc = s => Date.parse(s.slice(0, 16) + ':00Z'), want = utc(text);
+    let ms = want;
+    for (let i = 0; i < 2; i++) ms += want - utc(RaceView.local(ms));      // twice: the first guess may be across a clock change
+    return ms;
+};
+// the same time of day tomorrow (10:00 when none is set)
+RaceView.tomorrow = (text, now) => RaceView.local(RaceView.at(RaceView.local(now).slice(0, 10) + 'T12:00') + 24 * 3600000).slice(0, 10) + 'T' + (/T(\d\d:\d\d)/.exec(text) || [0, '10:00'])[1];
+RaceView.AWAY_M = 15 * 1852;
