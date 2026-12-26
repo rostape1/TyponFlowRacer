@@ -159,26 +159,48 @@ function sameBytes(a, b) {
 
 // A model's answer under a URL that stays the same (tide and wind forecasts): the network if it answers within DATA_WAIT_MS,
 // else the copy on this device, and then the page is told when the network does land (P55).
-function networkOrCopy(request) {
+function networkOrCopy(event) {
+  const request = event.request;
   return caches.open(DATA_CACHE).then((cache) => cache.match(request).then((cached) => {
     let servedCached = false;
-    const networkFetch = fetch(request).then((response) => {
-      if (response.ok) {
-        safeCachePut(DATA_CACHE, request, response.clone());
-        if (servedCached && !sameBytes(cached, response)) notifyClientsRefreshed(request.url);
-      }
-      return response;
+    const network = fetchWhole(request).then((got) => {
+      // told only once the new bytes are in the cache, or the page reads the old copy again, and again
+      const told = got.stored.then(() => {
+        if (servedCached && got.response.ok && !sameBytes(cached, got.response)) return notifyClientsRefreshed(request.url);
+      });
+      if (event.waitUntil) event.waitUntil(told);
+      return got.response.clone();
     }).catch(() => null);
+    if (event.waitUntil) event.waitUntil(network);
 
     if (cached) {
-      return Promise.race([networkFetch, new Promise((done) => setTimeout(done, DATA_WAIT_MS, null))]).then((resp) => {
+      return Promise.race([network, new Promise((done) => setTimeout(done, DATA_WAIT_MS, null))]).then((resp) => {
         if (resp && resp.ok) return resp;
         servedCached = true;
         return cached;
       });
     }
-    return networkFetch.then((resp) => resp || offlineAnswer());
+    return network.then((resp) => resp || offlineAnswer());
   }));
+}
+
+// The whole answer, not just its first bytes: on a weak link the headers come in a second and the rest in a minute.
+// One request at a time for one URL. -> { response, stored: when it is in the cache }
+const _inFlight = new Map();
+function fetchWhole(request) {
+  const url = request.url;
+  if (_inFlight.has(url)) return _inFlight.get(url);
+  const p = fetch(request).then((response) => {
+    if (!response.ok) return { response, stored: Promise.resolve() };
+    return response.arrayBuffer().then((body) => {
+      const whole = new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
+      return { response: whole, stored: safeCachePut(DATA_CACHE, request, whole.clone()) };
+    });
+  });
+  _inFlight.set(url, p);
+  const over = () => { _inFlight.delete(url); };
+  p.then(over, over);
+  return p;
 }
 
 // A download: from the network, or it did not happen.
@@ -229,7 +251,7 @@ self.addEventListener('fetch', (event) => {
     if (event.request.cache === 'reload') {
       event.respondWith(networkOnly(event.request));
     } else if (_dataCacheFirst) {
-      event.respondWith(networkOrCopy(event.request));
+      event.respondWith(networkOrCopy(event));
     } else {
       // Network-first with cache fallback
       event.respondWith(
@@ -260,7 +282,7 @@ self.addEventListener('fetch', (event) => {
     if (event.request.cache === 'reload') {
       event.respondWith(networkOnly(event.request));
     } else if (_dataCacheFirst && url.hostname === 'api.open-meteo.com') {
-      event.respondWith(networkOrCopy(event.request));
+      event.respondWith(networkOrCopy(event));
     } else if (_dataCacheFirst && isCacheFirstSafe(url)) {
       event.respondWith(
         caches.open(DATA_CACHE).then((cache) =>

@@ -97,7 +97,6 @@
         <button id="vessels-toggle" title="Show the list of nearby vessels (does not hide vessels on the map)">Vessel list</button>
         <button id="labels-toggle" class="labels-off" title="Toggle competitor labels">Labels: OFF</button>
         <button id="route-toggle" class="route-off" title="Plan optimal route">Route</button>
-        <button id="replay-toggle" class="replay-off" title="Replay a saved recording">Replay</button>
     </div>
 
     <!-- Forecast quick buttons (mobile only, replaces timeline scroll) -->
@@ -220,6 +219,7 @@
                     <input type="file" id="nmea-file-input" accept=".txt,.nmea,.log" />
                     Load Log
                 </label>
+                <button id="replay-toggle" class="replay-off" title="Play back what the boat recorded, through these screens">Boat logs</button>
             </div>
             <div id="nmea-replay-controls" class="nmea-replay-controls hidden">
                 <span id="replay-progress">0%</span>
@@ -364,6 +364,7 @@
             <div id="radar-scope">
                 <canvas id="radar-canvas"></canvas>
                 <div id="radar-vessels"></div>
+                <div id="radar-up"></div>
                 <div id="radar-zoom">
                     <button id="radar-zoom-in" class="radar-zoom-btn">+</button>
                     <button id="radar-zoom-out" class="radar-zoom-btn">−</button>

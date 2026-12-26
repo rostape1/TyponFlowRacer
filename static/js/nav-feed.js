@@ -174,6 +174,6 @@ var NavFeed = (function () {
         return [one('Tide', T, i.tideBusy, T && T.t, T && T.run, 12, 'NOAA run', T && (T.fine || [])), one('Wind', W, i.windBusy, W && W.t, W && W.got, 6, 'fetched')];
     }
 
-    return { forecasts: forecasts, windGrid: windGrid, replay: replay, live: live, tideFile: tideFile, tideGrids: tideGrids, deviation: deviation };
+    return { VAR_E: VAR_E, forecasts: forecasts, windGrid: windGrid, replay: replay, live: live, tideFile: tideFile, tideGrids: tideGrids, deviation: deviation };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = NavFeed;

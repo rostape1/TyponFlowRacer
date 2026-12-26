@@ -1,5 +1,5 @@
 /**
- * Strategic Radar — polar plot of nearby vessels relative to own ship.
+ * Strategic Radar — polar plot of nearby vessels relative to own ship, turned so that up is where the bow points.
  * Draws range rings + crosshairs on canvas, positions vessel labels as DOM overlays.
  */
 
@@ -16,14 +16,27 @@ const RADAR_RINGS = {
 };
 
 class RadarView {
-    constructor(vesselStore) {
+    constructor(vesselStore, nmeaStore) {
         this.store = vesselStore;
+        this.nmea = nmeaStore || null;
+        this._up = 0;                    // degrees true at the top of the scope
         this._rangeIdx = 4; // default 4nm
         this.canvas = document.getElementById('radar-canvas');
         this.vesselLayer = document.getElementById('radar-vessels');
         this._interval = null;
         this._labels = new Map();
         this._needsRedraw = true;
+    }
+
+    /** Which way is up: the bow by the compass, else the course over the ground, else north. s: the instruments' state; own: our
+     *  record in the vessel store; now: that store's clock, ms (log time in a replay); varE: magnetic to true. -> { deg true, how, text } */
+    static orientation(s, own, now, varE) {
+        const deg = (d) => (Math.round(d) % 360 + 360) % 360;
+        const say = (how, d) => ({ deg: (d % 360 + 360) % 360, how: how, text: how + ' UP ' + ('00' + deg(d)).slice(-3) + '° true' });
+        if (s && s.heading != null && s.headingAt && Math.abs(now - s.headingAt) < 5000 && varE != null) return say('HEAD', s.heading + varE);
+        // a boat lying still has no course; an old one is no longer hers
+        if (own && own.cog != null && own.cog < 360 && own.sog >= 1 && now - own._lastUpdate < 120000) return say('COURSE', own.cog);
+        return { deg: 0, how: 'NORTH', text: 'NORTH UP: no heading' };
     }
 
     get maxRange() { return RADAR_RANGES[this._rangeIdx]; }
@@ -47,7 +60,7 @@ class RadarView {
 
     init() {
         this._resizeBound = () => { this._needsRedraw = true; };
-        this._interval = setInterval(() => this._update(), 2000);
+        this._interval = setInterval(() => this._update(), 1000);
         window.addEventListener('resize', this._resizeBound);
 
         const scope = document.getElementById('radar-scope');
@@ -115,11 +128,20 @@ class RadarView {
             ctx.lineWidth = 1;
             ctx.stroke();
 
-            ctx.fillStyle = 'rgba(255,255,255,0.15)';
-            ctx.font = '10px monospace';
+            ctx.fillStyle = 'rgba(255,255,255,0.55)';
+            ctx.font = '11px monospace';
             ctx.textAlign = 'center';
-            ctx.fillText(dist + 'nm', cx, cy - r + 14);
+            ctx.fillText(dist + 'nm', cx + r * 0.707 - 12, cy - r * 0.707 + 14);
         }
+
+        // the compass turns about the boat; the boat points up
+        ['N', 'E', 'S', 'W'].forEach((c, i) => {
+            const a = (i * 90 - this._up - 90) * Math.PI / 180;
+            ctx.fillStyle = c === 'N' ? '#ff6b6b' : 'rgba(255,255,255,0.7)';
+            ctx.font = 'bold 15px monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(c, cx + Math.cos(a) * (maxR - 12), cy + Math.sin(a) * (maxR - 12) + 5);
+        });
 
         ctx.strokeStyle = 'rgba(255,255,255,0.04)';
         ctx.lineWidth = 1;
@@ -131,7 +153,8 @@ class RadarView {
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.arc(cx, cy, 3, 0, Math.PI * 2);
+        if (this._how === 'NORTH') ctx.arc(cx, cy, 3, 0, Math.PI * 2);
+        else { ctx.moveTo(cx, cy - 10); ctx.lineTo(cx + 6, cy + 7); ctx.lineTo(cx, cy + 3); ctx.lineTo(cx - 6, cy + 7); ctx.closePath(); }
         ctx.fillStyle = '#00E5FF';
         ctx.fill();
 
@@ -146,7 +169,7 @@ class RadarView {
         ctx.fillStyle = '#00E5FF';
         ctx.font = '10px monospace';
         ctx.textAlign = 'center';
-        ctx.fillText('OWN SHIP', cx, cy + 18);
+        ctx.fillText('OWN SHIP', cx, cy + 22);
     }
 
     _syncOverlay() {
@@ -161,6 +184,11 @@ class RadarView {
     _update() {
         const radarView = document.getElementById('radar-view');
         if (!radarView || radarView.style.display === 'none') return;
+
+        const up = RadarView.orientation(this.nmea && this.nmea.state, this.store.get(window.OWN_MMSI), this.store.now(), typeof NavFeed !== 'undefined' ? NavFeed.VAR_E : null);
+        this._up = up.deg; this._how = up.how;
+        const upEl = document.getElementById('radar-up');
+        if (upEl) { upEl.textContent = up.text; upEl.className = up.how === 'NORTH' ? 'north' : ''; }
 
         const own = this._getOwnPosition();
         const allVessels = this.store.getAll();
@@ -222,12 +250,12 @@ class RadarView {
                 const b1 = bearingTo(own.lat, own.lon, prev.lat, prev.lon);
                 const b2 = bearingTo(own.lat, own.lon, curr.lat, curr.lon);
 
-                const rad1 = (b1 - 90) * Math.PI / 180;
+                const rad1 = (b1 - this._up - 90) * Math.PI / 180;
                 const r1 = (d1 / this.maxRange) * maxR;
                 const x1 = cx + Math.cos(rad1) * r1;
                 const y1 = cy + Math.sin(rad1) * r1;
 
-                const rad2 = (b2 - 90) * Math.PI / 180;
+                const rad2 = (b2 - this._up - 90) * Math.PI / 180;
                 const r2 = (d2 / this.maxRange) * maxR;
                 const x2 = cx + Math.cos(rad2) * r2;
                 const y2 = cy + Math.sin(rad2) * r2;
@@ -260,7 +288,7 @@ class RadarView {
             seen.add(v.mmsi);
             const dist = haversineNm(own.lat, own.lon, v.lat, v.lon);
             const brg = bearingTo(own.lat, own.lon, v.lat, v.lon);
-            const rad = (brg - 90) * Math.PI / 180;
+            const rad = (brg - this._up - 90) * Math.PI / 180;
             const r = (dist / this.maxRange) * maxR;
             const x = cx + Math.cos(rad) * r;
             const y = cy + Math.sin(rad) * r;
@@ -286,7 +314,7 @@ class RadarView {
             const icon = el.querySelector('.radar-vessel-icon');
             const color = this._speedColor(v.sog || 0);
             icon.style.color = color;
-            icon.style.transform = `rotate(${(v.cog || v.heading || 0)}deg)`;
+            icon.style.transform = `rotate(${(v.cog || v.heading || 0) - this._up}deg)`;
 
             // Resolved through the name database like every other label site, or the
             // radar reads "MMSI 368309230" for a contact the side panel is calling

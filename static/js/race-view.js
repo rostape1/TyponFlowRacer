@@ -205,7 +205,7 @@ class RaceView {
         fetchWindField(0).then(w => {
             if (asked !== this.fcAsk) return;
             this.windBusy = false;
-            if (!w) return;
+            if (!w || !w.grid) return;
             // hour 0 is the hour the forecast was made for, not this one: the Pi may hand out one it fetched hours ago
             const g0 = w.grid, b = g0.bounds, T = [], e = [], n = [], told = Date.parse(String(g0.fetched_at).replace(' UTC', ':00Z').replace(' ', 'T')) || now, made = Date.parse(g0.model_obs_time + ':00Z') || told;
             const base = Math.floor(made / 3600000) * 3600, got = Math.min(told, made + 3600000);      // a cache may not say its age, but the forecast's own clock does

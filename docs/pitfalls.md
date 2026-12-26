@@ -1044,6 +1044,11 @@ Rules:
   that hour in `_t`. The known run only moves forward. Wind hours count from the answer's own `current.time`.
 - **A download uses `{ cache: 'reload' }`**, which the Service Worker answers from the network or with a 503. A copy
   already on the device had counted as downloaded.
+- **Race the whole body, not `fetch()`**, which resolves at the headers: on a weak link the first bytes win the 3 s and the
+  rest takes a minute. Tell the page only after the cache holds the new bytes.
+- The router, the map and the Race tab index tide and wind by **clock hour** (`getWindGridAt`, `_t`); `_pastEnd` grids are
+  the run's last hour under a later time, so nothing draws or routes with them.
+- A layer with no data for the hour asked is wiped, not left showing the last one.
 - A refresh message makes the page fetch again. Send it only when a copy was served and the bytes differ, or it loops.
 
 Guarded by `test_staleness.mjs` (files of two runs, an old wind) and `test_invariants.mjs` (the real `fetch` handler).

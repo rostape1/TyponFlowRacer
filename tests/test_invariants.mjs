@@ -83,7 +83,7 @@ function loadSw(caches, fetchImpl = () => {}) {
     'self', 'caches', 'Response', 'fetch', 'URL',
     `${src}\n;return {${exportList.join(',')}};`
   );
-  const sw = factory(self, caches, class { constructor(body, init) { this.body = body; Object.assign(this, init); } }, fetchImpl, URL);
+  const sw = factory(self, caches, class { constructor(body, init) { this.body = body; Object.assign(this, init); this.ok = this.status === undefined || this.status < 300; } clone() { return this; } }, fetchImpl, URL);
   sw.listeners = listeners; sw.self = self;
   return sw;
 }
@@ -471,9 +471,21 @@ section('Cloud AIS feed — the map says when vessels are not live');
   ok('index.html has the #ais-feed-banner element', /id="ais-feed-banner"/.test(read('static/index.html')));
 }
 
+section('Radar — up is where we point, or it says it is not (functional)');
+{
+  const V = new Function(read('static/js/radar-view.js') + '\n;return RadarView;')(), now = 1e12, own = { cog: 200, sog: 6, _lastUpdate: now - 30000 };
+  const up = (s, o) => { const r = V.orientation(s, o, now, 15); return r.how + ' ' + r.deg; };
+  eq('the compass, magnetic made true', up({ heading: 350, headingAt: now - 500 }, own), 'HEAD 5');
+  eq('a compass gone quiet: the course over the ground', up({ heading: 350, headingAt: now - 9000 }, own), 'COURSE 200');
+  eq('lying still: north, not a random course', up(null, { ...own, sog: 0.3 }), 'NORTH 0');
+  eq('an old course: north', up(null, { ...own, _lastUpdate: now - 600000 }), 'NORTH 0');
+  ok('north up says there is no heading', /no heading/.test(V.orientation(null, null, now, 15).text));
+}
+
 section('P55 — after a download, model files come from the network when it answers (functional)');
 {
-  const body = (tag, etag) => ({ tag, ok: true, headers: { get: (k) => k === 'ETag' ? etag : null }, clone() { return this; } });
+  // the real Response is a stand-in here: its body is the tag, and arrives `slow` ms after the headers
+  const body = (tag, etag, slow = 0) => ({ body: tag, tag, ok: true, headers: { get: (k) => k === 'ETag' ? etag : null }, clone() { return this; }, arrayBuffer: () => new Promise((d) => setTimeout(d, slow, tag)) });
   const old = body('old run', 'a'), told = [], cache = new FakeCache(); cache.match = async () => old;
   const get = async (net, how = 'default', url = 'https://x.test/data/sfbofs/hour_00.json') => {
     let out; const sw = loadSw({ async open() { return cache; } }, net);
@@ -483,18 +495,19 @@ section('P55 — after a download, model files come from the network when it ans
     return out;
   };
   const late = (r, ms) => () => new Promise((d) => setTimeout(d, ms, r)), wait = (ms) => new Promise((d) => setTimeout(d, ms));
-  eq('the network answers: the new run, not the copy', (await get(async () => body('new run', 'b'))).tag, 'new run');
+  eq('the network answers: the new run, not the copy', (await get(async () => body('new run', 'b'))).body, 'new run');
   eq('no network: the copy', (await get(async () => { throw new Error('offline'); })).tag, 'old run');
   const wind = 'https://api.open-meteo.com/v1/forecast?latitude=37.8&longitude=-122.4';
-  eq('wind: the network answers', (await get(async () => body('new wind', null), 'default', wind)).tag, 'new wind');
+  eq('wind: the network answers', (await get(async () => body('new wind', null), 'default', wind)).body, 'new wind');
   eq('wind: no network, the copy', (await get(async () => { throw new Error('offline'); }, 'default', wind)).tag, 'old run');
   eq('wind: a download is never the copy', (await get(async () => { throw new Error('offline'); }, 'reload', wind)).status, 503);
   eq('a download is never the copy', (await get(async () => { throw new Error('offline'); }, 'reload')).status, 503);
   eq('nobody was told anything', told.length, 0);
-  const [slow, same] = await Promise.all([get(late(body('new run', 'b'), 3200)), get(late(body('same', 'a'), 3200))]);
+  const [slow, same, drip] = await Promise.all([get(late(body('new run', 'b'), 3200)), get(late(body('same', 'a'), 3200)), get(async () => body('new run', 'b', 60000 / 18))]);
   eq('a slow link: the copy', slow.tag + ', ' + same.tag, 'old run, old run');
+  eq('headers at once but the rest slow: the copy too', drip.tag, 'old run');
   await wait(500);
-  eq('then the page is told, once: only the bytes that changed', told.length, 1);
+  eq('then the page is told, once each: only the bytes that changed', told.length, 2);
 }
 
 // ── The same tabs, in the same order, on every page a tab leads to: nobody gets stuck in a replay ──

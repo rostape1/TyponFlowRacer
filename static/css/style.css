@@ -1554,7 +1554,7 @@ body.panel-collapsed #panel-toggle {
     #layers-tray #tide-toggle:not(.tide-off) { color: #8ff0ff; background: rgba(0, 212, 255, 0.25); }
     /* off is a grey box, but still words to read in the sun */
     #layers-tray .flow-off, #layers-tray .wind-off, #layers-tray .tide-off, #layers-tray .vessels-off,
-    #layers-tray .labels-off, #layers-tray .route-off, #layers-tray .replay-off { color: #c8d6e5 !important; }
+    #layers-tray .labels-off, #layers-tray .route-off { color: #c8d6e5 !important; }
 
     /* Hide desktop NOW/calendar on mobile (mobile has its own forecast buttons) */
     #layers-tray .timeline-now-btn,
@@ -1748,7 +1748,8 @@ body.panel-collapsed #panel-toggle {
         display: flex;
         flex-direction: column-reverse;
     }
-    body.mobile-controls-open #legends { display: none; }
+    body.mobile-controls-open #legends { bottom: 274px; }
+    body.mobile-controls-open #flow-legend:not(.has-err), body.mobile-controls-open #wind-legend:not(.has-err) { display: none; }
     #flow-legend, #wind-legend {
         position: static;
         width: auto;
@@ -1996,12 +1997,18 @@ body.panel-collapsed #panel-toggle {
 
 /* Replay toggle in the layers tray — mirrors #route-toggle's on/off styling. */
 #replay-toggle {
+    background: rgba(232, 90, 180, 0.12);
+    border: 1px solid;
+    border-radius: 4px;
+    padding: 4px 12px;
+    font-size: 12px;
+    cursor: pointer;
     color: #e85ab4;
     border-color: rgba(232, 90, 180, 0.45);
 }
 
 #replay-toggle.replay-off {
-    color: #7f8c8d;
+    color: #c8d6e5;
     border-color: rgba(127, 140, 141, 0.3);
 }
 
@@ -2521,6 +2528,16 @@ body.panel-collapsed #panel-toggle {
     pointer-events: none;
 }
 
+/* which way is up on the radar: always said, amber when it is not where the boat points */
+#radar-up {
+    position: absolute;
+    top: 8px;
+    left: 12px;
+    font: 600 14px 'SF Mono', 'Menlo', monospace;
+    color: #00E5FF;
+}
+#radar-up.north { color: #fbbf24; }
+
 #radar-zoom {
     position: absolute;
     bottom: 16px;
@@ -2689,6 +2706,7 @@ body.panel-collapsed #panel-toggle {
 
     .nmea-source-controls {
         flex: 1;
+        min-width: 0;
         flex-wrap: nowrap;
     }
 
@@ -2700,6 +2718,15 @@ body.panel-collapsed #panel-toggle {
 
     #nmea-connect-btn,
     .nmea-file-label,
+    #replay-toggle {
+        flex: none;
+        padding-left: 8px;
+        padding-right: 8px;
+    }
+
+    #nmea-connect-btn,
+    .nmea-file-label,
+    #replay-toggle,
     #nmea-ws-url {
         height: 40px;
         box-sizing: border-box;

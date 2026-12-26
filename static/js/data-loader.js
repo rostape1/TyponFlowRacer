@@ -144,12 +144,6 @@ function _noaaDateRange(minutesOffset = 0) {
     return { begin, end };
 }
 
-// --- Forecast hour mapping ---
-
-function forecastHour(minutesOffset) {
-    return Math.min(48, Math.max(0, Math.floor(minutesOffset / 60)));
-}
-
 // --- SFBOFS Current Field ---
 
 // Cached model run time (UTC Date) — used to align forecast offset to file index.
@@ -410,16 +404,7 @@ async function fetchWindField(minutesOffset = 0) {
     }
 
     // Hour 0 of the answer is the clock hour it was given in, which may not be this one any more.
-    let hour = forecastHour(minutesOffset);
-    if (_windGridCache) {
-        const from = _windMadeAt(_windGridCache);
-        hour = Math.max(0, Math.floor((Date.now() + Math.max(0, minutesOffset) * 60000) / 3600000) - Math.floor(from / 3600000));
-    }
-
-    let grid = null;
-    if (_windGridCache && _windGridCache.grids.has(hour)) {
-        grid = _windGridCache.grids.get(hour);
-    }
+    const grid = getWindGridAt(Date.now() + Math.max(0, minutesOffset) * 60000);
 
     // NDBC stations — still fetched from GitHub Pages static JSON
     let stations = [];
@@ -430,8 +415,8 @@ async function fetchWindField(minutesOffset = 0) {
         } catch (e) { /* optional */ }
     }
 
-    if (!grid) return null;
-    return { grid, stations, forecast_hour: hour };
+    if (!grid) return _windGridCache ? { pastEnd: true, error: 'past the end of the wind forecast' } : null;
+    return { grid, stations, forecast_hour: grid.forecast_hour };
 }
 
 // --- Tide Height Interpolation ---
@@ -891,6 +876,12 @@ async function downloadAllForOffline(onProgress, onCategory) {
     if (onCategory) onCategory('wind', windOk > 0);
 
     return { flowOk, tidesOk, currOk, windOk };
+}
+
+// The wind held for a time by the clock (ms), or null outside its hours. getWindGridForHour counts from when the forecast was made.
+function getWindGridAt(ms) {
+    if (!_windGridCache) return null;
+    return getWindGridForHour(Math.max(0, Math.floor(ms / 3600000) - Math.floor(_windMadeAt(_windGridCache) / 3600000)));
 }
 
 function getWindGridForHour(hour) {
