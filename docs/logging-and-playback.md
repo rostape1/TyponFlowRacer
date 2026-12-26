@@ -291,6 +291,9 @@ recording by hand, loading a local file, or Exit to Live removes them.
 For the crew there is a second, lighter way in: `race.html`, which plays the same race files on a
 clock with no recordings or server behind it, so it works on GitHub Pages ([polar.md](polar.md) §7).
 
+The tab bar's **Replay** opens the 3D replay; the 2D / 3D switch there goes to `race.html` and back, keeping the race. Both pages
+carry the app's tabs as plain links (`css/site-nav.css`): add a tab to `index.html` and `test_invariants` asks for it on both.
+
 **Jumps re-read only 10 minutes.** A race-day recording is ~450k lines an hour (AIS plus 20 Hz
 attitude), and the full re-read to a gun 40 minutes into one froze the tab for over a minute. So
 race jumps call `seek(idx, { warmupMs: 10 min })`: position, wind and every contact that reported in

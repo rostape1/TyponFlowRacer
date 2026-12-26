@@ -5,17 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>3D race replay · Typon</title>
 <link rel="icon" href="favicon.ico">
+<link rel="stylesheet" href="css/site-nav.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.24.0/maplibre-gl.min.css">
 <style>
 :root{--bg:#0a1628;--ink:#c8d6e5;--dim:#7f93ab;--line:#1e3354;--own:#f39c12;--mono:ui-monospace,Menlo,monospace}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr auto;height:100dvh}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
-h1{font-size:18px;margin:0;white-space:nowrap}
-header a{color:#8ab4e8;font-size:13px}
+header{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:0 10px;padding-top:env(safe-area-inset-top);border-bottom:1px solid var(--line)}
 #ar{font:600 13px var(--mono);color:#111;background:var(--own);border-radius:4px;padding:6px 10px;text-decoration:none}
-.pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
+.pick{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex:1 1 130px}
+#race{flex:0 1 auto;min-width:0;max-width:100%}#ar{white-space:nowrap}
 select,button{font:600 13px var(--mono);border:1px solid var(--line);background:#11223d;color:var(--ink);border-radius:4px;padding:6px 10px;cursor:pointer}
 #stage{position:relative}
 #fs,#fsplay{position:absolute;bottom:10px;z-index:4;width:34px;height:34px;padding:0;font-size:18px;line-height:1;background:rgba(10,22,40,.8);border-color:#3a5480;color:#fff}
@@ -92,13 +92,16 @@ body.sailing #tackclock{top:118px}#hnum{width:58px}#hnum b{font-size:17px}#hkeys
 #clock{font-weight:700}
 #note{font:11px var(--mono);color:var(--dim)}
 canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
-@media(max-width:600px){#tackclock{left:10px;top:auto;bottom:36px;transform:none;font-size:9px;padding:2px 5px;letter-spacing:.02em}#tackclock .detail{font-size:8px}.tackclock.rival{font-size:10px;padding:2px 6px}.tackclock.rival .detail{font-size:9px}#aheadbox{font-size:10px;padding:2px 6px}#count{top:auto;bottom:44px;padding:2px 10px 3px}#count b{font-size:24px}#count span{font-size:11px}#finish{bottom:50px;max-height:calc(50% - 50px);padding:6px 10px 8px;font-size:11px;line-height:1.35}#finish h3{font-size:12px;margin-bottom:3px}#finish p{margin-bottom:4px}#finish table{font-size:11px}#finish small{display:none}#mini{width:140px;height:140px;top:6px;right:6px}header{padding:8px 10px}.pick{margin-left:0}canvas{height:64px}.read{font-size:13px;gap:2px 14px}}
+@media(max-height:500px){#mini{width:84px;height:84px;top:4px;right:4px}body.full #mini{width:130px;height:130px}}
+@media(max-width:600px){#tackclock{left:10px;top:auto;bottom:36px;transform:none;font-size:9px;padding:2px 5px;letter-spacing:.02em}#tackclock .detail{font-size:8px}.tackclock.rival{font-size:10px;padding:2px 6px}.tackclock.rival .detail{font-size:9px}#aheadbox{font-size:10px;padding:2px 6px}#count{top:auto;bottom:44px;padding:2px 10px 3px}#count b{font-size:24px}#count span{font-size:11px}#finish{bottom:50px;max-height:calc(50% - 50px);padding:6px 10px 8px;font-size:11px;line-height:1.35}#finish h3{font-size:12px;margin-bottom:3px}#finish p{margin-bottom:4px}#finish table{font-size:11px}#finish small{display:none}#mini{width:140px;height:140px;top:6px;right:6px}header{padding-bottom:6px}#race{flex:1;width:0}canvas{height:64px}.read{font-size:13px;gap:2px 14px}}
 </style>
 </head>
 <body>
 <header>
-  <h1>3D race replay</h1>
-  <a href="race.html">← 2D race replay</a>
+  <nav class="site-nav" aria-label="Pages">
+    <a href="./#map">Map</a><a href="./#charts">Charts</a><a href="./#radar">Radar</a><a href="./#helm">Helm</a><a href="./#race">Race</a><a href="replay3d.html" aria-current="page">Replay</a>
+  </nav>
+  <div class="dims" role="group" aria-label="Replay in"><a id="to2d" href="race.html">2D</a><a href="replay3d.html" aria-current="page">3D</a></div>
   <div class="pick">
     <select id="race" aria-label="Race"><option value="">Choose a race…</option></select>
     <a id="ar" rel="ar" hidden><img alt="" width="1" height="1" style="display:none">View in AR</a>
@@ -1391,7 +1394,7 @@ addEventListener('resize', () => own && drawProfile());
             for (const race of reg.races) { RACES[race.id] = [reg, race]; og.appendChild(new Option(race.label, race.id)); }
         }
     } catch (e) { msg('Could not load the race list (' + e.message + ').'); return; }
-    $('race').onchange = e => { const v = e.target.value; if (!RACES[v]) return; history.replaceState(null, '', '?race=' + encodeURIComponent(v)); useRace(...RACES[v]); };
+    $('race').onchange = e => { const v = e.target.value; if (!RACES[v]) return; history.replaceState(null, '', '?race=' + encodeURIComponent(v)); $('to2d').href = 'race.html#' + encodeURIComponent(v); useRace(...RACES[v]); };
     const want = new URLSearchParams(location.search).get('race');
     const pick = RACES[want] ? want : Object.keys(RACES)[0];
     if (pick) { $('race').value = pick; $('race').onchange({ target: $('race') }); } else msg('No races yet.');
