@@ -219,24 +219,56 @@ async function _sfbofsRunAgeHours() {
     return Math.max(0, Math.floor((Date.now() - runTime.getTime()) / 3600000));
 }
 
-async function fetchCurrentField(minutesOffset = 0) {
-    const offsetHours = Math.max(0, Math.floor(minutesOffset / 60));
+// Whole hours from a run's start to now + minutes: the file that holds that time. 1 PM is 1 PM's file, also when asked at 10:56.
+function _runHour(run, minutes) { return Math.max(0, Math.floor((Date.now() + (minutes || 0) * 60000 - run.getTime()) / 3600000)); }
 
-    const elapsedHours = await _sfbofsRunAgeHours();
-    if (elapsedHours !== null && elapsedHours > SFBOFS_RUN_STALE_HOURS) {
-        return { unavailable: true, stale: true, runAgeHours: elapsedHours };
-    }
-
-    const fileIndex = Math.min(48, (elapsedHours || 0) + offsetHours);
-    const data = await _fetchSfbofsHour(fileIndex);
-    if (!data) return { unavailable: true, requestedHour: fileIndex };
-    return data;
+// A newer run replaces the one we know, never the other way: one old file from a cache must not turn the clock back (P55).
+function _noteSfbofsRun(run) {
+    if (run && (!_sfbofsRunTime || run > _sfbofsRunTime)) _sfbofsRunTime = run;
 }
 
-// Fetch one SFBOFS hour file, updating the cached run time from its metadata.
+// Newer files reached the Service Worker's cache, or a download ended: look at the run again now, not in a minute.
+function noteSfbofsRefreshed() { _sfbofsRunCheckedAt = 0; }
+
+// The grid for now + offset from `dir`. Which file that is depends on the run the FILE is from, and caches can hold files
+// of two runs, so the file is asked which run it is; if that makes it the wrong hour, the right hour of its run is fetched.
+// A file is returned only when its own run and number say it is the hour asked for (P55).
+async function _sfbofsGrid(dir, minutesOffset) {
+    const ahead = Math.max(0, minutesOffset);
+    const known = await _sfbofsRunAgeHours();
+    const stale = (age) => ({ unavailable: true, stale: true, runAgeHours: age });
+    if (known !== null && known > SFBOFS_RUN_STALE_HOURS) return stale(known);
+
+    let index = Math.min(48, known === null ? Math.floor(ahead / 60) : _runHour(_sfbofsRunTime, ahead));
+    for (let tries = 0; tries < 3; tries++) {
+        const data = await _fetchSfbofsHour(index, dir);
+        if (!data) return { unavailable: true, requestedHour: index };
+        const run = _parseSfbofsRunTime(data.model_run);
+        if (!run) return known === null ? data : { unavailable: true, requestedHour: index };
+        const age = _runHour(run), hour = _runHour(run, ahead);
+        if (age > SFBOFS_RUN_STALE_HOURS) return stale(age);
+        const right = Math.min(48, hour);
+        if (index === right) {
+            data._t = run.getTime() / 1000 + index * 3600;    // the hour this grid is for, unix s
+            data._pastEnd = hour > 48;           // clamped to the run's last hour
+            return data;
+        }
+        index = right;
+    }
+    return { unavailable: true, requestedHour: index };
+}
+
+async function fetchCurrentField(minutesOffset = 0) { return _sfbofsGrid('sfbofs', minutesOffset); }
+
+async function fetchCurrentFieldHighRes(minutesOffset = 0) {
+    const data = await _sfbofsGrid('sfbofs_gg', minutesOffset);
+    return data.unavailable ? null : data;
+}
+
+// Fetch one SFBOFS hour file, updating the known run time from its metadata.
 // Returns null on any HTTP failure.
-async function _fetchSfbofsHour(fileIndex) {
-    const url = `${dataBase()}/sfbofs/hour_${String(fileIndex).padStart(2, '0')}.json`;
+async function _fetchSfbofsHour(fileIndex, dir = 'sfbofs') {
+    const url = `${dataBase()}/${dir}/hour_${String(fileIndex).padStart(2, '0')}.json`;
     // Swallow network/abort errors into the same null contract as an HTTP
     // failure, so callers get {unavailable:true} instead of a thrown abort.
     let res;
@@ -247,28 +279,8 @@ async function _fetchSfbofsHour(fileIndex) {
     }
     if (!res.ok) return null;
     const data = await res.json();
-    if (data.model_run) {
-        _sfbofsRunTime = _parseSfbofsRunTime(data.model_run);
-    }
-    data._cache_meta = _readCacheMeta(res);
-    return data;
-}
-
-async function fetchCurrentFieldHighRes(minutesOffset = 0) {
-    const offsetHours = Math.max(0, Math.floor(minutesOffset / 60));
-
-    // Same staleness rule as the standard path: a stale run would alias every
-    // requested hour to hour_48 and quietly serve a dead forecast.
-    const elapsedHours = await _sfbofsRunAgeHours();
-    if (elapsedHours !== null && elapsedHours > SFBOFS_RUN_STALE_HOURS) return null;
-
-    const fileIndex = Math.min(48, (elapsedHours || 0) + offsetHours);
-    const url = `${dataBase()}/sfbofs_gg/hour_${String(fileIndex).padStart(2, '0')}.json`;
-    const res = await _fetchWithTimeout(url, 30000);
-    if (!res.ok) return null;
-    const data = await res.json();
-    // Same cache annotation as the standard path, so the hi-res grid can also
-    // surface the "⚠ Pi offline" prefix instead of silently looking live.
+    _noteSfbofsRun(_parseSfbofsRunTime(data.model_run));
+    // so the hi-res grid too can show the "⚠ Pi offline" prefix instead of silently looking live
     data._cache_meta = _readCacheMeta(res);
     return data;
 }
@@ -280,7 +292,22 @@ const WIND_NX = 11;
 const WIND_NY = 16;
 let _windGridCache = null; // { grids: Map<hour, gridObj>, fetchedAt }
 
-async function _fetchWindGridFromAPI() {
+// When a wind answer was made: the hour the forecast counts from (a cache may not say how old its copy is), else when it came.
+function _windMadeAt(held) {
+    const g0 = held.grids.get(0), said = g0 && g0.model_obs_time ? Date.parse(g0.model_obs_time + 'Z') : NaN;
+    return isNaN(said) ? held.fetchedAt : said;
+}
+function _windIsOld(held) { return Date.now() - _windMadeAt(held) > 3600000; }
+
+// Ask again after half an hour, or after 5 minutes when what came was an old copy (P55).
+function _windAskAgain() {
+    return !_windGridCache || Date.now() - _windGridCache.fetchedAt > (_windIsOld(_windGridCache) ? 5 : 30) * 60000;
+}
+
+// A newer answer reached the Service Worker's cache: read it now if ours is old. If ours is fresh, asking again would go on for ever.
+function noteWindRefreshed() { if (_windGridCache && _windIsOld(_windGridCache)) _windGridCache.fetchedAt = 0; }
+
+async function _fetchWindGridFromAPI(options) {
     // Generate lat/lon pairs in row-major order (iy,ix)
     const lats = [];
     const lons = [];
@@ -298,7 +325,7 @@ async function _fetchWindGridFromAPI() {
         + '&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m'
         + '&models=gfs_seamless&wind_speed_unit=kn&forecast_hours=49';
 
-    const res = await _fetchWithTimeout(url, 15000);
+    const res = await _fetchWithTimeout(url, 15000, options);
     if (res.status === 429) {
         _windRateLimitedUntil = Date.now() + 5 * 60000;
         console.warn('Open-Meteo rate limited — backing off 5 min');
@@ -370,11 +397,8 @@ async function _fetchWindGridFromAPI() {
 let _windRateLimitedUntil = 0;
 
 async function fetchWindField(minutesOffset = 0) {
-    const hour = forecastHour(minutesOffset);
-
-    // Check wind grid cache (30min TTL) — skip if rate-limited
-    if ((!_windGridCache || Date.now() - _windGridCache.fetchedAt > 30 * 60000)
-        && Date.now() > _windRateLimitedUntil) {
+    // Skip if rate-limited
+    if (_windAskAgain() && Date.now() > _windRateLimitedUntil) {
         try {
             const grids = await _fetchWindGridFromAPI();
             if (grids) {
@@ -383,6 +407,13 @@ async function fetchWindField(minutesOffset = 0) {
         } catch (e) {
             console.log('Wind grid fetch failed:', e.message);
         }
+    }
+
+    // Hour 0 of the answer is the clock hour it was given in, which may not be this one any more.
+    let hour = forecastHour(minutesOffset);
+    if (_windGridCache) {
+        const from = _windMadeAt(_windGridCache);
+        hour = Math.max(0, Math.floor((Date.now() + Math.max(0, minutesOffset) * 60000) / 3600000) - Math.floor(from / 3600000));
     }
 
     let grid = null;
@@ -791,7 +822,8 @@ async function downloadAllForOffline(onProgress, onCategory) {
     async function _tryHour(h) {
         // → { ok: true, resp } | { notFound: true } | { failed: true }
         try {
-            const resp = await _fetchWithTimeout(`${dataBase()}/sfbofs/hour_${String(h).padStart(2, '0')}.json`, 30000);
+            // 'reload': from the network, or not at all. A copy already on this device is not a download.
+            const resp = await _fetchWithTimeout(`${dataBase()}/sfbofs/hour_${String(h).padStart(2, '0')}.json`, 30000, { cache: 'reload' });
             if (resp.status === 404) return { notFound: true };
             if (!resp.ok) return { failed: true };
             return { ok: true, resp };
@@ -812,7 +844,7 @@ async function downloadAllForOffline(onProgress, onCategory) {
             try {
                 const d = await r.resp.json();
                 flowModelRun = d.model_run;
-                if (d.model_run) _sfbofsRunTime = _parseSfbofsRunTime(d.model_run);
+                _noteSfbofsRun(_parseSfbofsRunTime(d.model_run));
             } catch (e) {}
         }
     }
@@ -852,8 +884,8 @@ async function downloadAllForOffline(onProgress, onCategory) {
     // Wind grid — single batched Open-Meteo request
     let windOk = 0;
     try {
-        const windResult = await _fetchWindGridFromAPI();
-        if (windResult) windOk++;
+        const windResult = await _fetchWindGridFromAPI({ cache: 'reload' });
+        if (windResult) { windOk++; _windGridCache = { grids: windResult, fetchedAt: Date.now() }; }
     } catch (e) {}
     tick();
     if (onCategory) onCategory('wind', windOk > 0);

@@ -33,7 +33,7 @@ function check(name, ok, detail = '') {
 
 // Build a fresh module instance. `seed` is the localStorage model_run (a
 // previous session's cached value); `serverRun` is what the files actually say.
-function build({ seed, serverRun }) {
+function build({ seed, serverRun, runOf }) {
     const fetched = [];
     const sb = {
         localStorage: { getItem: () => JSON.stringify(seed ? { flow_model_run: seed } : {}) },
@@ -46,7 +46,7 @@ function build({ seed, serverRun }) {
             return {
                 ok: true, headers: { get: () => null },
                 json: async () => ({
-                    model_run: serverRun, forecast_hour: m ? Number(m[1]) : null,
+                    model_run: runOf ? runOf(m ? Number(m[1]) : null, url) : serverRun, forecast_hour: m ? Number(m[1]) : null,
                     u: [[1]], v: [[1]],
                 }),
             };
@@ -54,7 +54,7 @@ function build({ seed, serverRun }) {
     };
     const keys = Object.keys(sb);
     const api = new Function(...keys,
-        src + '\n; return { fetchCurrentField, fetchCurrentFieldHighRes };'
+        src + '\n; return { fetchCurrentField, fetchCurrentFieldHighRes, noteSfbofsRefreshed };'
     )(...keys.map(k => sb[k]));
     return { api, fetched };
 }
@@ -110,6 +110,55 @@ console.log('High-res path — router consumes this (P01):');
     await api.fetchCurrentFieldHighRes(0);
     check('high-res never aliases to hour_48 on a stale seed',
         !fetched.some(u => u.includes('sfbofs_gg') && u.includes('hour_48')));
+}
+
+// The phone, 2026-12-25: a download had left yesterday's files in the Service Worker's cache beside the new run's.
+console.log('Files of two runs in the cache (P55):');
+{
+    const name = (h) => { const t = new Date(Date.now() - h * 3600000), p = (x) => String(x).padStart(2, '0'); return `t${p(t.getUTCHours())}z ${p(t.getUTCMonth() + 1)}/${p(t.getUTCDate())}`; };
+    const world = (seed, runOf) => { const w = { asked: [], runOf }; const made = build({ seed, serverRun: null, runOf: (n, url) => { w.asked.push(url); return w.runOf(n, url); } }); return Object.assign(w, made.api); };
+    const hourNow = Math.floor(Date.now() / 3600000) * 3600, floorRun = (h) => Math.floor((Date.now() / 1000 - h * 3600) / 3600) * 3600;
+    const NEW = name(3), OLD = name(9), DEAD = name(20);
+
+    let w = world(OLD, () => NEW), r = await w.fetchCurrentField(0);
+    check('the run turned while the page was open: the hour of the NEW run that is now', r.forecast_hour === 3 && r._t === hourNow, JSON.stringify([r.forecast_hour, r._t - hourNow]));
+    w = world(NEW, () => OLD); r = await w.fetchCurrentField(60);
+    check('only an older run to be had, still good: its own hour', r.forecast_hour === 10 && r.model_run === OLD && r._t === floorRun(9) + 10 * 3600, JSON.stringify(r));
+    w = world(NEW, (n) => n === 3 ? DEAD : NEW); r = await w.fetchCurrentField(0);
+    check('a dead run\'s file is refused, not drawn as now', r.stale === true && r.runAgeHours === 20, JSON.stringify(r));
+    r = await w.fetchCurrentField(60);
+    check('and it does not make the new run look old', !r.unavailable && r.forecast_hour === 4, JSON.stringify(r));
+    check('hi-res: the same rules', (await w.fetchCurrentFieldHighRes(0)) === null && (await w.fetchCurrentFieldHighRes(60)).forecast_hour === 4);
+    w = world(DEAD, () => DEAD); r = await w.fetchCurrentField(0); w.runOf = () => NEW; const again = await w.fetchCurrentField(0);
+    w.noteSfbofsRefreshed(); const after = await w.fetchCurrentField(0);
+    check('told that newer files came: asks again at once', r.stale && again.stale && after.forecast_hour === 3, JSON.stringify([r, again, after]));
+    w = world(NEW, () => NEW); r = await w.fetchCurrentField(Math.ceil((hourNow + 2 * 3600 - Date.now() / 1000) / 60));
+    check('asked for a whole hour by the clock: that hour, not the one before', r._t === hourNow + 2 * 3600 && r.forecast_hour === 5, JSON.stringify(r));
+    w = world(null, () => NEW); check('past the run\'s end is marked', (await w.fetchCurrentField(47 * 60))._pastEnd === true && (await w.fetchCurrentField(60))._pastEnd === false);
+}
+
+// The phone, the same evening: an 11 h old wind out of the cache was held for 30 minutes, and its hour 0 read as now.
+console.log('An old wind out of a cache (P55):');
+{
+    let clock = Date.UTC(2026, 11, 26, 6, 10), made = 11, asks = 0;
+    class D extends Date { constructor(...a) { super(...(a.length ? a : [clock])); } static now() { return clock; } }
+    const sb = { localStorage: { getItem: () => '{}' }, Date: D, AbortController, setTimeout, clearTimeout, window: undefined, console,
+        fetch: async (url) => {
+            if (!url.includes('open-meteo')) return { ok: false, headers: { get: () => null } };
+            asks++;
+            const n = new URL(url).searchParams.get('latitude').split(',').length, hr = Array.from({ length: 49 }, (_, h) => h + 1);
+            const p = { current: { time: new Date(clock - made * 3600000).toISOString().slice(0, 16), wind_speed_10m: 1 }, hourly: { wind_speed_10m: hr, wind_direction_10m: hr.map(() => 180), wind_gusts_10m: hr } };
+            return { ok: true, status: 200, headers: { get: () => null }, json: async () => Array(n).fill(p) };
+        } };
+    const api = new Function(...Object.keys(sb), src + '\n; return { fetchWindField, noteWindRefreshed };')(...Object.values(sb));
+    let w = await api.fetchWindField(0);
+    check('its hour that is now, not its hour 0', w.grid.forecast_hour === 11, String(w.grid.forecast_hour));
+    w = await api.fetchWindField(110);
+    check('50 min past the next hour counts as that hour', w.grid.forecast_hour === 13 && asks === 1, w.grid.forecast_hour + ' ' + asks);
+    clock += 6 * 60000; made = 0; w = await api.fetchWindField(0);
+    check('asked for again after 5 min, and the new one is used', asks === 2 && w.grid.forecast_hour === 0, asks + ' ' + w.grid.forecast_hour);
+    api.noteWindRefreshed(); clock += 20 * 60000; await api.fetchWindField(0);
+    check('a fresh one is held for 30 min, whatever the cache says', asks === 2, String(asks));
 }
 
 console.log('Concurrency (router preloads 49 hours at once):');
