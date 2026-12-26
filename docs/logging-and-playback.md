@@ -204,7 +204,7 @@ local file    ──────────▶  NmeaClient.loadFile ──▶ l
 Reachable from `/#playback`, from the hub, or by loading a local file in the Charts tab. The bar is
 global rather than living inside a view, because you watch a race on the map.
 
-Getting in: the **Replay** button in the layer row (next to Route), the `/#playback` deep link, or
+Getting in: the **Boat logs** button at the top of Charts, the `/#playback` deep link, or
 the hub. The button is a toggle and lights pink while the transport is open — it is the only way back
 in after leaving, so do not remove it.
 

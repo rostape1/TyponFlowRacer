@@ -142,22 +142,23 @@ class RouterDataStore {
         this.hycomGrids.clear();
         this.windGrids.clear();
 
-        const forecastOffsetMin = Math.max(0, Math.floor((startTimeMs - Date.now()) / 60000));
+        // Grid h is the clock hour the route starts in, plus h: tide and wind alike (P55)
+        const hour0 = Math.floor(startTimeMs / 3600000);
 
         const sfbofsFetches = [];
         const sfbofsHRFetches = [];
         for (let h = 0; h <= hoursNeeded; h++) {
-            const offsetMin = forecastOffsetMin + h * 60;
+            const offsetMin = Math.max(0, ((hour0 + h) * 3600000 - Date.now()) / 60000);
             sfbofsFetches.push(
                 fetchCurrentField(offsetMin).then(data => {
-                    if (data && !data.unavailable && !data.error) {
+                    if (data && !data.unavailable && !data.error && !data._pastEnd) {
                         this.sfbofsGrids.set(h, data);
                     }
                 }).catch(() => {})
             );
             sfbofsHRFetches.push(
                 fetchCurrentFieldHighRes(offsetMin).then(data => {
-                    if (data) this.sfbofsGridsHR.set(h, data);
+                    if (data && !data._pastEnd) this.sfbofsGridsHR.set(h, data);
                 }).catch(() => {})
             );
         }
@@ -174,20 +175,11 @@ class RouterDataStore {
             }).catch(() => {}),
         ]);
 
-        const forecastOffsetHours = Math.floor(forecastOffsetMin / 60);
+        // the held wind, or a newer one if it is time to ask
+        try { await fetchWindField(0); } catch (e) {}
         for (let h = 0; h <= hoursNeeded; h++) {
-            const grid = getWindGridForHour(forecastOffsetHours + h);
+            const grid = getWindGridAt((hour0 + h) * 3600000);
             if (grid) this.windGrids.set(h, grid);
-        }
-
-        if (this.windGrids.size === 0) {
-            try {
-                await fetchWindField(forecastOffsetMin);
-                for (let h = 0; h <= hoursNeeded; h++) {
-                    const grid = getWindGridForHour(forecastOffsetHours + h);
-                    if (grid) this.windGrids.set(h, grid);
-                }
-            } catch (e) {}
         }
 
         return { windHours: this.windGrids.size };
@@ -206,11 +198,9 @@ function computeRoute(startLat, startLon, endLat, endLon, startTimeMs, perfFacto
             return { error: 'No wind data available' };
         }
 
-        // Grids are indexed by hours-from-now floored to whole hours, but the
-        // route start can be at any minute. Pass the sub-hour fraction to the
-        // worker so its grid lookups align to the actual forecast clock.
-        const forecastOffsetMin = Math.max(0, Math.floor((startTimeMs - Date.now()) / 60000));
-        const gridOffsetH = (forecastOffsetMin % 60) / 60;
+        // Grid 0 is the clock hour the route starts in, but the start can be at
+        // any minute: tell the worker how far into that hour it is.
+        const gridOffsetH = (startTimeMs % 3600000) / 3600000;
 
         return new Promise((resolve, reject) => {
             if (_routeWorker) _routeWorker.terminate();

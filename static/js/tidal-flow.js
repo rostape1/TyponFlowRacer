@@ -319,6 +319,7 @@ class TidalFlowOverlay {
         if (!data || !data.u || !data.v) {
             this.grid = null;
             this._heatmapImage = null;
+            this._drawHeatmap();      // wipes it: no colours left from another hour
             return;
         }
         this.grid = {

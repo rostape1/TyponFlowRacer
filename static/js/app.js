@@ -1663,24 +1663,25 @@ async function loadCurrentField() {
         const data = await fetchCurrentField(forecastMinutes);
         if (ask !== _forecastAsk) return;
         if (!data) {
+            if (tidalFlow) tidalFlow.setGrid(null);
             showErr('Currents unavailable \u2014 Pi offline?');
             return;
         }
         if (data.error) {
             console.log('SFBOFS not available:', data.error);
+            if (tidalFlow) tidalFlow.setGrid(null);
             showErr('Currents unavailable');
             return;
         }
 
-        if (data.unavailable) {
+        if (data.unavailable || data._pastEnd) {
             if (tidalFlow) tidalFlow.setGrid(null);
             if (data.stale) {
                 showErr(`Tide forecast is ${data.runAgeHours} h old, too old to show`);
+            } else if (data._pastEnd) {
+                showErr(`Tide forecast ends ${new Date(data._t * 1000).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', timeZone: 'America/Los_Angeles' })}`);
             } else {
-                if (flowLegendEl) flowLegendEl.classList.add('visible');
-                if (flowSourceEl) {
-                    flowSourceEl.innerHTML = `<span style="color:#f39c12">No forecast data for ${forecastTargetLabel()}</span>`;
-                }
+                showErr(`No tide forecast for ${forecastTargetLabel()}`);
             }
             return;
         }
@@ -1700,6 +1701,7 @@ async function loadCurrentField() {
         });
     } catch (e) {
         console.log('Current field fetch failed (optional)');
+        if (tidalFlow) tidalFlow.setGrid(null);
         showErr('Currents fetch failed — retrying when online');
     }
 }
@@ -1772,8 +1774,9 @@ function formatDataAge(fetchedAtStr) {
 function setLegendError(el, msg) {
     if (!el) return;
     el.textContent = '';
+    if (el.parentNode) el.parentNode.classList.add('has-err');      // a phone shows it over the open tray too
     const span = document.createElement('span');
-    span.style.color = '#e74c3c';
+    span.style.color = '#ff7b6b';
     span.textContent = `⚠ ${msg}`;
     el.appendChild(span);
 }
@@ -1786,6 +1789,7 @@ function setLegendError(el, msg) {
  */
 function renderLegendSource(el, { text, age, cacheMeta }) {
     if (!el) return;
+    if (el.parentNode) el.parentNode.classList.remove('has-err');
     el.textContent = '';
     if (cacheMeta && cacheMeta.state === 'STALE') {
         const warn = document.createElement('span');
@@ -1874,7 +1878,8 @@ if (windColorToggle) {
 
 async function loadWindField() {
     const sourceEl = document.getElementById('wind-legend-source');
-    const showWindErr = (msg) => setLegendError(sourceEl, msg);
+    // an error leaves no wind on the map: what was there is for another hour
+    const showWindErr = (msg) => { if (windOverlay) windOverlay.setGrid(null); setLegendError(sourceEl, msg); };
     try {
         // Wind forecasts limited to 48h (HRRR model limit)
         if (forecastMinutes > 48 * 60) {
@@ -1895,7 +1900,7 @@ async function loadWindField() {
         }
         if (data.error) {
             console.log('Wind data not available:', data.error);
-            showWindErr('Wind unavailable');
+            showWindErr(data.pastEnd ? `Wind forecast ends before ${forecastTargetLabel()}` : 'Wind unavailable');
             return;
         }
 
@@ -2399,6 +2404,11 @@ function manageAutoRefresh() {
 
 async function reloadEnvironmentalData() {
     _forecastAsk++;
+    // until the new hour is drawn the map is still the last one
+    ['flow-legend-source', 'wind-legend-source'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = forecastMinutes > 0 ? `Loading ${forecastTargetLabel()}\u2026` : 'Loading now\u2026';
+    });
     manageAutoRefresh();
     const hasCachedDl = !!_getLastDlTime();
     if (!hasCachedDl) setForecastLoading(true);
@@ -2997,7 +3007,7 @@ if (nmeaStore && nmeaClient) {
 
     // Initialize radar view
     if (typeof RadarView !== 'undefined') {
-        window._radarView = new RadarView(vesselStore);
+        window._radarView = new RadarView(vesselStore, nmeaStore);
         window._radarView.init();
     }
 
@@ -3584,14 +3594,14 @@ if (nmeaStore && nmeaClient) {
         nofeedReplayBtn.addEventListener('click', () => window._openPlayback());
     }
 
-    // Entry point used by the #playback hash, the hub link, and the Replay button.
+    // Entry point used by the #playback hash, the hub link, and the Boat logs button on Charts.
     window._openPlayback = function () {
         if (replayBar) replayBar.classList.remove('hidden');
         positionReplayBar();
         loadLogList();
         loadRaceList();
         const btn = document.getElementById('replay-toggle');
-        if (btn) { btn.classList.remove('replay-off'); btn.textContent = 'Replay: ON'; }
+        if (btn) { btn.classList.remove('replay-off'); btn.textContent = 'Boat logs: ON'; }
     };
 
     // Hide the transport without touching playback state, so the button is a
@@ -3600,7 +3610,7 @@ if (nmeaStore && nmeaClient) {
         if (replayBar) replayBar.classList.add('hidden');
         setReplayCover();
         const btn = document.getElementById('replay-toggle');
-        if (btn) { btn.classList.add('replay-off'); btn.textContent = 'Replay'; }
+        if (btn) { btn.classList.add('replay-off'); btn.textContent = 'Boat logs'; }
     }
 
     const replayToggleBtn = document.getElementById('replay-toggle');

@@ -137,6 +137,31 @@ console.log('Files of two runs in the cache (P55):');
     w = world(null, () => NEW); check('past the run\'s end is marked', (await w.fetchCurrentField(47 * 60))._pastEnd === true && (await w.fetchCurrentField(60))._pastEnd === false);
 }
 
+console.log('Route, tide and wind for the same clock hour (P55):');
+{
+    const routerSrc = readFileSync(join(ROOT, 'static/js/router.js'), 'utf8');
+    for (const [name, minutes, wind] of [['start at a whole hour, from 10:05:30', 54.5, 0], ['start now, wind 9 h old', 0, 9]]) {
+        const clock = Date.UTC(2026, 11, 26, 18, 5, 30), H = 3600000, start = clock + minutes * 60000, posted = [];
+        class D extends Date { constructor(...a) { super(...(a.length ? a : [clock])); } static now() { return clock; } }
+        class W { postMessage(m) { posted.push(m); this.onmessage({ data: { type: 'result', data: {} } }); } terminate() {} }
+        const hr = Array.from({ length: 49 }, () => 9), run = 't15z 12/26';
+        const sb = { localStorage: { getItem: () => '{}' }, Date: D, Worker: W, AbortController, setTimeout, clearTimeout, window: undefined, console: { log() {}, warn() {} },
+            fetch: async (url) => {
+                const m = url.match(/hour_(\d+)/), head = { ok: true, status: 200, headers: { get: () => null } };
+                if (m) return { ...head, json: async () => ({ model_run: run, u: [[1]], v: [[1]] }) };
+                if (!url.includes('open-meteo')) return { ...head, ok: false };
+                const n = new URL(url).searchParams.get('latitude').split(',').length;
+                return { ...head, json: async () => Array(n).fill({ current: { time: new Date(clock - wind * H).toISOString().slice(0, 16) }, hourly: { wind_speed_10m: hr, wind_direction_10m: hr, wind_gusts_10m: hr } }) };
+            } };
+        const api = new Function(...Object.keys(sb), src + routerSrc + '\n; return { computeRoute };')(...Object.values(sb));
+        await api.computeRoute(37.8, -122.4, 37.9, -122.4, start, 1);
+        const p = posted[0], frac = p.params.gridOffsetH, base = start - frac * H, w0 = Math.floor((clock - wind * H) / H) * H;
+        check(name + ': tide', p.sfbofsGrids.length > 40 && p.sfbofsGrids.every(([h, g]) => g._t * 1000 === base + h * H), String(p.sfbofsGrids[0][1]._t * 1000 - base));
+        check(name + ': wind', p.windGrids.length > 30 && p.windGrids.every(([h, g]) => w0 + g.forecast_hour * H === base + h * H), String(p.windGrids[0][1].forecast_hour));
+        check(name + ': nothing past the run\'s end', p.sfbofsGrids.every(([, g]) => !g._pastEnd));
+    }
+}
+
 // The phone, the same evening: an 11 h old wind out of the cache was held for 30 minutes, and its hour 0 read as now.
 console.log('An old wind out of a cache (P55):');
 {
