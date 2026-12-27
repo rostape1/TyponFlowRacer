@@ -256,8 +256,8 @@ class RaceView {
             this.windBusy = false;
             if (!w || !w.grid) return;
             // hour 0 is the hour the forecast was made for, not this one: the Pi may hand out one it fetched hours ago
-            const g0 = w.grid, b = g0.bounds, T = [], e = [], n = [], told = Date.parse(String(g0.fetched_at).replace(' UTC', ':00Z').replace(' ', 'T')) || now, made = Date.parse(g0.model_obs_time + ':00Z') || told;
-            const base = Math.floor(made / 3600000) * 3600, got = Math.min(told, made + 3600000), ran = (Date.parse(g0.model_run + ':00Z') || got) / 1000;      // a cache may not say its age, but the forecast's own clock does
+            const g0 = w.grid, b = g0.bounds, T = [], e = [], n = [], told = Date.parse(String(g0.fetched_at).replace(' UTC', ':00Z').replace(' ', 'T')) || now, made = RaceView.hourOf(g0.model_obs_time) || told;
+            const base = Math.floor(made / 3600000) * 3600, got = Math.min(told, made + 3600000), ran = (RaceView.hourOf(g0.model_run) || got) / 1000;      // a cache may not say its age, but the forecast's own clock does
             for (let h = Math.max(0, Math.floor((now / 1000 - base) / 3600)); base + h * 3600 <= last; h++) {
                 const g = getWindGridForHour(h);
                 if (!g) break;
@@ -663,6 +663,9 @@ class RaceView {
             m.on('click', () => { shut(); setTimeout(() => m.openTooltip(), 0); });      // a finger has no hover
         });
     }
+
+    /** '2026-12-27T00:00' as UTC, ms, or NaN. Open-Meteo names no run, and Chrome reads 'null:00Z' as the year 2000: a fresh forecast was TOO OLD. */
+    static hourOf(s) { return /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(s) ? Date.parse(s + ':00Z') : NaN; }
 
     // ------------------------------------------------------------ render
     _when(t) { return new Date(t * 1000).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' }); }
