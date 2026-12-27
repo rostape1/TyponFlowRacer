@@ -454,7 +454,50 @@ function _windGrids(data, source, fetchedAtStr, cacheMeta, runs) {
 
 let _windRateLimitedUntil = 0;
 
+// NOAA's shore stations round the race area: a reading every 6 min, straight from NOAA (our stations.json is hours old).
+// Mirror of the Bay ones in .github/scripts/fetch_ndbc.py. The Golden Gate Bridge's own sensor stopped in 2012.
+const SHORE_WIND_STATIONS = [
+    { id: '9414290', ndbc: 'FTPC1', name: 'Fort Point', lat: 37.8063, lon: -122.4659 },
+    { id: '9414311', ndbc: 'PXOC1', name: 'Pier 1', lat: 37.7980, lon: -122.3930 },
+    { id: '9414769', ndbc: 'OMHC1', name: 'Oakland Middle Harbor', lat: 37.8006, lon: -122.3297 },
+    { id: '9414776', ndbc: 'OKXC1', name: 'Oakland Berth 34', lat: 37.8106, lon: -122.3331 },
+    { id: '9414750', ndbc: 'AAMC1', name: 'Alameda', lat: 37.7720, lon: -122.3003 },
+    { id: '9414863', ndbc: 'RCMC1', name: 'Richmond', lat: 37.9230, lon: -122.4096 },
+];
+const SHORE_WIND_FRESH_MS = 5 * 60000;
+let _shoreWinds = null;
+
+/** The last hour at each: [{...station, wind: [{t: unix s, twd, tws, gust}]}], oldest first, over the ground in knots. A station that does
+ *  not answer keeps the readings it had: whoever uses one looks at its t. One download for all callers, at most every 5 min. */
+function fetchShoreWinds() {
+    if (_shoreWinds && Date.now() - _shoreWinds.at < SHORE_WIND_FRESH_MS) return _shoreWinds.all;
+    const had = _shoreWinds ? _shoreWinds.got : [];
+    const mine = { at: Date.now(), got: had };
+    mine.all = Promise.all(SHORE_WIND_STATIONS.map(async (s, i) => {
+        try {
+            const { json } = await _fetchJsonWithTimeout(`${noaaApi()}?range=1&station=${s.id}&product=wind&units=english&time_zone=gmt&format=json`, 10000);
+            const wind = ((json || {}).data || []).map(d => ({ t: Date.parse(d.t.replace(' ', 'T') + 'Z') / 1000, twd: parseFloat(d.d), tws: parseFloat(d.s), gust: parseFloat(d.g) }))
+                .filter(w => isFinite(w.t) && isFinite(w.twd) && isFinite(w.tws)).sort((a, b) => a.t - b.t);
+            if (wind.length) return Object.assign({}, s, { wind });
+        } catch (e) { /* keep what we had */ }
+        return had[i] || Object.assign({}, s, { wind: [] });
+    })).then(got => { mine.got = got; return got; });
+    _shoreWinds = mine;
+    return mine.all;
+}
+
+/** Stations for the Wind layer: NOAA's own answer and our file, the newer of the two where both have it, and none over 3 h old. */
+function _mergeStations(file, shore, nowMs) {
+    const live = shore.filter(s => s.wind.length).map(s => {
+        const w = s.wind[s.wind.length - 1];
+        return { id: s.ndbc, name: s.name, lat: s.lat, lon: s.lon, speed_kn: w.tws, gust_kn: isFinite(w.gust) ? w.gust : null, direction: w.twd, timestamp: new Date(w.t * 1000).toISOString() };
+    });
+    const age = s => nowMs - Date.parse(s.timestamp), other = (s, list) => list.filter(o => o.id === s.id)[0];
+    return live.filter(s => !(other(s, file) && age(other(s, file)) < age(s))).concat(file.filter(s => !(other(s, live) && age(other(s, live)) <= age(s)))).filter(s => age(s) < 3 * 3600000);
+}
+
 async function fetchWindField(minutesOffset = 0) {
+    const shoreWinds = minutesOffset === 0 ? fetchShoreWinds() : null;
     if (_windAskAgain()) {
         try {
             const grids = await _fetchWindGridFromAPI();
@@ -476,6 +519,9 @@ async function fetchWindField(minutesOffset = 0) {
             const stationsRes = await _fetchWithTimeout(`${dataBase()}/wind/stations.json`, 10000);
             if (stationsRes.ok) stations = await stationsRes.json();
         } catch (e) { /* optional */ }
+        // the race plan waits for this answer: not for a slow station
+        const shore = await Promise.race([shoreWinds, new Promise(done => setTimeout(() => done(_shoreWinds.got), 1500))]);
+        stations = _mergeStations(stations, shore, Date.now());
     }
 
     if (!grid) return _windGridCache ? { pastEnd: true, error: 'past the end of the wind forecast' } : null;

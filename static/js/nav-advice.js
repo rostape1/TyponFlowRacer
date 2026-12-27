@@ -405,6 +405,18 @@ var NavAdvice = (function () {
         return { idx: idx, at: at };
     }
 
+    /** A shore station's last three readings as one, or null when the newest is over 25 min old: an old wind is worse than none.
+     *  s: {lat, lon, name, wind: [{t, twd, tws}]} over the ground -> {name, twd, tws, t: of the newest, gate: the wind to expect on the
+     *  water near the Gate, Fort Point only: 1.6 times and 20 deg right of its own. Shown, never steered by: docs/navigator.md} */
+    var SHORE_OLD_S = 1500;
+    function shoreNow(s, t) {
+        var W = s ? s.wind.filter(function (w) { return w.t <= t && w.t > t - SHORE_OLD_S; }).slice(-3) : [], e = 0, n = 0;
+        if (!W.length) return null;
+        W.forEach(function (w) { e += w.tws * Math.sin(w.twd * Math.PI / 180); n += w.tws * Math.cos(w.twd * Math.PI / 180); });
+        var twd = E.norm(Math.atan2(e, n) * 180 / Math.PI), tws = Math.hypot(e, n) / W.length;
+        return { name: s.name, twd: twd, tws: tws, t: W[W.length - 1].t, gate: s.name === 'Fort Point' ? { twd: E.norm(twd + 20), tws: tws * 1.6 } : null };
+    }
+
     /** Everything, from one set of inputs: what the worker, the tests and tools/nav_backtest.mjs all run.
      *  inp: {st: {t, lat, lon, side, bad}, marks, tide: samples, wind: samples, own: pts, boats}; data: {water, polar, layers, fc}; voice: create(). */
     function look(inp, data, voice) {
@@ -428,6 +440,6 @@ var NavAdvice = (function () {
         return out;
     }
 
-    return { C: C, look: look, prestart: prestart, DOORS: DOORS, doors: doors, doorWords: doorWords, progress: progress, WHY: WHY, tideTiming: tideTiming, windTrend: windTrend, fleetSides: fleetSides, plan: plan, create: create, mmss: mmss, median: median, meanDir: meanDir };
+    return { C: C, look: look, shoreNow: shoreNow, prestart: prestart, DOORS: DOORS, doors: doors, doorWords: doorWords, progress: progress, WHY: WHY, tideTiming: tideTiming, windTrend: windTrend, fleetSides: fleetSides, plan: plan, create: create, mmss: mmss, median: median, meanDir: meanDir };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = NavAdvice;

@@ -233,6 +233,12 @@ section("Per-source TTL and stale ceiling")
 eq("water levels get the short TTL",
    bs._ttl_for_noaa("station=9414290&product=water_level&date=latest"),
    bs.TTL_WATER_LEVEL_S)
+eq("wind stations get the short TTL",
+   bs._ttl_for_noaa("range=1&station=9414290&product=wind"),
+   bs.TTL_WATER_LEVEL_S)
+eq("wind stations do NOT tolerate 30 days stale",
+   bs._max_stale_for_noaa("range=1&station=9414290&product=wind"),
+   bs.MAX_STALE_WATER_LEVEL_S)
 eq("predictions get the 6h TTL",
    bs._ttl_for_noaa("station=9414290&product=predictions"),
    bs.TTL_TIDES_CURRENTS_S)

@@ -34,7 +34,7 @@ class RaceView {
     show() {
         this.visible = true;
         if (!this.gRoute) this._layers();
-        [this.gCourse, this.gRoute, this.gBoats, this.gView].forEach(g => g.addTo(map));
+        [this.gCourse, this.gRoute, this.gBoats, this.gWind, this.gView].forEach(g => g.addTo(map));
         this._mapLayers(true);
         this.tideKey = null;
         if (this.opened == null) this._open(window.innerWidth > 900);
@@ -44,7 +44,7 @@ class RaceView {
     hide() {
         if (!this.visible) return;
         this.visible = false; this.play.on = false;
-        [this.gCourse, this.gRoute, this.gBoats, this.gView].forEach(g => map.removeLayer(g));
+        [this.gCourse, this.gRoute, this.gBoats, this.gWind, this.gView].forEach(g => map.removeLayer(g));
         document.body.classList.remove('race-peek', 'race-past');
         this._mapLayers(false);
     }
@@ -287,6 +287,10 @@ class RaceView {
             this.pollAt = wall;
             if (!(this.client && this.client.isReplay) && typeof vessels !== 'undefined') vessels.forEach(v => { if (v.mmsi !== 338361814) this.live.ais(v, this._now()); });
         }
+        if (this.src === 'live' && typeof fetchShoreWinds === 'function' && !(wall - this.shoreTry < 330000)) {
+            this.shoreTry = wall;
+            fetchShoreWinds().then(s => { this.shoreWinds = s; });
+        }
         if (this.src === 'live' && !this.tideBusy && this.fcTry && wall - this.fcTry > (this.layersFor && wall - this.layersFor < 3600000 ? 3600000 : 300000)) this._liveForecast();
         // an old wind is asked for again every 5 min, none at all every 15
         else if (this.src === 'live' && !this.tideBusy && !this.windBusy && this.windTry && wall - this.windTry > (this.fcWind ? 330000 : 60000) && !(this.fcWind && wall / 1000 - this.fcWind.got < 5400)) this._liveWind();
@@ -459,7 +463,7 @@ class RaceView {
         // a finger or the wheel takes the map over: it stays where it is put until the leg changes or a button asks (fitBounds here is not animated)
         map.on('zoomstart dragstart', () => { if (this.visible && !this.fitting) { this.held = true; this.bBack.style.display = ''; } });
         this._drawLand();
-        this.gCourse = L.layerGroup(); this.gRoute = L.layerGroup(); this.gBoats = L.layerGroup(); this.gView = L.layerGroup();
+        this.gCourse = L.layerGroup(); this.gRoute = L.layerGroup(); this.gBoats = L.layerGroup(); this.gWind = L.layerGroup(); this.gView = L.layerGroup();
         if (this.course) this._drawCourse();
     }
     // ------------------------------------------------------------ the time shown
@@ -630,8 +634,25 @@ class RaceView {
         (this.feed && this.feed.replay && res && res.fleet && say.kind !== 'bad' ? res.fleet.boats : []).forEach(b => {
             const e = b.name || ''; this._path('circleMarker', [b.lat, b.lon], { radius: 4, color: '#c8a2ff', weight: 1, fillOpacity: 0.9, fillColor: '#c8a2ff' }).bindTooltip(document.createTextNode(e).data.replace(/[<>&]/g, '')).addTo(B);
         });
+        this._drawShoreWinds(t, T);
         const s = this.inp && this.inp.st;
         if (s && s.lat != null) this._path('circleMarker', [s.lat, s.lon], { radius: 8, color: '#0c111b', weight: 2, fillColor: s.bad ? '#8a97ad' : '#ffd23f', fillOpacity: 1 }).addTo(B);
+    }
+
+    /** The shore stations' wind as it is now: never over a plan for later, nor over a past race. Its own layer, drawn again only when a
+     *  reading changes: the rest of the map is redrawn each second, which would close a label just opened. */
+    _drawShoreWinds(t, T) {
+        const now = this.src === 'live' && this.shoreWinds && Math.abs(T - t) < 900 ? this.shoreWinds.map(x => ({ at: x, w: NavAdvice.shoreNow(x, t) })).filter(x => x.w) : [];
+        const key = now.map(x => x.at.id + x.w.t).join();
+        if (key === this.shoreKey) return;
+        this.shoreKey = key; this.gWind.clearLayers();
+        now.forEach(x => {
+            const w = x.w, el = document.createElement('div'), a = document.createElement('span'), kn = document.createElement('b'); el.className = 'race-wind';
+            a.textContent = '↓'; a.style.transform = a.style.webkitTransform = 'rotate(' + Math.round(w.twd) + 'deg)'; kn.textContent = Math.round(w.tws);
+            el.appendChild(a); el.appendChild(kn);
+            L.marker([x.at.lat, x.at.lon], { icon: L.divIcon({ html: el, className: '', iconSize: [44, 22], iconAnchor: [22, 11] }), keyboard: false })
+                .bindTooltip(w.name + ' at ' + this._clock(w.t) + ': ' + Math.round(w.tws) + ' kn from ' + Math.round(w.twd) + '°' + (w.gate ? '. On the water near the Gate about ' + Math.round(w.gate.tws) + ' kn from ' + Math.round(w.gate.twd) + '°' : ''), { className: 'race-wind-tip' }).addTo(this.gWind);
+        });
     }
 
     // ------------------------------------------------------------ render
@@ -690,6 +711,10 @@ class RaceView {
         }
         const o = [];
         if (!pre && res && res.wind) o.push('Wind ' + Math.round(res.wind.twd) + '° true, ' + res.wind.tws.toFixed(0) + ' kn' + (res.wind.shift == null ? '' : ', ' + (Math.abs(res.wind.shift) < 5 ? 'steady' : Math.abs(Math.round(res.wind.shift)) + '° ' + (res.wind.shift > 0 ? 'right' : 'left') + ' of its 20 min average')));
+        if (this.src === 'live' && this.shoreWinds && (!pre || this._startT() - t < 10800)) {
+            const f = NavAdvice.shoreNow(this.shoreWinds.filter(s => s.name === 'Fort Point')[0], t), say = w => Math.round(w.tws) + ' kn from ' + Math.round(w.twd) + '°';
+            o.push(f ? 'Fort Point: ' + say(f) + ', ' + Math.round((t - f.t) / 60) + ' min ago. On the water near the Gate expect about ' + say(f.gate) + ' (a guide: the route does not use it)' : 'Fort Point: no fresh reading');
+        }
         const tm = res && res.timing;
         if (tm && tm.measured && tm.forecast) o.push('Tide here: measured ' + this._vec(tm.measured) + ', forecast ' + this._vec(tm.forecast) + (tm.both ? '' : ' (measured on one tack only: unconfirmed)'));
         else if (tm) o.push('Tide here: not measured yet, forecast only');
