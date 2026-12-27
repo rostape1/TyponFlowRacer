@@ -217,6 +217,7 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
     ok(V.tideMap(lay, 3700) === null && V.tideMap(lay, -100) === null, 'no tide drawn past the forecast');
     // the start is San Francisco's time on a phone in any zone, summer and winter
     const zone = process.env.TZ, R = new Function(src('race-view.js') + '\n;return RaceView;')();
+    ok(R.hourOf('2026-12-27T01:00') === Date.UTC(2026, 11, 27, 1) && [null, undefined, '', '01'].every(x => isNaN(R.hourOf(x))), 'a forecast that names no run has no run time, not the year 2000');
     ['America/Denver', 'Europe/Budapest', 'America/Los_Angeles'].forEach(z => {
         process.env.TZ = z;
         ok(R.at('2026-12-27T09:00') === Date.UTC(2026, 11, 27, 17) && R.at('2026-07-04T09:00') === Date.UTC(2026, 6, 4, 16), 'the start read on a phone in ' + z);
