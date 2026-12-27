@@ -145,6 +145,7 @@ var NavEngine = (function () {
      *  A shift is taken to swing back: from now's direction toward the last 20 min's average (w.mean), by half every
      *  w.half seconds. That is what makes it worth sailing the lifted tack first (docs/navigator.md, the backtest).
      *  plain: twd and tws are the forecast's own, so it is followed as it is, without limits on its change.
+     *  A forecast or typed wind is over the ground: put waterWind round it.
      *  w: {twd, tws, lat, lon, t, plain?, mean?, half?, fc?(lat, lon, t) -> {twd, tws}, lift?: {brg, left, right}}. lift: the wind the
      *  fleet sees to the left and right of the line to the mark, degrees from ours, felt fully 0.5 nm out. */
     function makeWind(w) {
@@ -161,6 +162,17 @@ var NavEngine = (function () {
             return { twd: twd, tws: tws };
         };
     }
+
+    /** The sails feel the wind over the water, and her speeds are for that one; a forecast or a shore station gives it over the ground.
+     *  In 3 kn of wind on 2 kn of tide the one is 1 to 5 kn, the other 3. w: {twd, tws}, c: the tide {e, n} there or null;
+     *  sign 1: ground to water, -1: back. */
+    function overWater(w, c, sign) {
+        if (!c) return w;
+        var e = w.tws * Math.sin(w.twd * D2R) + sign * c.e, n = w.tws * Math.cos(w.twd * D2R) + sign * c.n;
+        return { twd: norm(Math.atan2(e, n) / D2R), tws: Math.hypot(e, n) };
+    }
+    /** env.wind from a wind over the ground, with that tide */
+    function waterWind(ground, tide) { return function (lat, lon, t) { return overWater(ground(lat, lon, t), tide.at(lat, lon, t), 1); }; }
 
     /** Boat speed through the water, knots: the certificate's, times what we really get. logic: HelmLogic. */
     function makePolar(logic) {
@@ -381,6 +393,6 @@ var NavEngine = (function () {
     }
 
     return { KN: KN, SHORE_M: SHORE_M, wrap: wrap, norm: norm, clip: clip, dist: dist, bearing: bearing, offset: offset, tackCost: tackCost,
-        makeWater: makeWater, makeTide: makeTide, makeWind: makeWind, makePolar: makePolar, fetchTo: fetchTo, solveLeg: solveLeg, solveCourse: solveCourse, turnsOf: turnsOf };
+        makeWater: makeWater, makeTide: makeTide, makeWind: makeWind, overWater: overWater, waterWind: waterWind, makePolar: makePolar, fetchTo: fetchTo, solveLeg: solveLeg, solveCourse: solveCourse, turnsOf: turnsOf };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = NavEngine;
