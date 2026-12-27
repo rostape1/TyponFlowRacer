@@ -86,6 +86,9 @@ jobs:
       - name: Run wind forecast tests
         run: python3 tests/test_wind_forecast.py
 
+      - name: Forecast clock
+        run: python3 tests/test_forecast_clock.py
+
       - name: Install Pi server deps
         run: pip install -r pi/requirements.txt
 

@@ -1,0 +1,28 @@
+name: Forecast clock
+
+# Starts the forecast jobs every hour, for GitHub's timer does not (.github/scripts/forecast_clock.py, P59).
+# Needs, once, by hand: Settings > Environments > forecast-clock with a wait timer of 30 minutes. Without it each run ends at once.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,37 * * * *'  # only to start the chain again if it broke
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: forecast-clock
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: forecast-clock
+    steps:
+      - uses: actions/checkout@v6
+      - name: Start what is due, then the next one
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/forecast_clock.py

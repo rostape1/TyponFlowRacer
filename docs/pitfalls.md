@@ -1083,6 +1083,19 @@ The app saves the next 48 h of tide after opening, then the race plan and the ne
 
 Guarded by `test_staleness.mjs`.
 
+## GitHub's timer drops the hourly forecast job [P59]
+
+`sfbofs.yml` is set to run hourly, but on 26 Dec 2026 its scheduled runs came up to 5 h apart, and the app rightly called the wind too
+old. GitHub delays or drops scheduled runs. A run started by another run (`workflow_dispatch` with the job's own token) begins at once.
+
+- **`forecast-clock.yml`** waits 30 min by the wait timer of the environment `forecast-clock` (no machine runs meanwhile), starts the one
+  forecast job that is due, then the next clock. Its own `schedule` only restarts a broken chain.
+- **It must not run away.** Without the timer (Settings > Environments) a run would start the next at once, for ever, so one that did not
+  wait starts none; nor does one that sees another waiting. Then the forecasts are as before, on GitHub's timer.
+- Never start `sfbofs.yml` and `ndbc.yml` together: they share one cache and the last to save wins (P32).
+
+Guarded by `tests/test_forecast_clock.py`, with a simulated day.
+
 ## Adding a pitfall
 
 Writeup goes here under a new `## <one-line title> [Pnn]` heading with the next unused number.

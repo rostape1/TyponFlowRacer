@@ -260,6 +260,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 - The download badge counts forecast *reach*, never file count; gaps must go amber `P04`
 - Fetch NOAA's `f` files (forecast), never the `n` files (nowcast/analysis) `P05`
 - `ndbc.yml`'s prefix `restore-keys` is what puts SFBOFS data in the deploy `P32`
+- GitHub's timer drops hourly jobs; `forecast-clock.yml` starts them in a chain that must not run away `P59`
 
 ### Touching the Pi reverse proxy or disk cache
 - A date in the cache key made the 30-day stale window unreachable and blanked tides `P06`
@@ -339,6 +340,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 | `scripts/fetch_ndbc.py` | NDBC buoy real-time observations (9 stations) |
 | `workflows/sfbofs.yml` | :31 and :47 past 04/10/16/22z (NOAA posts ~cycle+1h23m), plus hourly at :20 as fallback; retries until all 48h fetched |
 | `workflows/ndbc.yml` | Every 10 min; also commits the weekly keepalive heartbeat (`P02`) |
+| `workflows/forecast-clock.yml` | Starts `sfbofs.yml` and `ndbc.yml` hourly, by a chain of runs, as GitHub's timer drops many (`P59`). Needs the environment `forecast-clock` with a 30 min wait timer |
 | `workflows/ar.yml` | AR race dioramas: `tools/export_ar.mjs` → `tools/make_ar.py` → commits `static/races/ar/*.usdz` to `main` (published with the next `tools/publish.sh`). On race-file or boat-model changes — [docs/logging-and-playback.md](docs/logging-and-playback.md) |
 | `workflows/deploy.yml` | Tests (JS + Python + `py_compile` + `bash -n`) on every `main` push; on a dispatch, tests → assemble data → deploy the **`live`** branch to Pages (`P47`) |
 
@@ -425,6 +427,7 @@ SQLite schema they use (`vessels`, `positions`, WAL mode) is superseded in the b
 | `tests/test_vessel_names.mjs` | The MMSI→name database: layer precedence, cleaning, persistence and its failure paths, replay learning, pasted-reference parsing, `P19`. In CI. |
 | `tests/test_log_clock.py` | The GPS-derived log clock (`P42`): checksum + fix-status rejection, two-reading adoption, rotation on a clock step, the `_noclock` marker, and the optional system-clock push. Mutation-tested with seven bugs. In CI. |
 | `tests/test_wind_forecast.py` | The hourly wind file (`P56`): HRRR cells against eccodes, winds turned to true north, the grid equal to the app's, which run each hour comes from. In CI. |
+| `tests/test_forecast_clock.py` | The hourly chain (`P59`): what is started when, one chain only, no running away without a wait timer. In CI. |
 | `tests/test_helm.mjs` | Helm tab: Python↔JS parity of the calibration chain, target angle and polar (fixture from `build_polar.py --write-js`, `P20`), every rule and boundary, the engine (fail-visible states, banner hold, tack/reach detection, replay seek), heel sign on a real log line. Mutation-tested. In CI. |
 | `tests/test_nav.mjs` | Race navigator: routes against arithmetic, tide by the hour and its clock, land and closed areas on every course, when it may say tack, the plan before the start, nothing from the future in a past race, stale inputs. Mutation-checked. In CI. |
 | `tests/test_boat_model.mjs` | Typon's 3D model: `TYPON_LINES` and `typonAnchors()`, `boat_lines.mjs`, `parseGlbScene` (nested transforms, vertex colours, empty nodes; the rival models golden), and `typon.glb` against the tables: size, beam, draft, nodes, budgets, every attachment point within 1 cm (`P48`), the load failing loudly. Mutation-checked. In CI. |
@@ -446,6 +449,7 @@ python3 tests/test_boat_server.py  # Pi proxy/cache + JS↔Python parity
 node tests/test_vessel_names.mjs   # MMSI→name database
 python3 tests/test_log_clock.py    # GPS-derived log clock
 python3 tests/test_wind_forecast.py # hourly wind file
+python3 tests/test_forecast_clock.py # hourly forecast jobs
 node tests/test_helm.mjs           # Helm tab rules + Python parity
 node tests/test_nav.mjs            # Race navigator
 node tests/test_boat_model.mjs     # boat tables, typon.glb, attachment points
@@ -456,11 +460,11 @@ node tests/test_ahead.mjs          # who's ahead, the course and the tide, the p
 node tests/test_laylines.mjs       # laylines bent by the tide, and the tack countdown
 ```
 
-CI runs all twelve in `deploy.yml`'s `test` job, plus `py_compile` on the Pi/root Python and `bash -n`
+CI runs them all in `deploy.yml`'s `test` job, plus `py_compile` on the Pi/root Python and `bash -n`
 on the boat shell scripts.
 
 **26 of the 49 pitfalls are mechanically enforced** — a test fails if you undo the fix. Those are
-`P01` `P03` `P06` `P07` `P08` `P10` `P11` `P15` `P16` `P18` `P20` `P21` `P22` `P24` `P33` `P34` `P36` `P37` `P40` `P41` `P42` `P43` `P44` `P45` `P48` `P49` `P55` `P56` `P57` `P58`. The rest are
+`P01` `P03` `P06` `P07` `P08` `P10` `P11` `P15` `P16` `P18` `P20` `P21` `P22` `P24` `P33` `P34` `P36` `P37` `P40` `P41` `P42` `P43` `P44` `P45` `P48` `P49` `P55` `P56` `P57` `P58` `P59`. The rest are
 documentation-only: the index is the only thing standing between you and re-introducing them. If you
 fix a doc-only pitfall's code area, consider whether an assertion could move it into the enforced set.
 
