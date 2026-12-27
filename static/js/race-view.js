@@ -384,6 +384,7 @@ class RaceView {
         this.seg = this._el('div', 'race-seg', right); this.seg.setAttribute('role', 'group'); this.seg.setAttribute('aria-label', 'Show on the map');
         [['This leg', false], ['Course', true]].forEach(o => { const b = this._el('button', '', this.seg, o[0]); b.addEventListener('click', () => { this.whole = o[1]; this._fit(); this._draw(); }); });
         this.bBack = this._button(right, 'Re-centre', () => { this._fit(); this._draw(); });
+        this.bWind = this._button(right, 'Live wind', () => { this.windOn = !this.windOn; this._draw(); }); this.bWind.style.display = 'none';
         const zoom = this._el('div', 'race-zoom', right);
         this._button(zoom, '+', () => map.zoomIn()).setAttribute('aria-label', 'Zoom in'); this._button(zoom, '−', () => map.zoomOut()).setAttribute('aria-label', 'Zoom out');
         // always in reach: the course, the start, and one slider for the time shown
@@ -461,6 +462,7 @@ class RaceView {
     // ------------------------------------------------------------ map
     _layers() {
         // a finger or the wheel takes the map over: it stays where it is put until the leg changes or a button asks (fitBounds here is not animated)
+        map.on('click', () => this.gWind.eachLayer(m => m.closeTooltip()));
         map.on('zoomstart dragstart', () => { if (this.visible && !this.fitting) { this.held = true; this.bBack.style.display = ''; } });
         this._drawLand();
         this.gCourse = L.layerGroup(); this.gRoute = L.layerGroup(); this.gBoats = L.layerGroup(); this.gWind = L.layerGroup(); this.gView = L.layerGroup();
@@ -639,19 +641,26 @@ class RaceView {
         if (s && s.lat != null) this._path('circleMarker', [s.lat, s.lon], { radius: 8, color: '#0c111b', weight: 2, fillColor: s.bad ? '#8a97ad' : '#ffd23f', fillOpacity: 1 }).addTo(B);
     }
 
-    /** The shore stations' wind as it is now: never over a plan for later, nor over a past race. Its own layer, drawn again only when a
+    /** The shore stations' wind as it is now. Over a plan for later only when asked for (Live wind), and then the button says of what time
+     *  it is and the arrows turn orange; never over a past race. Its own layer, drawn again only when a
      *  reading changes: the rest of the map is redrawn each second, which would close a label just opened. */
     _drawShoreWinds(t, T) {
-        const now = this.src === 'live' && this.shoreWinds && Math.abs(T - t) < 900 ? this.shoreWinds.map(x => ({ at: x, w: NavAdvice.shoreNow(x, t) })).filter(x => x.w) : [];
-        const key = now.map(x => x.at.id + x.w.t).join();
+        const live = this.src === 'live' && !!this.course, later = Math.abs(T - t) >= 900;
+        const now = live && this.shoreWinds && (!later || this.windOn) ? this.shoreWinds.map(x => ({ at: x, w: NavAdvice.shoreNow(x, t) })).filter(x => x.w) : [];
+        this.bWind.style.display = live && later ? '' : 'none'; this.bWind.classList.toggle('race-later', !!this.windOn);
+        this.bWind.setAttribute('aria-pressed', this.windOn ? 'true' : 'false');
+        this.bWind.textContent = !this.windOn ? 'Live wind' : now.length ? 'Wind at ' + this._clock(Math.max.apply(null, now.map(x => x.w.t))) + ' ✕' : this.shoreWinds ? 'No live wind ✕' : 'Loading wind ✕';
+        const key = later + now.map(x => x.at.id + x.w.t).join();
         if (key === this.shoreKey) return;
         this.shoreKey = key; this.gWind.clearLayers();
+        const shut = () => this.gWind.eachLayer(m => m.closeTooltip());
         now.forEach(x => {
-            const w = x.w, el = document.createElement('div'), a = document.createElement('span'), kn = document.createElement('b'); el.className = 'race-wind';
+            const w = x.w, el = document.createElement('div'), a = document.createElement('span'), kn = document.createElement('b'); el.className = 'race-wind' + (later ? ' race-wind-now' : '');
             a.textContent = '↓'; a.style.transform = a.style.webkitTransform = 'rotate(' + Math.round(w.twd) + 'deg)'; kn.textContent = Math.round(w.tws);
             el.appendChild(a); el.appendChild(kn);
-            L.marker([x.at.lat, x.at.lon], { icon: L.divIcon({ html: el, className: '', iconSize: [44, 22], iconAnchor: [22, 11] }), keyboard: false })
+            const m = L.marker([x.at.lat, x.at.lon], { icon: L.divIcon({ html: el, className: '', iconSize: [44, 22], iconAnchor: [22, 11] }), keyboard: false })
                 .bindTooltip(w.name + ' at ' + this._clock(w.t) + ': ' + Math.round(w.tws) + ' kn from ' + Math.round(w.twd) + '°' + (w.gate ? '. On the water near the Gate about ' + Math.round(w.gate.tws) + ' kn from ' + Math.round(w.gate.twd) + '°' : ''), { className: 'race-wind-tip' }).addTo(this.gWind);
+            m.on('click', () => { shut(); setTimeout(() => m.openTooltip(), 0); });      // a finger has no hover
         });
     }
 

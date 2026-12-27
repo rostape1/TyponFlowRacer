@@ -3092,6 +3092,8 @@ select.race-value option { color: #000; background: #fff; }
 .race-wind { box-sizing: border-box; width: 44px; height: 22px; line-height: 20px; font-size: 13px; text-align: center; white-space: nowrap; color: #07203a; background: rgba(255,255,255,0.88); border: 1px solid #07203a; border-radius: 11px; }
 .race-wind span { display: inline-block; font-weight: 700; }
 .race-wind b { margin-left: 3px; }
+.race-wind-now { border: 2px solid #ff9f0a; line-height: 18px; }
+.race-fit .race-btn.race-later { color: #ff9f0a; }
 .leaflet-tooltip.race-wind-tip { white-space: normal; width: 180px; }
 .leaflet-tooltip.race-tip.race-mark-p { border-color: #ff453a; }
 .leaflet-tooltip.race-tip.race-mark-s { border-color: #30d158; }
