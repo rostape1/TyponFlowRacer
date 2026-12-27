@@ -361,6 +361,24 @@ var NavEngine = (function () {
         return best;
     }
 
+    // under way from t: far round, or nearer the mark by less than 1 kn
+    function drifts(r, at, to, t) { return round(r.path, to) > 1.5 || dist(at, to) / (r.t - t) < KN; }
+
+    /** In light air a way far round (over 1.5 times the straight line), or one hardly getting nearer, is mostly drifting about till the wind comes back, on paper a little
+     *  sooner there. A crew anchors and then goes nearly straight, so the plan does too, unless that costs over a quarter more time.
+     *  The leg taken carries drift: {path, t}, the way not taken. */
+    function patient(at, to, env, o, r) {
+        if (!drifts(r, at, to, at.t + (r.wait || 0))) return r;
+        for (var z = Math.round((r.wait || 0) / 1800) + 1, end = at.t + 1.25 * (r.t - at.t); z <= 10; z++) {
+            var t = at.t + z * 1800;
+            if (t >= end || (env.tide.end && t > env.tide.end)) return r;
+            var g = solveLeg({ lat: at.lat, lon: at.lon, t: t, side: 0 }, to, env, { coarse: 1.4, fine: o.fine, worth: o.worth, slow: o.slow, reach: 1.25 });
+            if (g.ok && g.t <= end && !drifts(g, at, to, t)) { anchored(g, at, z * 1800); g.drift = { path: r.path, t: r.t }; return g; }
+        }
+        return r;
+    }
+    function anchored(g, at, s) { g.wait = s; g.path.unshift({ lat: at.lat, lon: at.lon, t: at.t, side: 0, twa: null }); }
+
     /** Round the marks still to come: boat {lat, lon, t, side}, marks [{lat, lon, …}]. -> {ok, eta, legs: [solveLeg's]}
      *  opts.plain (the plan before the start): a leg that is no beat and goes a long way round is held against the best route
      *  that does not. The long way must win by 20 s and by PLAIN of the leg, for it leans on the forecast all the way; else the
@@ -377,7 +395,7 @@ var NavEngine = (function () {
                 var later = at.t + z * 1800;
                 if (env.tide.end && later > env.tide.end) break;
                 var g = solveLeg({ lat: at.lat, lon: at.lon, t: later, side: 0 }, marks[i], env, o);
-                if (g.ok) { g.wait = z * 1800; g.path.unshift({ lat: at.lat, lon: at.lon, t: at.t, side: 0, twa: null }); r = g; }
+                if (g.ok) { anchored(g, at, z * 1800); r = g; }
             }
             if (!r.ok) return { ok: false, why: r.why, foul: r.foul, leg: i, legs: legs };
             if (opts && opts.plain && env.more && !r.wait && env.wind(at.lat, at.lon, at.t).tws < LIGHT) r = steady(at, marks[i], env, o, r);
@@ -386,6 +404,7 @@ var NavEngine = (function () {
                 if (s.ok && s.t - r.t < Math.max(20, PLAIN * (r.t - at.t))) { s.long = { path: r.path, t: r.t }; r = s; }
                 else r.short = s.ok ? { path: s.path, t: s.t } : false;
             }
+            if (opts && opts.plain && env.more && env.wind(at.lat, at.lon, at.t).tws < LIGHT) r = patient(at, marks[i], env, o, r);
             legs.push(r);
             at = { lat: marks[i].lat, lon: marks[i].lon, t: r.t, side: 0 };
         }
