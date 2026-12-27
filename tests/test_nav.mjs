@@ -129,6 +129,11 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
     const far = l => Math.max(...l.path.map(p => Math.abs(p.lat - at.lat))) > 0.02, a = go(2.5, 1.4, 1), b = go(2.5, 2.6, 1);
     ok(far(go(2.5, 1.4)) && !far(a) && a.other && a.other.long && a.other.by[1] < 0, 'near the line, the long way named with what it can cost: ' + JSON.stringify([far(a), a.other && a.other.by]));
     ok(far(b), 'a tide too strong in every one of the winds: the long way');
+    // the same with the wind coming back: at anchor till then and straight there, unless that costs over a quarter more time
+    const back = T => { const w = k => (la, lo, t) => ({ twd: 0, tws: (t < T ? 2.5 : 9) + k }), e = k => env({ water: W, wind: w(k), tide: tide(2.6) }); return E.solveCourse(f, [m], { ...e(0), more: e }, { slow: true, worth: 120, plain: true }).legs[0]; };
+    const soon = back(b.t * 0.8), late = back(b.t * 1.3);
+    ok(soon.wait && !far(soon) && soon.drift && soon.t < b.t * 1.25 && soon.path[1].t === soon.wait, 'wind on its way: anchor, then straight, not round and round: ' + JSON.stringify([soon.wait, Math.round(soon.t), Math.round(b.t)]));
+    ok(!late.wait && far(late), 'wind too long in coming: sails on');
 }
 // 7e3. A forecast is wind over the ground; the sails feel it over the water. 5 kn from the west: 7 on a 2 kn ebb running into it, 3 on the flood
 {

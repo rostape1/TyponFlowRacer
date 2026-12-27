@@ -366,7 +366,7 @@ var NavAdvice = (function () {
         if (st.tws < 5) W.push('Only ' + Math.round(st.tws) + ' kn of wind: the tide decides nearly everything, and times can be far out');
         course.legs.forEach(function (l, i) { if (l.stall) W.push('To ' + marks[i].name + ', the boat hardly moves for ' + Math.round((l.stall.to - l.stall.from) / 60) + ' min: the tide is as strong as the wind can push it'); });
         course.legs.forEach(function (l, i) { if (l.other) W.push('To ' + marks[i].name + ', ' + otherWay(l.other)); });
-        course.legs.forEach(function (l, i) { if (l.wait) W.unshift('Too little wind against the tide for the leg to ' + marks[i].name + ': the plan waits at anchor about ' + Math.round(l.wait / 60) + ' min before it'); });
+        course.legs.forEach(function (l, i) { if (l.wait) W.unshift('Too little wind against the tide for the leg to ' + marks[i].name + ': the plan waits at anchor about ' + (l.wait < 5400 ? Math.round(l.wait / 60) + ' min' : Math.round(l.wait / 360) / 10 + ' h') + ' before it' + (l.drift ? '. Drifting round in the dying wind would be ' + Math.round(Math.abs(l.t - l.drift.t) / 60) + ' min ' + (l.drift.t <= l.t ? 'sooner' : 'later') + ' at best' : '')); });
         out.wait = course.legs.reduce(function (a, l) { return a + (l.wait || 0); }, 0);
         // a leg that goes a long way round has to say why, and so has one that could have
         course.legs.forEach(function (l, i) {

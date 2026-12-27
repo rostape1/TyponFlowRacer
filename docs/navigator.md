@@ -29,6 +29,9 @@ closed areas in the course file, not depths, piers, moorings or traffic.
 - **Hardly moving**: a stretch of 25 min or more within 400 m (wind and foul tide even) is drawn as one line and said, not shown as gybes.
 - **A leg it cannot plan** is drawn dotted red with the reason: the tide too strong for the wind, or the end of the tide
   forecast. Nothing after it is planned. 8 h of tide are loaded, 16 once a plan runs past that.
+- **A way far round in light air** (over 1.5 times the straight line, under 5 kn), or one getting nearer the mark by under 1 kn: mostly drifting about till the wind comes back, which drew a
+  loop on the map (27 Dec 2026, 11:00: 14 km sailed for a 6.4 km leg). The plan anchors and then goes nearly straight instead, unless that
+  costs over a quarter more time; *What it sees* says what drifting would have won (`patient` in nav-engine.js).
 - **Too little wind for the tide just now**: the plan waits at anchor, in half hours up to 5 h, until the leg can be sailed, and the banner
   says for how long.
 - **Shore wind**: small arrows with knots at NOAA's stations, tap one for direction and time. With the slider on a later time
