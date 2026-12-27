@@ -63,7 +63,7 @@ jobs:
         run: node tests/test_crew.mjs
 
       - name: The buildings along the shore
-        run: node tests/test_city.mjs
+        run: node tests/test_city.mjs && node tests/test_trees.mjs
 
       - name: Run sea tests (the waves the boats ride, never below the map's water)
         run: node tests/test_sea.mjs

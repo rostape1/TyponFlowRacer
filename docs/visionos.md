@@ -112,7 +112,7 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   it does not load the water is plain and the console says why. Written on Linux: build it on a Mac.
 - **The land is photographed**: the board's land is the USGS aerial photos the page uses (`make_ar.py` `aerial`), its
   water the chart, darkened to match, with its names; hills on a 320-point grid. The AR dioramas keep the paper chart.
-  Not there yet: the page's buildings (`city3d.js`).
+  Not there yet: the page's buildings and trees (`city3d.js`, `trees3d.js`).
 - **The sun** where it stood at the middle of the race (`sun` in `<race>.json`: azimuth and elevation from
   NOAA's low-precision formulas in `make_vision.py`), a directional light with shadows; none after dark.
 - **Typon's textures are the page's** (also in the AR files): her teak planks from `typon.glb` and her worn sails

@@ -484,6 +484,17 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   Presidio). Every building within 2.5 km of Typon's track and all of Marin's to 6 km; past that only those over 18 m.
   About 70 tiles and 0.7 million triangles, nearest first, kept between races. Windows blur into the wall's average with
   distance, so nothing flickers. If it fails, the map's blocks stay (one console warning).
+- **The trees and the measured roofs** (`js/trees3d.js`, Dec 2026) come with the buildings' tiles, from
+  `static/land/<x>_<y>.bin`: 332,675 trees and 69,816 roofs, 2.4 MB in all, of which a race loads the tiles near it.
+  Real, from the USGS's laser surveys (`tools/make_trees.py`): where each tree stands, its height and its width; the
+  roofs' heights. San Francisco's are of 2023; Marin's, Angel Island's and the coast's of 2010, so trees cut or grown
+  since are wrong there. Made up: conifer or not (a guess from the crown's shape), the outline, the green.
+  **Smooth playback comes before trees (the owner's call).** They are solid outlines of nine triangles that turn to the
+  camera (no see-through pixels), at most 30,000 at once, fewer the farther off, none past 7 km. `pacer` first times the
+  frames without them, then lets them in by steps, and takes them out for good if frames grow longer; a device that is
+  slow without them gets none. `?trees=0` leaves them out and `?trees=1` forces them all, to compare.
+  Far trees fade by the map's own fog formula (`fogOf`, from MapLibre 5.24's terrain shader; check it when upgrading):
+  without it they stood sharp on a hill the map had already faded.
 - **The water past our own sea** goes grey with the race's cloud (`GREY_WATER`), or a blue strip showed at the shore.
 - **The course** (marks, the estimated start and finish lines, the finish card's gaps) is worked out in
   `js/course.js`, shared with the Vision Pro export; the page only draws it. `courseLegs` gives the marks in
