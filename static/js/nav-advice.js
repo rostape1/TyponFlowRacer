@@ -138,7 +138,7 @@ var NavAdvice = (function () {
         function env(c) {
             var w = E.makeWind({ twd: E.norm(st.twd + (c.twd || 0)), tws: st.tws, mean: st.mean == null ? null : E.norm(st.mean + (c.twd || 0)), lat: st.lat, lon: st.lon, t: st.t, fc: data.fc, lift: data.lift, half: C.HALF_S });
             var T = !c.tide ? tide : { at: function (lat, lon, t) { var q = tide.at(lat, lon, t); if (!q) return q; var k = 1 + c.tide / Math.max(0.35, Math.hypot(q.e, q.n)); return { e: q.e * k, n: q.n * k }; } };
-            return { water: data.water, tide: T, wind: w, polar: data.polar };
+            return { water: data.water, tide: T, wind: st.backup ? E.waterWind(w, T) : w, polar: data.polar };   // instruments: over the water already (P58); typed or forecast: over the ground
         }
         var course = E.solveCourse(st, marks, env({}));
         if (!course.legs.length) return { ok: false, why: course.why };
@@ -333,9 +333,11 @@ var NavAdvice = (function () {
         var tide = E.makeTide(data.layers);
         if (!tide.at(st.lat, st.lon, st.t)) { out.say.sub = out.why = 'No tide forecast for the start'; return out; }
         function env(c) {
-            var e = { water: data.water, polar: data.polar, wind: E.makeWind({ twd: E.norm(st.twd + (c.twd || 0)), tws: st.tws, lat: st.lat, lon: st.lon, t: st.t, fc: data.fc, plain: st.forecast }),
-                tide: !c.tide ? tide : { at: function (lat, lon, t) { var q = tide.at(lat, lon, t); if (!q) return q; var k = 1 + c.tide / Math.max(0.35, Math.hypot(q.e, q.n)); return { e: q.e * k, n: q.n * k }; } } };
-            e.more = function (kn) { return { water: e.water, polar: e.polar, tide: e.tide, wind: function (lat, lon, t) { var w = e.wind(lat, lon, t); return { twd: w.twd, tws: w.tws + kn }; } }; };
+            var ground = E.makeWind({ twd: E.norm(st.twd + (c.twd || 0)), tws: st.tws, lat: st.lat, lon: st.lon, t: st.t, fc: data.fc, plain: st.forecast }),
+                T = !c.tide ? tide : { at: function (lat, lon, t) { var q = tide.at(lat, lon, t); if (!q) return q; var k = 1 + c.tide / Math.max(0.35, Math.hypot(q.e, q.n)); return { e: q.e * k, n: q.n * k }; } };
+            function sea(kn) { return { water: data.water, polar: data.polar, tide: T, wind: E.waterWind(function (lat, lon, t) { var w = ground(lat, lon, t); return { twd: w.twd, tws: w.tws + kn }; }, T) }; }
+            var e = sea(0);
+            e.more = sea;
             return e;
         }
         function leg(side, c) { return E.solveLeg({ lat: st.lat, lon: st.lon, t: st.t, side: side }, mark, env(c), { hold: 240, coarse: 1.4 }); }

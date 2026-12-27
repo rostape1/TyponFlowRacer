@@ -1092,3 +1092,14 @@ passes ~15 lines, merge overlapping entries rather than letting the index grow w
 
 State the cost. "X is wrong, do Y" is a rule; "X shipped a three-week silent outage, because Z" is
 a reason someone won't undo it.
+
+## The forecast wind went straight into the polar [P58]
+
+The plan of 27 Dec 2026 sailed 3 kn of forecast wind as 3 kn in up to 2.6 kn of tide. A forecast, a shore station and a typed wind are
+over the **ground**; the polar and our instruments' true wind are over the **water**. The plan stalled for an hour where she would have sailed.
+
+- A wind for `nav-engine.js` that came from a forecast, a station or a hand goes through `E.waterWind` (ground, tide), once:
+  `prestart`, and `plan` with `st.backup`. Our instruments' wind does not: it is over the water already.
+- The race benchmark does the same with the logged wind, or it would judge the router by the wrong wind.
+
+Guarded by `test_nav.mjs` (7e3).

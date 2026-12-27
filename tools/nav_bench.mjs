@@ -37,20 +37,23 @@ function run(leg) {
     // the wind as logged, a minute's mean, every 30 s, over the leg and the hour after it
     const all = feed.at(feed.finish + 1e6), logs = []; for (let t = feed.start; t < feed.finish; t += 600) logs.push(...feed.at(Math.min(t + 600, feed.finish)).wind.filter(w => w.t > t && w.t <= t + 600));
     const W = []; for (let t = leg.t0 - 60; t < Math.max(leg.t1 + 3600, leg.t0 + 7200); t += 30) { const n = logs.filter(w => Math.abs(w.t - t) <= 60); if (n.length) W.push({ t, twd: A.meanDir(n.map(w => w.twd)).dir, tws: med(n.map(w => w.tws)) }); }
-    const wind = t => { let k = Math.max(0, Math.min(W.length - 1, Math.round((t - W[0].t) / 30))); while (k && W[k].t > t) k--; return W[k]; };
+    // the log is the wind over the water where Typon was; over the ground it is the same for the model boat, wherever that is
+    const near = t => { let a = 0, b = feed.track.length - 1; while (a < b) { const m = a + b >> 1; feed.track[m].t < t ? a = m + 1 : b = m; } return feed.track[a]; };
+    const there = (w, p, t) => { const q = near(w.t); return { t: w.t, ...E.overWater(E.overWater(w, truth.at(q.lat, q.lon, w.t), -1), truth.at(p.lat, p.lon, t), 1) }; };
+    const logged = t => { let k = Math.max(0, Math.min(W.length - 1, Math.round((t - W[0].t) / 30))); while (k && W[k].t > t) k--; return W[k]; }, wind = (p, t) => there(logged(t), p, t);
     const tide = (p, t) => truth.at(p.lat, p.lon, t) || { e: 0, n: 0 }, own = feed.track.filter(p => p.t >= was.t0 && p.t <= was.t1), p0 = own.find(p => p.side) || own[0], start = { lat: own[0].lat, lon: own[0].lon, t: leg.t0, side: p0.side };
-    const world = { water, polar, tide: { at: (a, b, t) => truth.at(a, b, t) }, wind: (a, b, t) => wind(t) };
+    const world = { water, polar, tide: { at: (a, b, t) => truth.at(a, b, t) }, wind: (a, b, t) => wind({ lat: a, lon: b }, t) };
     const step = (b, side, twa, w, dt) => { const h = (w.twd + side * twa) * Math.PI / 180, v = polar.speed(twa, w.tws), c = tide(b, b.t); return { lat: b.lat + (v * Math.cos(h) + c.n) * KN * dt / 111320, lon: b.lon + (v * Math.sin(h) + c.e) * KN * dt / (111320 * Math.cos(b.lat * Math.PI / 180)), t: b.t + dt, side }; };
     const DT = 10, away = t => (t - leg.t0) / 60;
     function sail(mode) {
         const voice = A.create(), data = { water, polar, layers }, seen = [], path = []; let b = { ...start }, res = null, at = -1e9, stay = -1e9, inShut = 0, tacks = 0;
         for (let n = 0; E.dist(b, mark) > 50; n++) {
             if (b.t > leg.t0 + 2.5 * (leg.t1 - leg.t0)) return { min: NaN, tacks, path };
-            const w = wind(b.t), c = tide(b, b.t), brg = E.bearing(b, mark), up = Math.abs(E.wrap(brg - w.twd)) < 90, tg = polar.target(w.tws), f = E.fetchTo(brg, w, c, polar);
+            const w = wind(b, b.t), c = tide(b, b.t), brg = E.bearing(b, mark), up = Math.abs(E.wrap(brg - w.twd)) < 90, tg = polar.target(w.tws), f = E.fetchTo(brg, w, c, polar);
             let side = b.side || 1, twa = null; if (n % 3 === 0) seen.push({ t: b.t, lat: b.lat, lon: b.lon, ...c, side }); path.push(b);
             if (mode === 'says' && E.dist(b, mark) > 300) {
                 if (b.t - at >= 60) {
-                    const i = feed.at(b.t); at = b.t; res = A.look({ st: { t: b.t, lat: b.lat, lon: b.lon, side, bad: null }, tide: seen.filter(s => s.t > b.t - 3600), wind: i.wind.length > 12 ? i.wind : W.filter(x => x.t <= b.t).concat(b.t > W.at(-1).t + 30 ? [{ ...W.at(-1), t: b.t }] : []), own: path.filter(p => p.t > b.t - 600), boats: i.boats, marks: [mark] }, data, voice);
+                    const i = feed.at(b.t); at = b.t; res = A.look({ st: { t: b.t, lat: b.lat, lon: b.lon, side, bad: null }, tide: seen.filter(s => s.t > b.t - 3600), wind: (i.wind.length > 12 ? i.wind : W.filter(x => x.t <= b.t).concat(b.t > W.at(-1).t + 30 ? [{ ...W.at(-1), t: b.t }] : [])).map(x => { const k = path.length - 1 - Math.round((b.t - x.t) / DT); return there(x, path[Math.max(0, k)], x.t); }), own: path.filter(p => p.t > b.t - 600), boats: i.boats, marks: [mark] }, data, voice);
                 }
                 const s = res.say; if (process.env.TRACE && at === b.t) console.log(((b.t - leg.t0) / 60).toFixed(1), 'side', side, Math.round(E.dist(b, mark)) + ' m', 'twd', Math.round(w.twd), 'mark', Math.round(E.wrap(brg - w.twd)), '|', s.kind, s.main, s.sub, '| gain', res.tack && res.tack.gains.map(Math.round).join(), '| turns', (res.turns || []).slice(0, 3).map(u => Math.round(u.t - b.t) + u.why).join(' '), res.why || '');
                 if (s.kind === 'tack' || s.kind === 'count' && b.t >= s.at - DT / 2) { side = -side; at = -1e9; }
@@ -79,7 +82,7 @@ function run(leg) {
     function ours() {
         let t = leg.t0, p = own[0], tacks = 0;
         for (const x of own.filter((_, i) => i % 6 === 5).concat(mark)) {
-            const d = E.dist(p, x); if (d < 5) continue; const w = wind(t), c = tide(p, t), brg = E.bearing(p, x), tg = polar.target(w.tws), f = E.fetchTo(brg, w, c, polar), al = c.e * Math.sin(brg * Math.PI / 180) + c.n * Math.cos(brg * Math.PI / 180);
+            const d = E.dist(p, x); if (d < 5) continue; const w = wind(p, t), c = tide(p, t), brg = E.bearing(p, x), tg = polar.target(w.tws), f = E.fetchTo(brg, w, c, polar), al = c.e * Math.sin(brg * Math.PI / 180) + c.n * Math.cos(brg * Math.PI / 180);
             let v = f && f.twa >= tg.up && f.twa <= tg.down ? f.sog : 0;
             if (!v) { const a = Math.abs(E.wrap(brg - w.twd)) * Math.PI / 180; v = al + (a < Math.PI / 2 ? tg.vmgUp / Math.cos(Math.min(a, 1)) : tg.vmgDown / -Math.cos(Math.max(a, 2.1))); }
             t += d / (Math.max(v, 0.5) * KN); if (x.side && p.side && x.side !== p.side) { t += E.tackCost(w.tws); tacks++; } p = x;

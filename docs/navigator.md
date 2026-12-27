@@ -58,6 +58,7 @@ with Typon's speeds (*Boat speed*, below), the NOAA tide **at the hour we will b
 |---|---|
 | NOAA SFBOFS tide forecast (100 m cells near the Gate, about 1 km round it) | the tide along the route, hour by hour |
 | Our measured tide (over the ground less through the water) | is the forecast early or late? That moves its clock, by up to an hour. The measured difference itself is only trusted near here, and fades in minutes |
+| Wind over the water | a forecast (and a typed wind) is over the ground; the sails and her speeds go by the wind over the moving water. `waterWind` takes the tide off at every place and hour. Our instruments already give it that way and are used as they are, everywhere: allowing for other tide elsewhere was level on 28 past legs and 6 min worse on average, over five starts, on the 29th (a dying wind) |
 | Our true wind | a shift from its 20 min mean is assumed to swing back, half in 5 min: tack on a header only if it pays |
 | Other boats' AIS tracks | which side of the leg is gaining toward the mark. Any boat that looks like it sails our course |
 
