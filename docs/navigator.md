@@ -31,7 +31,8 @@ closed areas in the course file, not depths, piers, moorings or traffic.
   forecast. Nothing after it is planned. 8 h of tide are loaded, 16 once a plan runs past that.
 - **Too little wind for the tide just now**: the plan waits at anchor, in half hours up to 5 h, until the leg can be sailed, and the banner
   says for how long.
-- **Shore wind**: small arrows with knots at NOAA's stations, tap one for direction and age. Only for now: a plan for later does not show them.
+- **Shore wind**: small arrows with knots at NOAA's stations, tap one for direction and time. With the slider on a later time
+  they are off until you press *Live wind*; then they are edged in orange and the button gives the time of the reading, for they are not the plan's wind.
 - **Map**: + and −, pinch and drag. It stays where you put it until the leg changes or you press *Re-centre*. *Done* gives the chart the whole screen.
 - **Forecasts card** (live): tide and wind, each with when it was made, its age and the hours it covers. Green: every hour
   from now (or the start) to the expected finish is there. Red: not loaded, hours missing, too old (tide run over 12 h,
