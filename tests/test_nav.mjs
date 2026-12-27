@@ -141,6 +141,12 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
     const still = E.solveLeg({ ...at, t: 0, side: 0 }, m, env({ water: open, wind: blow(270, 4), tide: tideOf(() => ({ e: 1, n: 0 })) }), { coarse: 1.4 }).t;
     ok(p.legs && Math.abs(p.legs[0].t / still - 1) < 0.05, '5 kn over the ground, running with 1 kn: sails as in 4: ' + [p.legs && p.legs[0].t, still].map(Math.round));
 }
+// 7e4. Fort Point's live wind: the last three readings as one, round north too; an old one is not shown
+{
+    const S = { name: 'Fort Point', wind: [[10, 350], [16, 0], [22, 10]].map(m => ({ t: m[0] * 60, twd: m[1], tws: 10 })) }, f = A.shoreNow(S, 1500);
+    ok(Math.abs(E.wrap(f.twd)) < 0.1 && f.t === 1320 && Math.abs(f.gate.twd - 20) < 0.1 && f.gate.tws > 15 && !A.shoreNow({ ...S, name: 'Pier 1' }, 1500).gate, 'one wind of three: ' + JSON.stringify(f));
+    ok(A.shoreNow(S, 22 * 60 + 1501) === null && A.shoreNow(undefined, 0) === null && A.shoreNow(S, 0) === null, 'over 25 min old, none, or from the future: nothing');
+}
 // 7f. A long way round has to be clearly faster, and says so either way
 {
     const f = { ...at, t: 0, side: 0 }, D = 6000, m = { ...E.offset(at, 270, D), name: 'M' }, lee = 0.022, W = { at: () => 0, land: () => false };

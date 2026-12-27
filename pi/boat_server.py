@@ -359,14 +359,19 @@ async def proxy_with_cache(
     return web.Response(status=504, text="upstream unreachable, no fresh cache")
 
 
+def _measured(query: str) -> bool:
+    """A gauge or a wind station: a new answer every 6 min under one URL."""
+    return "product=water_level" in query or "product=wind" in query
+
+
 def _ttl_for_noaa(query: str) -> float:
-    if "product=water_level" in query:
+    if _measured(query):
         return TTL_WATER_LEVEL_S
     return TTL_TIDES_CURRENTS_S
 
 
 def _max_stale_for_noaa(query: str) -> float:
-    if "product=water_level" in query:
+    if _measured(query):
         return MAX_STALE_WATER_LEVEL_S
     if "product=currents_predictions" in query:
         return MAX_STALE_CURRENTS_S

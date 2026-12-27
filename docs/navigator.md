@@ -31,6 +31,7 @@ closed areas in the course file, not depths, piers, moorings or traffic.
   forecast. Nothing after it is planned. 8 h of tide are loaded, 16 once a plan runs past that.
 - **Too little wind for the tide just now**: the plan waits at anchor, in half hours up to 5 h, until the leg can be sailed, and the banner
   says for how long.
+- **Shore wind**: small arrows with knots at NOAA's stations, tap one for direction and age. Only for now: a plan for later does not show them.
 - **Map**: + and −, pinch and drag. It stays where you put it until the leg changes or you press *Re-centre*. *Done* gives the chart the whole screen.
 - **Forecasts card** (live): tide and wind, each with when it was made, its age and the hours it covers. Green: every hour
   from now (or the start) to the expected finish is there. Red: not loaded, hours missing, too old (tide run over 12 h,
@@ -71,6 +72,14 @@ lose more than 15 s.
 It keeps 100 m off the shoreline and out of the `zones` in the course file. It says **NO ADVICE** and takes the
 route off the map when the position, wind or heading is old, when there is no tide forecast for this place and
 hour, or when the last route is over 150 s old.
+
+### Shore stations: shown, not steered by
+`fetchShoreWinds` asks NOAA for the last hour at six stations, every 5 min. Tested 27 Dec 2026 on the eight past races, factors taken from
+the other seven each time: heading for the Gate from over 2 nm off, the wind met there 15 to 60 min later was missed by 6.4 kn going by our own wind,
+5.2 with Fort Point's (times 1.6, 20 deg to the right: it stands low under the bridge), 6.5 with a fixed rule and no station. So the page
+says what to expect there. **Routing with it was tried and not kept**: the 29 legs took 1,124 min against 1,106 without (that benchmark
+knows only the wind where Typon was, so it cannot show a gain well, but it showed none). Pier 1, Oakland, Alameda and Richmond told nothing about the next half hour.
+The Golden Gate Bridge's own sensor (ggbc1) stopped in 2012; none report on Alcatraz or Angel Island.
 
 ### Wind shifts
 A shift is the last 3 min against the 20 min before. The navigator takes all of it to swing back, half in 5 min (`HALF_S`). In the six

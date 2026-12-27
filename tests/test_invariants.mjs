@@ -378,7 +378,7 @@ section('P44 — real-time env-API answers are never served cache-first');
 
   // Cross-file: every NOAA product data-loader.js requests must have a decided
   // answer here. A new product fails CI until someone says which kind it is.
-  const DECIDED = { predictions: true, currents_predictions: true, water_level: false };
+  const DECIDED = { predictions: true, currents_predictions: true, water_level: false, wind: false };
   const products = [...new Set([...read('static/js/data-loader.js').matchAll(/product=([a-z_]+)/g)].map((m) => m[1]))];
   ok('data-loader.js requests at least the three known products', products.length >= 3, products.join(','));
   for (const p of products) {

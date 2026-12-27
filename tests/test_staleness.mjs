@@ -186,6 +186,31 @@ console.log('Our wind file first, Open-Meteo in reserve (P56):');
     r = await run(null, null); check('neither: none', !r.w, 'something');
 }
 
+console.log('Shore wind stations: straight from NOAA, never an old one as live, and nothing waits long for them:');
+{
+    const clock = Date.UTC(2026, 11, 27, 1, 40), file = [{ id: 'FTPC1', timestamp: '2026-12-26T21:00Z' }, { id: '46026', timestamp: '2026-12-27T01:10Z' }, { id: '46012', timestamp: '2026-12-15T23:00Z' }];
+    const run = async (noaa) => {
+        file[0].timestamp = '2026-12-26T21:00Z';
+        let now = clock; const asked = []; class D extends Date { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } }
+        const sb = { Date: D, AbortController, setTimeout: (f, ms) => setTimeout(f, ms / 100), clearTimeout, window: undefined, console: { log() {}, warn() {} }, fetch: async (url) => {
+            const h = { headers: { get: () => null } }, pts = Array(176).fill({ current: { time: '2026-12-27T01:00', wind_speed_10m: 5, wind_direction_10m: 270 }, hourly: { wind_speed_10m: Array(20).fill(5), wind_direction_10m: Array(20).fill(270) } });
+            if (url.includes('product=wind')) { asked.push(url); return noaa === 'hang' || now > clock ? new Promise(() => {}) : noaa === 'body' && /station=9414863/.test(url) ? { ...h, ok: true, status: 200, json: () => new Promise(() => {}) } : { ...h, ok: true, status: 200, json: async () => /station=9414290/.test(url) ? { data: [{ t: '2026-12-27 01:30', s: '2.14', d: '213.0', g: '3.5' }, { t: '2026-12-27 01:36', s: '', d: '', g: '' }] } : { error: { message: 'none' } } }; }
+            const body = url.includes('stations.json') ? file : url.includes('grid.json') ? { source: 'NOAA HRRR', fetched_at: '2026-12-27 01:20 UTC', points: pts } : null;
+            return body ? { ...h, ok: true, status: 200, json: async () => body } : { ...h, ok: false, status: 429 };
+        } };
+        const api = new Function(...Object.keys(sb), src + '\n; return { fetchWindField, fetchShoreWinds };')(...Object.values(sb)); let w = await api.fetchWindField(0);
+        if (noaa === 'later') { now += 330000; file[0].timestamp = '2026-12-26T22:50Z'; w = await api.fetchWindField(0); }
+        const f = noaa === 'hang' || noaa === 'later' ? null : await Promise.race([new Promise(z => setTimeout(z, 400)), api.fetchShoreWinds()]);
+        return { ids: w.stations.map(s => s.id + (s.speed_kn ? ' ' + s.speed_kn : '')).join(), grid: !!w.grid, asked: asked.length, f };
+    };
+    let r = await run('ok');
+    check('NOAA first, the file for the rest, the 11 day old buoy left out', r.ids === 'FTPC1 2.14,46026', r.ids);
+    check('a blank reading is not a calm; one download serves everyone', r.f[0].wind.length === 1 && r.asked === 6, r.f[0].wind.length + ', ' + r.asked);
+    r = await run('body'); check('one station stalls half way: the others still answer', r.f && r.f[0].wind.length === 1 && !r.f[5].wind.length, 'none');
+    r = await run('later'); check('NOAA slow the second time: the reading in hand stays, not the file\'s older one', r.ids === 'FTPC1 2.14,46026', r.ids);
+    r = await run('hang'); check('NOAA hangs: the forecast comes all the same, the 4 h old reading does not', r.grid && r.ids === '46026', r.ids);
+}
+
 console.log('Saved tide files, and only a check for a newer run (P57):');
 {
     const clock = Date.UTC(2026, 11, 26, 20, 5);
