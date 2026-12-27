@@ -275,6 +275,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 - Forecast URLs outlive their answers: check each file's own run, never trust the cached copy's hour `P55`
 - Wind is our own HRRR file first (winds turned to true north); Open-Meteo refuses shared addresses `P56`
 - Saved tide files are reused only when `meta.json` names their very run `P57`
+- Forecast wind is over the ground, the polar's is over the water: convert it by the tide first `P58`
 - Bump `TILE_CACHE`'s version when the tile CDN changes, or dead tiles serve forever `P17`
 - `hostname.endsWith(host)` also matches `evil<host>` — use exact or `'.'+host` `P18`
 - Legend text interpolates fetched JSON, so `innerHTML` there is an injection sink `P19`

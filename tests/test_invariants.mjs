@@ -516,11 +516,11 @@ section('P55 — after a download, model files come from the network when it ans
   const want = [...bar.matchAll(/class="tab-btn[^>]*>([^<]+)</g)].map(m => m[1]);
   ok('the tab bar has tabs: ' + want, String(want) === 'Map,Charts,Radar,Helm,Replay');
   ok('Race is a button on the Map, and #race opens it', /id="map-view"[^]*id="race-mode-btn"[^]*end map-view/.test(read('static/index.html')) && read('static/js/app.js').includes("if (hash === 'race') _raceOn = true;"));
-  for (const f of ['race.html', 'replay3d.html']) {
+  for (const f of ['race.html']) {      // the boat has no 3D replay
     const h = read('static/' + f), nav = /<nav class="site-nav"[^>]*>([\s\S]*?)<\/nav>/.exec(h), links = nav ? [...nav[1].matchAll(/href="([^"]+)"[^>]*>([^<]+)</g)] : [];
     eq(f + ' has the same tabs', links.map(m => m[2]).join(), want.join());
-    ok(f + ': each tab link opens its view', links.filter(m => m[1].startsWith('./#')).length === want.length - 1 && links.every(m => m[1] === 'replay3d.html' || new RegExp(`\\b${m[1].slice(3)}: '${m[2].toLowerCase()}-view'`).test(app)));
-    ok(f + ' links the other replay', h.includes(f === 'race.html' ? 'id="to3d" href="replay3d.html"' : 'id="to2d" href="race.html"'));
+    ok(f + ': each tab link opens its view', links.filter(m => m[1].startsWith('./#')).length === want.length - 1 && links.every(m => m[1] === 'race.html' || new RegExp(`\\b${m[1].slice(3)}: '${m[2].toLowerCase()}-view'`).test(app)));
+    ok(f + ' does not link the 3D replay', !h.includes('replay3d'));
   }
 }
 

@@ -868,6 +868,74 @@ Rules:
 - When a local check shows old behaviour, first confirm the page is running the edited file
   (`typeof newFunction`, or the page source), before you debug the code.
 
+## A forecast's URL stays the same while its answer changes: ask the file which hour it is [P55]
+
+A phone showed "SFBOFS model run is 20h old" and "Wind TOO OLD, 11 h" on 2026-12-25 while the site served a 9 h old
+run and Open-Meteo a fresh one. After an offline download `sw.js` answered `/data/*.json` and the Open-Meteo forecast
+from its cache first. The page then believed that copy for 60 s (tide) or 30 min (wind), and the Race tab for an hour.
+
+The worse half was silent. `hour_09.json` means "9 h after the run", and Open-Meteo's hour 0 means "when I was asked".
+The page worked out the file number from one run and could be handed a file of another, so it drew **the tide or wind
+of the wrong hour as now**, and each old file set the known run back again.
+
+Rules:
+
+- **`networkOrCopy()` in `sw.js`** serves both: the network for 3 s, then the copy, then a message when the network
+  lands. `isCacheFirstSafe()` must not list the Open-Meteo forecast.
+- **`_sfbofsGrid()` returns a grid only when the file's own `model_run` and number give the hour asked for**; it carries
+  that hour in `_t`. The known run only moves forward. Wind hours count from the answer's own `current.time`.
+- **A download uses `{ cache: 'reload' }`**, which the Service Worker answers from the network or with a 503. A copy
+  already on the device had counted as downloaded.
+- **Race the whole body, not `fetch()`**, which resolves at the headers: on a weak link the first bytes win the 3 s and the
+  rest takes a minute. Tell the page only after the cache holds the new bytes.
+- The router, the map and the Race tab index tide and wind by **clock hour** (`getWindGridAt`, `_t`); `_pastEnd` grids are
+  the run's last hour under a later time, so nothing draws or routes with them.
+- A layer with no data for the hour asked is wiped, not left showing the last one.
+- A refresh message makes the page fetch again. Send it only when a copy was served and the bytes differ, or it loops.
+
+Guarded by `test_staleness.mjs` (files of two runs, an old wind) and `test_invariants.mjs` (the real `fetch` handler).
+
+## The free weather service refuses a phone, and the plan has no wind [P56]
+
+Planning a race at home showed "enter the wind to plan with", no tide colours and no track. Two causes. Open-Meteo's free
+tier counts each of our 176 points against a daily limit per internet address, and phones on one network share an address:
+it answered 429 on the first request of the day. And the plan asked for the wind only after 18 tide files, one by one.
+
+- **`static/data/wind/grid.json` comes first**: NOAA's HRRR (3 km), made hourly by `.github/scripts/fetch_wind.py` in
+  `sfbofs.yml` (one job, so two do not overwrite each other's `env-data` cache). `_fetchWindGridFromAPI()` asks Open-Meteo
+  only when that file is missing, 3 h old or from a model run over 6 h old, and keeps whichever was made last.
+- The age is the **model run's** (`runs`, `model_run`), never the hour the file was written: a job that finds no new run
+  rewrites the file with old wind and a new time. `current.time` only says which hour the first one is.
+- Limit the whole body, not the headers (`_fetchJsonWithTimeout`), or a stalled file keeps the reserve from being asked.
+- HRRR's u and v lie along its own grid, 15 deg off true here. Unturned, the wind is 15 deg wrong and looks fine: checked
+  over 339 places against NOAA's global model (4 deg apart as made, 21 unturned).
+- The file holds 48 hours or fewer: an hour it lacks is no wind (`null`), never 0 kn.
+- Never ask the user for what the app can fetch. Say what is loading, what failed, and that it is trying again.
+
+Guarded by `test_wind_forecast.py` and `test_staleness.mjs` (our file first, Open-Meteo in reserve).
+
+## The plan downloaded tide files the device already had [P57]
+
+The app saves the next 48 h of tide after opening, then the race plan and the next page load downloaded the same files again.
+
+- `meta.json` (300 bytes, from the network, once a minute) says which run the site has. A saved file whose own `model_run`
+  is that run is used without asking: an hour of a run never changes. Any other file, or no answer, goes the P55 way.
+- A saved wind file under an hour old is used as it is. A download (`{ cache: 'reload' }`) always asks.
+- Never skip the comparison: a saved file of an older run is a wrong tide that looks live.
+
+Guarded by `test_staleness.mjs`.
+
+## The forecast wind went straight into the polar [P58]
+
+The plan of 27 Dec 2026 sailed 3 kn of forecast wind as 3 kn in up to 2.6 kn of tide. A forecast, a shore station and a typed wind are
+over the **ground**; the polar and our instruments' true wind are over the **water**. The plan stalled for an hour where she would have sailed.
+
+- A wind for `nav-engine.js` that came from a forecast, a station or a hand goes through `E.waterWind` (ground, tide), once:
+  `prestart`, and `plan` with `st.backup`. Our instruments' wind does not: it is over the water already.
+- The race benchmark does the same with the logged wind, or it would judge the router by the wrong wind.
+
+Guarded by `test_nav.mjs` (7e3).
+
 ## Adding a pitfall
 
 Writeup goes here under a new `## <one-line title> [Pnn]` heading with the next unused number.
