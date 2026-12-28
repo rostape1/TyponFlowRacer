@@ -495,6 +495,8 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   slow without them gets none. `?trees=0` leaves them out and `?trees=1` forces them all, to compare.
   Far trees fade by the map's own fog formula (`fogOf`, from MapLibre 5.24's terrain shader; check it when upgrading):
   without it they stood sharp on a hill the map had already faded.
+- **The sky the boats mirror** is worked out in `js/sky-worker.js`, all but the first: it is 0.2 s of arithmetic each
+  time the sun has moved a degree (every few seconds at 30x), and the replay froze for it until Dec 2026.
 - **The water past our own sea** goes grey with the race's cloud (`GREY_WATER`), or a blue strip showed at the shore.
 - **The course** (marks, the estimated start and finish lines, the finish card's gaps) is worked out in
   `js/course.js`, shared with the Vision Pro export; the page only draws it. `courseLegs` gives the marks in
