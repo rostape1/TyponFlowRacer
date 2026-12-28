@@ -297,17 +297,16 @@ section('P22 — CI actually gates the code the tests cover');
        `a change to ${needed} would land without CI (paths: ${paths.join(', ')})`);
   }
 
-  // Every test file that can run headlessly must have a step. If you add a
-  // suite and forget this, it silently never runs — which is how the two
-  // "Fix flaky staleness test" commits landed unreviewed.
-  for (const t of ['tests/test_physics.mjs', 'tests/test_staleness.mjs',
-                   'tests/test_invariants.mjs', 'tests/test_boat_server.py']) {
-    ok(`CI runs ${t}`, wf.includes(t));
-  }
-  ok('CI does NOT run the network-dependent route test',
-     !wf.includes('tests/test_route.mjs'), 'test_route.mjs needs live SFBOFS + Open-Meteo');
-  ok('CI byte-compiles the Pi server', /py_compile[^\n]*pi\/boat_server\.py/.test(wf));
-  ok('CI syntax-checks the boat shell scripts', /bash -n[^\n]*start_boat\.sh/.test(wf));
+  // CI runs every test in the checkout, by pattern. A step that names a file breaks each hourly data deploy until the
+  // next publish, for deploy.yml is main's while the checkout is `live` (P60).
+  ok('CI runs every test there is', /for t in tests\/test_\*\.mjs tests\/test_\*\.py; do/.test(wf) && /\|\| bad=/.test(wf) && /exit 1; }/.test(wf));
+  ok('CI leaves out only the network-dependent route test',
+     (wf.match(/\*(test_\w+\.mjs|test_\w+\.py)\) continue/g) || []).join() === '*test_route.mjs) continue', 'test_route.mjs needs live SFBOFS + Open-Meteo');
+  const testJob = wf.slice(wf.indexOf('  test:'), wf.indexOf('  deploy:\n')).replace(/^\s*#.*$/gm, '');
+  const named = (testJob.match(/[\w./-]+\.(?:mjs|py|sh|js)\b/g) || []).filter((f) => !/test_route\.mjs$/.test(f));
+  ok('the test job names no file of ours (P60)', named.length === 0, named.join(', '));
+  ok('CI byte-compiles the Python', /ls-files -z '\*\.py' \| xargs -0 python3 -m py_compile/.test(wf));
+  ok('CI syntax-checks the shell scripts', /ls-files -z '\*\.sh' \| xargs -0 -n1 bash -n/.test(wf));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

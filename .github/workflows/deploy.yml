@@ -38,71 +38,30 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Run physics tests
-        run: node tests/test_physics.mjs
-
-      - name: Run staleness gate tests
-        run: node tests/test_staleness.mjs
-
-      - name: Run cross-file invariant tests
-        run: node tests/test_invariants.mjs
-
-      - name: Run replay/scrub tests
-        run: node tests/test_replay.mjs
-
-      - name: Run vessel name database tests
-        run: node tests/test_vessel_names.mjs
-
-      - name: Run Helm tab tests (rules + Python parity)
-        run: node tests/test_helm.mjs
-
-      - name: Run boat model tests (hull tables, attachment points, typon.glb)
-        run: node tests/test_boat_model.mjs
-
-      - name: Typon's crew in a tack
-        run: node tests/test_crew.mjs
-
-      - name: The buildings along the shore
-        run: node tests/test_city.mjs && node tests/test_trees.mjs
-
-      - name: Run sea tests (the waves the boats ride, never below the map's water)
-        run: node tests/test_sea.mjs
-      - name: The sky and the boats' reflection
-        run: node tests/test_sky.mjs
-      - name: Sail it yourself (the model, the guidance, every race sailed by it)
-        run: node tests/test_sail.mjs
-      - name: Laylines (tide-bent, the tack countdown; Vision Pro's copy agrees)
-        run: node tests/test_laylines.mjs
-      - name: Who is ahead (3D page and Vision Pro)
-        run: node tests/test_ahead.mjs
-
-      - name: Race navigator
-        run: node tests/test_nav.mjs
-
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - name: Run wind forecast tests
-        run: python3 tests/test_wind_forecast.py
-
-      - name: Forecast clock
-        run: python3 tests/test_forecast_clock.py
-
       - name: Install Pi server deps
         run: pip install -r pi/requirements.txt
 
-      - name: Run boat server tests
-        run: python3 tests/test_boat_server.py
+      # This file is always main's, but the code tested is what is checked out: `live` when a data job redeploys.
+      # So no test, script or module is named here: naming one that `live` did not have yet stopped every hourly
+      # forecast update until the next publish (P60). test_route.mjs needs live NOAA and Open-Meteo data.
+      - name: Run every test there is
+        run: |
+          bad=""
+          for t in tests/test_*.mjs tests/test_*.py; do
+            case "$t" in *test_route.mjs) continue ;; *.py) run=python3 ;; *) run=node ;; esac
+            echo "::group::$t"; "$run" "$t" || bad="$bad $t"; echo "::endgroup::"
+          done
+          [ -z "$bad" ] || { echo "::error::failed:$bad"; exit 1; }
 
-      - name: Run log clock tests
-        run: python3 tests/test_log_clock.py
+      - name: Byte-compile the Python
+        run: git ls-files -z '*.py' | xargs -0 python3 -m py_compile
 
-      - name: Byte-compile the Pi server and root scripts
-        run: python3 -m py_compile pi/boat_server.py nmea_capture.py nmea_ws_proxy.py download_offline.py tools/fix_log_times.py
-
-      - name: Syntax-check the boat shell scripts
-        run: bash -n start_boat.sh play_logs.sh pi/startup.sh pi/test_boat_server.sh pi/ais-set-clock.sh
+      - name: Syntax-check the shell scripts
+        run: git ls-files -z '*.sh' | xargs -0 -n1 bash -n
 
   deploy:
     needs: test

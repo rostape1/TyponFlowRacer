@@ -1106,6 +1106,18 @@ passes ~15 lines, merge overlapping entries rather than letting the index grow w
 State the cost. "X is wrong, do Y" is a rule; "X shipped a three-week silent outage, because Z" is
 a reason someone won't undo it.
 
+## A new test on main stopped the website's hourly forecasts [P60]
+
+`deploy.yml` always runs as `main` has it, but tests what it checks out, and for the hourly data deploys that is `live`. On 27 Dec 2026 the
+step for `test_forecast_clock.py` was pushed to `main` and not yet published, so `live` had no such file: every data deploy failed for two
+hours (21:29 to 23:16 UTC) and the site's forecasts stood still, with nobody told.
+
+- The `test` job names no file: it runs every `tests/test_*` in the checkout (all but `test_route.mjs`, which needs the network), and
+  compiles every tracked `.py` and `.sh`. A new test needs no step.
+- After any push that touches `deploy.yml` without a publish, watch the next `repository_dispatch` run.
+
+Guarded by `test_invariants.mjs` (P22 section).
+
 ## The forecast wind went straight into the polar [P58]
 
 The plan of 27 Dec 2026 sailed 3 kn of forecast wind as 3 kn in up to 2.6 kn of tide. A forecast, a shore station and a typed wind are

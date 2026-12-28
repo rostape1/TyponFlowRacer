@@ -160,10 +160,9 @@ done
 # ── 6. CI runs what exists ───────────────────────────────────────────────────
 echo "6. every test suite is wired into CI (P22)"
 BEFORE=$N
-for t in tests/*.mjs tests/*.py; do
-    case "$t" in *test_route.mjs) continue ;; esac   # network, deliberately not in CI
-    grep -q "$(basename "$t")" .github/workflows/deploy.yml \
-        || finding "$t is not referenced in deploy.yml — it will never run in CI"
+grep -q 'for t in tests/test_\*.mjs tests/test_\*.py; do' .github/workflows/deploy.yml || finding "deploy.yml no longer runs every tests/test_*"
+for t in tests/*.mjs tests/*.py; do              # CI runs tests/test_* (all but test_route.mjs: network)
+    case "$t" in tests/test_*) ;; *) finding "$t is not named test_*, so it will never run in CI" ;; esac
 done
 [ "$N" = "$BEFORE" ] && echo "   ok"
 
