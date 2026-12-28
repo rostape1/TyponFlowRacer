@@ -201,7 +201,9 @@ const BASE = [
 const PHOTO_WATER = '#5d7f95', GREY_WATER = '#858d92';   // the sea past our own (sea3d.js), its colour at a low angle, over the photos' stitched water: clear, and under cloud (placeSky)
 const ON_TOP = [
     F('water', null, { 'fill-color': PHOTO_WATER }, 'fill', { id: 'water:top' }),
-    F('transportation', ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor']]],
+    // not the Golden Gate's own road: the bridge carries it (landmarks3d.js), and here it lay on the water below
+    F('transportation', ['all', ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor']]],
+        ['!', ['all', ['==', ['get', 'brunnel'], 'bridge'], ['within', { type: 'Polygon', coordinates: [[[-122.4825, 37.8075], [-122.475, 37.8075], [-122.475, 37.8328], [-122.4825, 37.8328], [-122.4825, 37.8075]]] }]]]],
         { 'line-color': ['match', ['get', 'class'], ['motorway', 'trunk'], '#d9b77e', '#fbf8f1'],
           'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 11, ['match', ['get', 'class'], ['motorway', 'trunk'], 1, 0.3], 17, ['match', ['get', 'class'], ['motorway', 'trunk'], 12, 6]] }, 'line'),
     F('building', null, { 'fill-extrusion-color': '#e9e4da',

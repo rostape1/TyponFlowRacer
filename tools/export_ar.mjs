@@ -309,7 +309,8 @@ function courseOf(race, boats, key) {
 const index = JSON.parse(read('static/races/index.json'));
 // the Golden Gate Bridge: its meshes, by colour, and where it stands (make_ar.py fits every board to it)
 function exportBridge() {
-    const g = LM.makeGoldenGate(THREE); g.updateMatrixWorld(true);
+    const g = LM.makeGoldenGate(THREE, { reach: 1110 });       // to the pylons: the road beyond could overhang the board
+    g.updateMatrixWorld(true);
     const meshes = {};
     g.traverse(m => {
         if (!m.isMesh) return;                                   // the suspender lines stay out

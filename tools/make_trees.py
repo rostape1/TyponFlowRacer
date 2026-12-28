@@ -70,7 +70,7 @@ def grid(a):
             np.maximum.at(top,q[h],z[h]);np.minimum.at(gr,q[g],z[g]);np.add.at(c,q[h],1);np.add.at(mr,q[h&(np.asarray(l.number_of_returns)[ok]>1)],1)
     np.savez_compressed(f,top=top.reshape(n,n),gr=gr.reshape(n,n),n=c.reshape(n,n),mr=mr.reshape(n,n));return f
 OFM=None
-BRIDGE=((-122.4783,37.8078),(-122.4797,37.8325))        # the Golden Gate bridge: its cables look like leaves
+BRIDGE=((-122.48079,37.83236),(-122.48033,37.83183),(-122.48004,37.83131),(-122.47988,37.83078),(-122.47734,37.80956),(-122.47718,37.80898),(-122.47684,37.80846),(-122.47634,37.80796),(-122.47593,37.80759))   # the Golden Gate Bridge's road (static/js/landmarks3d.js): the survey sees it, its cables and its legs as leaves
 def pbf(x,y):
     global OFM
     OFM=OFM or json.loads(get('https://tiles.openfreemap.org/planet'))['tiles'][0]
@@ -136,7 +136,9 @@ def one(t):
         P=np.c_[xs,ys]
         if keep.sum()>2:keep&=~((cKDTree(P[keep]).query(P,2)[0][:,1]>8)&(h>9)&(rad<3.4)&(h/rad>3.2))   # lamp posts and masts
         W0,N0,w0,_=tile(x,y);R=20037508.342789;M=lambda lo,la:((lo*R/180-W0)/w0*H,(N0-math.log(math.tan((90+la)*math.pi/360))*6378137)/w0*H)
-        (ax,ay),(bx,by)=M(*BRIDGE[0]),M(*BRIDGE[1]);l=math.hypot(bx-ax,by-ay);u=((xs-ax)*(bx-ax)+(ys-ay)*(by-ay))/l;v=((xs-ax)*(by-ay)-(ys-ay)*(bx-ax))/l;keep&=~((abs(v)<30)&(u>-20)&(u<l+20))
+        px=w0/H*math.cos(math.radians(37.82))                      # a pixel, metres
+        for q0,q1 in zip(BRIDGE,BRIDGE[1:]):
+            (ax,ay),(bx,by)=M(*q0),M(*q1);f=np.clip(((xs-ax)*(bx-ax)+(ys-ay)*(by-ay))/((bx-ax)**2+(by-ay)**2),0,1);keep&=np.hypot(xs-ax-f*(bx-ax),ys-ay-f*(by-ay))*px>=22
         I=np.flatnonzero(keep);I=I[np.argsort(-(h[I]*rad[I])*np.random.default_rng(7).uniform(.3,1,len(I)))]   # the ones that show most first: far off only the first part is drawn
         for i in I:out.append(struct.pack('<HHBB',min(65535,int((xs[i]+.5)/H*65536)),min(65535,int((ys[i]+.5)/H*65536)),min(255,round(h[i]*3)),min(127,round(rad[i]*8))|(128 if fir[i] else 0)))
     return dict(t=t,trees=b''.join(out),roofs=b''.join(roofs),nt=len(out),nr=len(roofs),cmp=cmp)

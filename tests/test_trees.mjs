@@ -41,3 +41,15 @@ assert.deepEqual(fs.readdirSync(dir).filter(f => f.endsWith('.bin')).sort(), ix.
 for (const t of ix.tiles) { const b = fs.readFileSync(new URL(t.replace('/', '_') + '.bin', dir)), r = readShore(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); trees += r.trees; bytes += b.length; most = Math.max(most, b.length); }
 assert.ok(trees > 50000, 'only ' + trees + ' trees'); assert.ok(bytes < 4e6 && most < 2e5, bytes + ' bytes, the largest ' + most);
 console.log(`trees: ok (${trees} trees, ${ix.tiles.length} tiles, ${(bytes / 1e6).toFixed(1)} MB)`);
+
+// the Golden Gate Bridge (landmarks3d.js): the survey took its road for a wood, and the map draws its towers and pylons as buildings
+const { bridgeXZ, partOfBridge, roadAt, GOLDEN_GATE } = await import('../static/js/landmarks3d.js');
+let under = 0;
+for (const [tx, ty] of [[2617, 6329], [2617, 6330]]) {
+    const f = fs.readFileSync(new URL(`${tx}_${ty}.bin`, dir)), w = readShore(f.buffer.slice(f.byteOffset, f.byteOffset + f.length));
+    for (let i = 0; i < w.trees; i++) { const [u, v] = w.at(i), [x, z] = bridgeXZ((tx + u) / 2 ** 14 * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * (ty + v) / 2 ** 14))) * 180 / Math.PI); if (z > -1400 && z < 1340 && Math.abs(x - roadAt(z)[1]) < 14) under++; }
+}
+assert.equal(under, 0, under + ' trees on the bridge');
+for (const [lat, lon] of [GOLDEN_GATE.south, GOLDEN_GATE.north]) assert.ok(partOfBridge(lon, lat));
+assert.ok(partOfBridge(-122.47743, 37.8111) && !partOfBridge(-122.47712, 37.81061));   // a pylon; Fort Point stays
+assert.ok(roadAt(0)[2] === 81 && roadAt(1350)[1] > 80 && roadAt(-1412)[1] < -60);

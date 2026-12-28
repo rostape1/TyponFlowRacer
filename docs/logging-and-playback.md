@@ -485,7 +485,7 @@ tracker's `replay3d.html`: MapLibre GL 5.24 with a three.js custom layer, one sc
   About 70 tiles and 0.7 million triangles, nearest first, kept between races. Windows blur into the wall's average with
   distance, so nothing flickers. If it fails, the map's blocks stay (one console warning).
 - **The trees and the measured roofs** (`js/trees3d.js`, Dec 2026) come with the buildings' tiles, from
-  `static/land/<x>_<y>.bin`: 332,675 trees and 69,816 roofs, 2.4 MB in all, of which a race loads the tiles near it.
+  `static/land/<x>_<y>.bin`: 332,602 trees and 69,816 roofs, 2.4 MB in all, of which a race loads the tiles near it.
   Real, from the USGS's laser surveys (`tools/make_trees.py`): where each tree stands, its height and its width; the
   roofs' heights. San Francisco's are of 2023; Marin's, Angel Island's and the coast's of 2010, so trees cut or grown
   since are wrong there. Made up: conifer or not (a guess from the crown's shape), the outline, the green.
@@ -576,9 +576,12 @@ the boat, it went off the screen whenever the camera put her near an edge. At re
   and outside its track.
 - **The Golden Gate Bridge** (`js/landmarks3d.js`) at true scale and position, whatever the zoom
   (it once grew taller and wider with the bigger-than-life boats when zoomed out, its length fixed, and
-  the owner saw its proportions change with the zoom): towers 227 m, main span
-  1280 m, deck about 67 m up. Tower positions are from Structurae, checked against the terrain tiles:
-  each tower is at the water's edge, with the 95–100 m deep channel between them. Suspenders are lines,
+  the owner saw its proportions change with the zoom): towers 227 m, main span 1280 m. The road's plan is OpenStreetMap's
+  and its height the 2023 laser survey's, all along: 73 m in Marin, 74 at the towers, 81 mid-span, 55 at the toll plaza.
+  It curves onto the land at both ends, over the concrete pylons, the Fort Point arch and the viaducts (until Dec 2026 it
+  stopped at a grey block). The AR boards take it only as far as the pylons (`reach`). What else drew the bridge is
+  left out: the map's own "buildings" for its towers and pylons (`partOfBridge`, they had windows), the map's road on the
+  water below, and the trees the laser survey made of the road (`BRIDGE` in `tools/make_trees.py`). Suspenders are lines,
   so the AR export leaves them out.
 - **The sun** is where it was at that moment of the race (`sunAt`, the Astronomical Almanac's low-precision
   formula, checked against sunrise and solar noon at the Gate): it moves every scene's light, the sea's glint

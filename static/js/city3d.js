@@ -8,6 +8,7 @@
  * Pure (no three.js, no DOM): it runs in a worker (city-worker.js) and in node (tests/test_city.mjs).
  * Units: metres east (x), up (y) and south (z) of the tile's north-west corner.
  */
+import { partOfBridge } from './landmarks3d.js';
 export const CITY_ZOOM = 14;
 export const tileAt = (lon, lat, z = CITY_ZOOM) => { const n = 2 ** z, r = lat * Math.PI / 180;
     return [(lon + 180) / 360 * n, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n]; };
@@ -123,7 +124,7 @@ export function cityMesh(buildings, x, y, groundAt, { least = 0, skirt = 4 } = {
     for (const b of buildings) {
         if (b.h < Math.max(2.5, least)) continue;
         const n = b.ring.length, mu = b.ring.reduce((s, p) => s + p[0], 0) / n, mv = b.ring.reduce((s, p) => s + p[1], 0) / n;
-        if (mu < 0 || mu >= 1 || mv < 0 || mv >= 1) continue;
+        if (mu < 0 || mu >= 1 || mv < 0 || mv >= 1 || partOfBridge(lon0 + (lon1 - lon0) * mu, lat0 + (lat1 - lat0) * mv)) continue;
         const r = straighten(b.ring.map(p => [p[0] * M, p[1] * M])), A = area(r) / 2;
         if (r.length < 3 || A < 12) continue;
         const gs = b.ring.map(p => groundAt(p[0], p[1])), low = Math.min(...gs), top = groundAt(mu, mv) + b.h;
