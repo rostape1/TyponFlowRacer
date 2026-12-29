@@ -4,8 +4,9 @@
  */
 (function () {
     'use strict';
-    const KEY = 'typon-trim-log', FULL = 240;                                 // a run is 4 minutes
-    const TESTS = ['1 Heel', '2 Twist', '3 Reef', '4 Traveller'];
+    const KEY = 'typon-trim-log', FULL = 600;                                 // a run is 10 minutes
+    const TESTS = [{ name: 'Reef', A: 'Full main', B: 'First reef' }, { name: 'Genoa', A: '108% jib', B: 'Big genoa' }];
+    const FIRST = ['1 Heel', '2 Twist', '3 Reef', '4 Traveller'];             // the first card's tests, logged by number
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
     const two = n => (n < 10 ? '0' : '') + n;
     const clock = ms => { const d = new Date(ms); return two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()); };
@@ -13,6 +14,8 @@
 
     let state = { test: 0, rows: [] }, broken = '';
     try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.rows)) state = s; } catch (e) { broken = 'The saved log could not be read.'; }
+    if (!TESTS[state.test]) state.test = 0;
+    state.rows.forEach(r => { if (typeof r.test === 'number') r.test = 'Card 1, ' + FIRST[r.test]; });
     function save() {
         try { localStorage.setItem(KEY, JSON.stringify(state)); broken = ''; } catch (e) { broken = 'NOT SAVED: this phone refuses to store it. Send it before you close the page.'; }
         warn.textContent = broken; warn.hidden = !broken;
@@ -21,20 +24,21 @@
     function text() {
         const clean = s => String(s || '').replace(/[\t\r\n]+/g, ' ');
         return ['Typon trim log', 'date\ttime\tUTC\ttest\tsetting\ttraveller cm down\tnotes'].concat(state.rows.map(r =>
-            [day(r.t), clock(r.t), new Date(r.t).toISOString(), TESTS[r.test], r.set, clean(r.trav), clean(r.note)].join('\t'))).join('\n');
+            [day(r.t), clock(r.t), new Date(r.t).toISOString(), r.test, r.set + (r.sail ? ' ' + r.sail : ''), clean(r.trav), clean(r.note)].join('\t'))).join('\n');
     }
 
     const root = el('section', 'log'), warn = el('p', 'warn'), pick = el('div', 'pick'), now = el('p', 'now'), list = el('div', 'rows'), said = el('p', 'said');
     root.id = 'log'; root.appendChild(el('h2', '', 'Test log'));
     root.appendChild(el('p', 'hint', 'Pick the test, then tap A or B at the moment the new setting is on. The time is written for you.'));
     warn.hidden = !broken; warn.textContent = broken;
-    TESTS.forEach((name, i) => { const b = el('button', '', name); b.type = 'button'; b.onclick = () => { state.test = i; save(); draw(); }; pick.appendChild(b); });
+    TESTS.forEach((t, i) => { const b = el('button', '', t.name); b.type = 'button'; b.onclick = () => { state.test = i; save(); draw(); }; pick.appendChild(b); });
     const big = el('div', 'big');
     ['A', 'B', 'Stop'].forEach(set => {
         const b = el('button', 'set-' + set, set); b.type = 'button';
+        if (set !== 'Stop') b.appendChild(el('small'));
         b.onclick = () => {
-            const last = state.rows.filter(r => r.test === state.test && r.set === set).pop();   // the same setting's traveller, to save typing
-            state.rows.push({ t: Date.now(), test: state.test, set: set, trav: last && set !== 'Stop' ? last.trav : '', note: '' });
+            const t = TESTS[state.test], last = state.rows.filter(r => r.test === t.name && r.set === set).pop();   // the same setting's traveller, to save typing
+            state.rows.push({ t: Date.now(), test: t.name, set: set, sail: t[set] || '', trav: last && set !== 'Stop' ? last.trav : '', note: '' });
             save(); draw(); tick();
         };
         big.appendChild(b);
@@ -59,12 +63,13 @@
     }
     function draw() {
         [].forEach.call(pick.children, (b, i) => { b.className = i === state.test ? 'on' : ''; b.setAttribute('aria-pressed', i === state.test); });
+        [].forEach.call(big.children, b => { const s = b.querySelector('small'); if (s) s.textContent = TESTS[state.test][b.firstChild.textContent]; });
         list.textContent = '';
         state.rows.slice().reverse().forEach(r => {                            // newest first, by the buttons
             const row = el('div', 'row'), x = el('button', 'x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Delete ' + clock(r.t));
             x.onclick = () => { if (window.confirm('Delete the line at ' + clock(r.t) + '?')) { state.rows.splice(state.rows.indexOf(r), 1); save(); draw(); tick(); } };
             row.appendChild(el('span', 'set set-' + r.set, r.set)); row.appendChild(el('span', 'time', clock(r.t)));
-            row.appendChild(el('span', 'test', 'Test ' + TESTS[r.test] + (day(r.t) === day(Date.now()) ? '' : ', ' + day(r.t)))); row.appendChild(x);
+            row.appendChild(el('span', 'test', (r.sail || r.test) + (day(r.t) === day(Date.now()) ? '' : ', ' + day(r.t)))); row.appendChild(x);
             const more = el('div', 'more');
             if (r.set !== 'Stop') { more.appendChild(field(r, 'trav', 'Traveller', 'decimal')); more.appendChild(el('span', 'unit', 'cm down')); }
             more.appendChild(field(r, 'note', 'Notes')); row.appendChild(more);

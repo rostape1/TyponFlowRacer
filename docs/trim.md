@@ -72,6 +72,30 @@ the model heeling as logged. Twist is foot to head.
   +1.8° and -0.1 at 12, +0.9° and -0.03 at 8. Boom at 3° instead of 8° at 16 kn: +3° more. Together that is about the 4-7° we
   sail past ORC in a breeze; it does not explain the 5-8° in light wind. (Fullness that has moved aft is not in this.)
 
+## With the main we have (2026-12-29)
+
+The owner: the main is already as flat as it goes, and dropping the traveller further makes it flog. The model agrees:
+with the main held at 12-14% deep (**a guess until measured**) and its luff load kept above -0.015 (**our threshold for
+flogging**), the boom stays near the centreline; a flat main gets it 6-7° down first. The "Main" table above is therefore
+for a sail that can be flattened. VMG as ORC heels / heeling as logged, wind at 10 m:
+
+| Main, full jib | 12 | 14 | 16 | 18 | 20 |
+|---|---|---|---|---|---|
+| Deep, full | 5.08 / 4.47 | 5.24 / 4.40 | 5.32 / 4.03 | 5.25 / 3.33 | 5.00 / - |
+| Deep, 7% reef | 4.99 / 4.47 | 5.20 / 4.51 | 5.31 / 4.33 | 5.33 / 3.87 | 5.22 / - |
+| Deep, 14% reef | 4.98 / 4.49 | 5.21 / 4.58 | 5.33 / 4.53 | 5.40 / 4.27 | 5.36 / 3.75 |
+| Deep, 22% reef | 4.90 / 4.47 | 5.17 / 4.60 | 5.31 / 4.64 | 5.40 / 4.54 | 5.42 / 4.25 |
+| Deep, 30% reef | 4.82 / 4.46 | 5.13 / 4.62 | 5.31 / 4.68 | 5.41 / 4.67 | 5.46 / 4.52 |
+| Flat (7-9%), full | 5.10 / 4.58 | 5.32 / 4.68 | 5.44 / 4.67 | 5.49 / 4.49 | 5.49 / 4.07 |
+
+If some flogging is allowed, the reef's gain is smaller (14% reef, heeling as logged: +0.14 at 16, +0.26 at 18). Rolling
+the jib gave nothing with the deep main either.
+
+**A 150% genoa** upwind: +0.05 kn at 6, +0.02-0.04 at 8-12, nothing from 14. With hull friction raised 80% to stand for
+chop (no pitching in it): +0.10 at 6, +0.09 at 8, +0.05 at 10. **Reaching is not modelled:** a try came out 0.3-1 kn above
+ORC's speeds and nonsense at 150%, so the card's reaching line is an estimate from sail area. The certificate lists one
+headsail size, 58.1 m2 (the 108% jib).
+
 ## The test log
 
 `static/js/trim-log.js`: a tap writes the time and setting; kept in the phone's localStorage (`typon-trim-log`), sent as
