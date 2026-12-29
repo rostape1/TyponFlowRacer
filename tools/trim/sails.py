@@ -9,7 +9,7 @@ D = np.pi / 180
 RHO = 1.225
 
 # From the certificate (BAS, P, J, HLP) and our measured lines (static/js/sailboat3d.js). E from the published main area.
-RIG = dict(P=16.97, BAS=1.55, J=6.03, HLP=6.52, E=4.88, DECK=1.4, IG=18.8)
+RIG = dict(P=16.97, BAS=1.55, J=6.03, HLP=6.52, E=4.88, DECK=1.4, IG=18.8, HOIST=17.0)     # HOIST: the jib's, so its area is the certificate's 58.1 m2
 # The jib's lead: angle at the tack to the outer and inner tracks (47/043 deck plan: 1.62 m out at 8.1 m aft, 1.22 m)
 OUTER, INNER = 11.6, 8.9
 INNER_MAX_LP = 1.0      # of J: longer than this the leech overlaps the shrouds and the inner track is of no use
@@ -40,7 +40,7 @@ def main_sail(angle, twist, camber):
 def jib_sail(angle, twist, camber, lp):
     """lp: the jib's longest perpendicular as a share of J (1.08 full; rolled, less)."""
     r = RIG; z0 = r['DECK'] + 0.35; rake = r['J'] / (r['IG'] - 0.3)
-    a = np.array([r['J'], 0, z0]); b = np.array([r['J'] - rake * (r['IG'] - 0.6), 0, z0 + r['IG'] - 0.6])
+    a = np.array([r['J'], 0, z0]); h = r['HOIST']; b = np.array([r['J'] - rake * h, 0, z0 + h])
     foot = lp * r['J'] * 1.03
     return sail(a, b, lambda s: foot * (1 - s) * (1 - 0.12 * s) + 0.08, angle, twist, camber)
 

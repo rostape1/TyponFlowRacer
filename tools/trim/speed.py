@@ -43,7 +43,7 @@ def one(a):
     return {k: v.astype(np.float32) if v.dtype != bool else v for k, v in r.items()}
 
 
-def library(name, n=1500, X=None):
+def library(name, n=1024, X=None):
     lp, lead, hoist, laps = RIGS[name]; lo = LO.copy(); hi = HI.copy()
     if laps: lo[3] = twist_floor(lead)
     if X is None: X = lo + (hi - lo) * qmc.Sobol(5, seed=1).random(n)
@@ -55,7 +55,8 @@ def library(name, n=1500, X=None):
 # air: separation starts at these lift coefficients (main behind its mast, jib in the main's upwash); how much of the
 # luff's suction a thin sail keeps when the wind doesn't meet it edge-on; extra drag and lost suction of a rolled luff
 AIR = dict(cl_main=1.5, cl_jib=1.9, keep=0.3, cd0=0.012, cd2=0.008, roll=0.0)
-HULL = dict(disp=16300, gm=1.15, wet=42.0, rr=1.0, rr_n=5.0, te=2.0, cda=11.0, heel=0.12)
+# weight and wetted area in sailing trim, and the crew's weight: the certificate's (2026-08-13)
+HULL = dict(disp=16254, gm=1.15, wet=42.87, rr=1.0, rr_n=5.0, te=2.0, cda=11.0, heel=0.12)
 
 
 def air(L, u, v, w, A=AIR):
@@ -77,7 +78,7 @@ def air(L, u, v, w, A=AIR):
     return F.sum(2), (F[..., 1] * L['z'][:, None]).sum(2), np.nanmean(back, 2)
 
 
-def sail(L, tws, twa, H=HULL, A=AIR, crew=14, it=22):
+def sail(L, tws, twa, H=HULL, A=AIR, crew=11.2, it=22):
     """Balance every trim at every track angle: speed (kn), heel, leeway, VMG, main's luff load."""
     n = len(L['X']); twa = np.broadcast_to(np.asarray(twa, float), (n, len(twa))); vt = tws * KN
     V = np.full(twa.shape, 5.5 * KN if tws < 9 else 6.5 * KN); ph = np.full(twa.shape, 15.0)

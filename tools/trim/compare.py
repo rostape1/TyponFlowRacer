@@ -4,8 +4,8 @@ import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from speed import *
 H=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'hull.json')))
-V={'base':(H,AIR,14),'8 crew':(H,AIR,8),'tender':({**H,'gm':1.0},AIR,14),'heels as logged':({**H,'gm':.72},AIR,8),'no luff suction':(H,{**AIR,'keep':0.},14),'luff suction 70%':(H,{**AIR,'keep':.7},14),
- 'early stall':(H,{**AIR,'cl_main':1.2,'cl_jib':1.5},14),'late stall':(H,{**AIR,'cl_main':1.8,'cl_jib':2.3},14),'draggy':(H,{**AIR,'cd0':.02,'cd2':.015},14),'rough roll':(H,{**AIR,'roll':1.},14)}
+V={'base':(H,AIR,11.2),'8 crew':(H,AIR,8),'tender':({**H,'gm':1.0},AIR,11.2),'heels as logged':({**H,'gm':.72},AIR,8),'no luff suction':(H,{**AIR,'keep':0.},11.2),'luff suction 70%':(H,{**AIR,'keep':.7},11.2),
+ 'early stall':(H,{**AIR,'cl_main':1.2,'cl_jib':1.5},11.2),'late stall':(H,{**AIR,'cl_main':1.8,'cl_jib':2.3},11.2),'draggy':(H,{**AIR,'cd0':.02,'cd2':.015},11.2),'rough roll':(H,{**AIR,'roll':1.},11.2)}
 def job(a):
     k,n=a;L=load(n);h,air_,c=V[k];rolled='rolled' in n
     ai=air_ if rolled or k!='rough roll' else {**air_,'roll':0.}
