@@ -958,8 +958,8 @@ body never ends. It is gone; `_fetchJsonWithTimeout` ends when
 nothing arrives for its time. (A limit on the whole file was tried first: the review measured 0 of 49 hours at 30 kbit/s where the old code got
 them all, and a route planned with no tide that said "Route computed". The planner now fetches four at a time and names the hours without tide.)
 
-- `shipsStatus` (app.js): green only while other ships are being heard; grey is "none here by design"; red is the boat's feed gone.
-- One note on the map about missing boat data, not two at the same place.
+- `shipsStatus` (app.js): green only while other ships are being heard; grey is a recording; red is the boat's feed gone.
+- Say it once: the website has only "NMEA: Off" in the menu bar; the light and the note on the map are for the boat, where it is a fault.
 - The Pi still sends `useCloudAIS: false`: a phone with an old copy of the page would otherwise dial the closed service.
 
 Guarded by `test_invariants.mjs` (Ships) and `test_download.mjs`.

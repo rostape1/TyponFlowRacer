@@ -806,6 +806,8 @@ function toggleVessel(mmsi) {
 }
 
 // --- Side panel ---
+const _NO_SHIPS = '<div class="vessel-none">No ships. They come from the boat\'s own receiver.</div>';
+
 function updatePanel() {
     const list = document.getElementById('vessel-list');
     const searchInput = document.getElementById('vessel-search');
@@ -880,7 +882,7 @@ function updatePanel() {
             </div>
             ${cpaHtml ? `<div class="vessel-cpa">${cpaHtml}</div>` : ''}
         </div>`;
-    }).join('');
+    }).join('') || (query ? '' : _NO_SHIPS);
 
     // Click handlers — zoom to vessel
     list.querySelectorAll('.vessel-card').forEach(card => {
@@ -929,7 +931,7 @@ for (const v of vesselStore.getAll()) {
 // -> { cls, text, short (a phone's bottom bar) }
 function shipsStatus({ mode, replaying, sending, heard, count }) {
     if (replaying) return { cls: 'status-none', text: 'Ships: from the recording', short: 'Recording' };
-    if (sending == null && mode !== 'boat') return { cls: 'status-none', text: 'Ships: only on the boat', short: 'No ships' };
+    if (sending == null && mode !== 'boat') return { cls: 'status-off', text: '', short: '' };      // the website: "NMEA: Off" in the menu bar has said it
     if (sending == null || sending > 30000) return { cls: 'status-disconnected', text: 'Ships: no signal from the boat', short: 'No signal' };
     if (heard == null || heard > 180000) return { cls: 'status-quiet', text: 'Ships: none heard', short: 'None heard' };
     return { cls: 'status-connected', text: "Ships: boat's receiver", short: count + (count === 1 ? ' ship' : ' ships') };
@@ -1086,7 +1088,7 @@ function updateMobileVesselList() {
                 ${dist ? `<span>${dist} nm</span>` : ''}
             </div>
         </div>`;
-    }).join('');
+    }).join('') || _NO_SHIPS;
     _mobileVesselList.querySelectorAll('.vessel-card').forEach(card => {
         card.addEventListener('click', () => {
             const mmsi = parseInt(card.dataset.mmsi);
@@ -3524,7 +3526,8 @@ if (nmeaStore && nmeaClient) {
         if (_liveSince == null) _liveSince = Date.now();
         const noData = nmeaClient._sentenceCount === 0;
         const graceOver = Date.now() - _liveSince > NOFEED_GRACE_MS;
-        nofeedBanner.classList.toggle('hidden', !(noData && graceOver));
+        // on the boat it is a fault; on the website it is how it always is, and "NMEA: Off" in the menu bar says it
+        nofeedBanner.classList.toggle('hidden', !(noData && graceOver && (window.APP_CONFIG || {}).mode === 'boat'));
     }
     setInterval(updateNoFeedBanner, 2000);
     _configPromise.then(updateNoFeedBanner);

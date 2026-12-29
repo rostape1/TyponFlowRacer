@@ -181,6 +181,8 @@ body {
 
 .status-quiet::before { background: #f39c12; }
 .status-none::before { background: #8a97ad; }
+#status-bar #connection-status.status-off { display: none; }
+.vessel-none { padding: 16px; color: #8fa5bc; font-size: 14px; }
 
 /* Shared toggle button base */
 #layers-tray button {
