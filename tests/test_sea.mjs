@@ -57,4 +57,14 @@ assert.ok(WAVES.every(w => w.length === 4));
         if (c < 2) assert.ok(Math.abs(sum / n / n - 127.5) < 3, `channel ${c} leans: ${sum / n / n}`);
     }
 }
+// the map's flat water must not show through the troughs, nor the numbers resize the view (P62)
+{
+    const src = readFileSync(new URL('../static/js/sea3d.js', import.meta.url), 'utf8'), page = readFileSync(new URL('../static/replay3d.html', import.meta.url), 'utf8');
+    assert.match(src, /DEPTH_LIFT = 0\.[4-9]/); assert.match(src, /gl_Position\.z = \(projectionMatrix \* viewMatrix \* vec4\(mix\(uEye, vP, s\), 1\.0\)\)\.z \/ s;/);
+    // the same sum here: the water's depth is that of the point on the line of sight at the raised height
+    const eye = 9, near = 0.92, far = 3650, z = (w) => (far + near) / (far - near) * w - 2 * far * near / (far - near), lift = 0.6;
+    for (const w of [15, 60, 400]) for (const h of [0.02, 0.5]) { const s = 1 - lift / (eye - h), ndc = z(s * w) / s / w, flat = w * (eye - 0.35) / (eye - h);
+        assert.ok(ndc < z(flat) / flat, `at ${w} m the sea is in front of flat water 35 cm up`); assert.ok(Math.abs(ndc - z(s * w) / (s * w)) < 1e-9); }
+    assert.match(page, /readRoom = h; \$\('read'\)\.style\.minHeight/);
+}
 console.log('all passed');

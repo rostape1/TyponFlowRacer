@@ -1106,6 +1106,18 @@ passes ~15 lines, merge overlapping entries rather than letting the index grow w
 State the cost. "X is wrong, do Y" is a rule; "X shipped a three-week silent outage, because Z" is
 a reason someone won't undo it.
 
+## The 3D sea came out in grey patches on a phone while it was loading [P62]
+
+On 29 Dec 2026 an iPhone showed the replay's sea torn by flat grey: the map's own water, drawn through the troughs of ours, which are 2 cm above
+it. It cleared once all had loaded. What moved the flat water was not found (the terrain there is 0 at every zoom; holding tiles back does not do
+it), but 35 cm of false height gives the same picture. In the same session the numbers under the view took 2 lines, then 3: each change
+resized the view and its buffers, and playback stuttered.
+
+- `DEPTH_LIFT` (sea3d.js): for the depth test alone the sea counts as 0.6 m higher, along the line of sight. The shore still hides it.
+- `#read` only grows (`readRoom`, replay3d.html), and its texts are changed in place, not rebuilt every frame.
+
+Guarded by `test_sea.mjs`.
+
 ## A green light that meant "connected", and a time limit that ended at the headers [P61]
 
 On 28 Dec 2026 the website showed a green AIS dot and no ships. AISstream.io still accepted our key and our area but had nothing for the

@@ -259,6 +259,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 - Fetch NOAA's `f` files (forecast), never the `n` files (nowcast/analysis) `P05`
 - `ndbc.yml`'s prefix `restore-keys` is what puts SFBOFS data in the deploy `P32`
 - GitHub's timer drops hourly jobs; `forecast-clock.yml` starts them in a chain that must not run away `P59`
+- 3D replay: our sea must win over the map's flat water, and nothing below the view may resize it while playing `P62`
 - A light is green only for what arrives, never for "connected"; a time limit is "nothing arrived for N s", to the end of the reply (`_fetchJsonWithTimeout`) `P61`
 - `deploy.yml` is main's but tests `live`: name no test or script in it, or hourly forecasts stop until a publish `P60`
 
@@ -466,7 +467,7 @@ CI runs every `tests/test_*` in `deploy.yml`'s `test` job (a new one needs no st
 on all shell scripts.
 
 **26 of the 49 pitfalls are mechanically enforced** — a test fails if you undo the fix. Those are
-`P01` `P03` `P06` `P07` `P08` `P10` `P11` `P15` `P16` `P18` `P20` `P21` `P22` `P24` `P33` `P34` `P36` `P37` `P40` `P41` `P42` `P43` `P44` `P45` `P48` `P49` `P55` `P56` `P57` `P58` `P59` `P60` `P61`. The rest are
+`P01` `P03` `P06` `P07` `P08` `P10` `P11` `P15` `P16` `P18` `P20` `P21` `P22` `P24` `P33` `P34` `P36` `P37` `P40` `P41` `P42` `P43` `P44` `P45` `P48` `P49` `P55` `P56` `P57` `P58` `P59` `P60` `P61` `P62`. The rest are
 documentation-only: the index is the only thing standing between you and re-introducing them. If you
 fix a doc-only pitfall's code area, consider whether an assertion could move it into the enforced set.
 

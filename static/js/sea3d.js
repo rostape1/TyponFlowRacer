@@ -37,6 +37,7 @@ export const seaState = tws => { const f = Math.min(1.2, Math.max(0.15, (tws ?? 
 // How far the sea is raised over the map's flat water, so its deepest trough stays above it (the map's depth
 // would cut holes in it there); the boats are raised as much, by seaHeight
 export const seaLift = (tws, amp = 1) => seaState(tws).A * WAVES.reduce((s, w) => s + w[2], 0) * amp;
+const DEPTH_LIFT = 0.6;   // metres
 // The sea's height, metres, at x east and z south (the sea's own metres, as uOrigin), time t (s), the waves
 // running downwind (twd, degrees from); amp scales it as the page fades the waves out zoomed out.
 export function seaHeight(x, z, t, twd, tws, amp = 1) {
@@ -136,7 +137,7 @@ const WAVE_REACH = 350;                       // the waves stand up this far out
 // crests), flattening with distance and when the map is zoomed out (uAmp)
 const VERT = WAVE_GLSL + `
 varying vec2 vW; varying float vR, vJ; varying vec3 vP;
-uniform vec2 uOrigin; uniform float uRadius;
+uniform vec2 uOrigin; uniform float uRadius; uniform vec3 uEye;
 void main() {
     vec4 w = modelMatrix * vec4(position, 1.0);
     vW = w.xz + uOrigin; vR = length(position.xz);
@@ -152,6 +153,10 @@ void main() {
     }
     vJ = jac; vP = w.xyz + d3;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position + d3, 1.0);
+    // For the depth test alone the water counts as DEPTH_LIFT higher (the point where this line of sight meets that
+    // height): a phone once drew the map's flat water through every trough, the sea in grey patches.
+    float s = 1.0 - min(0.5, ${g3(DEPTH_LIFT)} / max(uEye.y - vP.y, 0.01));
+    gl_Position.z = (projectionMatrix * viewMatrix * vec4(mix(uEye, vP, s), 1.0)).z / s;
 }`;
 // The light: worked out per point, looking from the camera (uEye), so the water darkens where you look down into it
 // and mirrors the sky toward the horizon. Slopes too fine for the pixel are not dropped but counted as roughness

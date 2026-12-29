@@ -87,8 +87,8 @@ body.sailing #tackclock{top:118px}#hnum{width:58px}#hnum b{font-size:17px}#hkeys
 #windkey{display:inline-grid;grid-template-columns:auto auto;width:70px;font-size:10px;line-height:1.1}
 #windkey b{grid-column:1/3;height:5px;border-radius:2px}
 #windkey small:last-child{text-align:right}
-.read{display:flex;flex-wrap:wrap;gap:4px 20px;font:14px var(--mono)}
-.read span{white-space:nowrap}.read .k{color:var(--dim);margin-right:5px;font-size:12px}
+.read{display:flex;flex-wrap:wrap;align-content:flex-start;gap:4px 20px;font:14px/20px var(--mono);box-sizing:border-box}@media(max-width:600px){.read{min-height:68px}}
+.read span{white-space:nowrap}.read .k{color:var(--dim);margin-right:5px;font-size:12px}.read .k:empty{display:none}
 #clock{font-weight:700}
 #note{font:11px var(--mono);color:var(--dim)}
 canvas{width:100%;height:80px;display:block;cursor:crosshair;touch-action:none}
@@ -1330,12 +1330,19 @@ function readout(s) {
     const p = s.p, items = [['', clock(t), 'clock'], [trk ? 'SOG' : 'STW', n(p.spd, 1, ' kn')], ['TWA', n(p.twa, 0, '°') + (p.tgt_twa != null ? ' (target ' + n(p.tgt_twa, 0, '°') + ')' : '')],
         ['TWS', n(p.tws, 1, ' kn')], ['TWD', n(s.twd, 0, '°')], ['heel', n(s.heel == null ? null : Math.abs(s.heel), 0, '°') + (s.heel ? (s.heel > 0 ? ' stbd' : ' port') : '')],
         ['HDG', n(s.hdg, 0, '°')], ['ORC', n(p.pct, 0, '%') + ({ u: ' upwind', d: ' downwind', r: ' reach' }[p.mode] || '')]];
-    $('read').replaceChildren(...items.map(([k, v, id]) => {
+    // made once, then only the texts that changed: this runs every frame
+    if (!readCells?.[0].isConnected) $('read').replaceChildren(...(readCells = items.map(([, , id]) => {
         const sp = document.createElement('span'); if (id) sp.id = id;
-        if (k) sp.append(Object.assign(document.createElement('span'), { className: 'k', textContent: k }));
-        sp.append(v); return sp;
-    }));
+        sp.append(Object.assign(document.createElement('span'), { className: 'k' }), ''); return sp;
+    })));
+    items.forEach(([k, v], i) => { const [a, b] = readCells[i].childNodes; if (a.textContent !== k) a.textContent = k; if (b.data !== v) b.data = v; });
 }
+let readCells = null;
+// The numbers take 2 lines or 3 as they change. The room for them only grows: when it did not, the view above was
+// resized with every change, and stuttered.
+let readRoom = 0;
+new ResizeObserver(() => { const h = $('read').offsetHeight; if (h > readRoom) { readRoom = h; $('read').style.minHeight = h + 'px'; } }).observe($('read'));
+let readWide = innerWidth; addEventListener('resize', () => { if (innerWidth !== readWide) { readWide = innerWidth; readRoom = 0; $('read').style.minHeight = ''; } });
 // the wind arrows drift in real time, playing or not (requestAnimationFrame stops in a hidden tab)
 // Typon's crew (crew.js): the wheel turned as her heading changes, each at a job in a tack, by race time; the hands'
 // own rhythm in real time.
