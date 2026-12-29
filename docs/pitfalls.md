@@ -223,13 +223,13 @@ them if the config disagrees — see [P15].
 
 ## The `/config.json` fetch gates AIS and NMEA, so it needs a timeout [P14]
 
-`connectAISStream()` and the NMEA auto-connect both `await _configPromise`. The bootstrap was a bare
+The cloud AIS (gone since) and the NMEA auto-connect both awaited `_configPromise`. The bootstrap was a bare
 `fetch()` with no `AbortController`, so a **hanging** (not failing) request left the app with no AIS
 and no NMEA *indefinitely*, status pill never updating. Captive-portal WiFi that accepts the
 connection and then stalls is the canonical trigger — the same class as [P07].
 
 Now bounded by `CONFIG_TIMEOUT_MS` (2.5s) and falls through to web-mode defaults on abort. Every
-other fetch in the repo uses `_fetchWithTimeout` for exactly this reason; a new one that doesn't is a
+other fetch in the repo uses `_fetchJsonWithTimeout` for exactly this reason; a new one that doesn't is a
 bug.
 
 ## Local tiles exist only at z10-15, and "not github.io" is not "on the boat" [P15]
@@ -1105,6 +1105,24 @@ passes ~15 lines, merge overlapping entries rather than letting the index grow w
 
 State the cost. "X is wrong, do Y" is a rule; "X shipped a three-week silent outage, because Z" is
 a reason someone won't undo it.
+
+## A green light that meant "connected", and a time limit that ended at the headers [P61]
+
+On 28 Dec 2026 the website showed a green AIS dot and no ships. AISstream.io still accepted our key and our area but had nothing for the
+Bay (0 ships in 55 s, 1,666 in Europe), and closed for good three days later. The note that should have said so was drawn under another one.
+Open Waters, the free successor, had 288 fresh ships in the Bay, all but 5 from AISHub, which left it on 1 Jan 2027. So: no ships on the
+website, and the page says so.
+
+The same day the offline download could hang for ever: `_fetchWithTimeout` stopped its clock at the headers, and a link that dies in the
+body never ends. It is gone; `_fetchJsonWithTimeout` ends when
+nothing arrives for its time. (A limit on the whole file was tried first: the review measured 0 of 49 hours at 30 kbit/s where the old code got
+them all, and a route planned with no tide that said "Route computed". The planner now fetches four at a time and names the hours without tide.)
+
+- `shipsStatus` (app.js): green only while other ships are being heard; grey is "none here by design"; red is the boat's feed gone.
+- One note on the map about missing boat data, not two at the same place.
+- The Pi still sends `useCloudAIS: false`: a phone with an old copy of the page would otherwise dial the closed service.
+
+Guarded by `test_invariants.mjs` (Ships) and `test_download.mjs`.
 
 ## A new test on main stopped the website's hourly forecasts [P60]
 

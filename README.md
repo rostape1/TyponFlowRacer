@@ -6,7 +6,7 @@ Deployed as a static PWA on GitHub Pages — no backend required. Connects to bo
 
 ## Features
 
-- **Real-time AIS vessel tracking** — direct browser WebSocket to AISstream.io (API key embedded, no setup needed)
+- **Real-time AIS vessel tracking** — from the boat's own VHF receiver (none on the website: AISstream.io closed on 31 Dec 2026)
 - **Strategic radar** — polar plot of nearby vessels relative to own ship. Range rings, crosshairs, auto-colored speed labels, track trails. Scroll wheel or +/- buttons to zoom (0.25–32nm range). Falls back to map center when no own position
 - **Sailing dashboard** — two-view tab system (Map / Charts / Radar). Charts view shows live NMEA instrument gauges (SOG, BSP, HDG, Depth, AWA, TWA, TWD, TWS) and Chart.js time-series for wind shifts and tacking decisions
 - **NMEA instruments** — parses 10 sentence types from boat instruments ($GPGGA, $HCHDG, $IIMWV, $IIMWD, $IIVHW, $IIDPT, etc.). Live via WebSocket proxy on Raspberry Pi, or replay from saved log files
@@ -39,7 +39,6 @@ GitHub Actions (scheduled)          GitHub Pages (static hosting)
                                    └── data/wind/stations.json
 
 Browser (PWA) — direct API fetches
-├── AISstream.io WebSocket → vessel tracking (API key embedded)
 ├── NOAA CO-OPS API → tides (14 stations) + currents (6 stations)
 ├── Open-Meteo API → wind grid (9×8 = 72 points, 1 batched request)
 ├── Static JSON → SFBOFS current field + NDBC buoy observations
@@ -82,7 +81,6 @@ Tab bar at top: **Map** (vessel tracking + environmental overlays) · **Charts**
 
 | Source | Data | Update frequency |
 |--------|------|-----------------|
-| AISstream.io | Vessel AIS | Continuous WebSocket |
 | NOAA SFBOFS | Current field (276×325 grid) | 4×/day (03z/09z/15z/21z) |
 | NOAA CO-OPS | Tides (14 stations), Currents (6 stations), Water levels (6 gauge stations) | Direct browser fetch, tides/currents 6h cache, water levels 10min cache |
 | Open-Meteo | Wind grid (72 points, 49h forecast) | Direct browser fetch, 30min cache |

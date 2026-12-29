@@ -1,6 +1,6 @@
 /**
  * Browser-side AIS decoder for raw !AIVDM/!AIVDO sentences.
- * Output matches the shape aisstream.js parseAISStreamMessage() produces.
+ * Output: the vessel shape vessel-store.js keeps.
  */
 
 const AISDecoder = (() => {

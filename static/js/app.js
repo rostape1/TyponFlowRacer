@@ -77,7 +77,7 @@ const _configPromise = (async () => {
     } catch (e) { /* offline, 404 or timed out — fall through to web mode */ }
     finally { clearTimeout(timer); }
     if (!window.APP_CONFIG) {
-        window.APP_CONFIG = { mode: 'web', useCloudAIS: true };
+        window.APP_CONFIG = { mode: 'web' };
     }
     if (Number.isFinite(window.APP_CONFIG.ownMmsi)) {
         OWN_MMSI = window.APP_CONFIG.ownMmsi;
@@ -98,7 +98,6 @@ window.ownPosition = null;
 let ownVessel = null;  // full own vessel data (for SOG/COG)
 let nmeaOwnPosition = null;  // from NMEA GPS for competitor labels
 let competitorLabelsOn = false;  // toggle for competitor labels on map
-let messageCount = 0;
 const hiddenVessels = new Set();  // mmsi values of vessels hidden from map
 
 // --- Forecast time shift ---
@@ -907,11 +906,10 @@ function updatePanel() {
 
     // Update status bar
     document.getElementById('vessel-count').textContent = `${vesselArray.length} vessels`;
-    document.getElementById('message-count').textContent = `${messageCount} msgs`;
     if (_mobileVesselsOn) updateMobileVesselList();
 }
 
-// --- AISstream.io Direct WebSocket ---
+// --- Ships ---
 const vesselStore = new VesselStore({ staleMinutes: STALE_MINUTES, persist: true });
 
 // Restore any persisted vessels to the map
@@ -925,122 +923,18 @@ for (const v of vesselStore.getAll()) {
     updateMarker(v);
 }
 
-// Default API key — embedded for convenience (free AISstream.io service)
-const DEFAULT_AISSTREAM_KEY = '75cbc4d8d7acd0067399b35830a59d4a74696d64';
-
-function getAISStreamApiKey() {
-    return localStorage.getItem('aisstream_api_key') || DEFAULT_AISSTREAM_KEY;
+// Where the ships come from: the boat's own receiver, and nowhere else. The website had AISstream.io until it closed on
+// 31 Dec 2026; it had sent nothing for the Bay for a while, under a green light that only meant "connected".
+//   sending: ms since the boat's feed last said anything (null: never); heard: the same for another ship
+// -> { cls, text, short (a phone's bottom bar) }
+function shipsStatus({ mode, replaying, sending, heard, count }) {
+    if (replaying) return { cls: 'status-none', text: 'Ships: from the recording', short: 'Recording' };
+    if (sending == null && mode !== 'boat') return { cls: 'status-none', text: 'Ships: only on the boat', short: 'No ships' };
+    if (sending == null || sending > 30000) return { cls: 'status-disconnected', text: 'Ships: no signal from the boat', short: 'No signal' };
+    if (heard == null || heard > 180000) return { cls: 'status-quiet', text: 'Ships: none heard', short: 'None heard' };
+    return { cls: 'status-connected', text: "Ships: boat's receiver", short: count + (count === 1 ? ' ship' : ' ships') };
 }
-
-let aisClient = null;
-
-function connectAISStream() {
-    // Boat mode: AIS comes from local NMEA only — no cloud, no key prompt.
-    if (window.APP_CONFIG && window.APP_CONFIG.useCloudAIS === false) {
-        const statusEl = document.getElementById('connection-status');
-        if (statusEl) {
-            statusEl.textContent = 'AIS: local NMEA';
-            statusEl.className = 'status-connected';
-        }
-        return;
-    }
-    const apiKey = getAISStreamApiKey();
-    if (!apiKey) {
-        const statusEl = document.getElementById('connection-status');
-        statusEl.textContent = 'AIS: tap to connect';
-        statusEl.className = 'status-disconnected needs-key';
-        statusEl.style.cursor = 'pointer';
-        statusEl.onclick = () => {
-            const key = prompt('Enter your AISstream.io API key:');
-            if (key) {
-                localStorage.setItem('aisstream_api_key', key.trim());
-                statusEl.onclick = null;
-                statusEl.style.cursor = '';
-                statusEl.classList.remove('needs-key');
-                connectAISStream();
-            }
-        };
-        return;
-    }
-
-    _aisFeed.startedAt = Date.now();
-    aisClient = new AISStreamClient({
-        apiKey: apiKey,
-        bbox: [[36.4, -122.8], [38.2, -121.8]],
-        ownMmsi: OWN_MMSI,
-        onMessage: (data) => {
-            messageCount++;
-            _aisFeed.lastMsgAt = Date.now();
-            const merged = vesselStore.upsert(data);
-            vessels.set(data.mmsi, merged);
-
-            if (data.mmsi === OWN_MMSI && data.lat != null) {
-                ownPosition = { lat: data.lat, lon: data.lon };
-                window.ownPosition = ownPosition;
-                ownVessel = merged;
-            }
-
-            // Update track line
-            const trackPoints = vesselStore.getTrack(data.mmsi, TRACK_HOURS);
-            if (trackPoints.length > 1) {
-                const color = getVesselColor(merged);
-                const existing = trackLines.get(data.mmsi);
-                if (existing) {
-                    existing.line.setLatLngs(trackPoints.map(p => [p.lat, p.lon]));
-                    existing.points = trackPoints;
-                } else {
-                    const line = L.polyline(
-                        trackPoints.map(p => [p.lat, p.lon]),
-                        {
-                            color: color,
-                            weight: data.mmsi === OWN_MMSI ? 2.5 : 1.5,
-                            opacity: 0.6,
-                            dashArray: data.mmsi === OWN_MMSI ? null : '4 4',
-                        }
-                    );
-                    if (!hiddenVessels.has(data.mmsi)) line.addTo(map);
-                    trackLines.set(data.mmsi, { line, points: trackPoints });
-                }
-            }
-
-            updateMarker(merged);
-            updatePanel();
-        },
-        onStatus: (status) => {
-            _aisFeed.status = status;
-            const el = document.getElementById('connection-status');
-            if (status === 'connected') {
-                el.textContent = 'Connected';
-                el.className = 'status-connected';
-            } else {
-                el.textContent = 'Disconnected';
-                el.className = 'status-disconnected';
-            }
-        },
-    });
-    aisClient.connect();
-    setInterval(updateAisFeedBanner, 5000);
-}
-
-// Cloud AIS liveness, for the map note. Web mode only: in boat mode AIS comes
-// from the local NMEA feed, which has its own status.
-const _aisFeed = { status: null, startedAt: 0, lastMsgAt: 0 };
-
-// Say on the map when the vessels drawn are not live. Without this a dead
-// AISstream connection looks like a quiet bay (CLAUDE.md: fail visibly).
-function updateAisFeedBanner() {
-    const el = document.getElementById('ais-feed-banner');
-    if (!el) return;
-    let newest = 0, count = 0;
-    for (const v of vessels.values()) {
-        if (v.lat == null) continue;
-        count++;
-        if ((v._lastUpdate || 0) > newest) newest = v._lastUpdate;
-    }
-    const text = aisFeedNotice({ ..._aisFeed, newestVesselAt: newest, vesselCount: count });
-    el.textContent = text || '';
-    el.classList.toggle('hidden', !text);
-}
+let _shipHeardAt = 0;
 
 // Periodically save vessel store and prune stale vessels/markers
 setInterval(() => {
@@ -1453,7 +1347,10 @@ async function _runRoute() {
         }
 
         _routeRenderer.drawRoute(result);
-        _routeStatus.innerHTML = '<span style="color:#2ecc71">Route computed</span>';
+        const gap = result.tideGap;
+        _routeStatus.innerHTML = gap && gap.missing
+            ? `<span style="color:#f39c12">Route computed WITHOUT TIDE for ${gap.missing} of its ${gap.hours} h: the tide forecast did not load</span>`
+            : '<span style="color:#2ecc71">Route computed</span>';
         _lastRouteResult = result;
 
         if (_routeEta) {
@@ -1487,11 +1384,10 @@ async function _runRoute() {
 document.getElementById('vessel-search').addEventListener('input', () => updatePanel());
 
 // --- Init ---
-// Center on SF Bay (vessels will appear as AISstream data arrives)
+// Center on SF Bay
 if (!ownPosition) {
     map.setView([37.81, -122.42], 12);
 }
-_configPromise.then(() => connectAISStream());
 updatePanel();
 
 // Auto-download with retry on failure
@@ -2880,6 +2776,15 @@ function _updateLastDlDisplay() {
 // Show last download time on load
 _updateLastDlDisplay();
 
+// In words, what a download did not bring.
+function _dlMissing(got) {
+    const names = { flow: 'tide flow', wind: 'wind', tides: 'tide heights', currents: 'NOAA currents' };
+    const out = Object.keys(names).filter((c) => !got[c]).map((c) => names[c]);
+    const gaps = (got.flow && got.flow.gaps) || [];
+    if (gaps.length) out.push(gaps.length + (gaps.length === 1 ? ' hour' : ' hours') + ' of tide flow');
+    return out;
+}
+
 async function downloadForOffline(silent = false) {
     if (_downloadingOffline) return;
     _downloadingOffline = true;
@@ -2900,23 +2805,26 @@ async function downloadForOffline(silent = false) {
     }
     if (offlineDlAge) offlineDlAge.textContent = 'DL: downloading\u2026';
 
+    const got = {};                     // what THIS download brought, not what an earlier one did
     try {
         await downloadAllForOffline(
             (completed, total) => {
+                if (offlineDlAge) offlineDlAge.textContent = `DL: ${completed}/${total}`;
                 if (!silent) {
                     const pct = Math.round((completed / total) * 100);
                     if (offlineDlBar) offlineDlBar.style.width = pct + '%';
                     if (offlineDlStatus) offlineDlStatus.textContent = `${completed} / ${total}`;
                 }
             },
-            (cat, success) => _setDlCategory(cat, success)
+            (cat, success) => { got[cat] = success; _setDlCategory(cat, success); }
         );
     } catch (e) {
         console.log('Offline download error:', e);
     }
 
-    // Save timestamp only if at least one category succeeded; switch SW to cache-first
-    if (_allCategoriesDone() || DL_CATEGORIES.some(cat => { const s = _getDlStatus(); return !!s[cat]; })) {
+    // Save timestamp only if at least one category succeeded now; switch SW to cache-first
+    const missing = _dlMissing(got);
+    if (DL_CATEGORIES.some(cat => got[cat])) {
         localStorage.setItem('ais_offline_dl_time', new Date().toISOString());
     }
     _notifySwCacheReady();
@@ -2927,22 +2835,22 @@ async function downloadForOffline(silent = false) {
     _downloadingOffline = false;
     if (btn) {
         btn.classList.remove('downloading');
-        btn.classList.add('done');
+        if (!missing.length) btn.classList.add('done');
         setTimeout(() => btn.classList.remove('done'), 3000);
     }
     if (!silent) {
-        if (offlineDlStatus) offlineDlStatus.textContent = 'Done! Data cached for offline use.';
+        if (offlineDlStatus) offlineDlStatus.textContent = missing.length ? 'Not complete. Missing: ' + missing.join(', ') : 'Done! Data cached for offline use.';
         _updateLastDlDisplay();
         setTimeout(() => {
             if (offlineDlPanel) offlineDlPanel.classList.add('hidden');
-        }, 3000);
+        }, missing.length ? 10000 : 3000);
     } else {
         _updateLastDlDisplay();
     }
 }
 
 if (offlineDlBtn) {
-    offlineDlBtn.addEventListener('click', downloadForOffline);
+    offlineDlBtn.addEventListener('click', () => downloadForOffline());      // not the event itself: that read as `silent`, and the panel never showed
 }
 
 // === NMEA Sailing Dashboard Integration ===
@@ -3122,6 +3030,7 @@ if (nmeaStore && nmeaClient) {
     nmeaStore.addEventListener('ais', (e) => {
         const v = e.detail;
         if (!v || !v.mmsi) return;
+        if (v.mmsi !== OWN_MMSI && !nmeaClient.isReplay) _shipHeardAt = Date.now();
         vesselStore.upsert(v);
         const merged = vesselStore.get(v.mmsi);
         if (merged && merged.lat != null) {
@@ -3144,6 +3053,7 @@ if (nmeaStore && nmeaClient) {
         const list = e.detail || [];
         for (const v of list) {
             if (!v || !v.mmsi) continue;
+            if (v.mmsi !== OWN_MMSI && !nmeaClient.isReplay) _shipHeardAt = Date.now();
             vesselStore.upsert(v);
             const merged = vesselStore.get(v.mmsi);
             if (merged && merged.lat != null) {
@@ -3593,10 +3503,21 @@ if (nmeaStore && nmeaClient) {
     const NOFEED_GRACE_MS = 12000;
     let _liveSince = null;
 
+    const shipsEl = document.getElementById('connection-status');
+    let _sentCount = 0, _sentAt = 0;
+
     function updateNoFeedBanner() {
-        if (!nofeedBanner) return;
         const st = nmeaClient._status;
-        const replaying = st && st.startsWith('replay');
+        const replaying = !!st && st.startsWith('replay');
+        if (nmeaClient._sentenceCount !== _sentCount) { _sentCount = nmeaClient._sentenceCount; if (_sentCount) _sentAt = Date.now(); }
+        if (replaying) _shipHeardAt = _sentAt = 0;           // a recording's ships are not the boat's
+        if (shipsEl) {
+            const now = Date.now(), s = shipsStatus({ mode: (window.APP_CONFIG || {}).mode, replaying, sending: _sentAt ? now - _sentAt : null, heard: _shipHeardAt ? now - _shipHeardAt : null, count: vessels.size - (vessels.has(OWN_MMSI) ? 1 : 0) });
+            if (shipsEl.textContent !== s.text) shipsEl.textContent = s.text;
+            shipsEl.className = s.cls;
+            shipsEl.setAttribute('data-short', s.short);
+        }
+        if (!nofeedBanner) return;
         // Only meaningful in live mode: during replay an empty map is just an
         // empty part of the recording.
         if (replaying) { nofeedBanner.classList.add('hidden'); _liveSince = null; return; }
@@ -3606,6 +3527,7 @@ if (nmeaStore && nmeaClient) {
         nofeedBanner.classList.toggle('hidden', !(noData && graceOver));
     }
     setInterval(updateNoFeedBanner, 2000);
+    _configPromise.then(updateNoFeedBanner);
 
     const nofeedReplayBtn = document.getElementById('nofeed-replay-btn');
     if (nofeedReplayBtn) {

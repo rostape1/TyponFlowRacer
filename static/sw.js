@@ -57,7 +57,6 @@ const ASSETS = [
   'js/app.js',
   'js/tidal-flow.js',
   'js/wind-overlay.js',
-  'js/aisstream.js',
   'js/vessel-store.js',
   'js/vessel-names.js',
   'js/data-loader.js',

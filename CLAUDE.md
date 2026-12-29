@@ -154,7 +154,7 @@ start a deploy by hand. Push to `main` in batches, after `tools/wait_for_deploys
 - **Frontend:** Vanilla JS (ES6+), Leaflet 1.9.4, Canvas particle animations, **no build step**
 - **Data pipeline:** GitHub Actions (SFBOFS + NDBC only); tides, currents and wind are fetched
   directly from APIs in the browser, or via the Pi reverse proxy on the boat
-- **AIS:** direct browser WebSocket to AISstream.io on the internet; local NMEA/VHF on the boat
+- **AIS:** the boat's own VHF receiver (NMEA) only; the website shows no ships since AISstream.io closed (31 Dec 2026) `P61`
 - **PWA:** `sw.js` registers only on GitHub Pages: the Pi is plain HTTP, and localhost skips it unless `?sw=1` — see
   [docs/offline-cache.md](docs/offline-cache.md)
 
@@ -204,7 +204,6 @@ GitHub Actions (scheduled)        │  GitHub Pages                   │
                           └────────────────────────────────────────┘
 
 Browser-side modules (same code both contexts, behavior switches on /config.json):
-├── aisstream.js     (cloud AIS via WebSocket — only when useCloudAIS=true)
 ├── ais-decoder.js   (boat-mode: local AIS from NMEA VHF receiver)
 ├── nmea-client.js   (WebSocket to /nmea on Pi, or replay)
 ├── nmea-parser.js → nmea-store.js → sailing-charts.js, competitor-labels.js, radar-view.js
@@ -243,7 +242,6 @@ its freshness. **Audit before changing offline behavior.** Mechanics and rationa
 | **NOAA chart tiles** | filesystem `/tiles/noaa/{z}/{x}/{y}.png` | `download_offline.py` | n/a | **default layer**; ArcGIS REST upstream |
 | Esri Dark Gray / OSM / OpenSeaMap tiles | filesystem `/tiles/{dark,osm,sea}/…` | `download_offline.py` | n/a | z10-15 only (`P15`) |
 | Local NMEA stream | `/nmea` (WebSocket) | n/a | ✓ `/api/health` `nmea.transport` | **UDP broadcast** from 192.168.47.10:10110 → WS bridge; TCP client is the standing fallback (`P40`) |
-| AISstream.io | n/a | n/a | n/a | disabled in boat mode |
 
 ---
 
@@ -261,6 +259,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 - Fetch NOAA's `f` files (forecast), never the `n` files (nowcast/analysis) `P05`
 - `ndbc.yml`'s prefix `restore-keys` is what puts SFBOFS data in the deploy `P32`
 - GitHub's timer drops hourly jobs; `forecast-clock.yml` starts them in a chain that must not run away `P59`
+- A light is green only for what arrives, never for "connected"; a time limit is "nothing arrived for N s", to the end of the reply (`_fetchJsonWithTimeout`) `P61`
 - `deploy.yml` is main's but tests `live`: name no test or script in it, or hourly forecasts stop until a publish `P60`
 
 ### Touching the Pi reverse proxy or disk cache
@@ -355,7 +354,6 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 | `replay3d.html` + `js/sailboat3d.js` + `js/typon3d.js` + `js/rival3d.js` + `js/landmarks3d.js` + `js/wind3d.js` + `js/sea3d.js` + `js/sky3d.js` + `js/sky-worker.js` + `js/tide.js` + `js/spray.js` + `js/city3d.js` + `js/city-worker.js` + `js/trees3d.js` (with `land/*.bin`) + `js/ahead.js` + `js/course.js` + `js/sail.js` | **3D race replay**, and **Sail it yourself** (`sail.js`: take Typon's helm in it), static: the race files in 3D (MapLibre + three.js), the tide under each race (`tools/race_tide.py`), boats heeling and trimming (Typon's body from `models/typon.glb`, the moving parts from code; rivals from `models/*.glb`), the Golden Gate Bridge, wind arrows, sea and wakes, chase/side/above/free cameras, View in AR — [docs/logging-and-playback.md](docs/logging-and-playback.md) |
 | `calibration.html` + `calibration-plan.md` | The on-water instrument calibration session (paddlewheel, compass, vane, rudder), rendered with `review-text.js`, linked from the hub |
 | `js/app.js` (~3300 lines) | Leaflet map, vessel markers, popups, CPA/TCPA, search, forecast UI, offline pre-fetch, config bootstrap, tile-layer selection |
-| `js/aisstream.js` | Browser WebSocket to AISstream.io → internal vessel format |
 | `js/vessel-store.js` | In-memory vessel DB, track history, localStorage persistence |
 | `js/vessel-names.js` | Local MMSI→name database: seed file + names learned from AIS + manual entries. Resolved at display time — [docs/vessel-names.md](docs/vessel-names.md) |
 | `js/data-loader.js` | NOAA CO-OPS tides/currents/water levels + Open-Meteo wind, client-side interpolation, SFBOFS staleness gate |
@@ -468,7 +466,7 @@ CI runs every `tests/test_*` in `deploy.yml`'s `test` job (a new one needs no st
 on all shell scripts.
 
 **26 of the 49 pitfalls are mechanically enforced** — a test fails if you undo the fix. Those are
-`P01` `P03` `P06` `P07` `P08` `P10` `P11` `P15` `P16` `P18` `P20` `P21` `P22` `P24` `P33` `P34` `P36` `P37` `P40` `P41` `P42` `P43` `P44` `P45` `P48` `P49` `P55` `P56` `P57` `P58` `P59` `P60`. The rest are
+`P01` `P03` `P06` `P07` `P08` `P10` `P11` `P15` `P16` `P18` `P20` `P21` `P22` `P24` `P33` `P34` `P36` `P37` `P40` `P41` `P42` `P43` `P44` `P45` `P48` `P49` `P55` `P56` `P57` `P58` `P59` `P60` `P61`. The rest are
 documentation-only: the index is the only thing standing between you and re-introducing them. If you
 fix a doc-only pitfall's code area, consider whether an assertion could move it into the enforced set.
 
@@ -494,7 +492,6 @@ so the trap is discoverable from the code, not only from this file.
 
 | External service | Auth |
 |---------|------|
-| AISstream.io | `DEFAULT_AISSTREAM_KEY` in `app.js`; override via `localStorage.aisstream_api_key` |
 | NOAA SFBOFS (~57MB NetCDF), CO-OPS, NDBC | none, public |
 | Open-Meteo | none (free tier, non-commercial) |
 
@@ -536,7 +533,7 @@ sudo journalctl -u ais-tracker -f
 - **NMEA pipeline** — `nmea-parser.js` → `nmea-store.js` → `sailing-charts.js` + `competitor-labels.js`.
   Live WebSocket or file replay.
 - **NMEA AIS decoding** — `ais-decoder.js` decodes the boat's VHF receiver directly, so AIS works
-  offline at sea; AISstream.io is the internet fallback.
+  offline at sea. There is no internet source.
 - **NMEA auto-connect** — source priority: `nmeaWsUrl` from `/config.json`, then localStorage, then
   `ws://raspberrypi.local:8765` (or `wss://…:8766` when the page is HTTPS). Fails silently if
   unreachable — on GitHub Pages that failure is expected and logs one console error.
