@@ -16,6 +16,7 @@ D = np.pi / 180; KN = 0.514444; RHOW = 1025; G = 9.81; ALPHA = 0.11
 OUT = os.environ.get('TRIM_OUT', '/tmp/trim')
 TWS = [6, 8, 10, 12, 14, 16, 20]
 ORC_ANGLE = [44.1, 41.6, 40.3, 39.3, 38.8, 38.3, 38.0]; ORC_VMG = [3.41, 4.17, 4.72, 5.11, 5.34, 5.46, 5.58]    # build_polar.py's
+ORC_HEEL = [2.9, 5.1, 10.1, 14.8, 19.3, 20.7, 22.2]                       # ORC Speed Guide 2026, same winds, on the beat
 # trims tried: boom angle (minus = above the centreline), main twist, main depth, jib twist, jib depth
 NAMES = ['boom', 'main_twist', 'main_depth', 'jib_twist', 'jib_depth']
 LO, HI = np.array([-3, 3, .06, 4, .08]), np.array([14, 30, .14, 32, .15])
@@ -122,14 +123,14 @@ def load(name):
 
 def _err(a):
     L, x, i = a; b = best(L, TWS[i], H={**HULL, **dict(zip(KEYS, x))}, ang=ANG[::2])
-    return (b['vmg'] - ORC_VMG[i]) / ORC_VMG[i] * 30, (b['twa'] - ORC_ANGLE[i]) / 6
+    return (b['vmg'] - ORC_VMG[i]) / ORC_VMG[i] * 30, (b['twa'] - ORC_ANGLE[i]) / 6, (b['heel'] - ORC_HEEL[i]) / 3
 
 
 KEYS = ['gm', 'rr', 'rr_n', 'te']
 
 
 def fit(nfev=9):
-    """Four hull numbers against 14 certificate figures (speed made good and angle in 7 winds); stability and keel
+    """Four hull numbers against 21 ORC figures (speed made good, angle and heel in 7 winds); stability and keel
     efficiency are also held near what a Swan 47's weight and draft suggest."""
     L = load('full jib, outer track'); use = set()
     for t in TWS:                                          # only trims that are ever good, for speed

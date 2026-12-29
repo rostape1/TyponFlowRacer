@@ -7,13 +7,28 @@ angle and each sail's effect on the other. `speed.py`: adds friction, stall and 
 balances sail force against drag and stability for 1,500 trims per rig; the best is the average of all trims within 2%.
 Four hull numbers are fitted to the certificate's beat targets (`hull.json`). `compare.py`: the questions below.
 
-**From the certificate file** (ORC, issued 2026-08-13): sailing weight 16,254 kg, wetted area 42.9 m2, main 49.7 m2, jib
-58.1 m2, crew 953 kg. It has no righting moment, heel, flat or reef: her stability is still a fitted guess.
+**From the certificate** (ORC, issued 2026-08-13): sailing weight 16,254 kg, wetted area 42.9 m2, main 49.7 m2, jib
+58.1 m2, crew 953 kg. **From ORC's Speed Guide** (2026), on the beat:
 
-**Checks.** Lift and induced drag within ~5-7% of wing theory. VMG within 3% of the certificate at 6-20 kn (fitted, so
-weak proof). **Misses:** angle 4-5° wider than the certificate; heel 5-8° less than logged. So every ranking was
-repeated with ten variants (stability, crew, stall, friction, luff suction, rolled-luff roughness), one of them soft
-enough to heel about as logged. Trust rankings, not absolute speeds. Shift its wind speeds down 2-4 kn for real life.
+| TWS | 6 | 8 | 10 | 12 | 14 | 16 | 20 | 24 |
+|---|---|---|---|---|---|---|---|---|
+| Heel | 2.9° | 5.1° | 10.1° | 14.8° | 19.3° | 20.7° | 22.2° | 22.4° |
+| Flat (1 = full power) | 1.00 | 1.00 | 1.00 | 0.97 | 0.94 | 0.84 | 0.68 | 0.61 |
+| Reef (1 = all sail; 0.5 = smallest jib, full main) | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 0.51 |
+
+ORC always shrinks the jib before the main: that is its rule, not a finding, so it does not contradict "reef first" below.
+
+**We sail 4-7° past ORC's heel** (BBS 2026 medians). The two tacks differ by 1-3°,
+so a sensor zero error explains 1.5° at most; a scale error is not ruled out.
+
+**Checks.** Lift and induced drag within ~5-7% of wing theory. VMG within 2% of the certificate at 6-20 kn and heel within about
+3° of the Speed Guide (both fitted, so weak proof; heel was within about 3° before it was fitted, which is better proof).
+**Miss:** angle 4-5° wider than the certificate. Every ranking was repeated with ten variants (stability, crew, stall,
+friction, luff suction, rolled-luff roughness), one of them soft enough to heel as logged. Trust rankings, not
+absolute speeds.
+
+The crew's version, with the on-the-water tests: `static/trim-plan.md`, shown by `static/trim.html` (not linked yet). Its
+winds are masthead ones, 8% higher than here.
 
 **Not in it:** waves, gusts, forestay sag, real sail shapes, separation bubbles behind the mast.
 
@@ -22,14 +37,14 @@ enough to heel about as logged. Trust rankings, not absolute speeds. Shift its w
 | Rig | 6 | 10 | 14 | 16 | 20 | 16, 20 heeling as logged |
 |---|---|---|---|---|---|---|
 | Rolled to 100%, outer | -0.01 | +0.01 | 0.00 | 0.00 | -0.01 | +0.01, +0.01 |
-| Rolled to 100%, inner | -0.06 | -0.03 | -0.04 | -0.03 | -0.07 | -0.05, -0.15 |
-| Rolled to 90%, inner | -0.07 | -0.04 | -0.02 | -0.02 | -0.04 | -0.03, -0.09 |
-| Full jib, one reef | -0.21 | -0.15 | -0.08 | -0.05 | -0.02 | +0.01, +0.13 |
+| Rolled to 100%, inner | -0.05 | -0.03 | -0.04 | -0.03 | -0.06 | -0.05, -0.13 |
+| Rolled to 90%, inner | -0.07 | -0.03 | -0.03 | -0.02 | -0.05 | -0.03, -0.08 |
+| Full jib, one reef | -0.21 | -0.15 | -0.07 | -0.05 | -0.01 | +0.01, +0.12 |
 | Genoa 130%, outer | +0.03 | +0.02 | 0.00 | 0.00 | -0.02 | -0.02, -0.06 |
 
 - Differences of 0.01-0.02 are noise. A rough rolled luff (a guess at how much) costs a further ~0.1 kn at every wind.
 - **The inner track lost in every variant** and did not point higher: the jib's narrower lead turns more air onto the
-  main's luff (its luff load goes from -0.014 to -0.023 at 14 kn; below 0 = backwinded), so the main has to be eased.
+  main's luff (its luff load goes from -0.014 to -0.024 at 14 kn; below 0 = backwinded), so the main has to be eased.
 - Some backwind belongs to the fastest trims from 14 kn up. It is not by itself a fault.
 - The spreaders (1.17 m and 0.73 m, **from photos**) hold an overlapping leech out at 17-21° aloft whatever the track.
   Measure them: this decides the furling question as much as the shrouds do.
@@ -48,8 +63,8 @@ the model heeling as logged. Twist is foot to head.
 | 16 | 8-11° | 16-22° | 8% |
 | 20 | 11-12° (all the way down) | 19-27° | as flat as it goes |
 
-- **Below ~12 kn: boom up, sheet eased, twisted.** At 8 kn that makes 4.18 against 4.05 with a tight leech.
-- **At 12 kn up-and-twisted and dropped are even** (5.09, 5.07; heeling as logged 4.52, 4.55).
-- **From ~14 kn drop the traveller**, and add twist as it runs out. At 16 kn: up and twisted 5.41, dropped 5.43-5.45
+- **Below ~12 kn: boom up, sheet eased, twisted.** At 8 kn that makes 4.20 against 4.08 with a tight leech.
+- **At 12 kn up-and-twisted and dropped are even** (5.09, 5.08).
+- **From ~14 kn drop the traveller**, and add twist as it runs out. At 16 kn: up and twisted 5.40, dropped 5.42-5.44
   (heeling as logged 4.28, against 4.71 dropped and twisted). Boom up with a tight leech is worst at every wind.
 - Flat against deep sails: -0.04 kn at 8, +0.05 at 16, +0.13 at 20.
