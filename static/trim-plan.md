@@ -16,6 +16,9 @@ the apparent wind to expect upwind, roughly.
 - **Traveller:** down only until the front of the main starts to flog. After that, ease the sheet for twist. Still too
   much heel: reef.
 - **How much reef:** the first about 2.4 m of luff, the second about 4–5 m in all. Measure ours from the tack to each reef eye.
+- **Tide:** a forecast is wind over the ground; this card needs wind over the water, so TWS must be worked out from boat speed,
+  not GPS speed. Tide against the wind adds its speed, tide with it takes it off. Forecast 16 kn from the west: about 19
+  in a 3 kn ebb (reef), about 13 in a 3 kn flood (full main).
 - **Big genoa:** the lighter the wind and the bigger the chop, the more it helps. Check that it is on the certificate
   before racing with it.
 - **Reaching:** the genoa should also help in light wind (an estimate from sail area). The kite is faster from a true
@@ -44,7 +47,7 @@ The Pi logs wind, speed and heel. **It does not know the sails, so log every cha
 | **1. Reef** | 16–20 kn | Full main | First reef | Even at 16–17, B by 0.15 kn or more at 19 |
 | **2. Genoa** | under 11 kn | 108% jib | Big genoa | B by up to 0.1 kn, most in chop |
 
-1. Same tack, same helm, same crew places, steady wind, away from other boats and the shore.
+1. Same tack, same helm, same crew places, steady wind, near slack water, away from other boats and the shore.
 2. Sail **A** for 10 minutes, then **B** for 10 minutes, then **A** and **B** again.
 3. Steer by the jib telltales, not the display. Tap the button when the new sail is up and trimmed.
 4. If the wind shifts more than 10° or changes more than 3 kn, stop and start again.
