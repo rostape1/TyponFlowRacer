@@ -27,7 +27,7 @@ so a sensor zero error explains 1.5° at most; a scale error is not ruled out.
 friction, luff suction, rolled-luff roughness), one of them soft enough to heel as logged. Trust rankings, not
 absolute speeds.
 
-The crew's version, with the on-the-water tests: `static/trim-plan.md`, shown by `static/trim.html` (not linked yet). Its
+The crew's version, with the on-the-water tests: `static/trim-plan.md`, shown by `static/trim.html` (linked from the Hub). Its
 winds are masthead ones, 8% higher than here.
 
 **Not in it:** waves, gusts, forestay sag, real sail shapes, separation bubbles behind the mast.
@@ -68,3 +68,12 @@ the model heeling as logged. Twist is foot to head.
 - **From ~14 kn drop the traveller**, and add twist as it runs out. At 16 kn: up and twisted 5.40, dropped 5.42-5.44
   (heeling as logged 4.28, against 4.71 dropped and twisted). Boom up with a tight leech is worst at every wind.
 - Flat against deep sails: -0.04 kn at 8, +0.05 at 16, +0.13 at 20.
+- **A deep main heels her more.** Same trim, main 15% deep against 9%: +2.8° and -0.2 kn at 16 kn, +2.8° and -0.5 at 20,
+  +1.8° and -0.1 at 12, +0.9° and -0.03 at 8. Boom at 3° instead of 8° at 16 kn: +3° more. Together that is about the 4-7° we
+  sail past ORC in a breeze; it does not explain the 5-8° in light wind. (Fullness that has moved aft is not in this.)
+
+## The test log
+
+`static/js/trim-log.js`: a tap writes the time and setting; kept in the phone's localStorage (`typon-trim-log`), sent as
+tab-separated text with UTC times to split the Pi's log by. Offline: the service worker keeps the page once it has been
+opened on the website over https.

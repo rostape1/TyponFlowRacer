@@ -27,12 +27,19 @@
 | 17 kn | 21° | 24–28° |
 | 21 kn | 22° | 27–29° |
 
+**A deep main is probably part of it.** In the model at 17 kn, with the same trim, a main 15% deep instead of 9% heels
+about 3° more and loses about 0.2 kn. Boom near the centre instead of down adds about 3° again. So in a breeze: outhaul
+hard, halyard and cunningham tight, backstay on. In light wind the depth is good, and it does not explain the extra heel.
+
+**Measure the depth:** stand under the middle of the boom and photograph straight up, with the whole sail edge to edge
+halfway up. Depth is how far the sail stands off the straight line from mast to leech, as a share of that line.
+
 In light wind our logs disagree with ORC: more heel went with more speed. That may only be the gusts, so it is test 2.
 
 # On-the-water tests
 
-One test takes about 30 minutes. The Pi logs wind, speed and heel. **It does not know the trim, so write down the clock
-time at every change.**
+One test takes about 30 minutes. The Pi logs wind, speed and heel. **It does not know the trim, so log every change**
+(Test log on this page, or the sheet).
 
 1. Same tack, same helm, same crew places, steady wind, away from other boats and the shore.
 2. Sail setting **A** for 4 minutes, change to **B** for 4 minutes, and keep swapping: **A B A B A B**.
