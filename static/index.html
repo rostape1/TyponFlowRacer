@@ -30,7 +30,6 @@
     <div id="map-view" class="view-container">
     <div id="map"></div>
     <button id="race-mode-btn" title="Plan and sail a race on this map">Race</button>
-    <div id="ais-feed-banner" class="ais-feed-banner hidden" role="status"></div>
 
     <!-- Offline banner -->
     <!-- Environmental layers are present-day, not from the recording. SFBOFS
@@ -45,8 +44,8 @@
     <!-- No live NMEA feed. An empty chart with no explanation is the "looks fine,
          isn't" failure this app exists to avoid: say so, and offer the way out. -->
     <div id="nofeed-banner" class="nofeed-banner hidden">
-        <span>NO LIVE NMEA FEED — not connected to the boat's receiver</span>
-        <button id="nofeed-replay-btn">Replay a recording</button>
+        <span>NO LIVE BOAT DATA<small>no instruments, no ships</small></span>
+        <button id="nofeed-replay-btn" title="Play one of the boat's recordings">Recordings</button>
     </div>
 
     <div id="offline-banner" class="offline-banner hidden">
@@ -72,9 +71,9 @@
 
     <!-- Status bar -->
     <div id="status-bar">
-        <span id="connection-status" class="status-disconnected">Disconnected</span>
+        <span id="connection-status" class="status-none">Ships</span>
         <span id="vessel-count">0 vessels</span>
-        <span id="message-count">0 messages</span>
+        <span id="message-count" hidden></span><!-- the app.js before 29 Dec 2026 writes here; a browser may hold it for 10 min. Then this can go -->
         <span id="dl-indicators" class="dl-indicators">
             <span class="dl-badge" id="dl-flow" title="Tidal flow (SFBOFS)">Flow</span>
             <span class="dl-badge" id="dl-wind" title="Wind (Open-Meteo)">Wind</span>
@@ -439,7 +438,6 @@
             .then(() => loadScript('https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3/dist/chartjs-adapter-date-fns.bundle.min.js'))
             .then(() => loadScript('js/tidal-flow.js'))
             .then(() => loadScript('js/wind-overlay.js'))
-            .then(() => loadScript('js/aisstream.js'))
             .then(() => loadScript('js/vessel-store.js'))
             .then(() => loadScript('js/data-loader.js'))
             .then(() => loadScript('js/router.js'))

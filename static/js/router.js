@@ -145,26 +145,23 @@ class RouterDataStore {
         // Grid h is the clock hour the route starts in, plus h: tide and wind alike (P55)
         const hour0 = Math.floor(startTimeMs / 3600000);
 
-        const sfbofsFetches = [];
-        const sfbofsHRFetches = [];
+        // four at a time: a hundred at once share a weak link so thin that they all time out together
+        const jobs = [];
         for (let h = 0; h <= hoursNeeded; h++) {
             const offsetMin = Math.max(0, ((hour0 + h) * 3600000 - Date.now()) / 60000);
-            sfbofsFetches.push(
-                fetchCurrentField(offsetMin).then(data => {
+            jobs.push(
+                () => fetchCurrentField(offsetMin).then(data => {
                     if (data && !data.unavailable && !data.error && !data._pastEnd) {
                         this.sfbofsGrids.set(h, data);
                     }
-                }).catch(() => {})
-            );
-            sfbofsHRFetches.push(
-                fetchCurrentFieldHighRes(offsetMin).then(data => {
+                }).catch(() => {}),
+                () => fetchCurrentFieldHighRes(offsetMin).then(data => {
                     if (data && !data._pastEnd) this.sfbofsGridsHR.set(h, data);
                 }).catch(() => {})
             );
         }
         await Promise.all([
-            Promise.all(sfbofsFetches),
-            Promise.all(sfbofsHRFetches),
+            Promise.all([1, 2, 3, 4].map(async () => { while (jobs.length) await jobs.shift()(); })),
             _loadLandMask(),
             fetchHycomCurrents().then(cache => {
                 if (cache) {
@@ -184,6 +181,14 @@ class RouterDataStore {
 
         return { windHours: this.windGrids.size };
     }
+}
+
+// The hours of a sailed route, and how many of them had no tide in the plan.
+function routeTideGap(store, gridOffsetH, elapsedMin) {
+    const hours = Math.floor(gridOffsetH + elapsedMin / 60) + 1;
+    let missing = 0;
+    for (let h = 0; h < hours; h++) if (!store.sfbofsGrids.has(h)) missing++;
+    return { hours, missing };
 }
 
 // --- Route Computation (Web Worker orchestrator) ---
@@ -212,7 +217,9 @@ function computeRoute(startLat, startLon, endLat, endLon, startTimeMs, perfFacto
                 } else if (e.data.type === 'result') {
                     _routeWorker.terminate();
                     _routeWorker = null;
-                    resolve(e.data.data);
+                    const found = e.data.data;
+                    if (found && !found.error) found.tideGap = routeTideGap(store, gridOffsetH, found.elapsedMin);
+                    resolve(found);
                 }
             };
 

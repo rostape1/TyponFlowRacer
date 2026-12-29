@@ -159,6 +159,8 @@ body {
 }
 
 .status-connected::before,
+.status-quiet::before,
+.status-none::before,
 .status-disconnected::before {
     content: '';
     display: inline-block;
@@ -176,6 +178,9 @@ body {
     background: #e74c3c;
     box-shadow: 0 0 6px #e74c3c;
 }
+
+.status-quiet::before { background: #f39c12; }
+.status-none::before { background: #8a97ad; }
 
 /* Shared toggle button base */
 #layers-tray button {
@@ -1272,30 +1277,6 @@ body.panel-collapsed #panel-toggle {
     display: none;
 }
 
-.ais-feed-banner {
-    /* Below .replay-env-banner (top 48px) so the two never overlap. */
-    position: fixed;
-    top: 84px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 1098;
-    max-width: calc(100vw - 24px);
-    padding: 6px 14px;
-    border-radius: 8px;
-    background: rgba(10, 22, 40, 0.88);
-    border: 1px solid #e74c3c;
-    backdrop-filter: blur(10px);
-    color: #ff7b6b;
-    font-size: 11.5px;
-    font-weight: 600;
-    text-align: center;
-    pointer-events: none;
-}
-
-.ais-feed-banner.hidden {
-    display: none;
-}
-
 #layers-tray button:disabled {
     opacity: 0.35;
     cursor: not-allowed;
@@ -1312,14 +1293,22 @@ body.panel-collapsed #panel-toggle {
     gap: 12px;
     padding: 7px 14px;
     border-radius: 8px;
-    background: rgba(231, 76, 60, 0.16);
+    background: rgba(10, 22, 40, 0.88);
     border: 1px solid rgba(231, 76, 60, 0.55);
     backdrop-filter: blur(10px);
-    color: #e74c3c;
+    color: #ff7b6b;
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.02em;
+    width: max-content;                 /* else `left: 50%` squeezes it into half the screen */
     max-width: calc(100vw - 24px);
+}
+.nofeed-banner small { display: block; font-size: 11px; font-weight: 500; }
+
+@media (max-width: 480px) {
+    /* between the map's own two buttons; the recordings are on Charts too */
+    .nofeed-banner { left: 56px; transform: none; padding: 6px 12px; }
+    #nofeed-replay-btn { display: none; }
 }
 
 .nofeed-banner.hidden {
@@ -1446,7 +1435,7 @@ body.panel-collapsed #panel-toggle {
         z-index: 1001;
     }
 
-    /* Connection status: show dot + "AIS" label on mobile */
+    /* Ships: the dot and the short words */
     #connection-status {
         font-size: 0; /* hide "Connected"/"Disconnected" text */
         width: auto;
@@ -1462,33 +1451,21 @@ body.panel-collapsed #panel-toggle {
     }
     #connection-status::before { display: inline-block !important; }
     #connection-status::after {
-        content: 'AIS';
+        content: attr(data-short);
         font-size: 11px;
         color: #7a8fa6;
     }
-    /* When needs-key class is set, show full tap-to-connect prompt */
-    #connection-status.needs-key {
-        font-size: 10px;
-        border-radius: 3px;
-        padding: 2px 6px;
-        background: #e74c3c !important;
-        color: #fff;
-        box-shadow: none !important;
-    }
-    #connection-status.needs-key::after { display: none; }
-
-    #vessel-count { font-size: 12px; }
-    #message-count { display: none !important; }
+    #status-bar #vessel-count { display: none; }      /* the ships' own words carry the count */
     #status-bar > span { flex: 0 1 auto; min-width: 0; white-space: nowrap; }
-    #status-bar .offline-dl-age { display: block; overflow: hidden; text-overflow: ellipsis; color: #8fa5bc; }
+    #status-bar > #connection-status, #status-bar > .dl-indicators { flex: 0 0 auto; }
+    #status-bar .offline-dl-age { display: block; flex: 0 0 auto; overflow: hidden; text-overflow: ellipsis; color: #8fa5bc; }
     #status-bar .dl-badge { color: #8fa5bc; }
     #status-bar .dl-badge.done { color: #2ecc71; }
     #status-bar .dl-badge.partial { color: #f39c4a; }
     #status-bar .dl-badge.loading { color: #f1c40f; }
     /* which build this is: with the tray, in place of the AIS count */
     #app-build { display: none !important; }
-    body.mobile-controls-open #app-build { display: block !important; opacity: 1; color: #8fa5bc; font-size: 10px; }
-    body.mobile-controls-open #vessel-count { display: none; }
+    body.mobile-controls-open #app-build { display: block !important; opacity: 1; color: #8fa5bc; font-size: 10px; overflow: hidden; text-overflow: ellipsis; }
 
     /* === Layers button: visible on mobile, in status bar === */
     #layers-btn {
@@ -2921,7 +2898,7 @@ body.panel-collapsed #panel-toggle {
 /* race mode: the Map's own bars give way, a boat of another time than the one shown fades, a past race hides them */
 #race-mode-btn { position: absolute; top: 10px; right: 10px; z-index: 1000; background: #27e0ff; color: #0c111b; border: 0; border-radius: 10px; font-size: 17px; font-weight: 800; padding: 10px 18px; min-height: 44px; cursor: pointer; }
 .race-on #race-mode-btn, .race-on #status-bar, .race-on #timeline-strip, .race-on #layers-tray, .race-on #forecast-quick-btns, .race-on #legends, .race-on #panel, .race-on #panel-toggle,
-.race-on #mobile-vessel-list, .race-on #route-panel, .race-on #nofeed-banner, .race-on #ais-feed-banner, .race-on #map .leaflet-top { display: none !important; }
+.race-on #mobile-vessel-list, .race-on #route-panel, .race-on #nofeed-banner, .race-on #map .leaflet-top { display: none !important; }
 .race-on .vessel-ship { opacity: 0.5; }
 .race-peek .vessel-icon { opacity: 0.35; }
 .race-peek .own-arrow-tide, .race-peek .own-arrow-wind, .race-peek .competitor-tooltip, .race-past .vessel-icon, .race-past .competitor-tooltip { display: none; }

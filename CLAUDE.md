@@ -149,7 +149,7 @@ known-good code. Prefer that when you're not at the boat (`P25`). Python changes
 - **Frontend:** Vanilla JS (ES6+), Leaflet 1.9.4, Canvas particle animations, **no build step**
 - **Data pipeline:** GitHub Actions (SFBOFS + NDBC only); tides, currents and wind are fetched
   directly from APIs in the browser, or via the Pi reverse proxy on the boat
-- **AIS:** direct browser WebSocket to AISstream.io on the internet; local NMEA/VHF on the boat
+- **AIS:** the boat's own VHF receiver (NMEA) only; the website shows no ships since AISstream.io closed (31 Dec 2026) `P61`
 - **PWA:** `sw.js` registers only on GitHub Pages: the Pi is plain HTTP, and localhost skips it unless `?sw=1` — see
   [docs/offline-cache.md](docs/offline-cache.md)
 
@@ -200,7 +200,6 @@ GitHub Actions (scheduled)        │  GitHub Pages                   │
                           └────────────────────────────────────────┘
 
 Browser-side modules (same code both contexts, behavior switches on /config.json):
-├── aisstream.js     (cloud AIS via WebSocket — only when useCloudAIS=true)
 ├── ais-decoder.js   (boat-mode: local AIS from NMEA VHF receiver)
 ├── nmea-client.js   (WebSocket to /nmea on Pi, or replay)
 ├── nmea-parser.js → nmea-store.js → sailing-charts.js, competitor-labels.js, radar-view.js
@@ -239,7 +238,6 @@ its freshness. **Audit before changing offline behavior.** Mechanics and rationa
 | **NOAA chart tiles** | filesystem `/tiles/noaa/{z}/{x}/{y}.png` | `download_offline.py` | n/a | **default layer**; ArcGIS REST upstream |
 | Esri Dark Gray / OSM / OpenSeaMap tiles | filesystem `/tiles/{dark,osm,sea}/…` | `download_offline.py` | n/a | z10-15 only (`P15`) |
 | Local NMEA stream | `/nmea` (WebSocket) | n/a | ✓ `/api/health` `nmea.transport` | **UDP broadcast** from 192.168.47.10:10110 → WS bridge; TCP client is the standing fallback (`P40`) |
-| AISstream.io | n/a | n/a | n/a | disabled in boat mode |
 
 ---
 
@@ -256,6 +254,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 - The download badge counts forecast *reach*, never file count; gaps must go amber `P04`
 - Fetch NOAA's `f` files (forecast), never the `n` files (nowcast/analysis) `P05`
 - `ndbc.yml`'s prefix `restore-keys` is what puts SFBOFS data in the deploy `P32`
+- A light is green only for what arrives, never for "connected"; a time limit is "nothing arrived for N s", to the end of the reply (`_fetchJsonWithTimeout`) `P61`
 
 ### Touching the Pi reverse proxy or disk cache
 - A date in the cache key made the 30-day stale window unreachable and blanked tides `P06`
@@ -339,7 +338,6 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 | `race.html` + `js/race-player.js` + `js/review-text.js` | **Crew race page**, static (works on GitHub Pages): races played on a clock over the coloured tracks, the fleet, Typon's instrument strip, and the race review with clickable times — [docs/polar.md](docs/polar.md) §7 |
 | `calibration.html` + `calibration-plan.md` | The on-water instrument calibration session (paddlewheel, compass, vane, rudder), rendered with `review-text.js`, linked from the hub |
 | `js/app.js` (~3300 lines) | Leaflet map, vessel markers, popups, CPA/TCPA, search, forecast UI, offline pre-fetch, config bootstrap, tile-layer selection |
-| `js/aisstream.js` | Browser WebSocket to AISstream.io → internal vessel format |
 | `js/vessel-store.js` | In-memory vessel DB, track history, localStorage persistence |
 | `js/vessel-names.js` | Local MMSI→name database: seed file + names learned from AIS + manual entries. Resolved at display time — [docs/vessel-names.md](docs/vessel-names.md) |
 | `js/data-loader.js` | NOAA CO-OPS tides/currents/water levels + Open-Meteo wind, client-side interpolation, SFBOFS staleness gate |
@@ -439,7 +437,7 @@ CI runs all nine in `deploy.yml`'s `test` job, plus `py_compile` on the Pi/root 
 on the boat shell scripts.
 
 **25 of the 46 pitfalls are mechanically enforced** — a test fails if you undo the fix. Those are
-`P01` `P03` `P06` `P07` `P08` `P10` `P11` `P15` `P16` `P18` `P20` `P21` `P22` `P24` `P33` `P34` `P36` `P37` `P40` `P41` `P42` `P43` `P44` `P45` `P46`. The rest are
+`P01` `P03` `P06` `P07` `P08` `P10` `P11` `P15` `P16` `P18` `P20` `P21` `P22` `P24` `P33` `P34` `P36` `P37` `P40` `P41` `P42` `P43` `P44` `P45` `P46` `P61`. The rest are
 documentation-only: the index is the only thing standing between you and re-introducing them. If you
 fix a doc-only pitfall's code area, consider whether an assertion could move it into the enforced set.
 
@@ -465,7 +463,6 @@ so the trap is discoverable from the code, not only from this file.
 
 | External service | Auth |
 |---------|------|
-| AISstream.io | `DEFAULT_AISSTREAM_KEY` in `app.js`; override via `localStorage.aisstream_api_key` |
 | NOAA SFBOFS (~57MB NetCDF), CO-OPS, NDBC | none, public |
 | Open-Meteo | none (free tier, non-commercial) |
 
@@ -507,7 +504,7 @@ sudo journalctl -u ais-tracker -f
 - **NMEA pipeline** — `nmea-parser.js` → `nmea-store.js` → `sailing-charts.js` + `competitor-labels.js`.
   Live WebSocket or file replay.
 - **NMEA AIS decoding** — `ais-decoder.js` decodes the boat's VHF receiver directly, so AIS works
-  offline at sea; AISstream.io is the internet fallback.
+  offline at sea. There is no internet source.
 - **NMEA auto-connect** — source priority: `nmeaWsUrl` from `/config.json`, then localStorage, then
   `ws://raspberrypi.local:8765` (or `wss://…:8766` when the page is HTTPS). Fails silently if
   unreachable — on GitHub Pages that failure is expected and logs one console error.

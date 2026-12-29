@@ -427,34 +427,18 @@ section('P44 — real-time env-API answers are never served cache-first');
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-section('Cloud AIS feed — the map says when vessels are not live');
+section('Ships — the light says whether any are heard, not that something is connected');
 {
-  const { aisFeedNotice } = new Function(read('static/js/aisstream.js') + '\n; return { aisFeedNotice };')();
-  const now = 10 * 3600000, min = 60000;
-  const base = { startedAt: now - 30 * min, newestVesselAt: now - 25 * min, vesselCount: 107, now };
-
-  eq('first 15 s after start: no note (still connecting)',
-    aisFeedNotice({ ...base, startedAt: now - 10000, status: null, lastMsgAt: 0 }), null);
-  eq('connected and messages flowing: no note',
-    aisFeedNotice({ ...base, status: 'connected', lastMsgAt: now - 20000 }), null);
-  eq('disconnected with saved vessels: says so, with their age',
-    aisFeedNotice({ ...base, status: 'disconnected', lastMsgAt: 0 }),
-    'AIS feed not connected — vessel positions are from 25 min ago');
-  eq('error status counts as not connected',
-    aisFeedNotice({ ...base, status: 'error', lastMsgAt: 0 }),
-    'AIS feed not connected — vessel positions are from 25 min ago');
-  eq('connected but silent past 2 min: says so',
-    aisFeedNotice({ ...base, status: 'connected', lastMsgAt: now - 5 * min }),
-    'AIS feed silent for 5 min — vessel positions are from 25 min ago');
-  eq('connected, never a message, 30 min in: silent since start',
-    aisFeedNotice({ ...base, status: 'connected', lastMsgAt: 0 }),
-    'AIS feed silent for 30 min — vessel positions are from 25 min ago');
-  eq('no vessels at all: says there is nothing to show',
-    aisFeedNotice({ ...base, status: 'disconnected', lastMsgAt: 0, vesselCount: 0, newestVesselAt: 0 }),
-    'AIS feed not connected — no vessels to show');
-  eq('old history is given in hours',
-    aisFeedNotice({ ...base, status: 'disconnected', lastMsgAt: 0, newestVesselAt: now - 3 * 3600000 }),
-    'AIS feed not connected — vessel positions are from 3.0 h ago');
+  const src = read('static/js/app.js'), at = src.indexOf('function shipsStatus('), shipsStatus = new Function(src.slice(at, src.indexOf('\n}\n', at) + 2) + '; return shipsStatus;')();
+  const cls = (o) => shipsStatus({ mode: 'boat', replaying: false, sending: null, heard: null, ...o }).cls;
+  eq('website: not a fault, and not green', cls({ mode: 'web' }), 'status-none');
+  eq('boat, nothing from the receiver', cls({}), 'status-disconnected');
+  eq('boat, the receiver went quiet', cls({ sending: 60000, heard: 60000 }), 'status-disconnected');
+  eq('boat, instruments but no other ship', cls({ sending: 1000 }), 'status-quiet');
+  eq('boat, no ship for 5 min', cls({ sending: 1000, heard: 300000 }), 'status-quiet');
+  eq('boat, ships heard', cls({ sending: 1000, heard: 5000 }), 'status-connected');
+  eq('a recording is not live', cls({ replaying: true, sending: 1000, heard: 1000 }), 'status-none');
+  ok('the closed AISstream service is gone from the page', !/aisstream\.io\/v0|loadScript\('js\/aisstream/.test(src + read('static/index.html') + read('static/sw.js')));
 
   // The button is a list, not a map layer: it must not read as "vessels off",
   // and dragging the map must not close it.
@@ -468,7 +452,6 @@ section('Cloud AIS feed — the map says when vessels are not live');
   const html = read('static/index.html');
   ok('SW registration is skipped on localhost unless ?sw=1',
     /isLocalDev[\s\S]{0,200}has\('sw'\)[\s\S]{0,80}register\('sw\.js'\)/.test(html));
-  ok('index.html has the #ais-feed-banner element', /id="ais-feed-banner"/.test(read('static/index.html')));
 }
 
 section('Radar — up is where we point, or it says it is not (functional)');

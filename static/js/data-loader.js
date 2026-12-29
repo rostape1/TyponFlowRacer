@@ -83,25 +83,29 @@ if (typeof window !== 'undefined') window.dataBase = dataBase;
 // upstream APIs over a flaky satcom link. Without a timeout, fetch() can hang
 // for minutes if the Pi's upstream connection stalls — UI shows "Loading…"
 // forever. With AbortController, we fail fast and surface an error.
-async function _fetchWithTimeout(url, timeoutMs = 15000, options = {}) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-        return await fetch(url, { ...options, signal: controller.signal });
-    } finally {
-        clearTimeout(timer);
-    }
-}
-
-// The whole answer within the time, not just its headers: on a weak link the rest can hang for ever. -> {res, json (null when not ok)}
+// The time is how long nothing may arrive, to the end of the answer: a link that dies half way ends, one that is only slow
+// finishes. A limit on the whole file cut off slow links that worked; one on the headers alone hung for ever (P61).
+// -> {res, json (null when not ok)}
 async function _fetchJsonWithTimeout(url, timeoutMs, options = {}) {
     const controller = new AbortController();
-    let timer;
-    const late = new Promise((_, no) => { timer = setTimeout(() => { controller.abort(); no(new Error('timeout')); }, timeoutMs); });
+    let timer, giveUp;
+    const late = new Promise((_, no) => { giveUp = () => { controller.abort(); no(new Error('timeout')); }; });
+    const alive = () => { clearTimeout(timer); timer = setTimeout(giveUp, timeoutMs); };
+    alive();
     try {
         return await Promise.race([late, (async () => {
             const res = await fetch(url, { ...options, signal: controller.signal });
-            return { res, json: res.ok ? await res.json() : null };
+            if (!res.ok) return { res, json: null };
+            if (!res.body || !res.body.getReader || typeof TextDecoder === 'undefined') return { res, json: await res.json() };
+            const reader = res.body.getReader(), decoder = new TextDecoder();
+            let text = '';
+            for (;;) {
+                alive();
+                const { done, value } = await reader.read();
+                if (done) break;
+                text += decoder.decode(value, { stream: true });
+            }
+            return { res, json: JSON.parse(text + decoder.decode()) };
         })()]);
     } finally {
         clearTimeout(timer);
@@ -306,14 +310,13 @@ async function _fetchSfbofsHour(fileIndex, dir = 'sfbofs') {
     if (held) { _noteSfbofsRun(_parseSfbofsRunTime(held.model_run)); return held; }
     // Swallow network/abort errors into the same null contract as an HTTP
     // failure, so callers get {unavailable:true} instead of a thrown abort.
-    let res;
+    let res, data;
     try {
-        res = await _fetchWithTimeout(url, 30000);
+        ({ res, json: data } = await _fetchJsonWithTimeout(url, 30000));
     } catch (e) {
         return null;
     }
-    if (!res.ok) return null;
-    const data = await res.json();
+    if (!data) return null;
     _noteSfbofsRun(_parseSfbofsRunTime(data.model_run));
     // so the hi-res grid too can show the "⚠ Pi offline" prefix instead of silently looking live
     data._cache_meta = _readCacheMeta(res);
@@ -516,8 +519,7 @@ async function fetchWindField(minutesOffset = 0) {
     let stations = [];
     if (minutesOffset === 0) {
         try {
-            const stationsRes = await _fetchWithTimeout(`${dataBase()}/wind/stations.json`, 10000);
-            if (stationsRes.ok) stations = await stationsRes.json();
+            stations = (await _fetchJsonWithTimeout(`${dataBase()}/wind/stations.json`, 10000)).json || [];
         } catch (e) { /* optional */ }
         // the race plan waits for this answer: not for a slow station
         const shore = await Promise.race([shoreWinds, new Promise(done => setTimeout(() => done(_shoreWinds.got), 1500))]);
@@ -607,9 +609,8 @@ async function fetchTideHeights(minutesOffset = 0) {
             let data = _tideCache.get(stationId);
             if (!data || Date.now() - data.fetchedAt > 6 * 3600000) {
                 const url = `${noaaApi()}?begin_date=${begin}&end_date=${end}&station=${stationId}&product=predictions&datum=MLLW&units=english&time_zone=gmt&format=json&interval=6`;
-                const res = await _fetchWithTimeout(url, 12000);
-                if (!res.ok) return null;
-                const json = await res.json();
+                const { json } = await _fetchJsonWithTimeout(url, 12000);
+                if (!json) return null;
                 data = { predictions: json.predictions || [], fetchedAt: Date.now() };
                 _tideCache.set(stationId, data);
             }
@@ -649,9 +650,8 @@ async function fetchWaterLevels() {
             }
 
             const url = `${noaaApi()}?date=latest&station=${stationId}&product=water_level&datum=MLLW&units=english&time_zone=gmt&format=json`;
-            const res = await _fetchWithTimeout(url, 10000);
-            if (!res.ok) return fallback;
-            const json = await res.json();
+            const { res, json } = await _fetchJsonWithTimeout(url, 10000);
+            if (!json) return fallback;
             if (json.error || !json.data || !json.data.length) return fallback;
 
             const d = json.data[0];
@@ -849,9 +849,8 @@ async function fetchCurrents(minutesOffset = 0) {
             let data = _currentCache.get(stationId);
             if (!data || Date.now() - data.fetchedAt > 6 * 3600000) {
                 const url = `${noaaApi()}?begin_date=${begin}&end_date=${end}&station=${stationId}&product=currents_predictions&units=english&time_zone=gmt&format=json&interval=6`;
-                const res = await _fetchWithTimeout(url, 12000);
-                if (!res.ok) return null;
-                const json = await res.json();
+                const { json } = await _fetchJsonWithTimeout(url, 12000);
+                if (!json) return null;
                 const preds = (json.current_predictions && json.current_predictions.cp) || json.predictions || [];
                 data = { predictions: preds, fetchedAt: Date.now() };
                 _currentCache.set(stationId, data);
@@ -880,9 +879,7 @@ async function fetchCurrents(minutesOffset = 0) {
 
 async function fetchMeta() {
     try {
-        const res = await _fetchWithTimeout(`${dataBase()}/meta.json`, 10000);
-        if (!res.ok) return null;
-        return res.json();
+        return (await _fetchJsonWithTimeout(`${dataBase()}/meta.json`, 10000)).json;
     } catch (e) {
         return null;
     }
@@ -890,90 +887,89 @@ async function fetchMeta() {
 
 // --- Offline download ---
 
+const DL_AT_ONCE = 3;              // files at a time: one by one, 100 of them wait a minute for nothing but the link's delay
+const DL_FILE_MS = 30000;          // with nothing arriving
+const DL_LOST = 6;                 // so many hours in a row not to be had: the link is gone, the rest are gaps
+
 async function downloadAllForOffline(onProgress, onCategory) {
     const { begin, end } = _noaaDateRange(0);
-    const totalItems = 1 + 1 + Object.keys(TIDE_STATIONS).length + Object.keys(CURRENT_STATIONS).length + 1;
+    const HOURS = 49, totalItems = 2 * HOURS + 1 + Object.keys(TIDE_STATIONS).length + Object.keys(CURRENT_STATIONS).length + 1;
     let completed = 0;
 
-    function tick() {
-        completed++;
+    function tick(to = completed + 1) {
+        completed = to;
         if (onProgress) onProgress(completed, totalItems);
     }
 
-    // SFBOFS (up to 49 files per run: hours 0-48).
-    //
-    // A 404 means the run genuinely produced fewer hours — expected, so stop.
-    // Anything else (timeout, 5xx, cold-cache miss returning a bad body) is a
-    // transient network fault: retry once, and if it still fails record the
-    // hour as a GAP and keep going rather than truncating the whole sweep.
-    // Bailing out on a blip at hour 20 silently capped coverage at 20h and
-    // reported it as if that were the run's real extent.
-    let flowOk = 0;
-    let flowModelRun = null;
-    let flowMaxHour = -1;
-    const flowGaps = [];
-
-    async function _tryHour(h, dir = 'sfbofs') {
+    async function _tryHour(h, dir) {
         // → { ok: true, data } | { notFound: true } | { failed: true }
         try {
             const url = `${dataBase()}/${dir}/hour_${String(h).padStart(2, '0')}.json`, held = await _savedSfbofs(url);
             if (held) return { ok: true, data: held };
             // 'reload': from the network, or not at all. A copy already on this device is not a download.
-            const resp = await _fetchWithTimeout(url, 30000, { cache: 'reload' });
-            if (resp.status === 404) return { notFound: true };
-            if (!resp.ok) return { failed: true };
-            return { ok: true, data: await resp.json() };
+            const { res, json } = await _fetchJsonWithTimeout(url, DL_FILE_MS, { cache: 'reload' });
+            if (res.status === 404) return { notFound: true };
+            return json ? { ok: true, data: json } : { failed: true };
         } catch (e) {
             return { failed: true };
         }
     }
 
-    for (let h = 0; h <= 48; h++) {
-        let r = await _tryHour(h);
-        if (r.failed) r = await _tryHour(h);   // one retry for transient faults
-        if (r.notFound) break;                 // end of this run — normal
-        if (!r.ok) { flowGaps.push(h); continue; }
+    // One run's hours 0-48. A 404 means the run genuinely has fewer hours: stop there. Anything else (timeout, 5xx) is a
+    // transient fault: retry once, and if it still fails the hour is a GAP and the sweep goes on. Bailing out on a blip
+    // at hour 20 silently capped coverage at 20 h and reported it as if that were the run's real extent.
+    async function _sweep(dir, hours) {
+        const got = new Map();     // hour -> model run
+        let last = hours, lost = 0;
+        const fetchHours = (todo, first) => Promise.all(Array.from({ length: DL_AT_ONCE }, async () => {
+            while (todo.length && todo[0] < last && lost < DL_LOST) {
+                const h = todo.shift();
+                let r = await _tryHour(h, dir);
+                if (r.failed) r = await _tryHour(h, dir);
+                if (first) tick();
+                if (r.notFound) last = Math.min(last, h);
+                else if (r.ok) { got.set(h, r.data.model_run); lost = 0; }
+                else lost++;
+            }
+        }));
+        await fetchHours(Array.from({ length: hours }, (_, h) => h), true);
+        // A new run came out on the way: the hours of the old one again, once. An hour number of another run is another
+        // time, so what is still old counts as a gap.
+        const at = (run) => +(_parseSfbofsRunTime(run) || 0), newest = Math.max(0, ...Array.from(got.values(), at));
+        const old = () => Array.from(got.keys()).filter((h) => at(got.get(h)) < newest).sort((a, b) => a - b);
+        if (old().length) await fetchHours(old(), false);
+        for (const h of old()) got.delete(h);
+        const hs = Array.from(got.keys()).filter((h) => h < last).sort((a, b) => a - b), gaps = [];
+        for (let h = 0; h < last; h++) if (!got.has(h)) gaps.push(h);
+        return { count: hs.length, maxHour: hs.length ? hs[hs.length - 1] : -1, gaps, modelRun: hs.length ? got.get(hs[0]) : null };
+    }
 
-        flowOk++;
-        if (h > flowMaxHour) flowMaxHour = h;
-        if (h === 0) {
-            flowModelRun = r.data.model_run;
-            _noteSfbofsRun(_parseSfbofsRunTime(flowModelRun));
-        }
-    }
-    // the 100 m grid near the Gate, for the race plan
-    for (let h = 0; h <= flowMaxHour; h++) if ((await _tryHour(h, 'sfbofs_gg')).notFound) break;
-    tick();
-    if (onCategory) {
-        onCategory('flow', flowOk > 0
-            ? { count: flowOk, maxHour: flowMaxHour, gaps: flowGaps, modelRun: flowModelRun }
-            : false);
-    }
+    const flow = await _sweep('sfbofs', HOURS), flowOk = flow.count;
+    if (flow.modelRun) _noteSfbofsRun(_parseSfbofsRunTime(flow.modelRun));
+    tick(HOURS);
+    await _sweep('sfbofs_gg', flow.maxHour + 1);      // the 100 m grid near the Gate, for the race plan
+    tick(2 * HOURS);
+    if (onCategory) onCategory('flow', flowOk > 0 ? flow : false);
 
     // NDBC stations (still static JSON)
-    try { await _fetchWithTimeout(`${dataBase()}/wind/stations.json`, 10000); } catch (e) {}
+    try { await _fetchJsonWithTimeout(`${dataBase()}/wind/stations.json`, 10000); } catch (e) {}
     tick();
 
-    // Tides — NOAA API (SW caches each response)
-    let tidesOk = 0;
-    for (const stationId of Object.keys(TIDE_STATIONS)) {
-        try {
-            await _fetchWithTimeout(`${noaaApi()}?begin_date=${begin}&end_date=${end}&station=${stationId}&product=predictions&datum=MLLW&units=english&time_zone=gmt&format=json&interval=6`, 12000);
-            tidesOk++;
-        } catch (e) {}
-        tick();
+    // NOAA API (the SW caches each response). Counted only with a real answer: offline the SW says 503, which is no error thrown.
+    async function _noaa(stations, product) {
+        let n = 0;
+        for (const stationId of Object.keys(stations)) {
+            try {
+                const { json } = await _fetchJsonWithTimeout(`${noaaApi()}?begin_date=${begin}&end_date=${end}&station=${stationId}&${product}&units=english&time_zone=gmt&format=json&interval=6`, 12000);
+                if (json && !json.error) n++;
+            } catch (e) {}
+            tick();
+        }
+        return n;
     }
+    const tidesOk = await _noaa(TIDE_STATIONS, 'product=predictions&datum=MLLW');
     if (onCategory) onCategory('tides', tidesOk > 0);
-
-    // Currents — NOAA API (SW caches each response)
-    let currOk = 0;
-    for (const stationId of Object.keys(CURRENT_STATIONS)) {
-        try {
-            await _fetchWithTimeout(`${noaaApi()}?begin_date=${begin}&end_date=${end}&station=${stationId}&product=currents_predictions&units=english&time_zone=gmt&format=json&interval=6`, 12000);
-            currOk++;
-        } catch (e) {}
-        tick();
-    }
+    const currOk = await _noaa(CURRENT_STATIONS, 'product=currents_predictions');
     if (onCategory) onCategory('currents', currOk > 0);
 
     // Wind grid
@@ -1016,9 +1012,8 @@ async function fetchHycomCurrents() {
     }
 
     try {
-        const res = await _fetchWithTimeout(`${dataBase()}/hycom/currents.json`, 15000);
-        if (!res.ok) return null;
-        const data = await res.json();
+        const { json: data } = await _fetchJsonWithTimeout(`${dataBase()}/hycom/currents.json`, 15000);
+        if (!data) return null;
 
         const grids = new Map();
         for (const [hourStr, grid] of Object.entries(data.hours)) {

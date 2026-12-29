@@ -55,6 +55,9 @@ jobs:
       - name: Race navigator
         run: node tests/test_nav.mjs
 
+      - name: Offline download
+        run: node tests/test_download.mjs
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
