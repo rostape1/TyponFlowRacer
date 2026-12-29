@@ -430,7 +430,8 @@ section('Ships — the light says whether any are heard, not that something is c
 {
   const src = read('static/js/app.js'), at = src.indexOf('function shipsStatus('), shipsStatus = new Function(src.slice(at, src.indexOf('\n}\n', at) + 2) + '; return shipsStatus;')();
   const cls = (o) => shipsStatus({ mode: 'boat', replaying: false, sending: null, heard: null, ...o }).cls;
-  eq('website: not a fault, and not green', cls({ mode: 'web' }), 'status-none');
+  eq('website: no light at all, the menu bar says NMEA: Off', cls({ mode: 'web' }), 'status-off');
+  ok('the big note is for the boat only', /nofeedBanner\.classList\.toggle\('hidden', !\(.*mode === 'boat'\)\)/.test(src));
   eq('boat, nothing from the receiver', cls({}), 'status-disconnected');
   eq('boat, the receiver went quiet', cls({ sending: 60000, heard: 60000 }), 'status-disconnected');
   eq('boat, instruments but no other ship', cls({ sending: 1000 }), 'status-quiet');
