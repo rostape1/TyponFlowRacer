@@ -353,6 +353,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 | `hub.html` | Navigation hub at `/hub` — links every view plus live storage figures from `/api/logs` |
 | `race.html` + `js/race-player.js` + `js/review-text.js` | **Crew race page**, static (works on GitHub Pages): races played on a clock over the coloured tracks, the fleet, Typon's instrument strip, and the race review with clickable times — [docs/polar.md](docs/polar.md) §7 |
 | `replay3d.html` + `js/sailboat3d.js` + `js/typon3d.js` + `js/rival3d.js` + `js/landmarks3d.js` + `js/wind3d.js` + `js/sea3d.js` + `js/sky3d.js` + `js/sky-worker.js` + `js/tide.js` + `js/spray.js` + `js/city3d.js` + `js/city-worker.js` + `js/trees3d.js` (with `land/*.bin`) + `js/ahead.js` + `js/course.js` + `js/sail.js` | **3D race replay**, and **Sail it yourself** (`sail.js`: take Typon's helm in it), static: the race files in 3D (MapLibre + three.js), the tide under each race (`tools/race_tide.py`), boats heeling and trimming (Typon's body from `models/typon.glb`, the moving parts from code; rivals from `models/*.glb`), the Golden Gate Bridge, wind arrows, sea and wakes, chase/side/above/free cameras, View in AR — [docs/logging-and-playback.md](docs/logging-and-playback.md) |
+| `crew/index.html` + `crew/config.js` | **Crew signup page**, static: coming races, who sails, calendar entries. Names live in a Google Sheet behind `tools/crew/Code.gs` — [docs/crew-signup.md](docs/crew-signup.md) |
 | `calibration.html` + `calibration-plan.md` | The on-water instrument calibration session (paddlewheel, compass, vane, rudder), rendered with `review-text.js`, linked from the hub |
 | `js/app.js` (~3300 lines) | Leaflet map, vessel markers, popups, CPA/TCPA, search, forecast UI, offline pre-fetch, config bootstrap, tile-layer selection |
 | `js/vessel-store.js` | In-memory vessel DB, track history, localStorage persistence |
@@ -439,6 +440,7 @@ SQLite schema they use (`vessels`, `positions`, WAL mode) is superseded in the b
 | `tests/test_laylines.mjs` | The laylines (`laylines.js`): straight with no tide, pushed upstream by a current, the tide at the time she gets there, a current stronger than the boat, no tide off the grid, the leg's mode with the 0/360 wrap, every countdown state. Mutation-checked. In CI. |
 | `tests/test_crew.mjs` | Typon's crew in the 3D replay (`crew.js`): in a tack or gybe nobody jumps, feet stay in reach, hands are on the winch, all end up to windward. Mutation-checked. In CI. |
 | `tests/test_sail.mjs` | Sail it yourself (`sail.js`): the model, tacks, the start, marks and finish, the guidance case by case, and a robot that obeys only the guidance finishes every race. Mutation-checked. In CI. |
+| `tests/test_crew_signup.mjs` | The crew signup backend (`tools/crew/Code.gs`) on fake Google services: joining, no email ever sent to the page, removal only by the emailed link, race dates; and the iCal and Google Calendar entries. In CI. |
 | `tests/test_trees.mjs` | The 3D replay's trees and measured roofs (`trees3d.js`, `static/land/`): files whole and small, roofs matched, and trees drawn only while playback stays smooth. In CI. |
 | `tests/test_city.mjs` | The 3D replay's buildings (`city3d.js`): read from a tile, walls face out, roofs whole, shared walls dropped. Mutation-checked. In CI. |
 | `tests/test_sea.mjs` | The 3D replay's sea (`sea3d.js`): `seaHeight` never below the map's water (`seaLift`), real waves at every wind, flat when faded. Mutation-checked. In CI. |
@@ -649,4 +651,5 @@ new topic doc gets a row in the map below.
 | Router open work / next session notes | [docs/router-next-session.md](docs/router-next-session.md) |
 | **Pre-ship review gate** — the `smoke.sh` prepass, 2 passes, measurement-as-admission-ticket, mechanical-vs-judgment triage | [.claude/skills/pre-ship-review/SKILL.md](.claude/skills/pre-ship-review/SKILL.md) |
 | **Vision Pro app** — architecture, the files, how parts move, building on a Mac, next | [docs/visionos.md](docs/visionos.md) |
+| **Crew signup page** — setting up the Google side, changing races, limits | [docs/crew-signup.md](docs/crew-signup.md) |
 | End-user documentation | [USER_GUIDE.md](USER_GUIDE.md) |
