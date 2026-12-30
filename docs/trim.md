@@ -135,6 +135,11 @@ stern photo reads 14-15%, the low end of its range. The main has ribbons at the 
 leeward face and the top its windward face, so the top is well open; the sail is smooth, nothing flogs. The jib's back fifth turns
 in (a hooked leech, or only the light). No depth: the stripe is hidden. Not measured.
 
+**Creases** (owner's evening photo from the boom end, full main, wind unknown): short folds in a band from the tack up along the join
+with the clew's panels, as in the stern photo (and the reefed sail was wrinkled too); the luff is pulled into points at the slides, so the halyard or
+cunningham was slack; the red telltale at mid height streams. To be tested: tighten the halyard until the points go. Folds
+that stay are in the cloth or the seam: for the sailmaker. Stripe cut off by the frame, so no depth.
+
 **Our reefs, from the same photo** (positions along the mast, scaled by the spreaders and masthead): the head of the reefed
 sail is 13.2-13.7 m above the boom, so the reef in the photo takes about **3.5 m (21%)**, not the 2.4 m assumed above; the
 next reef eye is 3.5-4 m higher. The 22% rows are therefore the ones for our first reef. To be checked with a tape.
