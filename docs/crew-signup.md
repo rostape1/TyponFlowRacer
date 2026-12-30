@@ -1,7 +1,7 @@
 # Crew signup page
 
 `static/crew/index.html`, at `https://rostape1.github.io/TyponFlowRacer/crew/`: the coming races, who is
-sailing each, a form to join (in or maybe), Google Calendar and iCal for each race. No login. To take a
+sailing each and how many, a form to answer yes, likely or can't make it, Google Calendar and iCal for each race. No login. To take a
 name off, you give the email it was signed up with and open the link sent there.
 
 GitHub Pages only serves files, so the names live in a Google Sheet in Peter's account, behind a small
@@ -22,6 +22,11 @@ only to the project's team.
 After a change to `Code.gs`: paste it in again, then Deploy, Manage deployments, edit, Version: New
 version. A *new* deployment would have a new address.
 
+## Before the Sheet is connected
+
+With `CREW_API` empty, the page shows `static/crew/races.js` with calendar buttons and no signup. That file is
+made from `FIRST_RACES` in `Code.gs` by `node tools/crew/make_races.mjs`. Once connected, the Sheet is the list.
+
 ## Changing the races
 
 In the Sheet's Races tab, no publish needed. Dates are written `2027-05-01`; leave `last day` empty for a
@@ -37,7 +42,7 @@ tied to it. A race leaves the page the day after it ends. `note` is public.
 - Calendar entries are whole days, as the race list has no dock times. They are copies: a later change
   of date does not reach them.
 - When the Sheet can't be reached, the page shows this device's last copy, says how old it is, and turns
-  Join off.
+  Sign up off.
 
 ## Trying it without Google
 

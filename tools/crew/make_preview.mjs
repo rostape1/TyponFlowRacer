@@ -8,7 +8,7 @@ ${script(at('./fake-google.js'))}
 const g = runCodeGs(${script(JSON.stringify(at('./Code.gs')))});
 g.setup();
 const r = g.get().races, put = (i, name, status) => g.post({ action: 'join', race: r[i].id, name, email: name.toLowerCase().replace(/\\W/g, '') + '@example.com', status });
-put(0, 'Alex (sample)', 'in'); put(0, 'Sam (sample)', 'maybe'); put(2, 'Alex (sample)', 'in');
+put(0, 'Alex', 'yes'); put(0, 'Robin', 'yes'); put(0, 'Sam', 'likely'); put(0, 'Kit', 'no'); put(2, 'Alex', 'yes');
 window.CREW_FAKE = async (d) => {
   await new Promise((f) => setTimeout(f, 500));
   const n = g.mails.length, a = d ? g.post(d) : g.get();
@@ -23,8 +23,8 @@ window.CREW_FAKE = async (d) => {
   return a;
 };
 }</script>`;
-const page = at('../../static/crew/index.html'), tag = '<script src="config.js"></script>';
+const page = at('../../static/crew/index.html'), tag = '<script src="config.js"></script>\n<script src="races.js"></script>';
 if (!page.includes(tag)) throw new Error('the page no longer loads config.js');
 writeFileSync(process.argv[2], page.replace(tag, () => fake)
   .replace('<link rel="icon" href="../favicon.ico">\n', '')
-  .replace('<p id="state"', '<p class="hint" style="margin:18px 0 0">Preview with sample crew. Signups here are not saved, and calendar files may not download.</p>\n  <p id="state"'));
+  .replace('<p id="state"', '<p class="hint" style="margin:18px 0 0">Preview with made-up crew. Signups here are not saved, and calendar files may not download.</p>\n  <p id="state"'));

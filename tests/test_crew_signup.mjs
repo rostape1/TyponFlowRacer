@@ -13,7 +13,7 @@ const g = runCodeGs(source, fakeGoogle(), Clock);
 g.setup();
 const crewSheet = g.sheets[1], raceSheet = g.sheets[0];
 const list = () => g.get().races, race = (n) => list().find((r) => r.name.startsWith(n));
-const joinAs = (name, email, status = 'in', id = race('Great').id) => g.post({ action: 'join', race: id, name, email, status });
+const joinAs = (name, email, status = 'yes', id = race('Great').id) => g.post({ action: 'join', race: id, name, email, status });
 
 ok('all races are listed, in date order', list().length === g.FIRST_RACES.length && list().every((r, i, a) => !i || a[i - 1].start <= r.start));
 const day = (s) => new Date(s + 'T12:00Z').getUTCDay();
@@ -23,12 +23,12 @@ ok('no private remark from the PDF is published', !/skipper|seattle/i.test(sourc
 const a = joinAs('Ana Díaz', 'Ana@Example.com');
 ok('joining puts the name on that race only', a.ok && a.races.filter((r) => r.crew.length).length === 1 && race('Great').crew[0].name === 'Ana Díaz');
 ok('no email address ever leaves', !/example\.com/i.test(JSON.stringify([a, g.get()])));
-joinAs('ana díaz', 'ana@example.com', 'maybe');
-ok('the same person again changes their answer', race('Great').crew.length === 1 && race('Great').crew[0].status === 'maybe');
+joinAs('ana díaz', 'ana@example.com', 'likely');
+ok('the same person again changes their answer', race('Great').crew.length === 1 && race('Great').crew[0].status === 'likely');
 joinAs('Bo', 'ana@example.com');
 ok('a second person can share an email', race('Great').crew.length === 2);
-ok('bad names, emails, answers and races are refused', [['', 'a@b.co'], ['=1+1', 'a@b.co'], ['X', 'nope'], ['X', '=a@b.co'], ['X', 'a@b.co,c@d.co'], ['X', 'a@b.co', 'no'], ['X', 'a@b.co', 'in', 'gone']].every((x) => !joinAs(...x).ok));
-ok('a filled hidden field is dropped', g.post({ action: 'join', website: 'x', race: race('Great').id, name: 'Bot', email: 'b@b.co', status: 'in' }).ok && race('Great').crew.length === 2);
+ok('bad names, emails, answers and races are refused', [['', 'a@b.co'], ['=1+1', 'a@b.co'], ['X', 'nope'], ['X', '=a@b.co'], ['X', 'a@b.co,c@d.co'], ['X', 'a@b.co', 'in'], ['X', 'a@b.co', 'yes', 'gone']].every((x) => !joinAs(...x).ok));
+ok('a filled hidden field is dropped', g.post({ action: 'join', website: 'x', race: race('Great').id, name: 'Bot', email: 'b@b.co', status: 'yes' }).ok && race('Great').crew.length === 2);
 ok('broken requests get an answer, not a crash', ['', 'null', '[]', '{"action":"toString"}', '{"action":"constructor"}'].every((x) => g.post(x).ok === false));
 
 const id = race('Great').crew[0].id, ask = (email) => g.post({ action: 'askRemove', id, email });
@@ -70,6 +70,9 @@ ok('iCal: whole days, the end is the day after, over a month end', cal.includes(
 ok('iCal: commas, semicolons and line breaks are escaped', cal.includes('SUMMARY:Typon: A\\, B\\; C') && cal.replace(/\r\n /g, '').includes('é\\nn'));
 ok('iCal: no line over 75 bytes', lines.every((l) => Buffer.byteLength(l) <= 75) && !/[^\r]\n/.test(cal));
 ok('Google Calendar gets the same days', new URL(google(two)).searchParams.get('dates') === '20270227/20270301');
+const CREW_RACES = new Function('window', read('static/crew/races.js') + ';return window.CREW_RACES')({});
+ok('races.js, shown until the Sheet is connected, is the same list as Code.gs (else run tools/crew/make_races.mjs)', JSON.stringify(CREW_RACES) === JSON.stringify(g.FIRST_RACES.map(([start, end, name, course, note]) => ({ start, end: end || start, name, course, note }))));
+ok("yes, likely and can't make it are all taken", ['yes', 'likely', 'no'].every((s, i) => joinAs('P' + i, `p${i}@b.co`, s).ok));
 ok('the page loads the backend address from config.js', page.includes('<script src="config.js"></script>') && /window\.CREW_API = '(https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec)?';/.test(read('static/crew/config.js')));
 
 console.log(bad ? `\n${bad} failed` : '\nall passed');

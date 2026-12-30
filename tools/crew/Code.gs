@@ -87,7 +87,7 @@ function join_(d) {
   var name = text_(d.name, 40), email = text_(d.email, 120).toLowerCase();
   if (!/^[\p{L}\p{N}]/u.test(name)) throw said_('Please enter your name.');
   if (!/^[a-z0-9][^\s@,;<>"]*@[^\s@,;<>"]+\.[a-z]{2,}$/.test(email)) throw said_('Please check your email address.');
-  if (d.status !== 'in' && d.status !== 'maybe') throw said_('Please choose In or Maybe.');
+  if (['yes', 'likely', 'no'].indexOf(d.status) < 0) throw said_('Please say if you can come.');
   var race = races_().filter(function (r) { return r.id === d.race; })[0];
   if (!race) throw said_('That race is no longer on the list.');
   var on = crew_().filter(function (c) { return c['race id'] === race.id; });
