@@ -106,6 +106,12 @@ at 19, 0.16 at 22: about 5.5 min over Big Boat Series 2026 (15 min on a high gue
 a place (`tools/upwind_losses.py`, [polar.md](polar.md) section 11). The main is thick dacron, 7 seasons in San Francisco;
 the jib is a NorthLam laminate in better shape. Next step: a photo up from under the boom, then a sailmaker.
 
+**Main depth from a photo** (owner's, first reef in, from the boom end; the photo is not in the repo). Camera placed from the
+masthead, spreader roots, gooseneck and boom end (2-13 px error), then the dark stripe's sag from its chord: about **17%,
+range 14-21%**, deepest at 33-46% of the chord. The range is the unknown chord there (2.8-3.8 m) and the spreader heights.
+The wind and how hard the sail was pulled on are unknown, and the cloth was wrinkled, so this is not yet the depth she
+races at. The model's libraries stop at 14%.
+
 `TRIM_OUT=<dir> python3 tools/trim/reef.py` prints every number in this section (about a minute once speed.py lib has run;
 its first run adds its own libraries).
 
