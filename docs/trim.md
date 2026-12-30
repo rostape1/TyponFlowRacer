@@ -126,6 +126,11 @@ section shows close to its true shape, so no camera solve: sag over chord read s
 deepest near 40% (its back end is faint, two readings; the camera's tilt is not corrected, allow 14-20%). The stripe's chord is
 roughly 20 deg open from the boom. Three photos agree on about 17%; trim and wind still unknown. Best angle to repeat in 15+ kn.
 
+**Fourth photo, under the boom, whole stripe in view, "light wind" (the owner):** `tools/trim/photo_depth_boom.py`. **18-19% deep at
+41% of the chord**, chord 2.7-2.9 m found from the photo, not assumed; stripe about 26 deg open from the boom. Rig fit 11-12 px of
+1500, lens and spreader lengths uncertain: allow 16-21%. **Best estimate of the four: about 18% in light wind.** With this chord the
+stern photo reads 14-15%, the low end of its range. The main has ribbons at the batten ends; here they stream.
+
 **Our reefs, from the same photo** (positions along the mast, scaled by the spreaders and masthead): the head of the reefed
 sail is 13.2-13.7 m above the boom, so the reef in the photo takes about **3.5 m (21%)**, not the 2.4 m assumed above; the
 next reef eye is 3.5-4 m higher. The 22% rows are therefore the ones for our first reef. To be checked with a tape.
