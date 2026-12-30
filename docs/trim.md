@@ -99,7 +99,8 @@ headsail size, 58.1 m2 (the 108% jib).
 **In chop** (hull friction x1.8) the first reef still comes out even or ahead from about 17 at 10 m, 18 on the instruments:
 as ORC heels, no flogging, 4.46 -> 4.75 at 18; with flogging allowed 4.78 -> 4.81. No pitching in the model, so for racing
 the advice is later than the model's: **first reef at 20 kn TWS on the instruments with lulls above 18.** The gain in flat
-water at 19 on the instruments is 0-0.25 kn, depending on how much she heels and how much flogging costs.
+water from a 14% reef at 19 on the instruments is 0-0.25 kn, from our 21% one (below) 0-0.35, and 0.1-0.6 at 22, depending on
+how much she heels and how much flogging costs; at 15 the 21% reef loses 0.07.
 
 **New main?** Against the best use of the old one, a flat main is worth 0.08 kn at 15 on the instruments, 0.11 at 17, 0.09
 at 19, 0.16 at 22: about 5.5 min over Big Boat Series 2026 (15 min on a high guess), and the reef 3.5 min. Neither changes
