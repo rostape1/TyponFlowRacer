@@ -112,6 +112,10 @@ range 14-21%**, deepest at 33-46% of the chord. The range is the unknown chord t
 The wind and how hard the sail was pulled on are unknown, and the cloth was wrinkled, so this is not yet the depth she
 races at. The model's libraries stop at 14%.
 
+**Our reefs, from the same photo** (positions along the mast, scaled by the spreaders and masthead): the head of the reefed
+sail is 13.2-13.7 m above the boom, so the reef in the photo takes about **3.5 m (21%)**, not the 2.4 m assumed above; the
+next reef eye is 3.5-4 m higher. The 22% rows are therefore the ones for our first reef. To be checked with a tape.
+
 `TRIM_OUT=<dir> python3 tools/trim/reef.py` prints every number in this section (about a minute once speed.py lib has run;
 its first run adds its own libraries).
 
