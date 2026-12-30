@@ -9,7 +9,12 @@ body {
     background: #0a1628;
     color: #c8d6e5;
     overflow: hidden;
-    height: 100vh;
+    /* Pinned to the screen like the menu bar: when a phone slides the page up, the views must not go under the menu (Race button) */
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
 }
 
 /* Ensure popups render above competitor label tooltips and wind/tidal canvases */
