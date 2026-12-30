@@ -5,7 +5,8 @@
 (function () {
     'use strict';
     const KEY = 'typon-trim-log', FULL = 600;                                 // a run is 10 minutes
-    const TESTS = [{ name: 'Reef', A: 'Full main', B: 'First reef' }, { name: 'Genoa', A: '108% jib', B: 'Big genoa' }];
+    const TESTS = [{ name: 'Reef', A: 'Full main', B: 'First reef' }, { name: 'Genoa', A: '108% jib', B: 'Big genoa' },
+        { name: 'Twist', A: 'Usual sheet', B: 'Sheet eased' }];
     const FIRST = ['1 Heel', '2 Twist', '3 Reef', '4 Traveller'];             // the first card's tests, logged by number
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
     const two = n => (n < 10 ? '0' : '') + n;

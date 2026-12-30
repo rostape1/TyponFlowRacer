@@ -129,6 +129,8 @@ allow 0.1 m). For a main 10-14% deep that is a chord 2-11° off the centreline a
 **little or no twist between them.** The model wants about 18-24° foot to head in every wind and has a tight leech with the
 boom up as the worst setting. So the lead for upwind is a leech that is too tight, not too open. To be tested: sheet eased
 until the top ribbon streams, traveller up to keep the boom where it was.
+Deep main (over 11%), boom under 5° off, twist 3-10° against 15-25°, VMG as ORC heels / as logged: at 6 3.15 / 3.08 -> 3.31 / 3.24;
+at 10 4.59 / 4.09 -> 4.75 / 4.34; at 12 4.89 / 4.00 -> 5.08 / 4.52; at 14 4.97 / 3.59 -> 5.28 / 4.49, heel 2-4° less from 12 up.
 
 `TRIM_OUT=<dir> python3 tools/trim/reef.py` prints every number in this section (about a minute once speed.py lib has run;
 its first run adds its own libraries).
