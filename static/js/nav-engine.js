@@ -39,7 +39,7 @@ var NavEngine = (function () {
     function offset(p, brg, m) { return { lat: p.lat + m * Math.cos(brg * D2R) / M_LAT, lon: p.lon + m * Math.sin(brg * D2R) / mPerLon(p.lat) }; }
 
     // Seconds a tack or gybe costs in this wind (docs/polar.md section 6)
-    function tackCost(tws) { return tws < 13 ? 7.5 : tws < 16 ? 11 : 16; }
+    function tackCost(tws) { return tws < 13 ? 10 : tws < 16 ? 14 : 16; }
 
     function inPoly(lat, lon, ring) {
         var inside = false;

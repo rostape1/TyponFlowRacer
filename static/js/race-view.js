@@ -554,7 +554,7 @@ class RaceView {
         const legs = this.res && this.res.legs, i = legs && !away ? legs.findIndex(l => T <= l.t) : -1, goal = i >= 0 && this.course && this.course.marks[this.idx + i], turn = goal && (this.res.turns || []).filter(u => u.t > T && u.t < legs[i].t)[0];
         const stall = goal && pre && legs[i].stall, bare = t => this._clock(t).replace(/ [AP]M$/, '');
         this.to.textContent = stall && T < stall.to && !(here && here.i >= 0) ? 'To mark ' + (this.idx + i + 1) + ' · hardly moving ' + bare(stall.from) + ' to ' + bare(stall.to) : here && here.i >= 0 && !away ? 'At ' + here.name : goal && (pre || peek) ? 'To ' + (goal.finish ? 'the finish' : 'mark ' + (this.idx + i + 1) + ', ' + goal.name.replace(/^\d+ /, '')) + (turn ? ' · ' + (turn.up ? 'tack ' : 'gybe ') + this._clock(turn.t).replace(/ [AP]M$/, '') : ' · ' + this._clock(legs[i].t).replace(/ [AP]M$/, '')) : '';
-        const seen = pre && legs && legs[Math.max(0, i)], way = seen && seen.other;
+        const seen = pre && legs && legs[Math.max(0, i)], way = seen && seen.other || (i <= 0 && !away && this.res && this.res.alt);
         this.way.textContent = way ? 'Dotted, ' + way.says : '';
         this.here.textContent = !at ? '' : (c ? 'Tide ' + Math.hypot(c.e, c.n).toFixed(1) + ' kn' : 'No tide forecast here') + (ghost ? ' · boat ' + ghost.kn.toFixed(1) + ' kn' : '') + (w ? ' · wind ' + Math.round(w.twd) + '° ' + Math.round(w.tws) + ' kn' : '');
         // the Map's tide layer, for this time: a new picture every 5 min of it
@@ -637,7 +637,10 @@ class RaceView {
             const past = !(this.feed && this.feed.replay) && this._isPre(t) ? -1e12 : t, lines = res.legs.map((l, i) => ({ i: i, at: l.path.filter((p, j) => i || p.t >= past || j === l.path.length - 1 || l.path[j + 1].t >= past).map(p => [p.lat, p.lon]) }));
             lines.forEach(l => this._path('polyline', l.at, { color: '#07203a', weight: l.i === on ? 9 : 6, opacity: 0.75, interactive: false }).addTo(G));
             lines.sort((a, b) => (a.i === on) - (b.i === on)).forEach(l => this._path('polyline', l.at, { color: l.i === on ? '#27e0ff' : '#d9f6ff', weight: l.i === on ? 5 : 2.5, interactive: false }).addTo(G));
-            if (this._isPre(t) && res.legs[on].other) this._path('polyline', res.legs[on].other.path.map(p => [p.lat, p.lon]), { color: '#07203a', weight: 2, opacity: 0.8, dashArray: '2 6', interactive: false }).addTo(G);
+            // the second route, dotted, with what it would win or lose against ours
+            const pre = this._isPre(t), alt = on === 0 && res.alt, two = pre && res.legs[on].other || alt;
+            if (two) this._path('polyline', two.path.map(p => [p.lat, p.lon]), { color: '#07203a', weight: 3, opacity: 0.85, dashArray: '2 7', interactive: false }).addTo(G);
+            if (two && two.at) this._label([two.at.lat, two.at.lon], two.says.replace(/^.*?: |(,| but) .*$/g, ''), 'race-tip-alt', 'top').addTo(G);
             (res.turns || []).filter(u => u.t > T).forEach(u => this._path('circleMarker', [u.lat, u.lon], { radius: 5, color: '#07203a', weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(G));
         }
         // live, the Map shows every boat itself

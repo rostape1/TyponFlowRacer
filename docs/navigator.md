@@ -19,7 +19,7 @@ closed areas in the course file, not depths, piers, moorings or traffic.
   port, green to starboard. In a race a two-way switch shows *This leg* or *Course*; a plan always shows the whole course.
 - **Before the start**: set the start time. It is San Francisco's time whatever zone the device is in (`RaceView.at`/`local`);
   away from the course with no start ahead the page says SET THE START, with a Tomorrow button (`_away`, 15 nm). It plans the whole course with the tide of that hour and says which
-  side to take first, or that neither is clearly better. Wind: what you type, else measured on board, else the
+  side to take first and by how much. Wind: what you type, else measured on board, else the
   forecast. Type other winds to compare. The dotted line is the other side.
 - **A long way round** (say, round Angel Island out of the foul tide) is planned only when it wins by more than 10 % of
   that leg; otherwise the short way is, and *Why* gives both times and tides. The first leg's other way is the dotted line.
@@ -68,8 +68,18 @@ with Typon's speeds (*Boat speed*, below), the NOAA tide **at the hour we will b
 | Our true wind | a shift from its 20 min mean is assumed to swing back, half in 5 min: tack on a header only if it pays |
 | Other boats' AIS tracks | which side of the leg is gaining toward the mark. Any boat that looks like it sails our course |
 
-**What a tack costs** (7 to 8 s of lost speed) is in every route, and each planned turn must win 10 s more than
-that. `TACK NOW` needs 20 s left after the cost, in at least 4 of 5 what-ifs (tide and wind a little off), on two
+**What a tack costs**: 10 s under 13 kn true, 14 s to 16 kn, 16 s above. 44 clean tacks of the six September 2026 races: by boat speed
+and wind angle 6.5, 7.3 and 11.6 s (medians), by GPS, which also has the slip after a tack, 9, 17 and 16 (means 10, 13, 16;
+`tools/tack_cost.cjs`). Short tacks one after the other are not in it: a tack needs 90 s of steady sailing before it to be measured.
+It is in every route, and each planned turn must win `TURN_S` more than that: least time first, then fewest turns.
+
+**How far out into the foul tide.** Tack back when the tide where you are is worse than the average on this tack by (ground made to
+windward per second x cost of a tack / time on the tack). At 4 kn made good and 14 s: 0.3 kn after 3 min, 0.2 after 5, 0.1 after 10.
+The search does this by itself, with laylines, shifts and shores. R3's north shore, 2:10 to 2:45 PM: it came out at 800 to 1,100 m, 7 to 9 min;
+Typon mostly went 2 to 4 min.
+
+**Always a pick, and the second route beside it** (the owner, 30 Dec 2026: "a point of view, not either is fine"). The map's dotted line is the best way by another
+side of the channel, else 800 m to one side of ours, with the time and turns it would win or lose. `TACK NOW` needs 20 s left after the cost, in at least 4 of 5 what-ifs (tide and wind a little off), on two
 looks running, and never within 3 minutes of the last turn. It also says so when the route itself turns now at the shore,
 a closed area or the layline. A turn planned for tide or shift within 150 s is not counted down while making it now would
 lose more than 15 s.
@@ -126,10 +136,13 @@ and once along Typon's own track. Minutes:
 - With the speeds used until 25 Dec 2026, judged by the same corrected boat: 1,157 min, all of the difference on one leg (R1 to Anita
   Rock); on the other 28 the choices are worth the same. Correcting the speeds made the times right, not the choices better.
 - **R3, first leg, 2:05 PM: cross at the bridge or stay north** (owner's question). The app said tack at the south tower, then the north
-  shore. Sailed by the model from there in the wind as logged (it went from 240 to 262 true): stay north to Diablo 49.3 min, app's
-  route 50.9-52.2, Typon's own track 54.2 (14 tacks against 7-10); she took 55.7. She stayed north, which was right by 1-3 min; the
-  extra tacks cost more than that. In the wind of 2:05 alone the two are within 0.6 min. The points sailed through were set by hand. Open:
-  say so when two ways are level, or take the one with fewer crossings.
+  shore. Sailed by the model from there in the wind as logged, known in advance (it went from 240 to 262 true): stay north to Diablo
+  49.3 min, app's route 50.9-52.2, Typon's own track 54.2 (14 tacks against 7-10); she took 55.7. She stayed north, which was right by
+  1-3 min in that wind; in the wind of 2:05 alone the two are within 0.6 min. Four tacks too many are about 1 min; the rest of the 5 min is
+  where she turned against the shifts and tide, with hindsight. Fewer turns cost little: 6 instead of 10 was 0.6 min slower.
+- **30 Dec 2026, with the measured cost of a tack** (`SAYS=1`, 29 legs): the app 1,114 min and 72 turns, Typon's own tracks at the model's
+  speed 1,155 min and 138 turns. `TURN_S` 25 instead of 10: 1,115 min, 73 turns, the same on 26 legs; 25 is used, so that a
+  level choice goes to the way with fewer turns. R3's first leg: her own track 80.2 min (19 turns), the app 81.1 (5).
 - The plan before the start, from the wind just after the gun, against the time Typon took (minutes): R1 236 / 248, R2 68 / 63,
   R3 172 / 184, R4 45 / 47, R5 165 / 156, R6 121 / 119.
 - Checks made with the old speeds: starts 15 min off the real ones, 5 % less, 25 of 29; the real tide 20 min ahead of the

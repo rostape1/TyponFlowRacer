@@ -8,6 +8,7 @@
 var NavAdvice = (function () {
     var E = typeof NavEngine !== 'undefined' ? NavEngine : require('./nav-engine.js');
     var C = {
+        TURN_S: 25,            // a turn in the route must win its own cost back and this much more: least time, then fewest turns
         GAIN_S: 20,            // least gain worth a tack on side alone
         AGREE: 0.8,            // share of the what-if runs that must agree
         HOLD_LOOKS: 2,         // replans in a row it must last
@@ -140,13 +141,13 @@ var NavAdvice = (function () {
             var T = !c.tide ? tide : { at: function (lat, lon, t) { var q = tide.at(lat, lon, t); if (!q) return q; var k = 1 + c.tide / Math.max(0.35, Math.hypot(q.e, q.n)); return { e: q.e * k, n: q.n * k }; } };
             return { water: data.water, tide: T, wind: st.backup ? E.waterWind(w, T) : w, polar: data.polar };   // instruments: over the water already (P58); typed or forecast: over the ground
         }
-        var course = E.solveCourse(st, marks, env({}));
+        var course = E.solveCourse(st, marks, env({}), { worth: C.TURN_S });
         if (!course.legs.length) return { ok: false, why: course.why };
         var leg = course.legs[0], out = { ok: true, course: course, turns: E.turnsOf(leg.path), tack: null, noTide: leg.noTide, tideNow: tide };
         if (st.side && E.dist(st, marks[0]) > 600) {
             var gains = [], two = null;
             CASES.forEach(function (c) {
-                var e = env(c), a = E.solveLeg(st, marks[0], e, { hold: C.HOLD_S, coarse: 1.4 }), b = E.solveLeg(st, marks[0], e, { hold: C.HOLD_S, turn: true, coarse: 1.4 });
+                var e = env(c), a = E.solveLeg(st, marks[0], e, { hold: C.HOLD_S, coarse: 1.4, worth: C.TURN_S }), b = E.solveLeg(st, marks[0], e, { hold: C.HOLD_S, turn: true, coarse: 1.4, worth: C.TURN_S });
                 if (!two) two = { keep: a.ok ? a.path : null, turn: b.ok ? b.path : null };
                 gains.push(a.ok && b.ok ? a.t - b.t : b.ok ? 999 : a.ok ? -999 : 0);
             });
@@ -155,7 +156,8 @@ var NavAdvice = (function () {
                 hold: gains.filter(function (x) { return x < -C.GAIN_S; }).length / gains.length };
         }
         explain(out, st, marks[0], data.water, tide);
-        out.doors = doors(st, marks[0], env({}));
+        out.doors = doors(st, marks[0], env({}), null, leg);
+        out.alt = second(leg, out.doors, out.doors ? null : beside(st, marks[0], env({}), leg));
         return out;
     }
 
@@ -258,8 +260,9 @@ var NavAdvice = (function () {
     /** Which side, and when to cross. The nearest of those lines between us and the mark, and the bridge too if that is
      *  also on the way, every pair of doors sailed: -> {lines: [name], lon (of the last), best: [door per line],
      *  options: [{seq, loss}], loss: [per door of the last line, s behind the best], tide: [there, kn toward the mark],
-     *  cross: {t, to} | null (when the best one crosses mid-channel for good)} | null */
-    function doors(st, mark, env, opt) {
+     *  cross: {t, to} | null (when the best one crosses mid-channel for good)} | null
+     *  main: the leg's route as planned. Its side is then the best, and the others are held against it. */
+    function doors(st, mark, env, opt, main) {
         var L = DOORS.filter(function (d) { return (st.lon - d.lon) * (mark.lon - d.lon) < 0 && Math.abs(st.lon - d.lon) > 0.007 && Math.abs(mark.lon - d.lon) > 0.02; })
             .sort(function (a, b) { return Math.abs(a.lon - st.lon) - Math.abs(b.lon - st.lon); });
         if (!L.length) return null;
@@ -267,44 +270,101 @@ var NavAdvice = (function () {
         var all = [], best = null, tide = [null, null, null], w = mark.lon < st.lon ? -1 : 1, last = L[L.length - 1];
         // o: {seq, legs}: sail on to line k's doors, then the mark
         (function on(at, k, seq, path) {
-            if (k === L.length) { var m = E.solveLeg(at, mark, env, {}); if (m.ok) all.push({ seq: seq, t: m.t, path: path.concat(m.path) }); return; }
+            if (k === L.length) { var m = E.solveLeg(at, mark, env, { worth: C.TURN_S }); if (m.ok) all.push({ seq: seq, t: m.t, path: path.concat(m.path) }); return; }
             L[k].at.forEach(function (lat, i) {
-                var d = { lat: lat, lon: L[k].lon }, r = E.solveLeg(at, d, env, k ? {} : opt || {});
+                var d = { lat: lat, lon: L[k].lon }, r = E.solveLeg(at, d, env, k || !opt ? { worth: C.TURN_S } : opt);
                 if (!r.ok) return;
                 if (k === L.length - 1 && !tide[i]) { var q = env.tide.at(lat, d.lon, r.t); tide[i] = q ? q.e * w : null; }
-                on({ lat: lat, lon: d.lon, t: r.t, side: 0 }, k + 1, seq.concat(i), path.concat(r.path));
+                on({ lat: lat, lon: d.lon, t: r.t, side: r.path[r.path.length - 1].side }, k + 1, seq.concat(i), path.concat(r.path));
             });
         })(st, 0, [], []);
-        all.sort(function (a, b) { return a.t - b.t; });
+        all.forEach(function (o) { o.turns = E.turnsOf(o.path).length; });
+        all.sort(function (a, b) { return a.t + C.TURN_S * a.turns - b.t - C.TURN_S * b.turns; });
         if (!(best = all[0])) return null;
-        var loss = [0, 1, 2].map(function (i) { var o = all.filter(function (x) { return x.seq[L.length - 1] === i; })[0]; return o ? o.t - best.t : Infinity; });
+        if (main) {
+            var by = L.map(function (d) {                                    // the door of each line the planned route goes by
+                for (var i = 1; i < main.path.length; i++) if ((main.path[i - 1].lon - d.lon) * (main.path[i].lon - d.lon) <= 0) {
+                    var x = d.at.map(function (lat) { return Math.abs(lat - main.path[i].lat); });
+                    return x.indexOf(Math.min.apply(null, x));
+                }
+                return -1;
+            }).join();
+            var same = all.filter(function (o) { return o.seq.join() === by; })[0];
+            if (same) { best = same; same.t = main.t; same.turns = E.turnsOf(main.path).length; }
+        }
+        var loss = [0, 1, 2].map(function (i) { var o = best.seq[L.length - 1] === i ? best : all.filter(function (x) { return x.seq[L.length - 1] === i; })[0]; return o ? o.t - best.t : Infinity; });
         // mid-channel runs level with the middle door of the bridge; the last time over it before the last line
         var cross = null, MID = DOORS[0].at[1], end = best.seq[L.length - 1];
         if (end !== 1) best.path.forEach(function (p, i) {
             var o = best.path[i - 1];
             if (o && (p.lon - last.lon) * (st.lon - last.lon) >= 0 && (o.lat - MID) * (p.lat - MID) < 0 && p.lat > MID === (end === 2)) cross = { t: p.t, to: end };
         });
-        return { lines: L.map(function (d) { return d.name; }), lon: last.lon, best: best.seq, options: all.map(function (o) { return { seq: o.seq, loss: o.t - best.t }; }), loss: loss, tide: tide, cross: cross };
+        return { lines: L.map(function (d) { return d.name; }), lon: last.lon, best: best.seq, options: all.map(function (o) { return { seq: o.seq, loss: o.t - best.t, turns: o.turns - best.turns, path: o.path }; }), loss: loss, tide: tide, cross: cross };
     }
-    // in words, a line for each; under 20 s apart is no difference this can see
+    /** The other route against ours: less time first, then fewer turns. Always which and by how much, never "either". */
+    function against(loss, turns) {
+        var m = Math.abs(loss) < 5 ? 'same time' : mmss(Math.abs(loss)) + (loss > 0 ? ' slower' : ' faster');
+        return !turns ? m : m + (loss <= -5 && turns > 0 ? ' but ' : ', ') + Math.abs(turns) + (turns > 0 ? ' more' : ' fewer') + (Math.abs(turns) > 1 ? ' turns' : ' turn');
+    }
+    // how far the second path strays from the first, m, and where
+    function apart(a, b) {
+        var top = { d: 0, at: null };
+        b.forEach(function (p) { var d = Math.min.apply(null, a.map(function (q) { return E.dist(p, q); })); if (d > top.d) top = { d: d, at: { lat: p.lat, lon: p.lon } }; });
+        return top;
+    }
+    /** The second route for the map: the best by another side of the channel, else two: [ours, other, its name].
+     *  -> {path, at (where it is furthest from ours), loss, turns, says} | null */
+    function second(main, d, two) {
+        var o = d && d.options.filter(function (x) { return x.seq.join() !== d.best.join() && apart(main.path, x.path).d > 400; })[0], name = '';
+        if (o) { for (var k = 0; o.seq[k] === d.best[k]; k++); name = SIDES[o.seq[k]] + ' ' + d.lines[k]; }
+        else if (two && two[0] && two[1] && apart(main.path, two[1].path).d > 400) {
+            o = { path: two[1].path, loss: two[1].t - two[0].t, turns: E.turnsOf(two[1].path).length - E.turnsOf(two[0].path).length };
+            name = two[2];
+        }
+        if (!o || o.loss > 600) return null;
+        return { path: o.path, at: apart(main.path, o.path).at, loss: o.loss, turns: o.turns, says: name.charAt(0).toUpperCase() + name.slice(1) + ': ' + against(o.loss, o.turns) };
+    }
+    /** No such line on the way: past the leg's first quarter or its middle, to either side of our own route.
+     *  -> [route, the best of them, its name] for second(), or null */
+    function beside(st, mark, env, main) {
+        var D = E.dist(st, mark), brg = E.bearing(st, mark), best = null;
+        if (D < 2000) return null;
+        [0.25, 0.5].forEach(function (f) {
+            var near = Infinity, at = null;
+            main.path.forEach(function (p) { var d = Math.abs(E.dist(st, p) * Math.cos((E.bearing(st, p) - brg) * Math.PI / 180) - f * D); if (d < near) { near = d; at = p; } });
+            [-90, 90].forEach(function (side) {
+                var d = [800, 550].map(function (m) { return E.offset(at, brg + side, m); }).filter(function (q) { return env.water.at(q.lat, q.lon) === 0; })[0];
+                if (!d) return;
+                var a = E.solveLeg(st, d, env, { worth: C.TURN_S, coarse: 1.4 });
+                if (!a.ok) return;
+                var b = E.solveLeg({ lat: d.lat, lon: d.lon, t: a.t, side: a.path[a.path.length - 1].side }, mark, env, { worth: C.TURN_S, coarse: 1.4 });
+                if (!b.ok) return;
+                var o = { path: a.path.concat(b.path), t: b.t }, way = E.norm(brg + side);
+                o.cost = o.t + C.TURN_S * E.turnsOf(o.path).length;
+                o.name = 'further ' + ['north', 'east', 'south', 'west'][Math.round(way / 90) % 4];
+                if (!best || o.cost < best.cost) best = o;
+            });
+        });
+        return best && [main, best, best.name];
+    }
+    // in words, a line for each
     function doorWords(d, now) {
-        function cost(x) { return !isFinite(x) ? 'no way through' : x < 20 ? 'as good' : mmss(x) + ' slower'; }
+        function cost(q) { var o = d.options.filter(function (x) { return x.seq.join() === q.join(); })[0]; return o ? against(o.loss, o.turns) : 'no way through'; }
         function seqWords(q) { return q.length === 1 || q[0] === q[1] ? (q.length > 1 ? 'stay ' : '') + SIDES[q[0]] : SIDES[q[0]] + ' ' + d.lines[0] + ', ' + SIDES[q[1]] + ' ' + d.lines[1]; }
-        var level = d.loss.every(function (x) { return x < 20; }), out = [];
+        var out = [];
         if (d.lines.length === 1) {
-            out.push(level ? 'No real difference ' + d.lines[0] : SIDES[d.best[0]] + ' ' + d.lines[0] + ' is best');
-            SIDES.forEach(function (s, i) { out.push(s + ': ' + (i === d.best[0] ? 'best' : cost(d.loss[i])) + (d.tide[i] == null ? '' : ', tide ' + kn(d.tide[i]))); });
+            out.push(SIDES[d.best[0]] + ' ' + d.lines[0] + ' is best');
+            SIDES.forEach(function (s, i) { out.push(s + ': ' + (i === d.best[0] ? 'best' : cost([i])) + (d.tide[i] == null ? '' : ', tide ' + kn(d.tide[i]))); });
         } else {
             out.push('Best: ' + seqWords(d.best));
             [[0, 0], [0, 2], [2, 2], [2, 0]].forEach(function (q) {
                 if (q.join() === d.best.join()) return;
-                var o = d.options.filter(function (x) { return x.seq.join() === q.join(); })[0];
-                out.push(seqWords(q) + ': ' + cost(o ? o.loss : Infinity));
+                out.push(seqWords(q) + ': ' + cost(q));
             });
             var T = SIDES.map(function (s, i) { return d.tide[i] == null ? null : s + ' ' + kn(d.tide[i]); }).filter(Boolean);
             if (T.length) out.push('Tide ' + d.lines[1] + ' when we get there: ' + T.join(', '));
         }
-        if (d.cross && !level) out.splice(1, 0, 'Cross to the ' + SIDES[d.cross.to] + ' in about ' + Math.max(1, Math.round((d.cross.t - now) / 60)) + ' min');
+        if (d.cross) out.splice(1, 0, 'Cross to the ' + SIDES[d.cross.to] + ' in about ' + Math.max(1, Math.round((d.cross.t - now) / 60)) + ' min');
         return out;
     }
 
@@ -359,8 +419,7 @@ var NavAdvice = (function () {
         explain({ course: course, turns: out.turns }, st, mark, data.water, tide);
         out.wind = { twd: st.twd, tws: st.tws, shift: null }; out.up = up; out.gains = gains;
         if (g == null) out.say.sub = 'first leg is not a beat: no side to choose';
-        else if (Math.abs(g) < 10 || agree < 4) out.say.sub = 'neither side clearly better' + (Math.abs(g) >= 10 ? ' (' + (right ? 'right' : 'left') + ' in ' + agree + ' of ' + gains.length + ' what-ifs)' : '');
-        else { out.say.sub = 'go ' + (right ? 'right' : 'left') + ' first, ' + secs(Math.abs(g)) + ' better'; out.alt = (right ? two.left : two.right).path; }
+        else out.say.sub = 'go ' + (right ? 'right' : 'left') + ' first, ' + (Math.abs(g) < 10 ? 'by a few seconds' : secs(Math.abs(g)) + ' better') + (agree < 4 && Math.abs(g) >= 10 ? ' (in ' + agree + ' of ' + gains.length + ' what-ifs)' : '');
         var W = out.say.why, brg = E.bearing(st, mark);
         if (out.stuck) W.push('No route from ' + out.stuck.from.name + ' to ' + marks[course.leg].name + ': ' + course.why + (out.stuck.foul ? '. More wind, or another start time, changes this' : ''));
         if (st.tws < 5) W.push('Only ' + Math.round(st.tws) + ' kn of wind: the tide decides nearly everything, and times can be far out');
@@ -375,14 +434,15 @@ var NavAdvice = (function () {
             if (l.long) W.push('To ' + marks[i].name + ' the short way: ' + told(l) + '. The long way round: ' + told(l.long) + ', too little gained to lean on the forecast for');
             else if (l.short) W.push('To ' + marks[i].name + ' the long way round is faster: ' + told(l) + '. The short way: ' + told(l.short));
             else if (l.short === false) W.push('To ' + marks[i].name + ' the long way round: ' + told(l) + '. The short way: the tide there is too strong for this wind');
-            if (!i && o) { out.alt = o.path; out.altWords = (l.long ? 'long way: ' : 'short way: ') + Math.max(1, Math.round(Math.abs(o.t - l.t) / 60)) + ' min ' + (l.long ? 'faster if the forecast holds' : 'slower'); }
         });
         if (g != null && Math.abs(g) >= 10) W.push('Starting on ' + (right ? 'port' : 'starboard') + ' and going ' + (right ? 'right' : 'left') + ' is quicker to ' + mark.name + ' in ' + agree + ' of ' + gains.length + ' what-ifs (tide and wind a little off)');
         if (two.left && two.left.ok && two.right.ok) {
             var a = along(tide, early(two.left.path), brg), b = along(tide, early(two.right.path), brg);
             W.push('Tide toward the mark, first 10 min: ' + kn(a) + ' going left, ' + kn(b) + ' going right');
         }
-        out.doors = doors(st, mark, env({}));
+        var first = course.legs[0], o1 = first.long || first.short;
+        out.doors = doors(st, mark, env({}), null, first);
+        out.alt = first.other || first.wait ? null : second(first, out.doors, o1 ? [first, o1, first.long ? 'the long way' : 'the short way'] : two.left && two.left.ok && two.right.ok ? right ? [two.right, two.left, 'left first'] : [two.left, two.right, 'right first'] : null);
         // the tide each leg will meet: it turns while we race
         course.legs.forEach(function (l, i) {
             var x = along(tide, l.path, E.bearing(l.path[0], marks[i]));
@@ -434,7 +494,7 @@ var NavAdvice = (function () {
         if (p.ok) {
             out.legs = p.course.legs.map(function (l) { return { t: l.t, noTide: l.noTide, path: l.path }; });
             out.eta = p.course.ok ? p.course.eta : null; out.why = p.course.ok ? null : p.course.why;
-            out.turns = p.turns; out.tack = p.tack; out.doors = p.doors;
+            out.turns = p.turns; out.tack = p.tack; out.doors = p.doors; out.alt = p.alt;
         } else out.why = p.why;
         out.up = up;
         return out;
