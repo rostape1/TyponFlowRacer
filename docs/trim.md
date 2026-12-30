@@ -113,6 +113,14 @@ range 14-21%**, deepest at 33-46% of the chord. The range is the unknown chord t
 The wind and how hard the sail was pulled on are unknown, and the cloth was wrinkled, so this is not yet the depth she
 races at. The model's libraries stop at 14%.
 
+**Second photo, full main, upwind** (from the stern, IMG_0058; wind unknown, a clip that looks like the same day is called light
+wind by the owner). `tools/trim/photo_depth.py`: camera from masthead, spreaders and backstay (5-6 px error; lens and place held to
+what is possible). Dark stripe, 10.3 m above the boom: **about 15-20% deep at 40% of the chord**, by the assumed chord there
+(2.6-2.0 m); its chord 26-46 deg off the centreline. A seam at 4.6-5.0 m gives 8-11% and 7-17 deg, but only with its back end
+20-30 deg low, which is not believable: do not use the seam's numbers beyond "fuller and more open above than below". So two photos
+agree on a deep upper main (17% in the first). Neither was taken in a known breeze with everything pulled on, which is what
+decides a recut. Here the top is well open (15-30 deg), unlike the August photo from the bow: the tight leech is not always there.
+
 **Our reefs, from the same photo** (positions along the mast, scaled by the spreaders and masthead): the head of the reefed
 sail is 13.2-13.7 m above the boom, so the reef in the photo takes about **3.5 m (21%)**, not the 2.4 m assumed above; the
 next reef eye is 3.5-4 m higher. The 22% rows are therefore the ones for our first reef. To be checked with a tape.
