@@ -116,6 +116,12 @@ races at. The model's libraries stop at 14%.
 **Our reefs, from the same photo** (positions along the mast, scaled by the spreaders and masthead): the head of the reefed
 sail is 13.2-13.7 m above the boom, so the reef in the photo takes about **3.5 m (21%)**, not the 2.4 m assumed above; the
 next reef eye is 3.5-4 m higher. The 22% rows are therefore the ones for our first reef. To be checked with a tape.
+A photo of the full main from off the bow agrees: leech patches 3.5-3.8 and 7.0-7.4 m above the boom.
+
+**Light wind** (deep main, full jib, boom under 4° off, VMG at 6 / 8 / 10 at 10 m by foot-to-head twist): 3-8° 2.97 / 3.83 / 4.42;
+8-13° 3.06 / 3.93 / 4.48; 13-18° 3.25 / 4.13 / 4.71; 18-22° 3.29 / 4.17 / 4.74; 22-25° 3.31 / 4.17 / 4.74. So a tight leech
+costs 0.3 kn and anything over about 15° is even. A light-wind photo from astern shows roughly 30-40° at half to three
+quarters up (rough: view angle and girths guessed; the course is unknown).
 
 `TRIM_OUT=<dir> python3 tools/trim/reef.py` prints every number in this section (about a minute once speed.py lib has run;
 its first run adds its own libraries).
