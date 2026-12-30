@@ -121,7 +121,14 @@ A photo of the full main from off the bow agrees: leech patches 3.5-3.8 and 7.0-
 **Light wind** (deep main, full jib, boom under 4° off, VMG at 6 / 8 / 10 at 10 m by foot-to-head twist): 3-8° 2.97 / 3.83 / 4.42;
 8-13° 3.06 / 3.93 / 4.48; 13-18° 3.25 / 4.13 / 4.71; 18-22° 3.29 / 4.17 / 4.74; 22-25° 3.31 / 4.17 / 4.74. So a tight leech
 costs 0.3 kn and anything over about 15° is even. A light-wind photo from astern shows roughly 30-40° at half to three
-quarters up (rough: view angle and girths guessed; the course is unknown).
+quarters up (rough: view angle and girths guessed). The owner: off the wind, not close-hauled.
+
+**Close-hauled (photo and clip from the bow, 16 Aug 2025, wind unknown):** the main's outline stands 0.67 m to leeward of the
+mast at the lower spreader and 0.33 m at the upper one (scaled by the spreaders, 1.17 and 0.73 m, themselves from photos;
+allow 0.1 m). For a main 10-14% deep that is a chord 2-11° off the centreline at the lower spreader and 0-12° at the upper:
+**little or no twist between them.** The model wants about 18-24° foot to head in every wind and has a tight leech with the
+boom up as the worst setting. So the lead for upwind is a leech that is too tight, not too open. To be tested: sheet eased
+until the top ribbon streams, traveller up to keep the boom where it was.
 
 `TRIM_OUT=<dir> python3 tools/trim/reef.py` prints every number in this section (about a minute once speed.py lib has run;
 its first run adds its own libraries).
