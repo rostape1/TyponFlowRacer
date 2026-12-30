@@ -13,9 +13,9 @@ the apparent wind to expect upwind, roughly.
 | Heavy weather | | Next reef, when the first cannot hold her under 28° | | |
 
 - **Reef the main first; keep the jib full** and on the outer track. Rolling the jib or using the inner track gained nothing.
-- **Twist, close-hauled:** top batten open 10–15° to leeward of the boom, the ribbon at the top of the back edge streaming most
-  of the time. Too tight: ease the sheet, pull the traveller up to bring the boom back, vang loose. A photo from the bow
-  (August 2025) shows ours nearly without twist.
+- **Twist, close-hauled:** start with the top batten parallel to the boom, then ease the sheet until the ribbon at the top of
+  the back edge streams most of the time and hides now and then. The ribbon decides, not the angle. Bring the boom back
+  with the traveller; vang loose. A photo from the bow (August 2025) shows ours nearly without twist.
 - **Traveller:** down only until the front of the main starts to flog. After that, ease the sheet for twist. Still too
   much heel: reef.
 - **When to reef in a race:** go by the lulls, not the gusts. Best before the start. On a beat only with a mile or more left.
@@ -51,7 +51,7 @@ The Pi logs wind, speed and heel. **It does not know the sails, so log every cha
 |---|---|---|---|---|
 | **1. Reef** | 18–22 kn | Full main | First reef | B by 0–0.35 kn at 19, by 0.1–0.6 at 22 |
 | **2. Genoa** | under 11 kn | 108% jib | Big genoa | B by up to 0.1 kn, most in chop |
-| **3. Twist** | 6–15 kn | Usual sheet | Sheet eased, traveller up | B by 0.15 kn or more if ours is as tight as it looked |
+| **3. Twist** | 6–15 kn | Usual sheet | Sheet eased, traveller up | Unknown: 0–0.15 kn |
 
 1. Same tack, same helm, same crew places, steady wind, near slack water, away from other boats and the shore.
 2. Sail **A** for 10 minutes, then **B** for 10 minutes, then **A** and **B** again.
