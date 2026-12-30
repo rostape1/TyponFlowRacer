@@ -165,8 +165,9 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
 {
     const west = { lat: 37.818, lon: -122.51, name: 'W' }, from = { lat: 37.818, lon: -122.455, t: 0, side: -1 }, T = f => env({ water, wind: blow(270, 14), tide: tideOf(lat => ({ e: f(lat) ? 0.2 : 3, n: 0 })) });
     const c = A.doors(from, west, T(l => l < 37.817)), n = A.doors(from, west, T(l => l > 37.822));
-    ok(c.loss[0] === 0 && c.loss[2] > 60, 'relief by the city: ' + c.loss); ok(n.loss[2] < 60 && n.loss[0] > 60, 'relief to the north: ' + n.loss);
+    ok(c.loss[0] === 0 && c.loss[2] > 60, 'relief by the city: ' + c.loss); ok(n.loss[2] < 80 && n.loss[0] > 80, 'relief to the north: ' + n.loss);
     ok(Math.abs(c.tide[2] + 3) < 0.01 && /north side: .*slower, tide 3.0 kn against/.test(A.doorWords(c, 0).join('|')), A.doorWords(c, 0).join('|'));
+    ok(!/No real difference|as good/.test(A.doorWords(A.doors(from, west, T(() => true)), 0).join('|')), 'level sides still get a pick');
     // foul everywhere but along the city as far as the front, and to the north at the bridge: hug the city, then cross
     const far = { ...from, lon: -122.425, lat: 37.813 }, late = A.doors(far, { ...west, lat: 37.8235 }, { ...T(), tide: tideOf((lat, lon) => ({ e: lon > -122.455 ? lat < 37.816 ? 0 : 3 : lat > 37.821 ? 0 : 3, n: 0 })) });
     ok(late.lines.length === 2 && late.best[0] === 0 && late.best[1] === 2, 'city, then across: ' + late.best); ok(late.cross && late.cross.to === 2 && /Cross to the north side in about \d+ min/.test(A.doorWords(late, 0)[1]), 'and when');
