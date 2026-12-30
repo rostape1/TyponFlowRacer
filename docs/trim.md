@@ -121,6 +121,11 @@ what is possible). Dark stripe, 10.3 m above the boom: **about 15-20% deep at 40
 agree on a deep upper main (17% in the first). Neither was taken in a known breeze with everything pulled on, which is what
 decides a recut. Here the top is well open (15-30 deg), unlike the August photo from the bow: the tight leech is not always there.
 
+**Third photo, from under the boom** (full main, passing under a bridge, wind unknown). Looking nearly straight up, a level
+section shows close to its true shape, so no camera solve: sag over chord read straight off is **16-18%** at the same stripe,
+deepest near 40% (its back end is faint, two readings; the camera's tilt is not corrected, allow 14-20%). The stripe's chord is
+roughly 20 deg open from the boom. Three photos agree on about 17%; trim and wind still unknown. Best angle to repeat in 15+ kn.
+
 **Our reefs, from the same photo** (positions along the mast, scaled by the spreaders and masthead): the head of the reefed
 sail is 13.2-13.7 m above the boom, so the reef in the photo takes about **3.5 m (21%)**, not the 2.4 m assumed above; the
 next reef eye is 3.5-4 m higher. The 22% rows are therefore the ones for our first reef. To be checked with a tape.
