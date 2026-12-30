@@ -62,6 +62,12 @@ class RaceView {
         this.root.classList.toggle('race-closed', !on);
         if (this.visible) { this._draw(); if (!this.held) this._fit(); }
     }
+    _hide(on) {
+        this.small = on;
+        this.root.classList.toggle('race-small', on);
+        this.bHide.textContent = on ? 'Show' : 'Hide';
+        this._draw(); if (!this.held) this._fit();
+    }
     // as HelmView: the log's time while the app replays a recording, the clock otherwise
     _now() { return this.client && this.client.isReplay ? this.store.state.lastUpdate || Date.now() : Date.now(); }
     _t() { return this.src === 'live' ? this._now() / 1000 : this.play.t; }
@@ -391,6 +397,8 @@ class RaceView {
         const bar = this._el('div', 'race-time', r), sum = this.sum = this._el('button', 'race-sum', bar), words = this._el('span', 'race-sum-words', sum);
         this.sumMain = this._el('span', 'race-sum-main', words); this.sumSub = this._el('span', 'race-sum-sub', words); this.sumDo = this._el('span', 'race-sum-do', sum);
         sum.addEventListener('click', () => this._open(!this.opened));
+        // the chart nearly to the bottom edge: the time shown stays, and so does a warning (P01)
+        this.bHide = this._button(bar, 'Hide', () => this._hide(!this.small));
         const plan = this._el('div', 'race-row race-plan-row', bar);
         this.clock = this._el('div', 'race-clock', bar, '');
         this.transport = this._el('div', 'race-row race-transport', bar);
@@ -701,6 +709,7 @@ class RaceView {
         this.sumMain.textContent = !C ? 'Choose a course' : !live ? short + ' · past race' : short + (pre ? ' · ' + this._when(st) : '');
         this.sumSub.textContent = !C ? 'then the start time' : C.name;
         this.sumDo.textContent = this.opened ? 'Done' : 'Edit';
+        if (this.small && (!C || this._away(t))) this._hide(false);        // something to choose first
         this.fStart.parentNode.style.display = live ? '' : 'none';
         this.fTwd.parentNode.style.display = this.fTws.parentNode.style.display = pre || silent ? '' : 'none';
         if (!pre) this.fTwd.placeholder = this.fTws.placeholder = 'forecast';

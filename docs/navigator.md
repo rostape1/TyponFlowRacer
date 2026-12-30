@@ -37,6 +37,7 @@ closed areas in the course file, not depths, piers, moorings or traffic.
 - **Shore wind**: small arrows with knots at NOAA's stations, tap one for direction and time. With the slider on a later time
   they are off until you press *Live wind*; then they are edged in orange and the button gives the time of the reading, for they are not the plan's wind.
 - **Map**: + and −, pinch and drag. It stays where you put it until the leg changes or you press *Re-centre*. *Done* gives the chart the whole screen.
+- **Hide**, beside *Edit*: the sheet shrinks to one line with the time shown; a warning stays. It opens by itself when there is a course or start to choose.
 - **Forecasts card** (live): tide and wind, each with when it was made, its age and the hours it covers. Green: every hour
   from now (or the start) to the expected finish is there. Red: not loaded, hours missing, too old (tide run over 12 h,
   wind over 6 h), or the start is past the end of the forecast. Top of the page before the start and whenever
@@ -124,6 +125,11 @@ and once along Typon's own track. Minutes:
   happened: the boat rolling on a run reads as a gybe (R3's second leg).
 - With the speeds used until 25 Dec 2026, judged by the same corrected boat: 1,157 min, all of the difference on one leg (R1 to Anita
   Rock); on the other 28 the choices are worth the same. Correcting the speeds made the times right, not the choices better.
+- **R3, first leg, 2:05 PM: cross at the bridge or stay north** (owner's question). The app said tack at the south tower, then the north
+  shore. Sailed by the model from there in the wind as logged (it went from 240 to 262 true): stay north to Diablo 49.3 min, app's
+  route 50.9-52.2, Typon's own track 54.2 (14 tacks against 7-10); she took 55.7. She stayed north, which was right by 1-3 min; the
+  extra tacks cost more than that. In the wind of 2:05 alone the two are within 0.6 min. The points sailed through were set by hand. Open:
+  say so when two ways are level, or take the one with fewer crossings.
 - The plan before the start, from the wind just after the gun, against the time Typon took (minutes): R1 236 / 248, R2 68 / 63,
   R3 172 / 184, R4 45 / 47, R5 165 / 156, R6 121 / 119.
 - Checks made with the old speeds: starts 15 min off the real ones, 5 % less, 25 of 29; the real tide 20 min ahead of the

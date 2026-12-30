@@ -2955,6 +2955,15 @@ body.panel-collapsed #panel-toggle {
 }
 #race-view.race-closed { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "banner" "map" "time"; }
 #race-view.race-closed .race-side { display: none; }
+/* Hide, beside Edit: one line is left, the time shown (and a warning) */
+#race-view .race-time { position: relative; }
+#race-view .race-time > .race-btn { display: none; position: absolute; top: 12px; right: 8px; background: none; margin: 0; padding: 0 8px; min-height: 44px; font-size: 17px; }
+#race-view.race-closed .race-time > .race-btn { display: block; }
+#race-view.race-closed .race-sum { padding-right: 60px; }
+#race-view.race-closed.race-small .race-time { padding-top: 2px; padding-bottom: 2px; }
+#race-view.race-closed.race-small .race-time > :not(.race-clock):not(.race-warn):not(.race-btn) { display: none !important; }
+#race-view.race-closed.race-small .race-clock { line-height: 44px; margin: 0; }
+#race-view.race-closed.race-small .race-time > .race-btn { top: 2px; }
 
 /* ==== The look, for every tab: system font, frosted panels, one accent (iOS dark colours). Last, so it wins.
    Helm keeps its own high contrast: it is read in sun. */
@@ -3063,6 +3072,7 @@ select.race-value option { color: #000; background: #fff; }
     .race-banner, .race-fit { margin-right: 8px; }
     .race-time { border-radius: 24px 24px 0 0; padding: 14px 16px 16px; }
     #race-view:not(.race-closed) .race-time { padding-bottom: 4px; }
+    #race-view .race-time > .race-btn { top: 14px; }
     #race-view:not(.race-closed) .race-side { margin-top: -6px; border-radius: 0; padding: 6px 16px 16px; }
     #tab-bar .tab-btn { padding: 6px 9px; }
 }
