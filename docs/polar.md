@@ -614,3 +614,32 @@ check a recording is growing: no log, no analysis (Swiftsure 29–30 Aug 2026 ha
 7. **Commit** `tools/regattas.json`, `static/races/`, `static/reviews/`, `docs/polar/*.png` and any doc changes.
    Different crew or sails (e.g. 8 crew, big jib): put it in the regatta's `crew`/name and compare
    regattas with `upwind_insights.py`; the tools don't yet split results by crew or sail.
+
+## 11. Where the upwind time went (2026-12-30) — `tools/upwind_losses.py`
+
+Against our own ORC targets, not the other boats. About 403 scored upwind minutes in six races, about 50 lost:
+
+| Race | Upwind | Boat speed | Angle | Tacks (count) | A flat main saves (high) | A reef saves |
+|---|---|---|---|---|---|---|
+| R1 | 86 min | -0.6 | 2.2 | 1.5 (12) | 0.4 (2.2) | 0 |
+| R2 | 28 | -0.5 | 2.3 | 0.9 (7) | 0.1 (0.7) | 0 |
+| R3 | 110 | 10.8 | 4.8 | 5.6 (28) | 2.3 (5.0) | 2.6 |
+| R4 | 23 | 2.1 | 1.1 | 0.7 (4) | 0.4 (0.9) | 0 |
+| R5 | 103 | 5.8 | 7.1 | 1.7 (10) | 2.0 (4.3) | 0.9 |
+| R6 | 53 | -1.7 | 4.9 | 1.3 (10) | 0.3 (1.3) | 0 |
+| **All** | **403** | **15.9** | **22.4** | **11.7 (71)** | **5.5 (14.4)** | **3.5** |
+
+Minutes lost; minus = better than target. Angle = the VMG lost by our angle at target speed; speed = the rest of the
+VMG gap. Tacks = count x the measured 7.5 / 11 / 16 s by wind (section 6). The main and reef gains come from the trim model
+([trim.md](trim.md)), not from the logs, and lie **inside** the speed and angle losses.
+
+- **13+ kn holds 29 of the 38 straight-line minutes:** 92% of target speed in 13-16, 90% in 16+, and about 4 degrees wide.
+  Under 13 kn speed is on target and the loss is angle (2-4 degrees wide).
+- **Trim and steering, by our own standard:** in 13+ kn our best quarter of the time is at 92% (13-16) and 89% (16+) or
+  better. Lifting everything below that to it would save about 11 min. An upper bound: part of the spread is gusts,
+  waves and noise. Section 9: the best minutes were 2.5 degrees higher at the same speed.
+- **Route:** on the 11 beats with a steady enough wind direction, what is left after straight line and tacks adds up to
+  4.5 min (R3 beat 1 +1.7, R6 +1.4 and +2.1, the rest within 0.5). Measured through the water, so **a good or bad choice of
+  current is not in it.** R5 beat 2 gained about 5 min on a big shift. Separately, the navigator picked our side on 14 of 15 legs.
+- **ORC may ask too much of a Swan 47** in a breeze; the logs cannot separate that from how we sail.
+- No place changes with a flat main and a reef together; the closest is R5 (4.7 min to the next boat).

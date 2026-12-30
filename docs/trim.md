@@ -96,6 +96,19 @@ chop (no pitching in it): +0.10 at 6, +0.09 at 8, +0.05 at 10. **Reaching is not
 ORC's speeds and nonsense at 150%, so the card's reaching line is an estimate from sail area. The certificate lists one
 headsail size, 58.1 m2 (the 108% jib).
 
+**In chop** (hull friction x1.8) the first reef still comes out even or ahead from about 17 at 10 m, 18 on the instruments:
+as ORC heels, no flogging, 4.46 -> 4.75 at 18; with flogging allowed 4.78 -> 4.81. No pitching in the model, so for racing
+the advice is later than the model's: **first reef at 20 kn TWS on the instruments with lulls above 18.** The gain in flat
+water at 19 on the instruments is 0-0.25 kn, depending on how much she heels and how much flogging costs.
+
+**New main?** Against the best use of the old one, a flat main is worth 0.08 kn at 15 on the instruments, 0.11 at 17, 0.09
+at 19, 0.16 at 22: about 5.5 min over Big Boat Series 2026 (15 min on a high guess), and the reef 3.5 min. Neither changes
+a place (`tools/upwind_losses.py`, [polar.md](polar.md) section 11). The main is thick dacron, 7 seasons in San Francisco;
+the jib is a NorthLam laminate in better shape. Next step: a photo up from under the boom, then a sailmaker.
+
+`TRIM_OUT=<dir> python3 tools/trim/reef.py` prints every number in this section (about a minute once speed.py lib has run;
+its first run adds its own libraries).
+
 ## The test log
 
 `static/js/trim-log.js`: a tap writes the time and setting; kept in the phone's localStorage (`typon-trim-log`), sent as
