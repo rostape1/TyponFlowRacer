@@ -131,6 +131,10 @@ roughly 20 deg open from the boom. Three photos agree on about 17%; trim and win
 1500, lens and spreader lengths uncertain: allow 16-21%. **Best estimate of the four: about 18% in light wind.** With this chord the
 stern photo reads 14-15%, the low end of its range. The main has ribbons at the batten ends; here they stream.
 
+**Clip in a breeze** (owner's, 23 Aug 2024, full main, wind and course unknown, seen from aft and to leeward): the lower main shows its
+leeward face and the top its windward face, so the top is well open; the sail is smooth, nothing flogs. The jib's back fifth turns
+in (a hooked leech, or only the light). No depth: the stripe is hidden. Not measured.
+
 **Our reefs, from the same photo** (positions along the mast, scaled by the spreaders and masthead): the head of the reefed
 sail is 13.2-13.7 m above the boom, so the reef in the photo takes about **3.5 m (21%)**, not the 2.4 m assumed above; the
 next reef eye is 3.5-4 m higher. The 22% rows are therefore the ones for our first reef. To be checked with a tape.
