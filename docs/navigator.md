@@ -105,6 +105,14 @@ Tried on 26 Dec 2026 and **not kept**: half of a shift stays, and no tack back w
 and home in April 2026, where a small change in any setting moves the time by 10 min either way.
 A map of bends made from the other five races did not guess the wind better (4 races better, 2 worse): off Crissy the wind was 16 to 20 deg
 right of its mean in R1 and R5, within 1 deg in R2, R3 and R6. That needs more race days.
+**Do shifts swing back? At a fixed spot, yes** (31 Dec 2026, `tools/wind_shift_check.py`, Fort Point station FTPC1, April to October 2025,
+noon to 5 PM, 4 m/s and up, 190 to 300 deg): of right shifts of 5 deg and more (mean 8.1) 5.8 deg was given back after 12 min, 6.8 after 24; of left
+ones 4.4 and 5.4. No drift through the afternoon either: the median is 235 to 236 deg in every hour. So the swing back stays in the model.
+On board in the six races, right shifts of 5 deg and more (mean 12.6) gave back only 2 deg in 10 and 20 min, left ones (13.6) 10 and 14: the boat moves.
+R3's first leg shows it: our wind went from 240 to 265 between 2:02 and 2:27 PM, sailing from inside the bridge to Diablo, while the station
+stayed at 236 to 239. The wind bent round the land; it did not shift. Not a rule yet: west of the bridge we had more right wind than off Crissy
+in R3 and R5, the same in R6, and the opposite in R1's south-westerly morning. A shift the station does not see sticks no better
+than one it does (given back after 20 min 7.1 of 12.8 deg, against 7.0 of 13.3). So nothing was changed.
 200 m off the land instead of 100 m: 10 min gained in R1 past Alcatraz, nothing on the other 28 legs.
 
 A plan made from the forecast follows it as it is. Only a wind we measured or typed is turned and scaled by the forecast's change, at most
