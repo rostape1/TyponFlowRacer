@@ -14,32 +14,35 @@ var RESEND_MINUTES = 10;      // one removal email per signup in this time
 var EMAILS_KEPT_BACK = 20;    // of Google's daily allowance, for the owner's other scripts
 var MAX_PER_RACE = 60;
 
-var RACE_COLS = ['id', 'first day', 'last day', 'race', 'course', 'note', 'show'];
+var RACE_COLS = ['id', 'first day', 'last day', 'race', 'course', 'note', 'show', 'entry', 'nor', 'si'];
 var CREW_COLS = ['id', 'signed up', 'race id', 'race', 'name', 'email', 'status', 'removed', 'code', 'code sent'];
 
 // The 2027 list, from yra-2027-potential-races.pdf. Only used by setup(); after that the Sheet is the list.
+// After the note: show, then the links to the race page (where you enter), the Notice of Race and the
+// Sailing Instructions. Only link papers for this season; a page of last year's papers looks current.
+var YRA = 'https://yra.org/2027yraracing/';   // every YRA race of 2027, with entry links from January
 var FIRST_RACES = [
-  ['2027-01-09', '2027-01-10', 'Berkeley YC Midwinters', 'Berkeley Circle buoy courses, first warning 11:55', 'Saturday and Sunday are separate series.'],
-  ['2027-02-20', '2027-02-21', 'Corinthian YC Midwinters (weekend 2)', 'Off Tiburon and Raccoon Strait, 2 races Saturday and 1 Sunday, first warning 12:30', ''],
-  ['2027-03-06', '', 'Oakland YC Rites of Spring', 'Central Bay, full-crew division', 'We sail this or Seaweed Soup, not both. Date to be confirmed.'],
-  ['2027-03-06', '', 'GGYC Seaweed Soup Regatta (finale)', 'City Front and Central Bay, first warning 11:30', 'We sail this or Rites of Spring, not both.'],
-  ['2027-03-07', '', 'Sausalito YC Chili Midwinters (finale)', 'Central Bay winter series finale', ''],
-  ['2027-04-03', '', "Dealer's Choice Regatta (Bay)", 'New for 2027. Bay race with several start and finish options', ''],
-  ['2027-04-24', '', 'Lightship Race (Offshore Series)', 'City Front to the Lightship buoy and back, about 25 nm', 'Typon is not racing this one for now.', 'not racing'],
-  ['2027-05-01', '2027-05-02', 'Great Vallejo Race', 'Berkeley Circle to Vallejo on Saturday, race back on Sunday', 'Overnight at Vallejo YC.'],
-  ['2027-05-08', '', 'Spring Bay', 'In-the-Bay race day, several short races', ''],
-  ['2027-05-15', '', 'Duxship Race (Offshore)', 'Around the Duxbury Reef buoy, then the Lightship buoy, back to City Front, about 32 miles', 'We sail this or Bluewater Bash, not both.'],
-  ['2027-05-15', '', 'Bluewater Bash', 'About 150 miles offshore to 124°W and back', 'Overnight. We sail this or Duxship, not both.'],
-  ['2027-06-12', '', 'Farallones Race (Offshore)', 'Around Southeast Farallon Island and back, about 58 nm', 'A big offshore day.'],
-  ['2027-06-19', '', 'Summer Bay', 'In-the-Bay race day, windward/leeward style', ''],
-  ['2027-06-26', '', "RC's Choice #1 (Offshore)", 'The race committee picks an offshore buoy course for the conditions', ''],
-  ['2027-07-10', '', 'Westpoint Regatta', 'Treasure Island, around Alcatraz, down the South Bay to Westpoint Harbor', 'Dock party at the finish.'],
-  ['2027-07-24', '', 'Jr Waterhouse Race (Offshore)', 'Out the Gate to an offshore buoy course, finish at Richmond YC', 'Same day as the SF Marathon.'],
-  ['2027-07-31', '', 'Encinal Regatta', 'Out to the Point Bonita buoy, back down the Estuary to Encinal YC', 'Party at Encinal YC.'],
-  ['2027-08-07', '2027-08-08', "Drake's Bay Race (Offshore)", "Up the coast to Drake's Bay on Saturday, race back on Sunday", 'Overnight at anchor, no docks.'],
-  ['2027-08-21', '', "RC's Choice #2 (Offshore)", 'The race committee picks an offshore buoy course for the conditions', ''],
-  ['2027-09-25', '', 'Near Shore Regatta', 'New for 2027. Ocean racing closer to shore, course to be confirmed', ''],
-  ['2027-10-02', '', "Women's Bonita Race", 'Bay and Bonita-area course', '']
+  ['2027-01-09', '2027-01-10', 'Berkeley YC Midwinters', 'Berkeley Circle buoy courses, first warning 11:55', 'Saturday and Sunday are separate series.', 'yes', 'https://www.jibeset.net/ourregatta.php?A00=yes&A11=yes&CLUB=BYC'],
+  ['2027-02-20', '2027-02-21', 'Corinthian YC Midwinters (weekend 2)', 'Off Tiburon and Raccoon Strait, 2 races Saturday and 1 Sunday, first warning 12:30', '', 'yes', 'https://race.cyc.org/mids27', 'https://race.cyc.org/sites/default/files/arr/2021/CYC2027%20mids%20NOR%20v3.1amd.pdf'],
+  ['2027-03-06', '', 'Oakland YC Rites of Spring', 'Central Bay, full-crew division', 'We sail this or Seaweed Soup, not both. Date to be confirmed: on Dec 31 the club page still had the 2026 papers.', 'yes', 'https://www.oaklandyachtclub.net/Default.aspx?p=dynamicmodule&pageid=182&ssid=100215&vnf=1'],
+  ['2027-03-06', '', 'GGYC Seaweed Soup Regatta (finale)', 'City Front and Central Bay, first warning 11:30', 'We sail this or Rites of Spring, not both.', 'yes', 'https://www.jibeset.net/ourregatta.php?A00=yes&A11=yes&CLUB=GGYC'],
+  ['2027-03-07', '', 'Sausalito YC Chili Midwinters (finale)', 'Central Bay winter series finale', '', 'yes', 'https://www.regattanetwork.com/event/31927', 'https://www.regattanetwork.com/clubmgmt/regatta_uploads/31927/202627ChiliMidwintersNOR.pdf', 'https://www.regattanetwork.com/clubmgmt/regatta_uploads/31927/20262027ChiliMidwintersSI1.pdf'],
+  ['2027-04-03', '', "Dealer's Choice Regatta (Bay)", 'New for 2027. Bay race with several start and finish options', '', 'yes', YRA],
+  ['2027-04-24', '', 'Lightship Race (Offshore Series)', 'City Front to the Lightship buoy and back, about 25 nm', 'Typon is not racing this one for now.', 'not racing', YRA],
+  ['2027-05-01', '2027-05-02', 'Great Vallejo Race', 'Berkeley Circle to Vallejo on Saturday, race back on Sunday', 'Overnight at Vallejo YC.', 'yes', YRA],
+  ['2027-05-08', '', 'Spring Bay', 'In-the-Bay race day, several short races', '', 'yes', YRA],
+  ['2027-05-15', '', 'Duxship Race (Offshore)', 'Around the Duxbury Reef buoy, then the Lightship buoy, back to City Front, about 32 miles', 'We sail this or Bluewater Bash, not both.', 'yes', YRA],
+  ['2027-05-15', '', 'Bluewater Bash', 'About 150 miles offshore to 124°W and back', 'Overnight. We sail this or Duxship, not both.', 'yes', YRA],
+  ['2027-06-12', '', 'Farallones Race (Offshore)', 'Around Southeast Farallon Island and back, about 58 nm', 'A big offshore day.', 'yes', YRA],
+  ['2027-06-19', '', 'Summer Bay', 'In-the-Bay race day, windward/leeward style', '', 'yes', YRA],
+  ['2027-06-26', '', "RC's Choice #1 (Offshore)", 'The race committee picks an offshore buoy course for the conditions', '', 'yes', YRA],
+  ['2027-07-10', '', 'Westpoint Regatta', 'Treasure Island, around Alcatraz, down the South Bay to Westpoint Harbor', 'Dock party at the finish.', 'yes', YRA],
+  ['2027-07-24', '', 'Jr Waterhouse Race (Offshore)', 'Out the Gate to an offshore buoy course, finish at Richmond YC', 'Same day as the SF Marathon.', 'yes', YRA],
+  ['2027-07-31', '', 'Encinal Regatta', 'Out to the Point Bonita buoy, back down the Estuary to Encinal YC', 'Party at Encinal YC.', 'yes', YRA],
+  ['2027-08-07', '2027-08-08', "Drake's Bay Race (Offshore)", "Up the coast to Drake's Bay on Saturday, race back on Sunday", 'Overnight at anchor, no docks.', 'yes', YRA],
+  ['2027-08-21', '', "RC's Choice #2 (Offshore)", 'The race committee picks an offshore buoy course for the conditions', '', 'yes', YRA],
+  ['2027-09-25', '', 'Near Shore Regatta', 'New for 2027. Ocean racing closer to shore, course to be confirmed', '', 'yes', YRA],
+  ['2027-10-02', '', "Women's Bonita Race", 'Bay and Bonita-area course', '', 'yes', YRA]
 ];
 
 /** Run once by hand. Makes the Sheet, fills in the races, and logs where it is. */
@@ -60,7 +63,7 @@ function setup() {
     p[0].setFrozenRows(1);
   });
   races.getRange(2, 1, FIRST_RACES.length, RACE_COLS.length).setValues(FIRST_RACES.map(function (r) {
-    return [newId_()].concat(r.slice(0, 5), [r[5] || 'yes']);
+    return [newId_()].concat(r.slice(0, 5), [r[5] || 'yes', r[6] || '', r[7] || '', r[8] || '']);
   }));
   props.setProperty('SHEET', book.getId());
   console.log('Your sheet: ' + book.getUrl());
@@ -166,7 +169,7 @@ function races_() {
   return rows_('Races', RACE_COLS).map(function (r) {
     if (r.race && !r.id) set_(r, 'id', newId_());   // a row added by hand
     var last = r['last day'] || r['first day'];
-    return { id: r.id, start: r['first day'], end: last, name: r.race, course: r.course, note: r.note, show: r.show };
+    return { id: r.id, start: r['first day'], end: last, name: r.race, course: r.course, note: r.note, show: r.show, entry: link_(r.entry), nor: link_(r.nor), si: link_(r.si) };
   }).filter(function (r) {
     var day = /^\d{4}-\d\d-\d\d$/;
     return r.name && day.test(r.start) && day.test(r.end) && r.end >= today && !/^no$/i.test(r.show);
@@ -197,6 +200,7 @@ function set_(o, col, value) {
   o._.sheet.getRange(o._.row, o._.cols.indexOf(col) + 1).setNumberFormat('@').setValue(value);
 }
 
+function link_(v) { return /^https?:\/\/\S+$/i.test(v) ? v : ''; }   // never a javascript: address
 function text_(v, max) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max); }
 function newId_() { return Utilities.getUuid().slice(0, 8); }
 function now_() { return Utilities.formatDate(new Date(), ZONE, 'yyyy-MM-dd HH:mm'); }

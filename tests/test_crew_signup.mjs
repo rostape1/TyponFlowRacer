@@ -60,6 +60,9 @@ const light = raceSheet.cells.find((r) => /^Lightship/.test(r[3]));
 ok('a race marked not racing is listed, and takes no signups', race('Lightship').off === true && !joinAs('Z', 'z@b.co', 'yes', light[0]).ok && list().filter((r) => r.off).length === 1);
 light[6] = 'yes';
 ok('and does again once show = yes', !race('Lightship').off && joinAs('Z', 'z@b.co', 'yes', light[0]).ok);
+light[7] = 'javascript:alert(1)'; light[8] = 'https://example.org/nor.pdf';
+ok('only web addresses pass as race links', race('Lightship').entry === '' && race('Lightship').nor === 'https://example.org/nor.pdf');
+ok('a first-list race has its links in the sheet', /cyc\.org\/mids27$/.test(race('Corinthian').entry) && /NOR/.test(race('Corinthian').nor) && race('Corinthian').si === '');
 now = Date.parse('2027-01-11T07:00:00Z');   // 11 pm on Sunday the 10th in San Francisco
 ok('a race stays until its last day is over there', !!race('Berkeley'));
 now += 2 * 3600000;
@@ -75,7 +78,7 @@ ok('iCal: commas, semicolons and line breaks are escaped', cal.includes('SUMMARY
 ok('iCal: no line over 75 bytes', lines.every((l) => Buffer.byteLength(l) <= 75) && !/[^\r]\n/.test(cal));
 ok('Google Calendar gets the same days', new URL(google(two)).searchParams.get('dates') === '20270227/20270301');
 const CREW_RACES = new Function('window', read('static/crew/races.js') + ';return window.CREW_RACES')({});
-ok('races.js, shown until the Sheet is connected, is the same list as Code.gs (else run tools/crew/make_races.mjs)', JSON.stringify(CREW_RACES) === JSON.stringify(g.FIRST_RACES.map(([start, end, name, course, note, show]) => ({ start, end: end || start, name, course, note, off: show === 'not racing' }))));
+ok('races.js, shown until the Sheet is connected, is the same list as Code.gs (else run tools/crew/make_races.mjs)', JSON.stringify(CREW_RACES) === JSON.stringify(g.FIRST_RACES.map(([start, end, name, course, note, show, entry = '', nor = '', si = '']) => ({ start, end: end || start, name, course, note, entry, nor, si, off: show === 'not racing' }))));
 ok("yes, likely and can't make it are all taken", ['yes', 'likely', 'no'].every((s, i) => joinAs('P' + i, `p${i}@b.co`, s).ok));
 ok('the page loads the backend address from config.js', page.includes('<script src="config.js"></script>') && /window\.CREW_API = '(https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec)?';/.test(read('static/crew/config.js')));
 

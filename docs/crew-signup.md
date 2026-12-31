@@ -34,6 +34,10 @@ one-day race and `id` empty for a new row. `show` = `no` hides a race, and
 `not racing` keeps it on the list, struck through, with signup off; `yes` brings it back. Don't change an `id`: the crew are
 tied to it. A race leaves the page the day after it ends. `note` is public.
 
+`entry`, `nor` and `si` are web addresses, shown under Details: the race page where you enter, the Notice of
+Race and the Sailing Instructions. Leave one empty until the club posts this season's; YRA pages keep last
+year's papers up under the same names.
+
 ## Good to know
 
 - The page never receives an email address. `list_()` is the only answer about people.

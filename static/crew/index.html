@@ -23,6 +23,7 @@ article{display:grid;grid-template-columns:74px minmax(0,1fr) auto;gap:14px;alig
 h2{font-size:19px;text-wrap:balance}article p{margin:2px 0 0;color:var(--soft);font-size:16px}
 .off .day,.off h2{color:var(--soft)}.off h2{text-decoration:line-through;text-decoration-thickness:1px}
 .sub{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;margin:0!important}
+.docs{display:grid;justify-items:start;margin-top:8px}.docs .link{display:flex;align-items:center}
 .who{margin-top:14px}.who b{font-weight:500}.who span,.note{color:var(--soft)}
 button,.btn{cursor:pointer;font:500 17px Cabin,"Gill Sans",system-ui,sans-serif}
 .btn{display:grid;place-items:center;min-height:46px;padding:6px 20px;border:1px solid var(--ink);border-radius:23px;background:none;color:var(--ink);text-decoration:none;text-align:center}
@@ -103,9 +104,12 @@ function draw() {
   }).join('') || (live ? '<p class="note">No races on the list right now.</p>' : '');
 }
 
+const DOCS = { entry: 'Race page and entry', nor: 'Notice of Race', si: 'Sailing Instructions' };
+const docs = (r) => Object.entries(DOCS).filter(([k]) => /^https?:\/\//i.test(r[k] || '')).map(([k, t]) => `<a class="link" target="_blank" rel="noopener" href="${esc(r[k])}">${t}</a>`).join('');
+
 function more(r) {
   const names = (k) => r.crew.filter((c) => c.status === k).map((c) => esc(c.name)).join(', ');
-  open(`<h2 id="box-title">${esc(r.name)}</h2><p class="note">${when(r)}</p><p>${esc(r.course)}</p>${r.note ? `<p>${esc(r.note)}</p>` : ''}
+  open(`<h2 id="box-title">${esc(r.name)}</h2><p class="note">${when(r)}</p><p>${esc(r.course)}</p>${r.note ? `<p>${esc(r.note)}</p>` : ''}${docs(r) && `<div class="docs">${docs(r)}</div>`}
     ${r.crew && (r.crew.length || !r.off) ? `<div class="who"><b>${count(r)}</b>${[['yes', 'Coming'], ['likely', 'Likely'], ['no', "Can't make it"]].filter(([k]) => names(k)).map(([k, t]) => `<p><span>${t}:</span> ${names(k)}</p>`).join('')}</div>` : ''}
     <div class="stack">${r.crew && !r.off ? `<button class="btn go" id="more-join" ${live ? '' : 'disabled'}>Join</button>` : ''}${r.off ? '' : '<button class="btn" id="more-cal">Add to calendar</button>'}${r.crew && r.crew.length ? `<button class="link" id="more-off" ${live ? '' : 'disabled'}>Remove a name</button>` : ''}</div>`);
   if ($('more-cal')) $('more-cal').onclick = () => calendar(r);
