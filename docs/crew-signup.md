@@ -30,7 +30,8 @@ made from `FIRST_RACES` in `Code.gs` by `node tools/crew/make_races.mjs`. Once c
 ## Changing the races
 
 In the Sheet's Races tab, no publish needed. Dates are written `2027-05-01`; leave `last day` empty for a
-one-day race and `id` empty for a new row. `show` = `no` hides a race. Don't change an `id`: the crew are
+one-day race and `id` empty for a new row. `show` = `no` hides a race, and
+`not racing` keeps it on the list, struck through, with signup off; `yes` brings it back. Don't change an `id`: the crew are
 tied to it. A race leaves the page the day after it ends. `note` is public.
 
 ## Good to know

@@ -21,6 +21,7 @@ h1{font-size:28px}
 article{display:grid;grid-template-columns:74px minmax(0,1fr) auto;gap:14px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
 .day{font-size:25px;line-height:1.1;white-space:nowrap}.day small{display:block;font-size:16px;color:var(--soft);margin-top:3px}
 h2{font-size:19px;text-wrap:balance}article p{margin:2px 0 0;color:var(--soft);font-size:16px}
+.off .day,.off h2{color:var(--soft)}.off h2{text-decoration:line-through;text-decoration-thickness:1px}
 .sub{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;margin:0!important}
 .who{margin-top:14px}.who b{font-weight:500}.who span,.note{color:var(--soft)}
 button,.btn{cursor:pointer;font:500 17px Cabin,"Gill Sans",system-ui,sans-serif}
@@ -96,18 +97,18 @@ function count(r, short) {   // short: without who can't
 function draw() {
   $('list').innerHTML = races.map((r) => {
     const two = r.end > r.start, id = esc(r.id), m = (d) => fmt(d, { month: 'short' });
-    return `<article><div class="day">${local(r.start).getDate()}${two ? '–' + local(r.end).getDate() : ''}<small>${m(r.start)}</small></div>
-      <div><h2>${esc(r.name)}</h2><p class="sub">${r.crew ? count(r, true) : ''}<button class="link" data-more="${id}" aria-label="Details of ${esc(r.name)}">Details</button></p></div>
-      ${r.crew ? `<button class="btn go" data-join="${id}" ${live ? '' : 'disabled'}>Join</button>` : `<button class="btn go" data-cal="${id}">Calendar</button>`}</article>`;
+    return `<article${r.off ? ' class="off"' : ''}><div class="day">${local(r.start).getDate()}${two ? '–' + local(r.end).getDate() : ''}<small>${m(r.start)}</small></div>
+      <div><h2>${esc(r.name)}</h2><p class="sub">${r.off ? 'Not racing' : r.crew ? count(r, true) : ''}<button class="link" data-more="${id}" aria-label="Details of ${esc(r.name)}">Details</button></p></div>
+      ${r.off ? '' : r.crew ? `<button class="btn go" data-join="${id}" ${live ? '' : 'disabled'}>Join</button>` : `<button class="btn go" data-cal="${id}">Calendar</button>`}</article>`;
   }).join('') || (live ? '<p class="note">No races on the list right now.</p>' : '');
 }
 
 function more(r) {
   const names = (k) => r.crew.filter((c) => c.status === k).map((c) => esc(c.name)).join(', ');
   open(`<h2 id="box-title">${esc(r.name)}</h2><p class="note">${when(r)}</p><p>${esc(r.course)}</p>${r.note ? `<p>${esc(r.note)}</p>` : ''}
-    ${r.crew ? `<div class="who"><b>${count(r)}</b>${[['yes', 'Coming'], ['likely', 'Likely'], ['no', "Can't make it"]].filter(([k]) => names(k)).map(([k, t]) => `<p><span>${t}:</span> ${names(k)}</p>`).join('')}</div>` : ''}
-    <div class="stack">${r.crew ? `<button class="btn go" id="more-join" ${live ? '' : 'disabled'}>Join</button>` : ''}<button class="btn" id="more-cal">Add to calendar</button>${r.crew && r.crew.length ? `<button class="link" id="more-off" ${live ? '' : 'disabled'}>Remove a name</button>` : ''}</div>`);
-  $('more-cal').onclick = () => calendar(r);
+    ${r.crew && (r.crew.length || !r.off) ? `<div class="who"><b>${count(r)}</b>${[['yes', 'Coming'], ['likely', 'Likely'], ['no', "Can't make it"]].filter(([k]) => names(k)).map(([k, t]) => `<p><span>${t}:</span> ${names(k)}</p>`).join('')}</div>` : ''}
+    <div class="stack">${r.crew && !r.off ? `<button class="btn go" id="more-join" ${live ? '' : 'disabled'}>Join</button>` : ''}${r.off ? '' : '<button class="btn" id="more-cal">Add to calendar</button>'}${r.crew && r.crew.length ? `<button class="link" id="more-off" ${live ? '' : 'disabled'}>Remove a name</button>` : ''}</div>`);
+  if ($('more-cal')) $('more-cal').onclick = () => calendar(r);
   if ($('more-join')) $('more-join').onclick = () => join(r);
   if ($('more-off')) $('more-off').onclick = () => off(r);
 }

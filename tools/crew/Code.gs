@@ -25,7 +25,7 @@ var FIRST_RACES = [
   ['2027-03-06', '', 'GGYC Seaweed Soup Regatta (finale)', 'City Front and Central Bay, first warning 11:30', 'We sail this or Rites of Spring, not both.'],
   ['2027-03-07', '', 'Sausalito YC Chili Midwinters (finale)', 'Central Bay winter series finale', ''],
   ['2027-04-03', '', "Dealer's Choice Regatta (Bay)", 'New for 2027. Bay race with several start and finish options', ''],
-  ['2027-04-24', '', 'Lightship Race (Offshore Series)', 'City Front to the Lightship buoy and back, about 25 nm', 'Typon will probably miss this one.'],
+  ['2027-04-24', '', 'Lightship Race (Offshore Series)', 'City Front to the Lightship buoy and back, about 25 nm', 'Typon is not racing this one for now.', 'not racing'],
   ['2027-05-01', '2027-05-02', 'Great Vallejo Race', 'Berkeley Circle to Vallejo on Saturday, race back on Sunday', 'Overnight at Vallejo YC.'],
   ['2027-05-08', '', 'Spring Bay', 'In-the-Bay race day, several short races', ''],
   ['2027-05-15', '', 'Duxship Race (Offshore)', 'Around the Duxbury Reef buoy, then the Lightship buoy, back to City Front, about 32 miles', 'We sail this or Bluewater Bash, not both.'],
@@ -60,7 +60,7 @@ function setup() {
     p[0].setFrozenRows(1);
   });
   races.getRange(2, 1, FIRST_RACES.length, RACE_COLS.length).setValues(FIRST_RACES.map(function (r) {
-    return [newId_()].concat(r, ['yes']);
+    return [newId_()].concat(r.slice(0, 5), [r[5] || 'yes']);
   }));
   props.setProperty('SHEET', book.getId());
   console.log('Your sheet: ' + book.getUrl());
@@ -90,6 +90,7 @@ function join_(d) {
   if (['yes', 'likely', 'no'].indexOf(d.status) < 0) throw said_('Please say if you can come.');
   var race = races_().filter(function (r) { return r.id === d.race; })[0];
   if (!race) throw said_('That race is no longer on the list.');
+  if (race.off) throw said_('Typon is not racing this one.');
   var on = crew_().filter(function (c) { return c['race id'] === race.id; });
   // The same person again (same email and name) changes their answer. A second name on one email is a second person.
   var same = on.filter(function (c) { return c.email === email && c.name.toLowerCase() === name.toLowerCase(); })[0];
@@ -169,7 +170,7 @@ function races_() {
   }).filter(function (r) {
     var day = /^\d{4}-\d\d-\d\d$/;
     return r.name && day.test(r.start) && day.test(r.end) && r.end >= today && !/^no$/i.test(r.show);
-  }).map(function (r) { delete r.show; return r; })
+  }).map(function (r) { r.off = /^not racing$/i.test(r.show); delete r.show; return r; })
     .sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; });
 }
 
