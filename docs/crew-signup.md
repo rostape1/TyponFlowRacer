@@ -36,6 +36,7 @@ tied to it. A race leaves the page the day after it ends. `note` is public.
 ## Good to know
 
 - The page never receives an email address. `list_()` is the only answer about people.
+- The logo is one file, `static/crew/logo.svg`, white lines on a clear ground. To change it, replace the file.
 - A removed person stays in the Crew tab with a time under `removed`.
 - Google lets a personal account email about 100 people a day; the script stops 20 short of that.
 - Anyone with the link can add any name. The checks are a hidden field for bots and 60 names a race.

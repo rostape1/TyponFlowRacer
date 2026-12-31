@@ -9,35 +9,29 @@
 <link rel="icon" href="../favicon.ico">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0c191d);--ink:light-dark(#15272c,#e9f0f1);--soft:light-dark(#546a71,#9fb4ba);
---line:light-dark(#dfe7e9,#25383e);--sea:light-dark(#0d5c6b,#0a3b46);--act:light-dark(#0d5c6b,#8fd3df);--on-act:light-dark(#fff,#0c191d);
---panel:light-dark(#fff,#14262c);--red:light-dark(#b3261e,#ff9d94)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--bg:#0a1628;--ink:#eef4fa;--soft:#a9bdd3;--line:#2a3d57;--panel:#13233b;--red:#ffaaa1}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Jost,"Century Gothic",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-weight:500;line-height:1.15;margin:0}
-header,main,footer{padding-inline:max(20px,calc(50vw - 430px))}
-header{background:var(--sea);color:#fff;position:relative;overflow:hidden;padding-block:clamp(32px,6vw,56px)}
-h1{font-size:clamp(36px,8vw,52px)}
-header p{margin:6px 0 0;color:#d5e8eb;max-width:62%}
-header svg{overflow:visible;position:absolute;right:max(12px,calc(50vw - 430px));bottom:-6px;height:86%}
-#state{margin:24px 0 0;color:var(--soft)}#state:empty{display:none}#state.bad{color:var(--red);font-weight:500}
-h2{font-size:22px;margin:44px 0 0;color:var(--act)}
-article{display:grid;grid-template-columns:84px minmax(0,1fr) 150px;gap:0 20px;padding:22px 0;border-bottom:1px solid var(--line)}
-.day{font-size:28px;white-space:nowrap;line-height:1.1}.day small{display:block;font-size:15px;color:var(--soft);margin-top:4px}
-h3{font-size:21px}article p{margin:4px 0 0}.note,.none{color:var(--soft)}
-.count{font-weight:600;margin-top:12px!important}.count span{font-weight:400;color:var(--soft)}
-.crew{margin-top:2px!important;overflow-wrap:anywhere}.crew i{font-style:normal;color:var(--soft)}
-.act{display:grid;gap:4px;align-content:start}
+header,main,footer{padding-inline:max(24px,calc(50vw - 340px))}
+header{display:grid;justify-items:center;gap:22px;padding-block:36px 26px;text-align:center}
+header img{width:196px;height:auto}
+h1{font-size:28px}
+#state{margin:0 0 20px;color:var(--soft);text-align:center}#state:empty{display:none}#state.bad{color:var(--red);font-weight:500}
+article{display:grid;grid-template-columns:74px minmax(0,1fr) auto;gap:14px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
+.day{font-size:25px;line-height:1.1;white-space:nowrap}.day small{display:block;font-size:16px;color:var(--soft);margin-top:3px}
+h2{font-size:19px}article p{margin:2px 0 0;color:var(--soft);font-size:16px}
+.sub{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;margin:0!important}
+.who{margin-top:14px}.who b{font-weight:500}.who span,.note{color:var(--soft)}
 button,.btn{cursor:pointer;font:500 17px Jost,"Century Gothic",system-ui,sans-serif}
-.btn{display:grid;place-items:center;min-height:46px;padding:6px 18px;border:1px solid var(--act);border-radius:23px;background:none;color:var(--act);text-decoration:none;text-align:center}
-.btn.go{background:var(--act);color:var(--on-act)}
+.btn{display:grid;place-items:center;min-height:46px;padding:6px 20px;border:1px solid var(--ink);border-radius:23px;background:none;color:var(--ink);text-decoration:none;text-align:center}
+.btn.go{background:var(--ink);color:var(--bg)}
 .btn[disabled]{opacity:.5;cursor:default}
-.link{min-height:44px;border:0;padding:0;background:none;color:var(--act);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
-.act .link{justify-self:center}
-:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.link{min-height:44px;border:0;padding:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px;text-align:start}
+article .link{font-size:16px;color:var(--soft)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 dialog{width:min(420px,calc(100vw - 24px));border:0;border-radius:16px;padding:26px;background:var(--panel);color:var(--ink);max-height:calc(100dvh - 24px);overflow:auto}
-dialog::backdrop{background:#06181dbf}
+dialog::backdrop{background:#030812cc}
 dialog h2{color:var(--ink);font-size:25px;margin:0;padding:0 40px 0 0}dialog p{margin:6px 0 0}
 form,.stack{display:grid;gap:16px;margin-top:18px}.stack{gap:10px}
 form>label{display:grid;gap:4px;font-weight:500}
@@ -45,21 +39,17 @@ input[type=text],input[type=email]{width:100%;min-height:48px;padding:8px 14px;b
 fieldset{border:1px solid var(--soft);border-radius:10px;margin:0;padding:0}
 legend{font-weight:500;padding:0 6px;margin-left:8px}
 fieldset label{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 14px}fieldset label+label{border-top:1px solid var(--line)}
-input[type=radio]{width:20px;height:20px;margin:0;accent-color:#0d5c6b;flex:none}
+input[type=radio]{width:20px;height:20px;margin:0;accent-color:#eef4fa;flex:none}
 .hint{color:var(--soft);font-size:15px}.err{color:var(--red);font-weight:500}.err:empty{display:none}
 .x{position:absolute;top:14px;right:14px;width:44px;height:44px;border:0;background:none;color:var(--ink);font-size:28px;line-height:1}
 .trap{position:absolute;left:-9999px}
-footer{padding-block:32px 56px;color:var(--soft);font-size:15px}
-@media(max-width:640px){article{grid-template-columns:68px minmax(0,1fr);gap:0 14px}.act{grid-column:2;display:flex;align-items:center;gap:20px;margin-top:14px}.day{font-size:24px}}
+footer{padding-block:28px 56px;border-top:1px solid var(--line);margin-top:0;text-align:center;color:var(--soft);font-size:15px}
 </style>
 </head>
 <body>
 <header>
-  <h1>Race with Typon</h1>
-  <p>Pick a race and tell us if you can come.</p>
-  <svg viewBox="30 0 170 232" aria-hidden="true"><g transform="rotate(12 120 200)" fill="#fff">
-    <path d="M128 14C174 74 188 130 184 184H128Z"/><path d="M120 28C96 84 72 136 46 184H120Z" opacity=".72"/><path d="M34 196H208C200 214 190 224 174 226H72C54 222 42 210 34 196Z"/>
-  </g></svg>
+  <img src="logo.svg" alt="Typon, Swan 47" width="1390" height="1810">
+  <h1>Race with us in 2027</h1>
 </header>
 <main>
   <p id="state" role="status">Loading the races…</p>
@@ -97,25 +87,29 @@ async function call(data) {
 function take(r) { races = r.races; live = true; store.set('typon-crew', { races, at: Date.now() }); draw(); say(''); }
 function say(text, bad) { $('state').textContent = text; $('state').classList.toggle('bad', !!bad); }
 
-function crewLines(r) {
+function count(r, short) {   // short: without who can't
   const n = (k) => r.crew.filter((c) => c.status === k).length;
-  if (!r.crew.length) return '<p class="count"><span>No one signed up yet</span></p>';
-  const rest = [n('likely') && `${n('likely')} likely`, n('no') && `${n('no')} can't make it`].filter(Boolean).join(', ');
-  const names = (k) => r.crew.filter((c) => c.status === k).map((c) => esc(c.name)).join(', ');
-  return `<p class="count">${n('yes')} coming${rest ? `<span>, ${rest}</span>` : ''}</p>` +
-    [['yes', ''], ['likely', 'Likely: '], ['no', "Can't make it: "]].filter(([k]) => n(k)).map(([k, t]) => `<p class="crew"><i>${t}</i>${names(k)}</p>`).join('') +
-    `<button class="link" data-off="${esc(r.id)}">Remove a name</button>`;
+  if (!r.crew.length) return 'Be the first to sign up';
+  return [`${n('yes')} coming`, n('likely') && `${n('likely')} likely`, !short && n('no') && `${n('no')} can't make it`].filter(Boolean).join(', ');
 }
 
 function draw() {
-  let month = '';
   $('list').innerHTML = races.map((r) => {
-    const m = fmt(r.start, { month: 'long', year: 'numeric' }), head = m === month ? '' : `<h2>${m}</h2>`, two = r.end > r.start;
-    month = m;
-    return `${head}<article><div class="day">${local(r.start).getDate()}${two ? '–' + local(r.end).getDate() : ''}<small>${fmt(r.start, WD)}${two ? '–' + fmt(r.end, WD) : ''}</small></div>
-      <div><h3>${esc(r.name)}</h3><p>${esc(r.course)}</p>${r.note ? `<p class="note">${esc(r.note)}</p>` : ''}${r.crew ? crewLines(r) : ''}</div>
-      <div class="act">${r.crew ? `<button class="btn go" data-join="${esc(r.id)}" ${live ? '' : 'disabled'}>Sign up</button>` : ''}<button class="link" data-cal="${esc(r.id)}">Add to calendar</button></div></article>`;
-  }).join('') || (live ? '<p>No races on the list right now.</p>' : '');
+    const two = r.end > r.start, id = esc(r.id), m = (d) => fmt(d, { month: 'short' });
+    return `<article><div class="day">${local(r.start).getDate()}${two ? '–' + local(r.end).getDate() : ''}<small>${m(r.start)}</small></div>
+      <div><h2>${esc(r.name)}</h2><p class="sub">${r.crew ? count(r, true) : ''}<button class="link" data-more="${id}" aria-label="Details of ${esc(r.name)}">Details</button></p></div>
+      ${r.crew ? `<button class="btn go" data-join="${id}" ${live ? '' : 'disabled'}>Join</button>` : `<button class="btn go" data-cal="${id}">Calendar</button>`}</article>`;
+  }).join('') || (live ? '<p class="note">No races on the list right now.</p>' : '');
+}
+
+function more(r) {
+  const names = (k) => r.crew.filter((c) => c.status === k).map((c) => esc(c.name)).join(', ');
+  open(`<h2 id="box-title">${esc(r.name)}</h2><p class="note">${when(r)}</p><p>${esc(r.course)}</p>${r.note ? `<p>${esc(r.note)}</p>` : ''}
+    ${r.crew ? `<div class="who"><b>${count(r)}</b>${[['yes', 'Coming'], ['likely', 'Likely'], ['no', "Can't make it"]].filter(([k]) => names(k)).map(([k, t]) => `<p><span>${t}:</span> ${names(k)}</p>`).join('')}</div>` : ''}
+    <div class="stack">${r.crew ? `<button class="btn go" id="more-join" ${live ? '' : 'disabled'}>Join</button>` : ''}<button class="btn" id="more-cal">Add to calendar</button>${r.crew && r.crew.length ? `<button class="link" id="more-off" ${live ? '' : 'disabled'}>Remove a name</button>` : ''}</div>`);
+  $('more-cal').onclick = () => calendar(r);
+  if ($('more-join')) $('more-join').onclick = () => join(r);
+  if ($('more-off')) $('more-off').onclick = () => off(r);
 }
 
 function open(html) { $('box-in').innerHTML = html; if (!box.open) box.showModal(); }
@@ -199,7 +193,7 @@ $('list').onclick = (e) => {
   const race = (id) => races.find((r) => r.id === id);
   if (b.dataset.join) join(race(b.dataset.join));
   if (b.dataset.cal) calendar(race(b.dataset.cal));
-  if (b.dataset.off) off(race(b.dataset.off));
+  if (b.dataset.more) more(race(b.dataset.more));
 };
 
 if (window.CREW_FAKE || window.CREW_API) {

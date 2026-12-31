@@ -27,4 +27,5 @@ const page = at('../../static/crew/index.html'), tag = '<script src="config.js">
 if (!page.includes(tag)) throw new Error('the page no longer loads config.js');
 writeFileSync(process.argv[2], page.replace(tag, () => fake)
   .replace('<link rel="icon" href="../favicon.ico">\n', '')
-  .replace('<p id="state"', '<p class="hint" style="margin:18px 0 0">Preview with made-up crew. Signups here are not saved, and calendar files may not download.</p>\n  <p id="state"'));
+  .replace('src="logo.svg"', () => `src="data:image/svg+xml,${encodeURIComponent(at('../../static/crew/logo.svg'))}"`)
+  .replace('<p id="state"', '<p class="hint" style="margin:0 0 20px;text-align:center">Preview with made-up crew. Signups here are not saved, and calendar files may not download.</p>\n  <p id="state"'));
