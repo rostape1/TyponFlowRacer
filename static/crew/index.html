@@ -7,11 +7,11 @@
 <meta name="claude:search" content="A race calendar with a crew list for the sailing yacht Typon. People see the coming races, answer yes, likely or can't make it, see how many are coming, save a race to their calendar, and ask for an emailed link to take their name off. Signup sheet, sailing schedule, crew roster.">
 <meta name="robots" content="noindex">
 <link rel="icon" href="../favicon.ico">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cabin:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0a1628;--ink:#eef4fa;--soft:#a9bdd3;--line:#2a3d57;--panel:#13233b;--red:#ffaaa1}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Jost,"Century Gothic",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Cabin,"Gill Sans",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-weight:500;line-height:1.15;margin:0}
 header,main,footer{padding-inline:max(24px,calc(50vw - 340px))}
 header{display:grid;justify-items:center;gap:22px;padding-block:36px 26px;text-align:center}
@@ -20,10 +20,10 @@ h1{font-size:28px}
 #state{margin:0 0 20px;color:var(--soft);text-align:center}#state:empty{display:none}#state.bad{color:var(--red);font-weight:500}
 article{display:grid;grid-template-columns:74px minmax(0,1fr) auto;gap:14px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
 .day{font-size:25px;line-height:1.1;white-space:nowrap}.day small{display:block;font-size:16px;color:var(--soft);margin-top:3px}
-h2{font-size:19px}article p{margin:2px 0 0;color:var(--soft);font-size:16px}
+h2{font-size:19px;text-wrap:balance}article p{margin:2px 0 0;color:var(--soft);font-size:16px}
 .sub{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;margin:0!important}
 .who{margin-top:14px}.who b{font-weight:500}.who span,.note{color:var(--soft)}
-button,.btn{cursor:pointer;font:500 17px Jost,"Century Gothic",system-ui,sans-serif}
+button,.btn{cursor:pointer;font:500 17px Cabin,"Gill Sans",system-ui,sans-serif}
 .btn{display:grid;place-items:center;min-height:46px;padding:6px 20px;border:1px solid var(--ink);border-radius:23px;background:none;color:var(--ink);text-decoration:none;text-align:center}
 .btn.go{background:var(--ink);color:var(--bg)}
 .btn[disabled]{opacity:.5;cursor:default}
@@ -35,7 +35,7 @@ dialog::backdrop{background:#030812cc}
 dialog h2{color:var(--ink);font-size:25px;margin:0;padding:0 40px 0 0}dialog p{margin:6px 0 0}
 form,.stack{display:grid;gap:16px;margin-top:18px}.stack{gap:10px}
 form>label{display:grid;gap:4px;font-weight:500}
-input[type=text],input[type=email]{width:100%;min-height:48px;padding:8px 14px;border:1px solid var(--soft);border-radius:10px;background:var(--bg);color:var(--ink);font:17px Jost,"Century Gothic",system-ui,sans-serif}
+input[type=text],input[type=email]{width:100%;min-height:48px;padding:8px 14px;border:1px solid var(--soft);border-radius:10px;background:var(--bg);color:var(--ink);font:17px Cabin,"Gill Sans",system-ui,sans-serif}
 fieldset{border:1px solid var(--soft);border-radius:10px;margin:0;padding:0}
 legend{font-weight:500;padding:0 6px;margin-left:8px}
 fieldset label{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 14px}fieldset label+label{border-top:1px solid var(--line)}
