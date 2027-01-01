@@ -3113,3 +3113,17 @@ select.race-value option { color: #000; background: #fff; }
 .race-on .competitor-tooltip { padding: 1px 6px; border-radius: 8px; font-size: 12px; }
 .race-on .competitor-tooltip .comp-name { font-size: 12px; line-height: 18px; margin: 0; }
 .race-on .competitor-tooltip .comp-stats { display: none; }
+
+/* the plan in words: over the chart and the sheet, under the banner */
+.race-exit .race-i { display: block; margin-top: 8px; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 22px; font-weight: 700; }
+.race-notes { display: none; grid-column: 1 / -1; grid-row-start: 2; grid-row-end: -1; z-index: 5; min-height: 0; border-radius: 20px; background: #1c1c1e; overflow: hidden; }
+#race-view.race-reading .race-notes { display: flex; flex-direction: column; }
+.race-notes-top { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 10px 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); font-size: 19px; }
+.race-notes-body { flex: 1 1 0; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 18px 28px; }
+.race-notes-body h2, .race-notes-body h3, .race-notes-body p { max-width: 680px; margin-left: auto; margin-right: auto; }
+.race-notes-body h2 { font-size: 24px; margin-top: 20px; margin-bottom: 6px; }
+.race-notes-body h3 { font-size: 18px; margin-top: 20px; margin-bottom: 4px; }
+.race-notes-body p { font-size: 17px; line-height: 1.45; margin-top: 0; margin-bottom: 8px; color: rgba(235, 235, 245, 0.88); }
+/* a phone on its side: the chart keeps its buttons, the sheet only the time */
+@media (max-height: 500px) { .race-exit { display: flex; } .race-exit .race-i { margin: 0 0 0 8px; }
+    #race-view.race-closed .race-stops, #race-view.race-closed .race-here, #race-view.race-closed .race-key, #race-view.race-closed .race-to { display: none !important; } }

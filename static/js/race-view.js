@@ -196,7 +196,9 @@ class RaceView {
         if (d != null && k != null) return { twd: d, tws: k, from: 'the wind you entered' };
         const now = this.inp && NavAdvice.windTrend(this.inp.wind, t);
         let w = null;
-        if (now) w = { twd: now.twd, tws: now.tws, from: 'the wind measured now' };
+        // measured now says little of a start hours away: then the forecast for the start, if there is one
+        const far = this._startT() - t > 5400 && this.windGrid && this.windGrid.covers(this._startT());
+        if (now && !far) w = { twd: now.twd, tws: now.tws, from: 'the wind measured now' };
         else if (this.feed && this.feed.replay) { const first = NavAdvice.windTrend(this.feed.at(this.feed.start + 170).wind, this.feed.start + 170); if (first) w = { twd: first.twd, tws: first.tws, from: 'the wind logged just after the gun (a past race has no earlier one)' }; }
         else if (this.windGrid && this.windGrid.covers(this._startT())) { const f = this.windGrid(this.course.start.lat, this.course.start.lon, this._startT()); w = { twd: f.twd, tws: f.tws, from: 'the forecast for the start', forecast: d == null && k == null }; }
         if (!w) return null;
@@ -388,7 +390,9 @@ class RaceView {
         this.bMain = this._el('div', 'race-banner-main', this.banner, '—');
         this.bSub = this._el('div', 'race-banner-sub', this.banner, '');
         this.mapEl = this._el('div', 'race-map', r);
-        this._button(this._el('div', 'race-exit', r), '✕', () => window._raceMode(false)).setAttribute('aria-label', 'Close race mode');
+        const exit = this._el('div', 'race-exit', r);
+        this._button(exit, '✕', () => window._raceMode(false)).setAttribute('aria-label', 'Close race mode');
+        this.bNotes = this._button(exit, 'i', () => this._notes(!this.notesOn)); this.bNotes.className += ' race-i'; this.bNotes.setAttribute('aria-label', 'This plan explained');
         const right = this._el('div', 'race-fit', r);
         this.seg = this._el('div', 'race-seg', right); this.seg.setAttribute('role', 'group'); this.seg.setAttribute('aria-label', 'Show on the map');
         [['This leg', false], ['Course', true]].forEach(o => { const b = this._el('button', '', this.seg, o[0]); b.addEventListener('click', () => { this.whole = o[1]; this._fit(); this._draw(); }); });
@@ -456,8 +460,43 @@ class RaceView {
         this.aiText = this._el('div', 'race-ai', ai, '');
         this._el('div', 'race-note', side, 'Not for navigation. Keeps 100 m off the shoreline; knows no depths, piers, moorings or traffic. Check the closed areas and marks against the sailing instructions.');
         this._aiState();
+        // the plan in words, for the whole crew. Under the banner, which stays in sight
+        const notes = this.notesEl = this._el('div', 'race-notes', r), top = this._el('div', 'race-notes-top', notes);
+        this._el('b', '', top, 'The plan explained'); this._button(top, 'Done', () => this._notes(false));
+        this.notesBody = this._el('div', 'race-notes-body', notes); this.notesPlan = this._el('div', '', this.notesBody);
+        this._el('h2', '', this.notesBody, 'How it works');
+        RaceView.NOTES.forEach(n => { this._el('h3', '', this.notesBody, n[0]); n[1].forEach(p => this._el('p', '', this.notesBody, p)); });
         // playing a plan: ten steps a second, not one
         setInterval(() => { if (this.visible && this.play.on && this.feed && !this.feed.replay) this._playPlan(); }, 100);
+    }
+    _notes(on) {
+        this.notesOn = on; this.root.classList.toggle('race-reading', on);
+        if (on) { this.notesFor = null; this._notesPlan(this._t()); this.notesBody.scrollTop = 0; }
+    }
+    /** This plan: its times, wind, sides and reasons, in words. Written again only when the words change, so it can be read in peace. */
+    _notesPlan(t) {
+        const S = [], C = this.course, pre = !!C && this._isPre(t), say = this._say(t), ok = say.kind !== 'bad' && !this._away(t), res = ok ? this.res : null, live = this.src === 'live';
+        if (!res || !res.legs) S.push(['This plan', [!C ? 'Choose a course and a start time first.' : 'No route to explain just now: ' + (say.main + ', ' + say.sub).replace(/, $/, '') + '.'].concat(say.why)]);
+        else {
+            const first = C.marks.length - res.legs.length, by = pre ? this._preWind(t) : null, w = (p, at) => { const f = live && this.windGrid && this.windGrid.covers(at) ? this.windGrid(p.lat, p.lon, at) : null; return f ? Math.round(f.twd) + '° at ' + Math.round(f.tws) + ' kn' : null; };
+            const head = [RaceView.title(C) + (pre ? ', start ' + this._when(this._startT()) : '') + (res.eta ? '. Finish about ' + this._clock(res.eta) + ', ' + NavAdvice.hm(res.eta - res.legs[0].path[0].t) + (pre ? ' of sailing.' : ' from now.') : '. No finish time: ' + (res.why || 'the rest is not worked out') + '.')];
+            if (by) head.push('It starts from ' + by.from + ': ' + Math.round(by.twd) + '° at ' + Math.round(by.tws) + ' kn.');
+            else if (!pre) head.push('It starts from our own position and the wind ' + (this.inp && this.inp.st.backup ? 'of the backup, not our instruments.' : 'our instruments measure, and is worked out again every minute.'));
+            S.push(['This plan', head]);
+            S.push(['Leg by leg', res.legs.map((l, i) => {
+                const k = C.marks[first + i], p = l.path, n = NavEngine.turnsOf(p), f = w(k, l.t);
+                return 'To ' + k.name + ': ' + NavAdvice.hm(l.t - p[0].t) + ', there about ' + this._clock(l.t) + '. ' + (n.length ? n.length + (n.length > 1 ? ' turns, the first' : ' turn,') + ' at ' + this._clock(n[0].t) : 'No turns') + '.' + (f ? ' Forecast wind there then: ' + f + '.' : '');
+            })]);
+            const way = (d, at) => NavAdvice.doorWords(d, at);
+            if (res.doors) S.push(['City side, middle or north' + (res.home ? ', going out' : ''), way(res.doors, pre ? res.t : t)]);
+            if (res.home) S.push(['The same on the way to ' + C.marks[first + res.home.i].name, way(res.home.doors, res.t)]);
+            S.push(['Why this route', say.why.length ? say.why : ['It is the quickest we found, and no other way comes close enough to mention.']]);
+        }
+        if (live && C) S.push(['The forecasts it uses', this._forecasts(t).map(f => f.name + ': ' + f.text)]);
+        const key = JSON.stringify(S); if (key === this.notesFor) return;
+        this.notesFor = key;
+        const e = this.notesPlan; while (e.firstChild) e.removeChild(e.firstChild);
+        S.forEach((s, i) => { this._el(i ? 'h3' : 'h2', '', e, s[0]); s[1].forEach(p => this._el('p', '', e, p.charAt(0).toUpperCase() + p.slice(1))); });
     }
     _fillCourses() {
         const o = (sel, v, text) => { const e = this._el('option', '', sel, text); e.value = v; };
@@ -728,6 +767,7 @@ class RaceView {
         });
     }
 
+    static get NOTES() { return NavAdvice.NOTES; }
     static title(c) { return c.title || 'Course ' + c.number; }
     /** '2026-12-27T00:00' as UTC, ms, or NaN. Open-Meteo names no run, and Chrome reads 'null:00Z' as the year 2000: a fresh forecast was TOO OLD. */
     static hourOf(s) { return /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(s) ? Date.parse(s + ':00Z') : NaN; }
@@ -762,6 +802,7 @@ class RaceView {
         if (res && (res.doors || res.home)) this._lines(this.doorBox, 'City or north, and when to cross', (res.doors ? NavAdvice.doorWords(res.doors, pre ? res.t : t) : [])
             .concat(res.home ? ['To ' + C.marks[res.home.i].name + ', then:'].concat(NavAdvice.doorWords(res.home.doors, res.t)) : []));
         this._lines(this.whyBox, 'Why', say.why.length ? say.why : ['—']);
+        if (this.notesOn) this._notesPlan(t);
         const silent = this.src === 'live' && !this.live.instruments(t), backup = silent && this.inp && this.inp.st.backup;
         const live = this.src === 'live', short = C && RaceView.title(C), st = this._startT();
         this.sumMain.textContent = !C ? 'Choose a course' : !live ? short + ' · past race' : short + (pre ? ' · ' + this._when(st) : '');

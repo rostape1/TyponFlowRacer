@@ -175,6 +175,31 @@ var NavAdvice = (function () {
         return true;
     }
 
+    function hm(s) { var m = Math.round(s / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + m % 60 + ' min'; }
+
+    /** How it works, for the crew: [heading, [paragraph]]. Numbers come from the settings above, so the two cannot drift (P20). */
+    var NOTES = [
+        ['In short', ['It tries thousands of ways round the course and keeps the one that gets us to the finish soonest. Of two nearly equal ways it takes the one with fewer turns.',
+            'It is a helper, not a skipper. It knows the shoreline, the closed areas, the tide, the wind and how fast Typon sails. It does not know depth, swell, ships, piers or other boats\' rights.']],
+        ['The tide', ['It uses NOAA\'s tide forecast for San Francisco Bay, hour by hour. What counts is the tide at each place when we will be there, not the tide now.',
+            'While we sail, it compares that with the tide we measure: our speed over the ground against our speed through the water. If the tide is running early or late, it moves the forecast\'s clock, by an hour at most.',
+            'The forecast ends about 2 nm short of the Lightship and Duxbury buoys. Beyond that it counts no tide, and says so.']],
+        ['The wind', ['Before the start it uses, in this order: a wind you typed in, the wind measured on board if the start is within an hour and a half, or the forecast for the start. The forecast is NOAA\'s HRRR, made new every hour.',
+            'In the race our own instruments come first. The forecast only adds how the wind differs from place to place, and half of any change it expects later. In our checks the forecast was good at the first and poor at the second.',
+            'If the forecast direction does not fit the wind we measure, it is believed less. More than about 60° off, it is not used at all.',
+            'If the wind is forecast to shift right, the right side becomes worth more, and the route goes that way by itself.']],
+        ['Headers and lifts', ['A shift against the last 20 minutes is expected to swing back, half of it in ' + Math.round(C.HALF_S / 60) + ' minutes. So it does not tack on every header, only when the tack still pays.']],
+        ['What a tack costs', ['A tack loses ' + E.tackCost(10) + ' to ' + E.tackCost(20) + ' seconds, more in more wind, measured on our own tacks. A turn in the route must win that back and ' + C.TURN_S + ' seconds more.',
+            'TACK NOW shows only for a gain of at least ' + C.GAIN_S + ' seconds after that cost. It must also hold when the wind or the tide is a little different from what we think.']],
+        ['City side or north', ['For a leg through the Gate it sails each side: city, middle and north. It gives the time each would lose, for the way out and for the way home, with the tide of that hour.',
+            'On an offshore course, less than about a minute between two sides is a tie. Then take the side with clear wind and fewer boats.']],
+        ['What the map shows', ['The bright line is the plan for this leg, the pale lines are the legs after it. The dotted line is the next best way, with the time it would lose.',
+            'Colours and moving streaks are the tide. White arrows are the forecast wind in knots. The small white labels are wind measured on shore: the route does not use them.']],
+        ['How far to trust it', ['The start and the first leg are the surest. Times hours ahead depend on the forecast, and most in light wind, when the tide decides nearly everything.',
+            'On our two Lightship races that we could check, it planned 3.9 and 4.2 hours. We sailed 4.2 and 5.2. Expect to be slower than the plan.',
+            'If our position, wind or heading is missing or old, it says NO ADVICE instead of guessing.']]
+    ];
+
     /** Offshore the tide forecast ends (122.65 W): said, since the route takes it as none there. */
     function noTideWords(legs) { return legs.some(function (l) { return l.noTide > 0.03; }) ? 'Part of this course has no tide forecast: the route takes it as no tide there' : null; }
 
@@ -562,6 +587,6 @@ var NavAdvice = (function () {
         return out;
     }
 
-    return { C: C, look: look, shoreNow: shoreNow, prestart: prestart, DOORS: DOORS, doors: doors, doorWords: doorWords, progress: progress, WHY: WHY, tideTiming: tideTiming, windTrend: windTrend, fleetSides: fleetSides, plan: plan, create: create, mmss: mmss, median: median, meanDir: meanDir };
+    return { C: C, look: look, shoreNow: shoreNow, prestart: prestart, DOORS: DOORS, doors: doors, doorWords: doorWords, progress: progress, WHY: WHY, tideTiming: tideTiming, windTrend: windTrend, fleetSides: fleetSides, plan: plan, create: create, mmss: mmss, hm: hm, NOTES: NOTES, median: median, meanDir: meanDir };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = NavAdvice;

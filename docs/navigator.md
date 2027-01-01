@@ -19,7 +19,7 @@ closed areas in the course file, not depths, piers, moorings or traffic.
   port, green to starboard. In a race a two-way switch shows *This leg* or *Course*; a plan always shows the whole course.
 - **Before the start**: set the start time. It is San Francisco's time whatever zone the device is in (`RaceView.at`/`local`);
   away from the course with no start ahead the page says SET THE START, with a Tomorrow button (`_away`, 15 nm). It plans the whole course with the tide of that hour and says which
-  side to take first and by how much. Wind: what you type, else measured on board, else the
+  side to take first and by how much. Wind: what you type, else measured on board (from 90 min before the start), else the
   forecast. Type other winds to compare. The dotted line is the other side.
 - **A long way round** (say, round Angel Island out of the foul tide) is planned only when it wins by more than 10 % of
   that leg; otherwise the short way is, and *Why* gives both times and tides. The first leg's other way is the dotted line.
@@ -234,6 +234,11 @@ sailing instructions decide. Start and finish are where Typon's tracks begin and
 - It knows no depth and no swell, so the plan says to keep off the Potato Patch in a big swell. It does not route round it.
 - Against Typon's two Lightship races with a saved tide: planned 3.9 and 4.2 h, sailed 4.2 and 5.2 h. Forecast wind, and no
   measured waves or sail changes: one check on two races, not a calibration.
+
+## The i button: the plan explained
+Under the banner, which stays in sight. *This plan* is written from the live result (`_notesPlan` in race-view.js); *How it works* is
+`NavAdvice.NOTES`, with its numbers taken from the settings. Change the logic, change the note beside it.
+Writing it out showed a plan for tomorrow started from the wind measured now: with more than 90 min to go it is now the forecast for the start.
 
 ## Tide, Wind or Both on the map
 The switch in race mode. Wind is white arrows pointing where it blows, with knots, for the slider's time, from the same HRRR forecast the
