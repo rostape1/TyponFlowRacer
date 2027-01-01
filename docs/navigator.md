@@ -79,7 +79,7 @@ The search does this by itself, with laylines, shifts and shores. R3's north sho
 Typon mostly went 2 to 4 min.
 
 **Always a pick, and the second route beside it** (the owner, 30 Dec 2026: "a point of view, not either is fine"). The map's dotted line is the best way by another
-side of the channel, else 800 m to one side of ours, with the time and turns it would win or lose. `TACK NOW` needs 20 s left after the cost, in at least 4 of 5 what-ifs (tide and wind a little off), on two
+side of the channel, else 800 m to one side of ours, with the time and turns it would win or lose. `TACK NOW` needs 20 s left after the cost, and 25 s more for each turn it adds to the leg (one it saves counts the other way; until 1 Jan 2027 only the route counted turns. Done for the owner's "fewest tacks", not for speed: on the 29 legs with a forecast 1,120 min and 68 turns with it against 1,134 and 85 in one wind, but 1,134 and 76 against 1,131 and 77 when the wind also differs by place), in at least 4 of 5 what-ifs (tide and wind a little off), on two
 looks running, and never within 3 minutes of the last turn. It also says so when the route itself turns now at the shore,
 a closed area or the layline. A turn planned for tide or shift within 150 s is not counted down while making it now would
 lose more than 15 s.
@@ -115,7 +115,27 @@ in R3 and R5, the same in R6, and the opposite in R1's south-westerly morning. A
 than one it does (given back after 20 min 7.1 of 12.8 deg, against 7.0 of 13.3). So nothing was changed.
 200 m off the land instead of 100 m: 10 min gained in R1 past Alcatraz, nothing on the other 28 legs.
 
-A plan made from the forecast follows it as it is. Only a wind we measured or typed is turned and scaled by the forecast's change, at most
+### The forecast's shifts
+(1 Jan 2027; the owner: "if wind is forecasted to shift right prefer that side?", and "don't over build on our data on a few forecasts".)
+**Yes, it goes to the side the wind will shift to.** The route is searched in the wind of each place and hour, so a coming veer is sailed
+right side first by itself: on a 4 nm beat in 14 kn, 20 deg over an hour is worth 3.0 min over going left first, 10 deg 1.9 (`tests/test_nav.mjs` 7e1).
+*Why* now says so when 6 deg or more is forecast on the leg, and the plan before the start has a sixth what-if: the shift does not come.
+
+**How far to trust it** was judged on NOAA stations, not on our races. 106 afternoons of 2025 (every second day, April to October; the HRRR run of
+19z, 0 to 5 h ahead) at Fort Point, the sea buoy 46026, Alameda, Pier 1 and Richmond (`tools/wind_hindcast.py`, `tools/wind_forecast_check.py`):
+- *A change to come, at one place, 1 to 3 h ahead:* at all five, adding the whole forecast change to the measured wind misses by more than adding
+  nothing (Fort Point 2 h: 10.9 deg against 9.7; the sea buoy 14.1 against 8.1). Half of it is level or a little worse than none.
+- *How the wind differs from place to place, now:* the forecast is right about the direction. Fort Point to the sea buoy 18.7 deg off with its difference,
+  60.3 without; to Richmond 20.7 against 53.1. Its differences in strength are no help.
+
+So with our own or a typed wind the route takes **all of how it differs by place and half of how it is to change** (`SHIFT_SHARE`); before, all of both.
+A plan made from the forecast alone still follows it as it is. On the 29 legs half and all are level (median 0.0 min; `FC=1 FIELD=1`: 1,131
+against 1,125, all of it one leg of April 2026 that moves 10 min with any setting). These legs had never been run with a forecast before.
+**Seen and not built in:** on our eight races the gap between our wind and the forecast's seemed to fade in 40 min (18 deg off an hour ahead against 23; `tools/wind_ahead.mjs`).
+At Fort Point, Alameda and the sea buoy that guess was no better or worse, so it may be those few days. The forecast was 2 to 6 kn too light in the six September races
+and 1 to 4 too strong on the two April days, and both ways at the stations: no correction. Our measured strength is far better than the forecast's.
+
+A plan made from the forecast follows it as it is. Only a wind we measured or typed is turned and scaled by the forecast's differences (above), at most
 40° and 0.6 to 1.6 times: with those limits on a plan, a calm morning stayed calm all day and the last leg waited 4 h for a wind that was there.
 
 ### Boat speed

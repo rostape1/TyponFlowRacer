@@ -122,6 +122,13 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
     ok(W({ plain: true }).tws === 12 && W({ plain: true }).twd === 150 && W({}).tws < 4 && W({}).twd === 40, 'a plan follows the forecast as it is; in the race its change is limited');
     const foul = plan(() => 5.5, 4, 90000); ok(foul.stuck && foul.stuck.leg === 0 && foul.stuck.foul > 5, 'the leg it could not plan is named');
 }
+// 7e1. The forecast's shifts: the side the wind goes to is taken first; while we measure the wind, all of how it differs by place, half of a change to come
+{
+    const fc = (la, lo, t) => ({ twd: 270 + (lo < -122.5 ? 30 : 0) + 20 * Math.min(1, t / 3600), tws: 14 }), w = E.makeWind({ twd: 260, tws: 12, lat: 37.8, lon: -122.4, t: 0, fc });
+    near(w(37.8, -122.4, 3600).twd, 270, 0.01, 'half of 20 to come'); near(w(37.8, -122.6, 0).twd, 290, 0.01, 'all of the 30 that differ over there');
+    const from = { lat: 37.7, lon: -122.7, t: 0, side: 0 }, to = E.offset(from, 270, 7400), wet = { at: () => 0, land: () => false }, go = s => { const r = E.solveLeg(from, to, env({ water: wet, tide: tideOf(() => ({ e: 0, n: 0 })), wind: (a, o, t) => ({ twd: 270 + s * Math.min(1, t / 3600), tws: 14 }) }), { worth: 25 }); return r.path[1].lat - from.lat; };
+    ok(go(15) > 0 && go(-15) < 0, 'a veer coming: right first; a back: left');
+}
 // 7e2. Light air: a long way that only wins in exactly the forecast wind is not taken; one that wins in more wind too is
 {
     const f = { ...at, t: 0, side: 0 }, m = { ...E.offset(at, 270, 6000), name: 'M' }, W = { at: () => 0, land: () => false }, tide = foul => tideOf(lat => ({ e: Math.abs(lat - at.lat) < 0.022 ? foul : -0.6, n: 0 }));
