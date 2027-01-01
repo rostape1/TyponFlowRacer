@@ -135,9 +135,9 @@ var NavAdvice = (function () {
      *  -> {ok, course, turns, tack: {gain, agree, cost, gains}, env} */
     function plan(st, marks, data) {
         var adj = { shiftS: data.timing ? data.timing.shiftS : 0, local: data.timing ? data.timing.local : null };
-        var tide = E.makeTide(data.layers, adj);
+        var tide = E.makeTide(data.layers, adj), off = forecastOff(st, data.fc, st.backup ? null : tide);
         function env(c) {
-            var w = E.makeWind({ twd: E.norm(st.twd + (c.twd || 0)), tws: st.tws, mean: st.mean == null ? null : E.norm(st.mean + (c.twd || 0)), lat: st.lat, lon: st.lon, t: st.t, fc: data.fc, lift: data.lift, half: C.HALF_S });
+            var w = E.makeWind({ twd: E.norm(st.twd + (c.twd || 0)), tws: st.tws, mean: st.mean == null ? null : E.norm(st.mean + (c.twd || 0)), lat: st.lat, lon: st.lon, t: st.t, fc: data.fc, off: off, lift: data.lift, half: C.HALF_S });
             var T = !c.tide ? tide : { at: function (lat, lon, t) { var q = tide.at(lat, lon, t); if (!q) return q; var k = 1 + c.tide / Math.max(0.35, Math.hypot(q.e, q.n)); return { e: q.e * k, n: q.n * k }; } };
             return { water: data.water, tide: T, wind: st.backup ? E.waterWind(w, T) : w, polar: data.polar };   // instruments: over the water already (P58); typed or forecast: over the ground
         }
@@ -164,15 +164,23 @@ var NavAdvice = (function () {
         return out;
     }
 
+    /** How far the forecast is off our wind here and now, deg, or null. Ours is its 20 min mean; over the water with instruments: give the tide. */
+    function forecastOff(st, fc, tide) {
+        var f = fc && fc(st.lat, st.lon, st.t);
+        return f ? E.wrap(E.overWater(f, tide && tide.at(st.lat, st.lon, st.t), 1).twd - (st.mean == null ? st.twd : st.mean)) : null;
+    }
+
     /** What the forecast has the wind do on the way to the mark, in words, or null under 6 deg: now and at the biggest change, at the place
-     *  we are (how it differs across the Bay is in the route, not here). up: a beat; part: counted for this share, null: as it is. */
-    function coming(fc, at, t1, up, part, clock) {
+     *  we are (how it differs across the Bay is in the route, not here). up: a beat; plain: the plan is the forecast's own, all of it counts. */
+    function coming(fc, at, t1, up, plain, clock, off) {
         var a = fc && fc(at.lat, at.lon, at.t), top = 0, when = 0;
         if (!a) return null;
         for (var t = at.t + 600; t <= t1 && t <= at.t + 10800; t += 600) { var d = E.wrap(fc(at.lat, at.lon, t).twd - a.twd); if (Math.abs(d) > Math.abs(top) + 1) { top = d; when = t; } }
         if (Math.abs(top) < 6) return null;
-        var side = top > 0 ? 'right' : 'left';
-        return 'Forecast: the wind goes ' + Math.round(Math.abs(top)) + '° ' + side + ' ' + clock(when) + (up ? ', which favours going ' + side + ' first' : '') + (part == null ? '' : '. Half of that is counted on: such shifts often come short');
+        var side = top > 0 ? 'right' : 'left', n = plain ? top : E.trust(off).shift * top;
+        off = Math.round(Math.abs(off));
+        if (Math.abs(n) < 3) return off > 15 ? 'The forecast is ' + off + '° off our wind, so the shift it has coming (' + Math.round(Math.abs(top)) + '° ' + side + ') is not counted on' : null;
+        return 'Forecast: the wind goes ' + Math.round(Math.abs(top)) + '° ' + side + ' ' + clock(when) + (up ? ', which favours going ' + side + ' first' : '') + (plain ? '' : '. The route counts on ' + Math.round(Math.abs(n)) + '° of it: such shifts often come short');
     }
     function inMin(t0) { return function (t) { var m = Math.round((t - t0) / 60); return 'in ' + (m < 90 ? m + ' min' : (m / 60).toFixed(1) + ' h'); }; }
 
@@ -453,7 +461,7 @@ var NavAdvice = (function () {
             else if (l.short === false) W.push('To ' + marks[i].name + ' the long way round: ' + told(l) + '. The short way: the tide there is too strong for this wind');
         });
         if (g != null && Math.abs(g) >= 10) W.push('Starting on ' + (right ? 'port' : 'starboard') + ' and going ' + (right ? 'right' : 'left') + ' is quicker to ' + mark.name + ' in ' + agree + ' of ' + gains.length + ' what-ifs (tide and wind a little off' + (data.fc ? ', or the forecast shift not coming' : '') + ')');
-        var fcast = coming(data.fc, st, course.legs[0].t, up, st.forecast ? null : 1, after); if (fcast) W.push(fcast);
+        var fcast = coming(data.fc, st, course.legs[0].t, up, st.forecast, after, forecastOff(st, data.fc, null)); if (fcast) W.push(fcast);
         if (two.left && two.left.ok && two.right.ok) {
             var a = along(tide, early(two.left.path), brg), b = along(tide, early(two.right.path), brg);
             W.push('Tide toward the mark, first 10 min: ' + kn(a) + ' going left, ' + kn(b) + ' going right');
@@ -509,7 +517,7 @@ var NavAdvice = (function () {
         out.fleet = fleetSides(inp.boats, inp.own, { now: st.t, twd: w.twd, tws: w.tws, up: up, mark: mark, boat: st, tide: E.makeTide(data.layers, { shiftS: out.timing.shiftS }), polar: data.polar });
         var p = plan(st, inp.marks, { water: data.water, polar: data.polar, layers: data.layers, fc: data.fc, timing: out.timing, lift: out.fleet.lift });
         out.say = voice.say(st, mark, p, out.fleet, out.timing);
-        var fcast = p.ok && coming(data.fc, st, p.course.legs[0].t, up, 1, inMin(st.t)); if (fcast) out.say.why.push(fcast);
+        var fcast = p.ok && coming(data.fc, st, p.course.legs[0].t, up, false, inMin(st.t), forecastOff(st, data.fc, st.backup ? null : p.tideNow)); if (fcast) out.say.why.push(fcast);
         if (p.ok) {
             out.legs = p.course.legs.map(function (l) { return { t: l.t, noTide: l.noTide, path: l.path }; });
             out.eta = p.course.ok ? p.course.eta : null; out.why = p.course.ok ? null : p.course.why;

@@ -29,6 +29,9 @@ var NavEngine = (function () {
     // of a change of wind the forecast has coming, the share to count on while we measure the wind ourselves: at five NOAA stations,
     // 106 afternoons, all of it missed by more than none of it 1 to 3 h ahead (docs/navigator.md, "The forecast's shifts")
     var SHIFT_SHARE = 0.5;
+    /** How much of the forecast to believe, by how far it is off the wind we have (deg). Its shifts: all of that half up to 15 off, none from
+     *  30. How it differs by place: all up to 45, none from 60. Same stations; it fades, so that the advice does not jump to and fro. */
+    function trust(off) { off = Math.abs(wrap(off)); return { shift: SHIFT_SHARE * clip((30 - off) / 15, 0, 1), place: clip((60 - off) / 15, 0, 1) }; }
     var SHORE_M = 100;              // the owner's margin off the land (2026-12-25)
     var TURN_WORTH_S = 10;          // a planned tack or gybe must win its own cost back, and this much more
     var REACH_STEPS = [62, 78, 95, 115];
@@ -149,17 +152,18 @@ var NavEngine = (function () {
      *  w.half seconds. That is what makes it worth sailing the lifted tack first (docs/navigator.md, the backtest).
      *  plain: twd and tws are the forecast's own, so it is followed as it is, without limits on its change.
      *  A forecast or typed wind is over the ground: put waterWind round it.
-     *  w: {twd, tws, lat, lon, t, plain?, mean?, half?, fc?(lat, lon, t) -> {twd, tws}, lift?: {brg, left, right}}. lift: the wind the
+     *  w: {twd, tws, lat, lon, t, plain?, mean?, half?, fc?(lat, lon, t) -> {twd, tws}, off? (deg the forecast is off our wind, else worked out here), lift?: {brg, left, right}}. lift: the wind the
      *  fleet sees to the left and right of the line to the mark, degrees from ours, felt fully 0.5 nm out. */
     function makeWind(w) {
-        var base = w.fc ? w.fc(w.lat, w.lon, w.t) : null, back = w.mean == null ? 0 : clip(wrap(w.mean - w.twd), -20, 20), half = w.half || HALF_S;
+        var base = w.fc ? w.fc(w.lat, w.lon, w.t) : null, back = w.mean == null ? 0 : clip(wrap(w.mean - w.twd), -20, 20), half = w.half || HALF_S,
+            own = base && trust(w.off == null ? base.twd - (w.mean == null ? w.twd : w.mean) : w.off);
         return function (lat, lon, t) {
             var twd = w.twd + (back ? back * (1 - Math.pow(0.5, Math.max(0, t - w.t) / half)) : 0), tws = w.tws, f = base && w.fc(lat, lon, t);
             // a plan made from the forecast itself follows it: a calm morning is no reason to doubt the afternoon's breeze
             if (f && w.plain) { twd += wrap(f.twd - base.twd); tws = f.tws; }
             else if (f) {
-                // how it differs there now, all of it; how it is to change until then, half (SHIFT_SHARE)
-                var h = w.fc(lat, lon, w.t), turn = wrap(h.twd - base.twd) + SHIFT_SHARE * wrap(f.twd - h.twd), s = h.tws + SHIFT_SHARE * (f.tws - h.tws);
+                // how it differs there now, and how it is to change until then, each as far as the forecast fits our wind (trust)
+                var h = w.fc(lat, lon, w.t), turn = own.place * wrap(h.twd - base.twd) + own.shift * wrap(f.twd - h.twd), s = base.tws + own.place * (h.tws - base.tws) + own.shift * (f.tws - h.tws);
                 twd += clip(turn, -40, 40); tws *= clip(s / Math.max(base.tws, 2), 0.6, 1.6);
             }
             if (w.lift) {
@@ -418,7 +422,7 @@ var NavEngine = (function () {
         return { ok: true, eta: at.t, legs: legs };
     }
 
-    return { KN: KN, SHORE_M: SHORE_M, wrap: wrap, norm: norm, clip: clip, dist: dist, bearing: bearing, offset: offset, tackCost: tackCost, SHIFT_SHARE: SHIFT_SHARE,
+    return { KN: KN, SHORE_M: SHORE_M, wrap: wrap, norm: norm, clip: clip, dist: dist, bearing: bearing, offset: offset, tackCost: tackCost, trust: trust,
         makeWater: makeWater, makeTide: makeTide, makeWind: makeWind, overWater: overWater, waterWind: waterWind, makePolar: makePolar, fetchTo: fetchTo, solveLeg: solveLeg, solveCourse: solveCourse, turnsOf: turnsOf };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = NavEngine;

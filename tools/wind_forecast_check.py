@@ -44,3 +44,19 @@ for i in OB:
             if not x or not y or min(x[1],y[1])<6: continue
             p,q=pol(*FC[t][a][i]),pol(*FC[t][a][j]); d=wr(q[0]-p[0]); R.append([abs(wr(x[0]+k*d-y[0])) for k in(0,.5,1)]+[abs(x[1]*(1+k*(min(max(q[1]/max(p[1],2),.6),1.6)-1))-y[1]) for k in(0,.5,1)])
         print(f'{ST[i][1]:10} > {ST[j][1]:10} n={len(R)}  '+'  '.join(f'{sum(r[k] for r in R)/len(R):.1f}' for k in range(6)))
+print('\nthe same by how far the forecast is off the measured wind there and then, deg: miss with none, half, all of its difference')
+ROWS = {'a change to come, 1 to 3 h': [], 'from place to place': []}
+for i in OB:
+    for (t,a),x in OB[i].items():
+        if not x or x[1]<6: continue
+        p=pol(*FC[t][a][i]); off=abs(wr(x[0]-p[0]))
+        def add(k,y,q):
+            if y and y[1]>=6: d=wr(pol(*q)[0]-p[0]); ROWS[k].append((off,t,*[abs(wr(x[0]+f*d-y[0])) for f in(0,.5,1)]))
+        for m in(1,2,3):
+            if (t,a+m) in OB[i]: add('a change to come, 1 to 3 h',OB[i][t,a+m],FC[t][a+m][i])
+        for j in OB:
+            if j!=i: add('from place to place',OB[j].get((t,a)),FC[t][a][j])
+for k,v in ROWS.items():
+    for lo,hi in((0,15),(15,30),(30,45),(45,60),(60,181)):
+        r=[x for x in v if lo<=x[0]<hi]
+        print(f'{k:27} off {lo:2}-{hi:3} n={len(r):4} days={len(set(x[1] for x in r)):3}  '+'  '.join(f'{sum(x[n] for x in r)/len(r):.1f}' for n in(2,3,4)))

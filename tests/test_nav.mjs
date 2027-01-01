@@ -126,6 +126,9 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
 {
     const fc = (la, lo, t) => ({ twd: 270 + (lo < -122.5 ? 30 : 0) + 20 * Math.min(1, t / 3600), tws: 14 }), w = E.makeWind({ twd: 260, tws: 12, lat: 37.8, lon: -122.4, t: 0, fc });
     near(w(37.8, -122.4, 3600).twd, 270, 0.01, 'half of 20 to come'); near(w(37.8, -122.6, 0).twd, 290, 0.01, 'all of the 30 that differ over there');
+    const off = (d, lo, t, mean) => E.wrap(E.makeWind({ twd: 270 - d, mean, tws: 12, lat: 37.8, lon: -122.4, t: 0, fc })(37.8, lo, t).twd - 270 + d);
+    near(off(35, -122.4, 3600), 0, 0.01, 'the forecast 35 off our wind: its shift is not counted'); near(off(35, -122.6, 0), 30, 0.01, 'the difference by place still is'); near(off(-120, -122.6, 3600), 0, 0.01, '120 off: none of it');
+    near(off(22.5, -122.4, 3600), 5, 0.01, 'halfway: a quarter of the shift');
     const from = { lat: 37.7, lon: -122.7, t: 0, side: 0 }, to = E.offset(from, 270, 7400), wet = { at: () => 0, land: () => false }, go = s => { const r = E.solveLeg(from, to, env({ water: wet, tide: tideOf(() => ({ e: 0, n: 0 })), wind: (a, o, t) => ({ twd: 270 + s * Math.min(1, t / 3600), tws: 14 }) }), { worth: 25 }); return r.path[1].lat - from.lat; };
     ok(go(15) > 0 && go(-15) < 0, 'a veer coming: right first; a back: left');
 }
