@@ -8,7 +8,8 @@
    "start": 1789930200,
    "boats": 3,
    "board_key": "3c141755397089bb",
-   "extras_key": "b56dcd0b0bde6c5a"
+   "extras_key": "b56dcd0b0bde6c5a",
+   "sky_key": "8a5388660391eb9c"
   },
   {
    "id": "BBS2026-R5",
@@ -17,7 +18,8 @@
    "start": 1789848000,
    "boats": 2,
    "board_key": "4218e5562e2dc570",
-   "extras_key": "a4126c04da71ce87"
+   "extras_key": "a4126c04da71ce87",
+   "sky_key": "ce8143fd898f51ec"
   },
   {
    "id": "BBS2026-R4",
@@ -26,7 +28,8 @@
    "start": 1789844400,
    "boats": 2,
    "board_key": "995375f1e3ff3d08",
-   "extras_key": "a4126c04da71ce87"
+   "extras_key": "a4126c04da71ce87",
+   "sky_key": "ab44e07f8c353c74"
   },
   {
    "id": "BBS2026-R3",
@@ -35,7 +38,8 @@
    "start": 1789764000,
    "boats": 2,
    "board_key": "dcc589e439ad10fd",
-   "extras_key": "a4126c04da71ce87"
+   "extras_key": "a4126c04da71ce87",
+   "sky_key": "5f54b4e75d359749"
   },
   {
    "id": "BBS2026-R2",
@@ -44,7 +48,8 @@
    "start": 1789757100,
    "boats": 2,
    "board_key": "537a1922d668682d",
-   "extras_key": "a4126c04da71ce87"
+   "extras_key": "a4126c04da71ce87",
+   "sky_key": "804166d57b1ccb38"
   },
   {
    "id": "BBS2026-R1",
@@ -53,7 +58,8 @@
    "start": 1789664700,
    "boats": 2,
    "board_key": "abbde6eb2b8ea5f3",
-   "extras_key": "a4126c04da71ce87"
+   "extras_key": "a4126c04da71ce87",
+   "sky_key": "96690b15d5c4778a"
   },
   {
    "id": "trk-2026-04-25",
@@ -62,7 +68,8 @@
    "start": 1777136100,
    "boats": 18,
    "board_key": "6ba3492c8b29007e",
-   "extras_key": "c2b0695e1bdace58"
+   "extras_key": "c2b0695e1bdace58",
+   "sky_key": "cc3806b672e7ccd6"
   },
   {
    "id": "trk-2025-04-19",
@@ -71,7 +78,8 @@
    "start": 1745081400,
    "boats": 19,
    "board_key": "aaed981a6c24bc94",
-   "extras_key": "331b5adaa7b15336"
+   "extras_key": "331b5adaa7b15336",
+   "sky_key": "117c54ab7db92c20"
   },
   {
    "id": "trk-2024-05-18",
@@ -80,7 +88,8 @@
    "start": 1716051900,
    "boats": 10,
    "board_key": "960cc1333a837795",
-   "extras_key": "11fc059f1b4ba0ea"
+   "extras_key": "11fc059f1b4ba0ea",
+   "sky_key": "f95f3b531a58ee5f"
   },
   {
    "id": "trk-2024-04-27",
@@ -89,7 +98,8 @@
    "start": 1714236600,
    "boats": 8,
    "board_key": "c9e611b2f924c818",
-   "extras_key": "85426cf96ed25105"
+   "extras_key": "85426cf96ed25105",
+   "sky_key": "29a16aaed6d4b92e"
   },
   {
    "id": "trk-2023-04-29",
@@ -98,7 +108,8 @@
    "start": 1682787300,
    "boats": 7,
    "board_key": "bb3b37489084d478",
-   "extras_key": "f9eaaed962a32777"
+   "extras_key": "f9eaaed962a32777",
+   "sky_key": "9c9851b73832e024"
   }
  ]
 }
