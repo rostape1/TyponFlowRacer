@@ -556,7 +556,9 @@ class RaceView {
         this.to.textContent = stall && T < stall.to && !(here && here.i >= 0) ? 'To mark ' + (this.idx + i + 1) + ' · hardly moving ' + bare(stall.from) + ' to ' + bare(stall.to) : here && here.i >= 0 && !away ? 'At ' + here.name : goal && (pre || peek) ? 'To ' + (goal.finish ? 'the finish' : 'mark ' + (this.idx + i + 1) + ', ' + goal.name.replace(/^\d+ /, '')) + (turn ? ' · ' + (turn.up ? 'tack ' : 'gybe ') + this._clock(turn.t).replace(/ [AP]M$/, '') : ' · ' + this._clock(legs[i].t).replace(/ [AP]M$/, '')) : '';
         const seen = pre && legs && legs[Math.max(0, i)], way = seen && seen.other || (i <= 0 && !away && this.res && this.res.alt);
         this.way.textContent = way ? 'Dotted, ' + way.says : '';
-        this.here.textContent = !at ? '' : (c ? 'Tide ' + Math.hypot(c.e, c.n).toFixed(1) + ' kn' : 'No tide forecast here') + (ghost ? ' · boat ' + ghost.kn.toFixed(1) + ' kn' : '') + (w ? ' · wind ' + Math.round(w.twd) + '° ' + Math.round(w.tws) + ' kn' : '');
+        // both are the forecast's, also in the race: what we measure is in the details
+        // (one kn for them all: on a phone it has one line)
+        this.here.textContent = !at ? '' : (c ? 'Forecast: tide ' + Math.hypot(c.e, c.n).toFixed(1) : 'No tide forecast here') + (w ? (c ? ' · wind ' : ' · forecast wind ') + Math.round(w.twd) + '° ' + Math.round(w.tws) : '') + (ghost ? ' · boat ' + ghost.kn.toFixed(1) : '') + (c || w || ghost ? ' kn' : '');
         // the Map's tide layer, for this time: a new picture every 5 min of it
         const L0 = this.tideLayers && this.tideLayers[this.tideLayers.length - 1], key = Math.round(T / 300);
         if (tidalFlow && key !== this.tideKey) { const g = RaceView.tideMap(L0, key * 300); this.tideOn = !!g; tidalFlow.setGrid(g); this.tideKey = key; }
