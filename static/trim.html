@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Typon — trim card</title>
+<style>
+body { margin: 0; background: #0a1628; color: #c8d6e5; font: 15px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid rgba(100, 150, 200, 0.25); }
+header a { color: #5dade2; text-decoration: none; font-size: 14px; }
+main { max-width: 900px; margin: 0 auto; padding: 4px 16px 32px; }
+h1 { font-size: 20px; color: #f5f6fa; margin: 0; }
+h2 { font-size: 18px; color: #f5f6fa; margin: 16px 0 8px; }
+h3 { font-size: 16px; color: #f5f6fa; margin: 20px 0 6px; }
+p { margin: 8px 0; }
+ul, ol { margin: 6px 0 6px 20px; padding: 0; }
+li { margin: 5px 0; }
+strong { color: #f5f6fa; }
+.review-table { overflow-x: auto; margin: 10px 0; -webkit-overflow-scrolling: touch; }
+table { border-collapse: collapse; font-size: 13px; }
+th, td { border: 1px solid rgba(100, 150, 200, 0.25); padding: 6px 8px; text-align: left; vertical-align: top; }
+th { color: #f5f6fa; background: rgba(255, 255, 255, 0.05); }
+td:empty { min-width: 60px; height: 22px; }
+#err { color: #e74c3c; }
+header .jump { margin-left: auto; font-weight: 600; }
+.log button { font: inherit; color: #f5f6fa; background: rgba(255, 255, 255, 0.1); border: 0; border-radius: 12px; min-height: 44px; padding: 8px 12px; -webkit-appearance: none; }
+.log [hidden] { display: none !important; }
+.pick, .big, .ends { display: flex; margin: 10px -4px; }
+.pick button, .big button, .ends button { flex: 1; margin: 0 4px; }
+.log .pick { flex-wrap: wrap; }
+.log .pick button { flex: 1 1 40%; margin: 4px; }
+.log .pick .on { background: #f5f6fa; color: #0a1628; font-weight: 600; }
+.log .big button { min-height: 84px; font-size: 30px; font-weight: 700; }
+.log .big .set-Stop { font-size: 20px; }
+.big small { display: block; font-size: 14px; font-weight: 600; }
+.log .set-A { background: #1f6fc4; color: #fff; }
+.log .set-B { background: #b35c00; color: #fff; }
+.now { font-size: 24px; font-weight: 600; color: #f5f6fa; text-align: center; font-variant-numeric: tabular-nums; }
+.now.due { color: #5ee08a; }
+.warn { color: #ff8f80; font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; align-items: center; padding: 10px 0; border-top: 1px solid rgba(100, 150, 200, 0.25); }
+.row > * { margin-right: 10px; }
+.row .set { min-width: 26px; padding: 2px 6px; border-radius: 8px; text-align: center; font-weight: 700; background: rgba(255, 255, 255, 0.1); }
+.row .set-A { background: #1f6fc4; } .row .set-B { background: #b35c00; }
+.row .time { font-size: 18px; color: #f5f6fa; font-variant-numeric: tabular-nums; }
+.row .test { flex: 1; }
+.log .row .x { margin: 0; min-width: 44px; padding: 0; font-size: 22px; }
+.row input { font-size: 16px; color: #f5f6fa; background: rgba(255, 255, 255, 0.08); border: 0; border-radius: 10px; min-height: 40px; padding: 0 10px; box-sizing: border-box; -webkit-appearance: none; }
+.row .x { margin-right: 0; } .row .more { display: flex; align-items: center; width: 100%; margin: 8px 0 0; }
+.row .trav { width: 88px; } .row .unit { margin: 0 12px 0 6px; white-space: nowrap; } .row .note { flex: 1; min-width: 0; }
+.log .send { background: #f5f6fa; color: #0a1628; font-weight: 600; }
+.log textarea { width: 100%; box-sizing: border-box; height: 120px; font-size: 16px; }
+.paper { display: none; }
+@media print {
+  body { background: #fff; color: #111; font-size: 12px; line-height: 1.3; } main { padding: 0; } header, .log { display: none; }
+  h2, h3, strong, th { color: #000; } table { font-size: 11.5px; } th, td { padding: 4px 7px; } p, .review-table { margin: 6px 0; } h2 { font-size: 16px; margin: 10px 0 4px; } h3 { font-size: 14px; margin: 10px 0 4px; } th { background: #eee; } th, td { border-color: #888; }
+  .paper { display: block; } .paper td { height: 26px; } .water { page-break-before: always; }
+}
+</style>
+</head>
+<body>
+<header><a href="hub.html">← Hub</a><h1>Trim card</h1><a class="jump" href="#log">Test log</a></header>
+<main id="doc"><p>Loading…</p></main>
+<script src="js/review-text.js"></script>
+<script src="js/trim-log.js"></script>
+<script>
+// The plan is static/trim-plan.md, rendered with the race reviews' renderer (textContent only, P19).
+fetch('trim-plan.md', { cache: 'no-cache' })
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+    .then(md => { const el = document.getElementById('doc'); el.textContent = ''; el.appendChild(ReviewText.render(md));
+        // the plan's last table is the blank sheet: on paper only; on a screen the log takes its place
+        const tables = el.querySelectorAll('.review-table'); tables[tables.length - 1].className += ' paper';
+        [].forEach.call(el.querySelectorAll('h2'), h => { if (/On-the-water/.test(h.textContent)) h.className = 'water'; });
+    })
+    .catch(e => {
+        const el = document.getElementById('doc');
+        el.textContent = '';
+        const p = document.createElement('p');
+        p.id = 'err';
+        p.textContent = 'Could not load the trim card (' + e.message + ').';
+        el.appendChild(p);
+    })
+    .then(() => {                                               // the log works even if the plan didn't load
+        document.querySelector('main').appendChild(TrimLog.el);
+        if (location.hash === '#log') TrimLog.el.scrollIntoView();
+    });
+
+// Keep the page for use without signal, as index.html does for the app, and say so only once it is true: the site's
+// service worker keeps what passes through it, so load the page's own files again after it has taken over.
+const offline = document.createElement('p');
+offline.className = 'hint';
+TrimLog.el.insertBefore(offline, TrimLog.el.children[2]);
+offline.textContent = window.isSecureContext ? 'Not yet saved for use without signal. Keep this page open while you have signal.'
+    : 'This page comes from the boat and needs its Wi-Fi. The log is kept on this phone only: Send it when you are done.';
+// not on localhost unless ?sw=1 (P45)
+const dev = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && !/[?&]sw\b/.test(location.search);
+if ('serviceWorker' in navigator && window.isSecureContext && window.caches && !dev) {
+    const files = ['trim.html', 'trim-plan.md', 'js/review-text.js', 'js/trim-log.js'];
+    const check = () => Promise.all(files.map(f => caches.match(new URL(f, location.href).href, { ignoreSearch: true })))
+        .then(got => { if (got.every(Boolean)) offline.textContent = 'This page also works without signal.'; return got.every(Boolean); });
+    const keep = () => Promise.all(files.map(f => fetch(f, { cache: 'no-cache' }))).then(() => new Promise(r => setTimeout(r, 500))).then(check);
+    check().catch(() => {});
+    navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => {
+        if (navigator.serviceWorker.controller) keep(); else navigator.serviceWorker.addEventListener('controllerchange', keep);
+    }).catch(() => {});
+}
+</script>
+</body>
+</html>
