@@ -3,7 +3,7 @@
 // outside the repo: npm i @mapbox/vector-tile pbf; copy this file there and run: node bay_shore.mjs
 import { VectorTile } from '@mapbox/vector-tile'; import { PbfReader } from 'pbf'; import { writeFileSync } from 'fs'; import { execFileSync } from 'child_process';
 const T=JSON.parse(execFileSync('curl',['-s','https://tiles.openfreemap.org/planet'])).tiles[0], Z=13, N=2**Z;
-const B={south:37.70,north:37.93,west:-122.62,east:-122.35}, R=0.0005;
+const B={south:37.70,north:37.93,west:-122.78,east:-122.35}, R=0.0005;
 const X=l=>(l+180)/360*N, Y=l=>(1-Math.log(Math.tan(l*Math.PI/180)+1/Math.cos(l*Math.PI/180))/Math.PI)/2*N;
 const nx=Math.round((B.east-B.west)/R), ny=Math.round((B.north-B.south)/R), water=new Uint8Array(nx*ny);
 const cls={};

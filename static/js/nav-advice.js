@@ -158,11 +158,25 @@ var NavAdvice = (function () {
             out.tack = { gain: g, gains: gains, time: median(times), paths: two, cost: E.tackCost(st.tws), agree: gains.filter(function (x) { return x > C.GAIN_S; }).length / gains.length,
                 hold: gains.filter(function (x) { return x < -C.GAIN_S; }).length / gains.length };
         }
-        explain(out, st, marks[0], data.water, tide);
         out.doors = doors(st, marks[0], env({}), null, leg);
+        if (reroute(course, 0, out.doors)) out.turns = E.turnsOf(leg.path);
+        explain(out, st, marks[0], data.water, tide);
         out.alt = second(leg, out.doors, out.doors ? null : beside(st, marks[0], env({}), leg));
         return out;
     }
+
+    /** The plan takes the quicker way doors() found on a long leg, and the legs after it start that much sooner. */
+    function reroute(course, i, d) {
+        if (!d || !d.route) return false;
+        var l = course.legs[i], by = d.route.t - l.t;
+        l.path = d.route.path;
+        course.legs.forEach(function (x, k) { if (k >= i) x.t += by; if (k > i) x.path = x.path.map(function (p) { var q = {}; for (var j in p) q[j] = p[j]; q.t += by; return q; }); });
+        if (course.eta) course.eta += by;
+        return true;
+    }
+
+    /** Offshore the tide forecast ends (122.65 W): said, since the route takes it as none there. */
+    function noTideWords(legs) { return legs.some(function (l) { return l.noTide > 0.03; }) ? 'Part of this course has no tide forecast: the route takes it as no tide there' : null; }
 
     /** How far the forecast is off our wind here and now, deg, or null. Ours is its 20 min mean; over the water with instruments: give the tide. */
     function forecastOff(st, fc, tide) {
@@ -304,6 +318,10 @@ var NavAdvice = (function () {
         all.forEach(function (o) { o.turns = E.turnsOf(o.path).length; });
         all.sort(function (a, b) { return a.t + C.TURN_S * a.turns - b.t - C.TURN_S * b.turns; });
         if (!(best = all[0])) return null;
+        // a long leg is searched in coarse steps, and sailed by way of the Gate's sides it can come out quicker: then that is the
+        // plan (route), unless it starts on the other tack, which is for the tack advice to say
+        var route = null, turns0 = main && E.turnsOf(main.path).length;
+        if (main && E.dist(st, mark) > 12000 && best.t + C.TURN_S * best.turns < main.t + C.TURN_S * turns0 && best.path[1].side === main.path[1].side) { route = best; main = null; }
         if (main) {
             var by = L.map(function (d) {                                    // the door of each line the planned route goes by
                 for (var i = 1; i < main.path.length; i++) if ((main.path[i - 1].lon - d.lon) * (main.path[i].lon - d.lon) <= 0) {
@@ -322,7 +340,7 @@ var NavAdvice = (function () {
             var o = best.path[i - 1];
             if (o && (p.lon - last.lon) * (st.lon - last.lon) >= 0 && (o.lat - MID) * (p.lat - MID) < 0 && p.lat > MID === (end === 2)) cross = { t: p.t, to: end };
         });
-        return { lines: L.map(function (d) { return d.name; }), lon: last.lon, best: best.seq, options: all.map(function (o) { return { seq: o.seq, loss: o.t - best.t, turns: o.turns - best.turns, path: o.path }; }), loss: loss, tide: tide, cross: cross };
+        return { lines: L.map(function (d) { return d.name; }), lon: last.lon, best: best.seq, options: all.map(function (o) { return { seq: o.seq, loss: o.t - best.t, turns: o.turns - best.turns, path: o.path }; }), loss: loss, tide: tide, cross: cross, route: route };
     }
     /** The other route against ours: less time first, then fewer turns. Always which and by how much, never "either". */
     function against(loss, turns) {
@@ -438,6 +456,12 @@ var NavAdvice = (function () {
         if (!course.ok) out.stuck = { leg: course.leg, why: course.why, ends: course.ends || null, foul: course.foul || 0, from: course.leg ? marks[course.leg - 1] : { lat: st.lat, lon: st.lon } };
         if (!course.legs.length) { out.why = out.say.sub = 'No route: ' + course.why; return out; }
         course.legs.forEach(function (l) { var c = l.wait ? { path: l.path, stall: null } : calm(l.path); l.path = c.path; l.stall = c.stall; });
+        var gate = course.legs.map(function (l, i) {
+            if (l.other || l.wait || i && E.dist(l.path[0], marks[i]) < 12000) return null;
+            var d = doors(i ? l.path[0] : st, marks[i], env({}), null, l);
+            reroute(course, i, d);
+            return d;
+        });
         out.legs = course.legs.map(function (l) { return { t: l.t, stall: l.stall, noTide: l.noTide, path: l.path, other: l.other && { path: l.other.path, says: otherWay(l.other) } }; });
         out.eta = course.ok ? course.eta : null; out.why = course.ok ? null : course.why;
         out.turns = E.turnsOf(course.legs[0].path);
@@ -462,13 +486,23 @@ var NavAdvice = (function () {
         });
         if (g != null && Math.abs(g) >= 10) W.push('Starting on ' + (right ? 'port' : 'starboard') + ' and going ' + (right ? 'right' : 'left') + ' is quicker to ' + mark.name + ' in ' + agree + ' of ' + gains.length + ' what-ifs (tide and wind a little off' + (data.fc ? ', or the forecast shift not coming' : '') + ')');
         var fcast = coming(data.fc, st, course.legs[0].t, up, st.forecast, after, forecastOff(st, data.fc, null)); if (fcast) W.push(fcast);
+        var gap = noTideWords(course.legs); if (gap) W.push(gap);
         if (two.left && two.left.ok && two.right.ok) {
             var a = along(tide, early(two.left.path), brg), b = along(tide, early(two.right.path), brg);
             W.push('Tide toward the mark, first 10 min: ' + kn(a) + ' going left, ' + kn(b) + ' going right');
         }
         var first = course.legs[0], o1 = first.long || first.short;
-        out.doors = doors(st, mark, env({}), null, first);
+        out.doors = gate[0] || doors(st, mark, env({}), null, first);
         out.alt = first.other || first.wait ? null : second(first, out.doors, o1 ? [first, o1, first.long ? 'the long way' : 'the short way'] : two.left && two.left.ok && two.right.ok ? right ? [two.right, two.left, 'left first'] : [two.left, two.right, 'right first'] : null);
+        // the Gate again on the way home: the same choice, at the tide there will be then
+        course.legs.forEach(function (l, i) {
+            var d = i && !out.home && gate[i], o = d && d.lines.indexOf('at the bridge') >= 0 && second(l, d, null);
+            if (!d || d.lines.indexOf('at the bridge') < 0) return;
+            d.cross = null;                                              // hours away: the map shows where, a countdown would not hold
+            out.home = { i: i, doors: d };
+            if (o) { out.legs[i].other = { path: o.path, at: o.at, says: o.says }; W.push('Through the Gate to ' + marks[i].name + ', the other way. ' + o.says); }
+        });
+        if (marks.some(function (k) { return k.lon < -122.57; })) W.unshift('Not in this plan: depth and swell. In a big swell keep the route off the Potato Patch (Four Fathom Bank)');
         // the tide each leg will meet: it turns while we race
         course.legs.forEach(function (l, i) {
             var x = along(tide, l.path, E.bearing(l.path[0], marks[i]));
@@ -518,6 +552,7 @@ var NavAdvice = (function () {
         var p = plan(st, inp.marks, { water: data.water, polar: data.polar, layers: data.layers, fc: data.fc, timing: out.timing, lift: out.fleet.lift });
         out.say = voice.say(st, mark, p, out.fleet, out.timing);
         var fcast = p.ok && coming(data.fc, st, p.course.legs[0].t, up, false, inMin(st.t), forecastOff(st, data.fc, st.backup ? null : p.tideNow)); if (fcast) out.say.why.push(fcast);
+        var gap = p.ok && noTideWords(p.course.legs); if (gap) out.say.why.push(gap);
         if (p.ok) {
             out.legs = p.course.legs.map(function (l) { return { t: l.t, noTide: l.noTide, path: l.path }; });
             out.eta = p.course.ok ? p.course.eta : null; out.why = p.course.ok ? null : p.course.why;

@@ -83,6 +83,7 @@ class TidalFlowOverlay {
         this.grid = null;  // { bounds, nx, ny, u[][], v[][] }
 
         // HYCOM ocean currents (outside SFBOFS bounds)
+        this.gridOnly = false; // race mode: nothing but the grid
         this.hycomGrid = null;  // { bounds, nx, ny, u[][], v[][] }
 
         // Heatmap
@@ -234,13 +235,14 @@ class TidalFlowOverlay {
                         }
                     }
                 }
+                if (this.gridOnly) return { vx: 0, vy: 0, speed: 0 };
                 // Inside SFBOFS bounds but no data — use IDW stations
                 return this._interpolateIDW(lat, lon);
             }
         }
 
         // Outside SFBOFS: use HYCOM ocean currents
-        const hycom = this._interpolateAtHycom(lat, lon);
+        const hycom = this.gridOnly ? null : this._interpolateAtHycom(lat, lon);   // race mode shows another time: what we know of now must not fill the gaps
         if (hycom) return hycom;
 
         return { vx: 0, vy: 0, speed: 0 };
