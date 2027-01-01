@@ -386,6 +386,8 @@ class TidalFlowOverlay {
         const octx = offscreen.getContext('2d');
         const imageData = octx.createImageData(w, h);
         const pixels = imageData.data;
+        // race mode: the forecast ends at sea and round a past race; fading there says so better than a hard box of colour
+        const soft = this.gridOnly ? Math.min(10, Math.min(w, h) / 6) : 0;
 
         for (let iy = 0; iy < h; iy++) {
             for (let ix = 0; ix < w; ix++) {
@@ -407,7 +409,7 @@ class TidalFlowOverlay {
                     pixels[idx] = r;
                     pixels[idx + 1] = gr;
                     pixels[idx + 2] = b;
-                    pixels[idx + 3] = 255;
+                    pixels[idx + 3] = soft ? Math.round(255 * Math.min(1, Math.min(ix, iy, w - 1 - ix, h - 1 - iy) / soft)) : 255;
                 }
             }
         }
