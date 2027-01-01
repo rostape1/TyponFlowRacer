@@ -57,6 +57,7 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
         r.legs.forEach((l, i) => l.path.forEach(p => ok(!water.land(p.lat, p.lon) && water.at(p.lat, p.lon) !== 2, `course ${c.number} leg ${i + 1} crosses land or a closed area at ${p.lat},${p.lon}`)));
         c.marks.forEach(k => ok(k.finish || k.side === 'P' || k.side === 'S', 'a side for ' + k.name));
     });
+    ok(A.hm(14100) === '3 h 55 min' && A.hm(3599) === '1 h 0 min' && A.NOTES.every(n => n[0] && n[1].every(x => x && !/undefined|NaN/.test(x))), 'the notes for the crew are whole');
     // 4b. Offshore: the Lightship and Duxship courses plan in light and fresh wind, keep off the land, and say where the tide forecast ends
     const sea = F.tideFile(J('races/tide/BBS2026-R1.json')), t0 = sea.t[0];       // the boat has this file too
     for (const [c, twd, tws] of [[6, 255, 7.8], [6, 290, 18], [7, 255, 12]]) {
