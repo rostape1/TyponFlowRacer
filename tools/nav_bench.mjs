@@ -16,12 +16,14 @@ const E = q('../static/js/nav-engine.js'), A = q('../static/js/nav-advice.js'), 
 const src = f => readFileSync(new URL('../static/js/' + f, import.meta.url), 'utf8'), box = {}; new Function('module', src('helm-targets.js') + src('helm-logic.js') + ';module.L=HelmLogic')(box);
 const med = a => { a = [...a].sort((x, y) => x - y); return a[a.length >> 1]; }, KN = E.KN, EARLY = +(process.env.TIDE_EARLY || 0);
 const courses = J('races/courses-bbs2026.json');
+const FIELD_K = +(process.env.FIELD || 0);
 let L0; const setup = () => L0 ||= { polar: E.makePolar(box.L), water: E.makeWater(J('races/bay_shore.json'), courses.zones), bbs: J('races/bbs2026.json') };
 
 function race(id) {
     const { bbs } = setup(), B = bbs.races.find(r => r.id === id), d = B ? { races: [B], fields: bbs.fields } : J('races/' + id + '.json');
     return { feed: F.replay(d.races[0], d.fields, B ? J('races/' + id + '-fleet.json') : null), layers: [F.tideFile(J('races/tide/' + id + '.json'))] };
 }
+const HIND = J('../tools/wind_hindcast.json'), fcOf = id => F.windGrid(HIND[id]);
 export function legsOf(id) { const out = legs(id); if (out.length) out.at(-1).last = true; return out; }
 function legs(id) {
     const c = courses.courses.find(c => c.race === id), { feed } = race(id), T = feed.track, out = [];
@@ -40,13 +42,13 @@ function run(leg) {
     // the log is the wind over the water where Typon was; over the ground it is the same for the model boat, wherever that is
     const near = t => { let a = 0, b = feed.track.length - 1; while (a < b) { const m = a + b >> 1; feed.track[m].t < t ? a = m + 1 : b = m; } return feed.track[a]; };
     const there = (w, p, t) => { const q = near(w.t); return { t: w.t, ...E.overWater(E.overWater(w, truth.at(q.lat, q.lon, w.t), -1), truth.at(p.lat, p.lon, t), 1) }; };
-    const logged = t => { let k = Math.max(0, Math.min(W.length - 1, Math.round((t - W[0].t) / 30))); while (k && W[k].t > t) k--; return W[k]; }, wind = (p, t) => there(logged(t), p, t);
+    const logged = t => { let k = Math.max(0, Math.min(W.length - 1, Math.round((t - W[0].t) / 30))); while (k && W[k].t > t) k--; return W[k]; }, field = process.env.FIELD && fcOf(leg.id), wind = (p, t) => { const w = there(logged(t), p, t); if (field) { const q = near(t), a = field(q.lat, q.lon, t), b = field(p.lat, p.lon, t); w.twd = E.norm(w.twd + FIELD_K * E.wrap(b.twd - a.twd)); w.tws *= E.clip(1 + FIELD_K * (b.tws / Math.max(a.tws, 2) - 1), 0.6, 1.6); } return w; };
     const tide = (p, t) => truth.at(p.lat, p.lon, t) || { e: 0, n: 0 }, own = feed.track.filter(p => p.t >= was.t0 && p.t <= was.t1), p0 = own.find(p => p.side) || own[0], start = { lat: own[0].lat, lon: own[0].lon, t: leg.t0, side: p0.side };
     const world = { water, polar, tide: { at: (a, b, t) => truth.at(a, b, t) }, wind: (a, b, t) => wind({ lat: a, lon: b }, t) };
     const step = (b, side, twa, w, dt) => { const h = (w.twd + side * twa) * Math.PI / 180, v = polar.speed(twa, w.tws), c = tide(b, b.t); return { lat: b.lat + (v * Math.cos(h) + c.n) * KN * dt / 111320, lon: b.lon + (v * Math.sin(h) + c.e) * KN * dt / (111320 * Math.cos(b.lat * Math.PI / 180)), t: b.t + dt, side }; };
     const DT = 10, away = t => (t - leg.t0) / 60;
     function sail(mode) {
-        const voice = A.create(), data = { water, polar, layers }, seen = [], path = []; let b = { ...start }, res = null, at = -1e9, stay = -1e9, inShut = 0, tacks = 0;
+        const voice = A.create(), data = { water, polar, layers, fc: process.env.FC ? fcOf(leg.id, was.t0 - leg.t0) : null }, seen = [], path = []; let b = { ...start }, res = null, at = -1e9, stay = -1e9, inShut = 0, tacks = 0;
         for (let n = 0; E.dist(b, mark) > 50; n++) {
             if (b.t > leg.t0 + 2.5 * (leg.t1 - leg.t0)) return { min: NaN, tacks, path };
             const w = wind(b, b.t), c = tide(b, b.t), brg = E.bearing(b, mark), up = Math.abs(E.wrap(brg - w.twd)) < 90, tg = polar.target(w.tws), f = E.fetchTo(brg, w, c, polar);

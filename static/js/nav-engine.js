@@ -26,6 +26,9 @@ var NavEngine = (function () {
         return row(a[0]) * (1 - a[1]) + row(a[0] + 1) * a[1];
     }
     var HALF_S = 300;               // s for half a wind shift to swing back (tools/nav_backtest.mjs sim)
+    // of a change of wind the forecast has coming, the share to count on while we measure the wind ourselves: at five NOAA stations,
+    // 106 afternoons, all of it missed by more than none of it 1 to 3 h ahead (docs/navigator.md, "The forecast's shifts")
+    var SHIFT_SHARE = 0.5;
     var SHORE_M = 100;              // the owner's margin off the land (2026-12-25)
     var TURN_WORTH_S = 10;          // a planned tack or gybe must win its own cost back, and this much more
     var REACH_STEPS = [62, 78, 95, 115];
@@ -154,7 +157,11 @@ var NavEngine = (function () {
             var twd = w.twd + (back ? back * (1 - Math.pow(0.5, Math.max(0, t - w.t) / half)) : 0), tws = w.tws, f = base && w.fc(lat, lon, t);
             // a plan made from the forecast itself follows it: a calm morning is no reason to doubt the afternoon's breeze
             if (f && w.plain) { twd += wrap(f.twd - base.twd); tws = f.tws; }
-            else if (f) { twd += clip(wrap(f.twd - base.twd), -40, 40); tws *= clip(f.tws / Math.max(base.tws, 2), 0.6, 1.6); }
+            else if (f) {
+                // how it differs there now, all of it; how it is to change until then, half (SHIFT_SHARE)
+                var h = w.fc(lat, lon, w.t), turn = wrap(h.twd - base.twd) + SHIFT_SHARE * wrap(f.twd - h.twd), s = h.tws + SHIFT_SHARE * (f.tws - h.tws);
+                twd += clip(turn, -40, 40); tws *= clip(s / Math.max(base.tws, 2), 0.6, 1.6);
+            }
             if (w.lift) {
                 var across = (lon - w.lon) * mPerLon(lat) * Math.cos(w.lift.brg * D2R) - (lat - w.lat) * M_LAT * Math.sin(w.lift.brg * D2R);
                 twd += (across > 0 ? w.lift.right : w.lift.left) * Math.min(1, Math.abs(across) / 926);
@@ -411,7 +418,7 @@ var NavEngine = (function () {
         return { ok: true, eta: at.t, legs: legs };
     }
 
-    return { KN: KN, SHORE_M: SHORE_M, wrap: wrap, norm: norm, clip: clip, dist: dist, bearing: bearing, offset: offset, tackCost: tackCost,
+    return { KN: KN, SHORE_M: SHORE_M, wrap: wrap, norm: norm, clip: clip, dist: dist, bearing: bearing, offset: offset, tackCost: tackCost, SHIFT_SHARE: SHIFT_SHARE,
         makeWater: makeWater, makeTide: makeTide, makeWind: makeWind, overWater: overWater, waterWind: waterWind, makePolar: makePolar, fetchTo: fetchTo, solveLeg: solveLeg, solveCourse: solveCourse, turnsOf: turnsOf };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = NavEngine;
