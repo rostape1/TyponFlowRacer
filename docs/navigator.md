@@ -235,6 +235,10 @@ sailing instructions decide. Start and finish are where Typon's tracks begin and
 - Against Typon's two Lightship races with a saved tide: planned 3.9 and 4.2 h, sailed 4.2 and 5.2 h. Forecast wind, and no
   measured waves or sail changes: one check on two races, not a calibration.
 
+## Course and past race go together
+A past race has its own course. Choosing another course while one plays goes back to live planning (`_pickCourse`); before 1 Jan 2027 the
+old race's track and tide box stayed under the new course. In race mode the tide colours fade out where the forecast ends (`gridOnly` in tidal-flow.js).
+
 ## The i button: the plan explained
 Under the banner, which stays in sight. *This plan* is written from the live result (`_notesPlan` in race-view.js); *How it works* is
 `NavAdvice.NOTES`, with its numbers taken from the settings. Change the logic, change the note beside it.

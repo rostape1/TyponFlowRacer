@@ -140,6 +140,14 @@ class RaceView {
         }).catch(e => this._fail('This race did not load: ' + e.message));
     }
 
+    // a past race has one course: another one chosen is a plan, so the old race's track and tide go (1 Jan 2027: Duxship over BBS R1's track)
+    _pickCourse(number) {
+        const c = this.doc.courses.filter(c => c.number === number)[0];
+        if (this.src === 'live' || c && c.race === this.src) { this._setCourse(number, 0); return; }
+        this.saved.course = number; this.saved.idx = 0;
+        this.play.on = false;
+        this._setSource('live');
+    }
     _setCourse(number, idx) {
         this.course = this.doc.courses.filter(c => c.number === number)[0] || null;
         this.idx = this.course ? Math.min(idx, this.course.marks.length) : 0;
@@ -350,7 +358,7 @@ class RaceView {
     /** What can be said now: the last look's words, counted down, or why there are none. */
     _say(t) {
         if (this.err) return { kind: 'bad', main: 'NO ROUTE', sub: this.err, why: [] };
-        if (!this.course) return { kind: 'none', main: 'PICK A COURSE', sub: 'by its number', why: [] };
+        if (!this.course) return { kind: 'none', main: 'PICK A COURSE', sub: 'then the day and time of the start', why: [] };
         if (this.idx >= this.course.marks.length) return { kind: 'none', main: 'FINISHED', sub: '', why: [] };
         if (!this.feed || !this.inp) return { kind: 'none', main: 'LOADING', sub: '', why: [] };
         if (this._isPre(t)) {
@@ -431,7 +439,7 @@ class RaceView {
         const side = this._el('div', 'race-side', r), list = this._el('div', 'race-list', side);
         // the settings, as a list: what on the left, its value on the right
         const item = (label, kind, more) => { const l = this._el('label', 'race-item', list), w = this._el('span', 'race-item-k', l, label); if (more) this._el('small', '', w, more); const e = this._el(kind, 'race-value', l); e.setAttribute('aria-label', label); return e; };
-        this.sCourse = item('Course', 'select'); this.sCourse.addEventListener('change', () => this._setCourse(this.sCourse.value, 0));
+        this.sCourse = item('Course', 'select'); this.sCourse.addEventListener('change', () => this._pickCourse(this.sCourse.value));
         const field = (label, type, more) => { const e = item(label, 'input', more); e.type = type; e.addEventListener('change', () => { if (type === 'number') this.typedAt = Date.now(); this._preChanged(); }); return e; };
         this.fStart = field('Start', 'datetime-local', 'San Francisco time');
         this.fTwd = field('Wind from', 'number', '° true'); this.fTws = field('Wind speed', 'number', 'knots');
@@ -441,6 +449,7 @@ class RaceView {
         const gps = () => { this.saved.gps = !this.saved.gps; this._save(); this._gps(); this.lookT = -1e9; this._tick(); };
         this.bGpsSet = item('This device\'s GPS', 'button', 'when the boat\'s is out of reach'); this.bGpsSet.addEventListener('click', gps);
         this.preNote = this._el('div', 'race-note', side, '');
+        this.bPick = this._button(plan, 'Choose a course', () => this._open(true));
         this.bTomorrow = this._button(plan, 'Tomorrow', () => { this.fStart.value = RaceView.tomorrow(this.fStart.value, this._now()); this._preChanged(); });
         this.bGps = this._button(plan, 'Use this device\'s GPS', gps);
         this.fcBox = this._el('div', 'race-card', side);
@@ -732,7 +741,7 @@ class RaceView {
             // the second route, dotted, with what it would win or lose against ours
             const pre = this._isPre(t), alt = on === 0 && res.alt, two = pre && res.legs[on].other || alt;
             if (two) this._path('polyline', two.path.map(p => [p.lat, p.lon]), { color: '#07203a', weight: 3, opacity: 0.85, dashArray: '2 7', interactive: false }).addTo(G);
-            if (two && two.at) this._label([two.at.lat, two.at.lon], two.says.replace(/^.*?: |(,| but) .*$/g, ''), 'race-tip-alt', 'top').addTo(G);
+            if (two && two.at) this._label([two.at.lat, two.at.lon], RaceView.short(two.says), 'race-tip-alt', 'top').addTo(G);
             (res.turns || []).filter(u => u.t > T).forEach(u => this._path('circleMarker', [u.lat, u.lon], { radius: 5, color: '#07203a', weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(G));
         }
         // live, the Map shows every boat itself
@@ -768,6 +777,8 @@ class RaceView {
     }
 
     static get NOTES() { return NavAdvice.NOTES; }
+    /** The second route's words for its label on the map. Quicker but not chosen: the turns are why, so the label gives those. */
+    static short(says) { const m = says.match(/faster but (\d+ more turns?)/); return m ? m[1] : says.replace(/^.*?: |(,| but) .*$/g, ''); }
     static title(c) { return c.title || 'Course ' + c.number; }
     /** '2026-12-27T00:00' as UTC, ms, or NaN. Open-Meteo names no run, and Chrome reads 'null:00Z' as the year 2000: a fresh forecast was TOO OLD. */
     static hourOf(s) { return /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(s) ? Date.parse(s + ':00Z') : NaN; }
@@ -805,15 +816,16 @@ class RaceView {
         if (this.notesOn) this._notesPlan(t);
         const silent = this.src === 'live' && !this.live.instruments(t), backup = silent && this.inp && this.inp.st.backup;
         const live = this.src === 'live', short = C && RaceView.title(C), st = this._startT();
-        this.sumMain.textContent = !C ? 'Choose a course' : !live ? short + ' · past race' : short + (pre ? ' · ' + this._when(st) : '');
-        this.sumSub.textContent = !C ? 'then the start time' : C.name;
+        this.sumMain.textContent = !C ? 'Choose a course' : !live ? (C.race ? this.doc.regatta + ' R' + C.race.slice(-1) : short) + ' · past race' : short + (pre ? ' · ' + this._when(st) : '');
+        this.sumSub.textContent = !C ? 'then the start time' : !live ? short + ': ' + C.name : C.name;
         this.sumDo.textContent = this.opened ? 'Done' : 'Edit';
         if (this.small && (!C || this._away(t))) this._hide(false);        // something to choose first
         this.fStart.parentNode.style.display = live ? '' : 'none';
         this.fTwd.parentNode.style.display = this.fTws.parentNode.style.display = pre || silent ? '' : 'none';
         if (!pre) this.fTwd.placeholder = this.fTws.placeholder = 'forecast';
         this.bTomorrow.style.display = this._away(t) ? '' : 'none';
-        this.bGps.style.display = silent && !pre && !this.saved.gps && !this._away(t) ? '' : 'none';
+        this.bPick.style.display = C ? 'none' : ''; this.transport.style.visibility = C ? '' : 'hidden';
+        this.bGps.style.display = C && silent && !pre && !this.saved.gps && !this._away(t) ? '' : 'none';
         this.bGpsSet.parentNode.style.display = silent || live && this.saved.gps ? '' : 'none'; this.bGpsSet.textContent = this.saved.gps ? 'On' : 'Off';
         if (!pre) this.preNote.textContent = silent && this.gpsMsg ? this.gpsMsg : backup ? 'BACKUP: position from this device, ' + this.hand.from + '. Magnetic wind plus 13° is true. No measured tide, no wind shifts. Enter the wind again when it changes.' : silent && this.saved.gps ? 'Enter the wind (true direction and knots); an entry counts for 45 min.' : '';
         // what it plans with, live only: at the top until the start and whenever something is wrong, else under what it sees
