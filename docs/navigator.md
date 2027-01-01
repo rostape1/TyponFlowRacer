@@ -220,6 +220,25 @@ charted positions. The south tower and Anita Rock zones are the owner's
 word, drawn by eye: check them against the sailing instructions.
 `bay_shore.json` is the shoreline (`tools/bay_shore.mjs`).
 
+**Offshore** (Lightship, Duxship; from 1 Jan 2027). Buoys as in the YRA mark list (github.com/nkiesel/YRA-Marks); Typon's five
+tracks of 2023 to 2026 pass within 50 m of them. Left to port, as Typon did in four of five Lightship roundings: the
+sailing instructions decide. Start and finish are where Typon's tracks begin and end, off St. Francis YC.
+- The shoreline now reaches 122.78 W (the old area is unchanged, cell for cell). The tide forecast ends at 122.65 W, 3.7 km short of
+  both buoys: no tide is taken there, and the plan says so. The wind forecast reaches 122.95 W. So the Farallones do not
+  fit yet: they need a wider wind grid, shoreline and a longer plan.
+- Legs over 12 km are searched in 45 s steps, and in 3 min steps west of Point Bonita (`SEA_LON`, `SEA_STEP`). Before, the search ran out
+  and blamed the tide. Steps of 60, 45 and 36 s give the same course time within 2 min, but the sides of the Gate differ by
+  about 1 min: read a smaller difference than that as level.
+- City side, middle or north at the bridge is worked out for the way out and for the way home, at the tide expected then. When going by
+  one of them beats the line the search drew, it becomes the plan (`reroute`).
+- It knows no depth and no swell, so the plan says to keep off the Potato Patch in a big swell. It does not route round it.
+- Against Typon's two Lightship races with a saved tide: planned 3.9 and 4.2 h, sailed 4.2 and 5.2 h. Forecast wind, and no
+  measured waves or sail changes: one check on two races, not a calibration.
+
+## Tide, Wind or Both on the map
+The switch in race mode. Wind is white arrows pointing where it blows, with knots, for the slider's time, from the same HRRR forecast the
+route uses; always white, because colours mean tide. Live only: past races have no saved forecast on the page. No forecast for that time: it says so and draws none.
+
 ## Where it runs
 In the browser, in a worker (`nav-worker.js`): the Pi only serves the files and the forecast. A look takes 0.2 to
 0.5 s on a laptop, and 1.6 to 2.6 s with the processor slowed six times, once a minute. No internet is needed except to fetch a new tide

@@ -51,12 +51,23 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
 {
     ok(water.at(37.80, -122.44) === 1 && water.at(37.8262, -122.4229) === 1, 'the city and Alcatraz are land');
     ok(water.at(37.8200, -122.4500) === 0 && water.at(37.8135, -122.4778) === 2 && water.at(37.8095, -122.457) === 2 && water.at(37.812, -122.4568) === 0 && water.at(40, -122) === 3, 'open water, the south tower, off the map');
-    courses.courses.forEach(c => {
+    courses.courses.filter(c => c.race).forEach(c => {
         const tide = E.makeTide([F.tideFile(J('races/tide/' + c.race + '.json'))]), t = J('races/tide/' + c.race + '.json').hours[1], r = E.solveCourse({ ...c.start, t, side: -1 }, c.marks, { water, tide, wind: blow(235, 14), polar });
         ok(r.ok, `course ${c.number}: ${r.why}`);
         r.legs.forEach((l, i) => l.path.forEach(p => ok(!water.land(p.lat, p.lon) && water.at(p.lat, p.lon) !== 2, `course ${c.number} leg ${i + 1} crosses land or a closed area at ${p.lat},${p.lon}`)));
         c.marks.forEach(k => ok(k.finish || k.side === 'P' || k.side === 'S', 'a side for ' + k.name));
     });
+    // 4b. Offshore: the Lightship and Duxship courses plan in light and fresh wind, keep off the land, and say where the tide forecast ends
+    const sea = F.tideFile(J('races/tide/BBS2026-R1.json')), t0 = sea.t[0];       // the boat has this file too
+    for (const [c, twd, tws] of [[6, 255, 7.8], [6, 290, 18], [7, 255, 12]]) {
+        const C = courses.courses[c], p = A.prestart({ st: { t: t0, ...C.start, twd, tws, forecast: true }, marks: C.marks }, { water, polar, layers: [sea] });
+        ok(p.eta && p.legs.length === C.marks.length, `${C.title} ${twd}/${tws}: ${p.why}`);
+        p.legs.forEach((l, i) => { ok(Math.abs(l.path[l.path.length - 1].t - l.t) < 1 && (!i || Math.abs(l.path[0].t - p.legs[i - 1].t) < 1), C.title + ': each leg starts when the one before ends');
+            l.path.forEach(q => ok(!water.land(q.lat, q.lon) && water.at(q.lat, q.lon) !== 2, `${C.title} leg ${i + 1} on land or in a closed area at ${q.lat},${q.lon}`)); });
+        ok(p.home && A.doorWords(p.home.doors, t0).length >= 3 && (p.doors || c === 7), C.title + ': the sides of the Gate, out and home');
+        ok(p.say.why.some(x => /no tide forecast/.test(x)), C.title + ': says the tide forecast ends');
+        ok(/depth and swell/.test(p.say.why[0]), C.title + ': says what it does not know');
+    }
     ok(!E.solveLeg(at, { lat: 37.78, lon: -122.45 }, env({ water })).ok, 'a mark in the city is refused');
 }
 // 5. What it says: a tack only for a clear gain net of its cost, twice running; silence when the inputs are bad
