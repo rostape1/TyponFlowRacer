@@ -41,6 +41,17 @@ final class SoundEngine {
         synth?.set(SoundMix.levels(m))
     }
 
+    /// The voice at the helm (ReplayCore SailCaller says what and when), so you can watch the sails: its own button
+    var voiceOn = true { didSet { if !voiceOn { voice.stopSpeaking(at: .immediate) } } }
+    private let voice = AVSpeechSynthesizer()
+    func say(_ words: String) {
+        guard voiceOn else { return }
+        voice.stopSpeaking(at: .immediate)                     // the newest call is the one that counts
+        let u = AVSpeechUtterance(string: words)
+        u.voice = AVSpeechSynthesisVoice(language: "en-US")
+        voice.speak(u)
+    }
+
     /// Built outside the main actor: the audio thread calls this block, and it only touches the synth.
     nonisolated private static func source(format: AVAudioFormat, synth: SoundSynth) -> AVAudioSourceNode {
         AVAudioSourceNode(format: format) { _, _, frameCount, list -> OSStatus in

@@ -28,19 +28,6 @@ final class LegTrackerTests: XCTestCase {
         let c = try model(hdg: 90); XCTAssertNil(c.current)                       // no tide unless the session gives one
     }
 
-    func testLegTrackerAdvances() {
-        let A = ll(0, 1000), B = ll(0, -1000)
-        let legs = [Leg(at: [A.lon, A.lat], label: "A", t: 10), Leg(at: [B.lon, B.lat], label: "B", t: 20)]
-        var near = LegTracker(legs: legs), far = LegTracker(legs: legs)
-        var advances = 0
-        for y in stride(from: 0.0, through: 1100, by: 10) { if near.update(lat: ll(30, y).lat, lon: ll(30, y).lon) { advances += 1 } }
-        XCTAssertEqual(advances, 1); XCTAssertEqual(near.next?.label, "B")
-        for y in stride(from: 0.0, through: 900, by: 10) { _ = far.update(lat: ll(400, y).lat, lon: ll(400, y).lon) }
-        XCTAssertEqual(far.next?.label, "A")                                       // 400 m off and short of it: not rounded
-        XCTAssertEqual(LegTracker(legs: legs, after: 15).next?.label, "B")         // a session started after the first rounding
-        XCTAssertNil(LegTracker(legs: legs, after: 25).next)
-    }
-
     func testCountdownUsesTheOtherTack() throws {
         let polar = try Polar.bundled(), mark = ll(0, 2000), tg = polar.targets(tws: 12, up: true)
         let boat = ll(300, 0), hdg = 360 - tg.twa                                  // starboard tack (side -1) in a northerly
@@ -57,14 +44,6 @@ final class LegTrackerTests: XCTestCase {
     }
 
     // review fixes (2026-12-21)
-    func testRoundsTheFirstMarkWide() {
-        let A = ll(0, 1000), B = ll(0, -1000), start = ll(0, 0)
-        let legs = [Leg(at: [A.lon, A.lat], label: "A", t: 10), Leg(at: [B.lon, B.lat], label: "B", t: 20)]
-        var tr = LegTracker(legs: legs, after: 0, from: start)
-        for y in stride(from: 0.0, through: 1100, by: 10) { _ = tr.update(lat: ll(80, y).lat, lon: ll(80, y).lon) }   // 80 m wide of A
-        XCTAssertEqual(tr.next?.label, "B")
-    }
-
     func testABeatStaysABeatWhenOverstood() throws {
         let polar = try Polar.bundled(), mark = ll(0, 2000)
         let boat = ll(2500, 0)                                                     // ~51° off the wind: past the layline

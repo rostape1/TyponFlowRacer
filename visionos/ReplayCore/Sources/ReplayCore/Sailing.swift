@@ -54,7 +54,7 @@ public struct TrimLoss: Sendable {
     }
 }
 
-public enum HelmError: Error, Equatable { case noWind, notOnWater, raceOver }
+public enum HelmError: Error, Equatable { case noWind, notOnWater, noCourse }
 
 /// Your boat, in metres east (x) and south (z) of where you took the helm.
 public struct SailState: Sendable {
@@ -79,8 +79,12 @@ public struct Sailing: Sendable {
     /// the true wind now, and the angle (signed: + wind on the side `side` says)
     public private(set) var wind: Wind?
     public private(set) var twa: Double = 0
+    /// her velocity over the ground in the last step, knots east and north
+    public private(set) var vel: (e: Double, n: Double) = (0, 0)
     private var heelTable: [(twa: Double, tws: Double, heel: Double)] = []
     private var kiteTimer = 0.0
+    /// The wind by race time, where the race file has her wind smoothed (SailPlan); nil: her log's, as it swings
+    public var windAt: (@Sendable (Double) -> Wind)? = nil
     /// The tide under her (lat, lon, race time) -> knots east, north, or nil there; set by the session from the
     /// race's tide file (Tide.swift). It carries her over the ground; nil = no tide, as before the laylines.
     public var current: (@Sendable (Double, Double, Double) -> (e: Double, n: Double)?)? = nil
@@ -89,9 +93,9 @@ public struct Sailing: Sendable {
     static let turnRate = 0.07
     static let maxRudder = 30.0
 
-    public init(polar: Polar, own: Track, t0: Double, at t: Double, lat0: Double, lon0: Double, loss: TrimLoss = .estimates) throws {
+    public init(polar: Polar, own: Track, t0: Double, at t: Double, lat0: Double, lon0: Double, loss: TrimLoss = .estimates, wind given: Wind? = nil) throws {
         guard let f = own.state(at: t, t0: t0) else { throw HelmError.notOnWater }
-        guard let w = own.wind(at: t, t0: t0) else { throw HelmError.noWind }
+        guard let w = given ?? own.wind(at: t, t0: t0) else { throw HelmError.noWind }
         self.polar = polar; self.own = own; self.t0 = t0; self.lat0 = lat0; self.lon0 = lon0; self.loss = loss
         let a = wrap180(f.hdg - w.twd), v0 = own.knots(at: t, t0: t0) ?? 0
         let trim = trimFor(twa: abs(a), awa: polar.awaByBow(twa: abs(a), tws: w.tws, stw: v0))
@@ -103,12 +107,26 @@ public struct Sailing: Sendable {
             guard let fr, let ws = own.wind, i < ws.count, let wi = ws[i] else { continue }
             heelTable.append((abs(wrap180(fr.hdg - wi.twd)), wi.tws, abs(fr.heel)))
         }
+        heelTable.sort { $0.twa < $1.twa }
+    }
+
+    /// Under way like this, the sails trimmed for it (the start of a session in the plan's wind).
+    mutating func start(hdg: Double, stw: Double, heel: Double, wind w: Wind) {
+        let a = wrap180(hdg - w.twd), r = trimFor(twa: abs(a), awa: polar.awaByBow(twa: abs(a), tws: w.tws, stw: stw))
+        s.hdg = hdg; s.stw = stw; s.heel = heel; s.boom = r.boom; s.jib = r.jib; s.side = a >= 0 ? 1 : -1; twa = a; wind = w
     }
 
     /// Her logged |heel| at a similar angle (±10°) and wind (±3 kn); the nearest angle's if none that close.
     func loggedHeel(twa: Double, tws: Double) -> Double {
-        let near = heelTable.filter { abs($0.twa - twa) <= 10 && abs($0.tws - tws) <= 3 }
-        if !near.isEmpty { return near.map { $0.heel }.reduce(0, +) / Double(near.count) }
+        // the table is in order of angle: only the rows within 10° are looked at, this runs every step
+        var lo = 0, hi = heelTable.count
+        while lo < hi { let m = (lo + hi) / 2; if heelTable[m].twa < twa - 10 { lo = m + 1 } else { hi = m } }
+        var sum = 0.0, n = 0.0, i = lo
+        while i < heelTable.count, heelTable[i].twa <= twa + 10 {
+            if abs(heelTable[i].tws - tws) <= 3 { sum += heelTable[i].heel; n += 1 }
+            i += 1
+        }
+        if n > 0 { return sum / n }
         return heelTable.min { abs($0.twa - twa) < abs($1.twa - twa) }?.heel ?? 0
     }
 
@@ -121,7 +139,7 @@ public struct Sailing: Sendable {
     /// One step of `seconds` at race time t, the wheel −1 (full to port) ... +1 (full to starboard).
     public mutating func step(seconds dt: Double, t: Double, wheel: Double) {
         guard dt > 0 else { return }
-        wind = own.wind(at: t, t0: t0)
+        wind = windAt?(t) ?? own.wind(at: t, t0: t0)
         var target = 0.0, heelTo = 0.0
         if let w = wind {
             let a = wrap180(s.hdg - w.twd), at = abs(a), side = a >= 0 ? 1 : -1
@@ -157,12 +175,16 @@ public struct Sailing: Sendable {
         s.heel += (heelTo - s.heel) * (1 - exp(-dt / 1.5))
         s.rudder = Self.maxRudder * min(max(wheel, -1), 1)
         s.hdg = (s.hdg + s.rudder * max(s.stw, 1.5) * Self.turnRate * dt + 360).truncatingRemainder(dividingBy: 360)
-        let v = s.stw * 0.514444 * dt, h = s.hdg * .pi / 180
-        s.x += sin(h) * v; s.z -= cos(h) * v
-        if let f = current, let c = f(lat0 - s.z / 111_320, lon0 + s.x / (111_320 * cos(lat0 * .pi / 180)), t) {
-            s.x += c.e * 0.514444 * dt; s.z -= c.n * 0.514444 * dt            // z is south
-        }
+        // over the ground with the tide (z is south); x in metres at lat0, so the longitude is right where she is now
+        let h = s.hdg * .pi / 180, lat = lat0 - s.z / 111_320, c0 = cos(lat0 * .pi / 180)
+        let c = current?(lat, lon0 + s.x / (111_320 * c0), t)
+        vel = (s.stw * sin(h) + (c?.e ?? 0), s.stw * cos(h) + (c?.n ?? 0))
+        s.x += vel.e * 0.514444 * dt * c0 / cos(lat * .pi / 180)
+        s.z -= vel.n * 0.514444 * dt
     }
+
+    /// Aground: back to where she was, stopped.
+    public mutating func aground(atX x: Double, z: Double) { s.x = x; s.z = z; s.stw = 0; vel = (0, 0) }
 
     /// Your boat as a replay frame, for drawing her as the replay does.
     public func frame() -> Frame {
@@ -170,21 +192,6 @@ public struct Sailing: Sendable {
         return Frame(lat: lat0 - s.z / 111_320, lon: lon0 + s.x / (111_320 * cos(lat0 * .pi / 180)), hdg: s.hdg,
                      heel: s.heel, boom: sd * s.boom, jib: sd * s.jib, spin: s.spin.map { sd * max($0, 0.01) })
     }
-}
-
-/// The race clock at the helm: real time (1x, pause allowed), and only until the race's end.
-public enum HelmClock {
-    public static let speed = 1.0
-    /// the clock stops exactly at the end (ReplayClock.advance clamps to it), so the end itself is over
-    public static func allowed(t: Double, end: Double) -> Bool { t < end }
-}
-
-/// Why a helm session stops now, in the panel's words; nil while it sails on. Her log ending (she finished,
-/// or the logger stopped) is not "no wind".
-public func helmStop(t: Double, end: Double, hasWind: Bool, onWater: Bool) -> String? {
-    if !HelmClock.allowed(t: t, end: end) { return "race over" }
-    if !hasWind { return onWater ? "no wind logged here" : "Typon's log ends here" }
-    return nil
 }
 
 /// The wheel turned by hand (Take Helm phase 2): grip it, move your hand round the hub, and it follows.

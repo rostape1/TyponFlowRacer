@@ -21,9 +21,12 @@ struct ImmersiveView: View {
             let world = Entity()
             world.name = "world"
             content.add(world)
-            content.add(Self.sky())
+            let sky = Self.sky()
+            ticker.sky = sky
+            content.add(sky)
             ticker.subscription = content.subscribe(to: SceneEvents.Update.self) { event in
                 ticker.scene?.tick(event.deltaTime)
+                if let s = ticker.scene { ticker.sky?.orientation = s.root.orientation }     // it turns with the world, so the sun stays put in it
             }
         } update: { content in
             guard let world = content.entities.first(where: { $0.name == "world" }) else { return }
@@ -41,11 +44,12 @@ struct ImmersiveView: View {
                 if var g = grip { helm.grip(g.wheel(handAngle: a)); g.follow(handAngle: a); grip = g }
                 else { grip = WheelGrip(handAngle: a, wheel: helm.wheel) }
             })
+        .onChange(of: grip == nil) { _, free in scene?.helm?.pinched = !free }              // held: the helmsman lets go
         .task(id: store.currentRaceID) { await load() }
         .task { await hands.run() }
         .onChange(of: store.stance) { _, s in scene?.setStance(s) }
         .onAppear { store.immersiveOpen = true; store.sound.immersed = true; store.playback?.slowTacks = true }      // slow through her tacks
-        .onDisappear { store.immersiveOpen = false; store.sound.immersed = false; hands.stop(); store.playback?.slowTacks = false; store.playback?.helm = nil;   // off the boat, off the helm
+        .onDisappear { store.immersiveOpen = false; store.sound.immersed = false; hands.stop(); store.playback?.slowTacks = false; scene?.leaveHelm();   // off the boat, off the helm
                         openWindow(id: "races") }   // the race list back (closed on the way in)
     }
 
@@ -54,6 +58,10 @@ struct ImmersiveView: View {
         do {
             let s = try await RaceScene.load(entry, store: store, playback: store.playback, stance: store.stance)
             await Self.lightWithSky(s.root, race: s.race)
+            if let key = entry.skyKey, let sky = ticker.sky {
+                do { try await Self.dress(sky, with: store.file(entry.id + ".sky.usdz", key: key)) }
+                catch { print("TyponReplay: the race's sky did not load, the plain one stays: \(error)") }
+            }
             s.hands = hands
             scene = s; ticker.scene = s
         } catch {
@@ -71,6 +79,29 @@ struct ImmersiveView: View {
         let e = ModelEntity(mesh: .generateSphere(radius: 20_000), materials: [m])
         e.scale = [-1, 1, 1]                                   // turned inside out: drawn from within
         return e
+    }
+
+    /// The race's own sky in the plain one's place: the page's clouds, sun and blue (tools/bake_sky.mjs, make_vision.py), on a
+    /// dome whose way round is in the file. Shown as it is, no light on it.
+    private static func dress(_ sky: Entity, with file: URL) async throws {
+        let dome = try await Entity(contentsOf: file)
+        func unlit(_ e: Entity) {
+            if var m = e.components[ModelComponent.self] {
+                m.materials = m.materials.map { old in
+                    guard let p = old as? PhysicallyBasedMaterial, let t = p.baseColor.texture else { return old }
+                    var u = UnlitMaterial(applyPostProcessToneMap: false); u.color = .init(tint: .white, texture: t)
+                    return u
+                }
+                e.components.set(m)
+            }
+            for c in e.children { unlit(c) }
+        }
+        unlit(dome)
+        dome.scale = [20_000, 20_000, 20_000]
+        sky.components.remove(ModelComponent.self)
+        sky.scale = [1, 1, 1]
+        for c in Array(sky.children) { c.removeFromParent() }
+        sky.addChild(dome)
     }
 
     /// Everything lit by the race's sky (the page's: sky3d.js, the sun and the race's cloud in it, from the race file)

@@ -46,6 +46,8 @@ struct ChartState {
     var ghost: ChartBoat?                 // at the helm, the real Typon
     var marks: [Mark] = []
     var next: Leg?
+    /// at the helm the way round, in order, and how many of it are behind you
+    var legs: [[Double]] = [], from: [Double] = [], done = 0
     var port: [(lat: Double, lon: Double)] = [], stbd: [(lat: Double, lon: Double)] = []
     var t = 0.0                           // race time, for her track
 
@@ -58,7 +60,9 @@ struct ChartState {
             let f = h.sailing.frame(), name = race.boats.first { $0.own }?.name ?? "Typon"
             if let i = all.firstIndex(where: { $0.own }) { ghost = all[i]; all.remove(at: i) }
             all.append(ChartBoat(name: name, lat: f.lat, lon: f.lon, hdg: f.hdg, own: true))
-            next = h.nextMark
+            next = h.target
+            legs = h.course.legs.map { $0.at } + [h.course.at]
+            from = h.course.from; done = h.course.index
             if let v = h.laylines {
                 port = v.port?.pts.map { ($0.lat, $0.lon) } ?? []
                 stbd = v.stbd?.pts.map { ($0.lat, $0.lon) } ?? []
@@ -73,7 +77,7 @@ struct ChartState {
 }
 
 private final class Pin: MKPointAnnotation {
-    enum Kind { case own, ghost, rival, mark, next }
+    enum Kind { case own, ghost, rival, mark, next, number }
     var kind: Kind = .rival
     var hdg = 0.0
     var rgb: [[Double]] = []
@@ -117,6 +121,13 @@ struct ChartView: UIViewRepresentable {
         }
         if let n = state.next, !state.marks.contains(where: { abs($0.at[0] - n.at[0]) < 1e-6 && abs($0.at[1] - n.at[1]) < 1e-6 }) {
             pin(n.at[1], n.at[0], .next, n.label)                                   // an estimated mark, not in the list
+        }
+        for (i, at) in state.legs.enumerated() where i >= state.done {               // 1, 2 ... and F, in the order to round them
+            pin(at[1], at[0], .number, i == state.legs.count - 1 ? "F" : "\(i + 1)")
+        }
+        if !state.legs.isEmpty {
+            let way = ([state.from] + state.legs).map { CLLocationCoordinate2D(latitude: $0[1], longitude: $0[0]) }
+            let line = MKPolyline(coordinates: way, count: way.count); line.title = "course"; map.addOverlay(line, level: .aboveRoads)
         }
         if let g = state.ghost { pin(g.lat, g.lon, .ghost, nil, hdg: g.hdg) }
         for b in state.boats { pin(b.lat, b.lon, b.own ? .own : .rival, b.own ? nil : b.name, hdg: b.hdg) }
@@ -168,6 +179,7 @@ struct ChartView: UIViewRepresentable {
             switch line.title {
             case "port": r.strokeColor = UIColor(red: 0.86, green: 0.16, blue: 0.2, alpha: 0.85); r.lineWidth = 3
             case "stbd": r.strokeColor = UIColor(red: 0.15, green: 0.72, blue: 0.35, alpha: 0.85); r.lineWidth = 3
+            case "course": r.strokeColor = UIColor(red: 0.04, green: 0.09, blue: 0.16, alpha: 0.75); r.lineWidth = 1.5; r.lineDashPattern = [4, 4]
             default: r.strokeColor = UIColor.orange.withAlphaComponent(0.8); r.lineWidth = 2
             }
             return r
@@ -202,6 +214,11 @@ struct ChartView: UIViewRepresentable {
             case .rival: v.image = arrow(.systemBlue, 18); v.transform = turn
             case .mark: v.image = dot(buoy, 12, ring: false)
             case .next: v.image = dot(buoy, 24, ring: true)
+            case .number:                                                      // just under the mark it numbers
+                let l = UILabel(); l.text = p.title; l.font = .boldSystemFont(ofSize: 10); l.textAlignment = .center; l.textColor = .white
+                l.backgroundColor = UIColor(red: 0.04, green: 0.09, blue: 0.16, alpha: 0.85); l.frame = CGRect(x: 0, y: 0, width: 15, height: 15)
+                l.layer.cornerRadius = 7.5; l.clipsToBounds = true
+                v.frame = l.frame; v.addSubview(l); v.centerOffset = CGPoint(x: 0, y: 16)
             }
             if let title = p.title, p.kind == .rival || p.kind == .next {             // names beside the rivals and the next mark
                 let label = UILabel(); label.text = title; label.font = .boldSystemFont(ofSize: 11); label.textColor = .black

@@ -30,7 +30,7 @@ final class RaceScene {
     /// Typon's wheel, for the steering gesture
     private(set) var wheelEntity: Entity?
     /// Take Helm's session (shared by both views through the clock)
-    var helm: HelmSession? { playback.helm }
+    var helm: SailSession? { playback.helm }
     /// the app's sound, fed each frame (playSound); the hands, immersed (steerByHand)
     var sound: SoundEngine?
     var hands: HandGrab?
@@ -39,18 +39,30 @@ final class RaceScene {
     /// what Typon is doing this frame, for the sound: her bow's slam, the winch being ground, the genoa shaking
     private var ownSlam = 0.0, ownGrinding = false, ownFlog = 0.0
 
-    /// the tide under this race (ReplayStore.tide), for Take Helm; nil when there is none
-    var tide: RaceTide?
-    /// Take the helm now: Typon sails from the model, at 1x, her log a ghost. Throws why it cannot here.
-    func takeHelm() throws {
+    /// the tide under this race and the Bay's land (ReplayStore), for Take Helm; nil when there is none
+    var tide: RaceTide?, shore: Shore?
+    /// the replay's speed, given back when you leave the helm
+    private var replaySpeed = 30.0
+    /// You sail her (ReplayCore SailSession): from a minute before the gun, or from here when the race is under way
+    /// (again: from the start once more). The real Typon sails on as a ghost. Throws why it cannot.
+    func takeHelm(again: Bool = false) throws {
         guard let own = rigs.first(where: { $0.own }) else { throw HelmError.notOnWater }
-        playback.helm = try HelmSession(race: race, own: own.track, t: clock.t, tide: tide)
-        playback.clock.speed = HelmClock.speed
-        playback.slowTacks = false
+        let s = try SailSession(race: race, own: own.track, t: again ? race.replay.t0 : clock.t, tide: tide, shore: shore)
+        if let was = playback.helm { s.want = was.want; s.holds = was.holds } else { replaySpeed = clock.speed }
+        playback.helm = s
+        playback.clock.open = true                                 // the race runs on until you finish
+        playback.clock.seek(to: s.t0)
+        helmKite = KiteLog()
         playback.clock.play()
     }
     /// Back to the replay at this moment.
-    func leaveHelm() { playback.helm = nil; apply() }
+    func leaveHelm() {
+        guard playback.helm != nil else { return }
+        playback.helm = nil
+        playback.clock.open = false; playback.clock.speed = replaySpeed
+        playback.clock.seek(to: clock.t)                           // not past the race's end
+        apply()
+    }
     /// which way the board is turned (the View buttons); immersed, always behind Typon (chase)
     private(set) var heading: Heading = .windUp
     private var turn = AngleFilter(seconds: 2)
@@ -159,7 +171,8 @@ final class RaceScene {
         let race = try await store.race(entry.id)
         let scene = RaceScene(race: race, playback: playback)
         scene.sound = store.sound
-        scene.tide = await store.tide(raceId: entry.id)          // for Take Helm's laylines; nil: "no tide"
+        scene.tide = await store.tide(raceId: entry.id)          // for Take Helm; nil: "no tide"
+        scene.shore = await store.shore()
         let board = try await Entity(contentsOf: store.file(entry.id + ".board.usdz", key: entry.boardKey))
         // a box over the board for the drag that turns it (a volume's gestures need an input target)
         let b = race.board, depth = Float(b.half[1] + b.south)
@@ -290,6 +303,7 @@ final class RaceScene {
     // ---- the clock ----
     func tick(_ seconds: Double) {
         playback.tick()
+        if let c = helm?.call { helm?.call = nil; sound?.say(c) }          // what the voice calls out at the helm
         seaTime += seconds
         lastTick = seconds
         // The water moves past Typon at the replay's rate, at most seaPace times her real speed (as the 3D
@@ -320,6 +334,8 @@ final class RaceScene {
     /// Take Helm, Onboard, on the headset: a fist on the wheel's rim holds it, and the wheel follows your hands
     /// round the hub (ReplayCore RimGrip), one hand or both. The pinch still works (ImmersiveView).
     private func steerByHand() {
+        var held = false
+        defer { if hands != nil { helm?.rimHeld = held } }               // let go, and the helmsman takes her
         guard let hands, let helm, stance == .onboard, let w = wheelEntity, let parent = w.parent else { rimGrip = RimGrip(); return }
         if rimRadius == nil {                                          // the rim: half the wheel's width in its own plane
             let e = w.visualBounds(relativeTo: w).extents
@@ -330,7 +346,7 @@ final class RaceScene {
             let q = parent.convert(position: p, from: nil) - w.position     // the boat's frame, less the hub
             if let a = RimGrab.onRim(SIMD3(Double(q.x), Double(q.y), Double(q.z)), radius: rimRadius ?? 0.45) { on[id] = a }
         }
-        if let set = rimGrip.update(hands: on, wheel: helm.wheel) { helm.grip(set) }
+        if let set = rimGrip.update(hands: on, wheel: helm.wheel) { held = true; helm.grip(set) }
     }
     func play() { playback.clock.play() }
     func pause() { playback.clock.pause() }
@@ -401,9 +417,9 @@ final class RaceScene {
         lastRaceT = t
         if booms.count != rigs.count { booms = Array(repeating: BoomSpring(), count: rigs.count) }
         let own = rigs.first { $0.own }, t0 = race.replay.t0, helm = self.helm
-        seaWx = own?.track.seaWind(at: t, t0: t0)
+        seaWx = own?.track.seaWind(at: min(t, race.replay.t1), t0: t0)            // you may still be sailing after she finished
         // at the helm, Typon is where the model has her (her log is the ghost)
-        let ownFrame = { (o: Rig) in helm.map { $0.sailing.frame() } ?? o.track.smoothState(at: t, t0: t0) }
+        let ownFrame = { (o: Rig) in helm.map { $0.frame() } ?? o.track.smoothState(at: t, t0: t0) }
         if let h = helm {
             let v = h.sailing.s.stw * 0.514444, a = h.sailing.s.hdg * .pi / 180
             ownVel = (v * sin(a), -v * cos(a))
@@ -418,6 +434,7 @@ final class RaceScene {
             let swung = Frame(lat: f.lat, lon: f.lon, hdg: f.hdg, heel: f.heel, boom: booms[k].follow(f.boom, raceSeconds: raceStep), jib: f.jib, spin: f.spin)
             let p = BoatPose(frame: swung, model: r.model, board: race.board, zoom: zoom)
             if r.own { ownAt = (p.x, p.z); ownHdg = f.hdg }
+            if r.ghost, let o = ownP, hypot(p.x - o.x, p.z - o.z) < 12 * race.board.metres { r.boat.isEnabled = false; continue }   // not inside you at the start
             // riding the waves: each boat rises and falls on the sea's height where it is (the 3D page's
             // seaHeight), eased; the sea is flat here, so its mean height (seaLift) is taken off. Typon pitches
             // as she logged it, the rivals on the same sea out of step; with no log (a tracker race), a swell
@@ -452,9 +469,9 @@ final class RaceScene {
             let axis = r.model.jibAxis.count == 3 ? normalize(SIMD3<Float>(Float(r.model.jibAxis[0]), Float(r.model.jibAxis[1]), Float(r.model.jibAxis[2]))) : SIMD3<Float>(0, 1, 0)
             // the genoa luffs as it crosses the wind: shaking, harder the nearer the centreline (real time, so
             // it shakes in slow motion too)
-            // at the helm only the model's luff counts: her jib never crosses there, and sheeted in under 10° it
-            // shook all the time (the owner, 2026-12-21; P51)
-            let crossing = r.own && helm != nil ? 0 : max(0, 1 - abs(f.jib) / 10)
+            // at the helm she can be sheeted in to 8° and must not shake there (the owner, 2026-12-21; P51): under it
+            // she is only ever on her way across
+            let crossing = max(0, 1 - abs(f.jib) / (r.own && helm != nil ? 8 : 10))
             let luff = max(crossing, luffJib) * 0.07 * shake
             if r.own { ownFlog = p.jibVisible ? max(crossing, luffJib) : 0 }
             place(r.jib, at: r.model.pivots["jib"], turn: simd_quatf(angle: Float(p.jib + luff), axis: axis), mirror: p.jibMirror)
@@ -499,6 +516,10 @@ final class RaceScene {
             buoys.addChild(holder)
         }
         root.addChild(buoys)
+        // Take Helm's next mark: a tall see-through beacon, as on the page, with its name and how far
+        var m = UnlitMaterial(color: UIColor(red: 1, green: 0.69, blue: 0.13, alpha: 1)); m.blending = .transparent(opacity: 0.45)
+        let pole = ModelEntity(mesh: .generateCylinder(height: 70, radius: 1.6), materials: [m]); pole.position.y = 36
+        beacon.addChild(pole); beacon.isEnabled = false; root.addChild(beacon)
         placeBuoys()
     }
 
@@ -522,6 +543,9 @@ final class RaceScene {
     /// Over each rival: who's ahead (the page's tag: red ahead, green behind) when the page shows one, otherwise
     /// its name. Rebuilt only when its words change.
     private func placeTags(t: Double) {
+        guard helm == nil else { tagsAtHelm(); return }
+        beacon.isEnabled = false
+        for k in [Self.ghostTag, Self.markTag] { tags[k]?.e.isEnabled = false }
         let ahead = Dictionary(ahead(at: t).rows.map { ($0.ahead.boat, $0) }, uniquingKeysWith: { a, _ in a })
         for r in rigs where !r.own && !r.ghost {
             let a = ahead[r.index]
@@ -539,6 +563,40 @@ final class RaceScene {
             e.position = r.boat.position + [0, Float(BoatPose.boatScale(race.board, zoom: zoom) * 22), 0]   // over the masthead
         }
     }
+
+    /// At the helm, as on the page: a name and how far on the nearest six within 4 km and on the real Typon, and the
+    /// beacon over the next mark. Letters grow with the distance, so a mark a mile off can be read. (Who's ahead is worked
+    /// out from the real Typon's track, so it is not shown here.)
+    private func tagsAtHelm() {
+        guard let h = helm, let o = ownAt else { return }
+        let m = race.board.metres, now = seaTime
+        func metres(_ p: SIMD3<Float>) -> Double { hypot(Double(p.x) - o.x, Double(p.z) - o.z) / m }
+        func tag(_ key: Int, _ words: () -> String, _ colour: UIColor, at p: SIMD3<Float>, far: Double) {
+            if tags[key] == nil || now - (taggedAt[key] ?? -9) > 2 {                  // new letters at most every 2 s
+                let w = words()
+                taggedAt[key] = now
+                if tags[key]?.text != w, let e = Self.text(w, colour: colour) { tags[key]?.e.removeFromParent(); root.addChild(e); tags[key] = (e, w) }
+            }
+            guard let e = tags[key]?.e else { return }
+            e.isEnabled = true; e.position = p
+            e.scale = SIMD3(repeating: Float((stance != nil ? max(0.4, far * 0.012) : labelSize) / zoom))
+        }
+        let up = SIMD3<Float>(0, Float(BoatPose.boatScale(race.board, zoom: zoom) * 22), 0)
+        let others = rigs.filter { !$0.own && $0.boat.isEnabled }.map { ($0, metres($0.boat.position)) }
+        let near = Set(others.filter { !$0.0.ghost && $0.1 < 4000 }.sorted { $0.1 < $1.1 }.prefix(6).map { $0.0.index })
+        for r in rigs where !r.own {
+            let key = r.ghost ? Self.ghostTag : r.index, far = metres(r.boat.position)
+            guard r.boat.isEnabled, r.ghost || near.contains(r.index), far > 25 else { tags[key]?.e.isEnabled = false; continue }
+            tag(key, { (r.ghost ? "Real Typon" : race.boats[r.index].name) + " " + fmtDistLL(far) }, r.ghost ? .orange : .white, at: r.boat.position + up, far: far)
+        }
+        let n = h.target, p = race.board.point(lat: n.at[1], lon: n.at[0]), at = SIMD3<Float>(Float(p.x), Float(zoom > 1 ? seaLevel : 0), Float(p.z))
+        beacon.isEnabled = true; beacon.position = at
+        beacon.scale = SIMD3(repeating: Float(BoatPose.boatScale(race.board, zoom: zoom)))
+        tag(Self.markTag, { n.label + " " + fmtDistLL(metres(at)) }, UIColor(red: 1, green: 0.8, blue: 0.35, alpha: 1), at: at + up * 3.4, far: metres(at))
+    }
+    private static let ghostTag = -1, markTag = -2
+    private var taggedAt: [Int: Double] = [:]
+    private let beacon = Entity()
 
     /// Words a unit tall, centred, always facing you.
     private static func text(_ s: String, colour: UIColor) -> Entity? {
@@ -764,7 +822,7 @@ final class RaceScene {
 
     private func placeArrows(t: Double) {
         guard playback.windOn, let o = ownAt, let i = race.boats.firstIndex(where: { $0.own }), i < race.replay.boats.count,
-              let w = race.replay.boats[i].wind(at: t, t0: race.replay.t0) else { arrows.isEnabled = false; return }
+              let w = helm?.sailing.wind ?? race.replay.boats[i].wind(at: t, t0: race.replay.t0) else { arrows.isEnabled = false; return }
         arrows.isEnabled = true
         // the ring's radius in the view: 40 m immersed, 12 cm zoomed in, 5 cm on the whole board
         let r = (stance != nil ? 40 : zoom > 1 ? 0.12 : 0.05) / zoom
@@ -995,8 +1053,8 @@ final class RaceScene {
     private func updateDisplay(hdg: Double, t: Double, t0: Double) {
         guard let d = display else { return }
         let spd = helm.map { $0.sailing.s.stw } ?? ownVel.map { ($0.east * $0.east + $0.south * $0.south).squareRoot() / 0.514444 }
-        let w = rigs.first { $0.own }?.track.wind(at: t, t0: t0)
-        let vals = displayValues(spd: spd, tws: w?.tws, twa: w.map { abs(wrap180($0.twd - hdg)) }, pct: helm.map { $0.view?.polarPct } ?? w?.pct)
+        let w = helm.map { $0.sailing.wind } ?? rigs.first { $0.own }?.track.wind(at: t, t0: t0)
+        let vals = displayValues(spd: spd, tws: w?.tws, twa: w.map { abs(wrap180($0.twd - hdg)) }, pct: helm.map { $0.sailing.polarPct } ?? w?.pct)
         let key = d.spec.rows.map { r in vals[r.k].map { String(format: "%.\(r.dp)f", $0) } ?? "--" }.joined(separator: "|")
         guard key != d.shown, let img = Self.displayImage(d.spec, vals) else { return }
         try? d.texture.replace(withImage: img, options: .init(semantic: .color))

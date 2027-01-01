@@ -22,6 +22,7 @@ on:
       - 'tools/export_ar.mjs'
       - 'tools/make_ar.py'
       - 'tools/make_vision.py'
+      - 'tools/skies/**'
       - '.github/workflows/ar.yml'
 
 permissions:

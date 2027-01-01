@@ -62,6 +62,18 @@ final class ReplayStore {
         return try? JSONDecoder().decode(RaceTide.self, from: data)
     }
 
+    /// The land (static/races/bay_shore.json), for Take Helm's shore warnings; nil if it cannot be fetched, and the panel says so
+    func shore() async -> Shore? {
+        if let s = shoreKept { return s }
+        var req = URLRequest(url: Self.base.deletingLastPathComponent().appendingPathComponent("bay_shore.json"))
+        req.cachePolicy = .returnCacheDataElseLoad
+        guard let (data, response) = try? await URLSession.shared.data(for: req),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        shoreKept = Shore(json: data)
+        return shoreKept
+    }
+    private var shoreKept: Shore?
+
     /// A 3D file on disk, downloaded unless the copy there is for the same key (e.g. the race's board_key).
     func file(_ name: String, key: String) async throws -> URL {
         let local = cache.appendingPathComponent(name), stamp = local.appendingPathExtension("key")

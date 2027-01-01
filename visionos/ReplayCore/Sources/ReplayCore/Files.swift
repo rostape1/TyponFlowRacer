@@ -20,10 +20,12 @@ public struct RaceIndex: Codable, Sendable {
         /// change when the race's board or extras file changes: the app's cached copies are checked against them
         public let boardKey: String
         public let extrasKey: String
+        /// the race's own sky (<id>.sky.usdz); nil: none made yet, the app's plain gradient
+        public let skyKey: String?
 
         enum CodingKeys: String, CodingKey {
             case id, label, day, start, boats
-            case boardKey = "board_key", extrasKey = "extras_key"
+            case boardKey = "board_key", extrasKey = "extras_key", skyKey = "sky_key"
         }
     }
 }
@@ -159,6 +161,8 @@ public struct Course: Codable, Sendable {
     public let start: [[Double]]?
     public let finish: [[Double]]
     public let card: FinishCard
+    /// what Take Helm sails by (SailItYourself.swift); nil in files from before
+    public var sail: SailPlan? = nil
 
     /// Every buoy the page draws: the marks, then the start's and finish's ends, orange and labelled as estimates.
     public var buoys: [Mark] {

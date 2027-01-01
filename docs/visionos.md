@@ -148,8 +148,7 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   more wind.
 - **Immersed** (`ImmersiveView`, an ImmersiveSpace, full or progressive): the same scene at true size
   (zoom = 1 / board metres per metre), turned after her heading, with you at her helm (5.9 m aft of the mast,
-  her crew hidden) or 30 m behind her with your eyes 8 m over the water. A sky dome 20 km round you pales to
-  haze at the horizon; the sun casts shadows within 80 m. The diorama's controls drive it: both views share
+  her crew hidden) or 30 m behind her with your eyes 8 m over the water. The race's sky stands 20 km round you; the sun casts shadows within 80 m. The diorama's controls drive it: both views share
   one clock (`Playback`), which moves on by real time once a frame whoever ticks it. Immersed, the diorama's board is hidden; its controls and instruments stay. The race list closes on the way in and comes back on the way out. Immersed, the hills and the bridge stand at their real height (the board's `bridge_vex`, the diorama's exaggeration, divided out) and the tracks are thin lines (1.2 m, 0.8 m for the rivals). The waves' pattern follows the zoom (40 m a tile immersed; in the diorama about an eighth of the water in view), and immersed everything is lit by the page's sky (`ImageBasedLightComponent`): `export_ar.mjs` writes each race's `sky` with `sky3d.js` `visionSky` at the sun's height and the race's cloud cover (Open-Meteo's history), 64x32 linear floats with the sun's azimuth in the middle column; the app turns the light to face the sun (`lightWithSky`). Older files without one get the plain gradient. Not yet seen on the headset: if the sun's glint is on the wrong side, RealityKit's middle column is +z, not -z.
 
 - **Riding the waves** (`Sea.swift` in ReplayCore): the 3D page's sea, the same wave trains and `seaHeight`
@@ -213,8 +212,11 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
   one before the boom crosses, so they start late and hurry (`lateStart`), and a second tack before they are done
   blends over a second. With a `models.json` from before `crewRig`, the crossing described above is still used, as
   it is for the rivals. Not yet seen running: written on Linux, build it on a Mac.
-- **On the page only so far:** the clouds you see and the boats' reflection (`skydome3d.js`, `mirror3d.js`), until the owner has
-  settled the look.
+- **The sky you see** (2027-01-01) is the page's, clouds and sun (`skydome3d.js` `SKY_SEEN`), as it was half way through the race:
+  `tools/bake_sky.mjs` draws it once into `tools/skies/<race>.jpg` (run by hand for a new race or a new look; its head says how),
+  `make_vision.py` puts it on a dome (`<id>.sky.usdz`, `sky_key` in the index), `ImmersiveView.dress` shows it. It does not
+  change during the race, as the page's does. No image yet: the plain gradient.
+- **On the page only so far:** the boats' reflection in the sea (`mirror3d.js`), the buildings (`city3d.js`) and the trees (`trees3d.js`).
 - **The kite's two** (Dec 2026), as on the page: its trimmer on the windward side deck and one on the guy at the windward
   aft winch, side by side on the rail when the kite is down. `CrewWork.crew` returns five when the model has their anchors
   (`kite_*` in `crewRig.anchors`), three with an older `models.json`. `KiteLog` says how far they are to their places, from
@@ -240,10 +242,26 @@ The app reads `https://rostape1.github.io/TyponFlowRacer/races/vision/`, so the 
 ## Take Helm (sail Typon yourself)
 
 Design: `docs/superpowers/specs/2026-12-15-take-helm-design.md`; phase 1 plan beside it in `plans/`.
-Immersed **Onboard**, **Take Helm** hands you Typon from where she was: the race runs on at 1× (pause
-allowed; the slider, speed and moments greyed out), the wind is her logged wind, every rival sails as it
-did, and the real Typon goes on as a see-through ghost. **Leave helm**, or leaving the immersive view,
-returns to the replay at that moment.
+**Take Helm** (immersed, at her wheel or from behind her) is the page's "Sail it yourself" (`static/js/sail.js`, `docs/logging-and-playback.md`),
+brought over whole on 2027-01-01: you start a minute before the gun (or where she is, once the race is under way), sail
+the course round every mark and across the finish, against the real Typon as a see-through ghost and the rivals where they
+sailed. The guide, the helmsman, auto trim, the marks, the results and the best time are the page's rules
+(`SailItYourself.swift`), held to it by `testSailsLikeThePage` (fixture: `make_sail_fixture.mjs`); `SailSession.swift` puts
+them together and is tested on Linux, where a robot that does only what the guide says sails every race to the finish
+(`VISION_RACES=<a folder of race files> swift test -c release --filter testEveryRaceCanBeSailed`; without it, the two
+shortest). The course comes in the race file as `course.sail` (`export_ar.mjs` `sailOf`): a file from before says "no course".
+
+- **The panel** (`HelmPanel`): one big instruction, the layline line, speed, AWA, true wind, polar %, the next mark's distance and
+  bearing, the gap to Typon; Tack or Gybe (orange when it is time), ◀ Port, Starboard ▶; 1×, 2×, 5×, 10× (eases to 2× near
+  marks, tacks and the shore, and says so); Auto trim, Helmsman (holds her angle when you let go of the wheel), Voice. At the
+  finish, the table, and your best time, kept on the headset.
+- **More than the page has:** the voice (`SailCaller` decides what to say, `SoundEngine.say` speaks it), your hands on the
+  wheel, and a way round land: with land between you and the mark the guide steers for the furthest point of Typon's own
+  track you can see (`SailSession.aim`).
+- **The shore** is `static/races/bay_shore.json`. The guide warns 35 s ahead. Aground (on land with more ahead of the bow) she
+  stops and the helmsman turns her to open water; with water ahead she sails off. The page has the same test of "aground".
+- **The next mark** is a 70 m orange beacon with its name and distance (`tagsAtHelm`); the six nearest rivals and the real
+  Typon carry their names and how far off they are. The chart draws the course, numbered, F the finish.
 
 - **The model** (`Sailing.swift`): speed = her ORC polar at your true wind angle (taken down to 0 head to
   wind under the table's 30°) × a factor for each sail's trim against `trimFor` (copied from
@@ -263,14 +281,11 @@ returns to the replay at that moment.
 - **The panel's wind angle is apparent** (AWA, from the bow; the owner, 2026-12-21), what you steer by and
   what the guidance works from. **The genoa luffs** only when eased past its trim, or pointing too high: from
   25° apparent and under, fully head to wind; over-sheeting slows her and heels her more but never shakes it.
-  At the helm the replay's shake as the jib crosses the centreline is off (sheeted under 10° it shook all the
-  time).
+  At the helm the shake as the jib crosses the centreline is only under 8° (sheeted at 10° it shook all the time).
 - **The trim losses are estimates** (`TrimLoss.estimates`, one table): we log no sheet positions. The panel says so.
-- **The guidance** (`HelmRules.swift`): the Helm tab's rules on the model's numbers, no correction chain, fed
-  as the Helm tab feeds itself: one sample per 0.2 s, circular means of the signed angles, a tack only after
-  10 s with the wind on the new side.
-- **Stopping, visibly:** "race over" at the race's end (the clock stops exactly at it, so the check is
-  `t < end`), "Typon's log ends here" where her log stops, "no wind logged here" where it has no wind.
+- **The guidance**: `SailGuide` over the Helm tab's rules (`HelmRules.swift`) on the model's numbers, no correction chain: one
+  sample per 0.2 s, circular means of the signed angles, a tack only after 10 s with the wind on the new side.
+- The race's clock runs on past Typon's finish until yours (`ReplayClock.open`).
 - **The gap to the real Typon** is a fair race when the race has a tide file: the race's tide carries your boat
   (`Sailing.current`, from `ReplayStore.tide`: `races/tide/<id>.json` on the website, `Tide.swift` a copy of
   `tide.js` held by `TideTests`), as it carried Typon over the ground. With no tide file (tracker races) it
@@ -303,11 +318,9 @@ returns to the replay at that moment.
   (`static/js/laylines.js`, copied in `Laylines.swift`, held by `LaylineTests`; regenerate with
   `node visionos/ReplayCore/make_laylines_fixture.mjs > visionos/ReplayCore/Tests/ReplayCoreTests/Fixtures/laylines.json`,
   and the tide's with `make_tide_fixture.mjs`). The next mark is the course's legs in the order Typon rounded
-  them (`course.legs`, `course.js` `courseLegs`), skipping those rounded before you took the helm; it moves on
-  within 50 m of the mark or past the line through it square to the leg from the mark before (for the first,
-  from where she was when you took the helm; `LegTracker.swift`). A reaching mark
+  them (`course.legs`, `course.js` `courseLegs`), skipping those rounded before you took the helm (`SailCourse`). A reaching mark
   with no switch between upwind and downwind is not a leg. Recomputed every 0.2 s; the countdown's seconds the
-  mean of the last 3 s (`HelmSession.stepLaylines`).
+  mean of the last 3 s (`SailSession`).
 - **The polar is bundled** (`ReplayCore/Sources/ReplayCore/Resources/polar.json`), not downloaded, so it
   works before a publish. The package copies the file itself (`.process`): a folder named `Resources`
   inside the visionOS resource bundle fails code signing ("bundle format unrecognized").
@@ -319,13 +332,13 @@ returns to the replay at that moment.
 - **The display** (Typon's B&G on the starboard vent box): a part of its own; the app puts a screen on it drawn
   from models.json's `display` (the page's `DISPLAY`) with AWS, POLAR % and BSP, redrawn when a number changes.
   Speed is her logged speed (at the helm, the model's), POLAR the replay's `pct` per wind row (at the helm, the
-  helm guide's `polarPct`). Needs the new `swan.usdz` and replays (AR build + publish). Not checked on a headset yet.
+  model's `polarPct`). Needs the new `swan.usdz` and replays (AR build + publish). Not checked on a headset yet.
 - **The wheel** (phase 2): a part of its own (the Blender body's `wheel` node round the `wheel_hub` anchor,
   `TYPON_LINES.wheel`; the page hangs it on a pivot there, `setWheel`; the export makes it a part with
   `axis` [0, 0, 1]). At the helm it turns with your steering, half a turn each way at full lock (a whole turn
   was too slow to steer by, the owner); still in the replay. **Pinch it and move your hand round the hub** (immersed): it follows (`WheelGrip`, each step
   the short way round, so crossing 12 o'clock does not jump a turn) and stays where you let go. The panel's
-  **◀ Port** / **Starboard ▶** move it a step a tap (5° of rudder), **Centre** puts it back; it stays where set. Needs the new `swan.usdz` (AR build + publish); a models.json from before has no
+  **◀ Port** / **Starboard ▶** move it a step a tap (5° of rudder), **Centre** puts it back; with the helmsman on, letting go holds her wind angle, off, it stays where set. Needs the new `swan.usdz` (AR build + publish); a models.json from before has no
   wheel part and the buttons still steer.
 - **Onboard you move with her** (Take Helm or not): her heave and pitch are taken out of the whole world, and
   half her heel (`onboardHeelShare`), about the point on the water under her, eased over ~0.2 s. She stays
@@ -377,5 +390,6 @@ the licence. Next: drive it from `CrewWork.swift`'s poses, with a switch between
 - Not yet seen in the simulator: the bow spray, who's ahead, the buoys, tags, finish card, the rivals' crews
   crossing, the foam and the wet bow, the sheets in rope colour, the sound. Not yet on the headset: the
   hands on the wheel.
-- Next: the frame time on the headset (the disc now also works out the foam per point each frame); Take
-  Helm's times at the marks (phase 3); the light through the crests.
+- Next: the frame time on the headset (the disc now also works out the foam per point each frame); the
+  light through the crests. Take Helm as the page's (2027-01-01) and the cloudy sky were written on Linux: the app itself has
+  not been built since, nor seen.

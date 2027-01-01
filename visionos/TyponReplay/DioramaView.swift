@@ -49,7 +49,8 @@ struct DioramaView: View {
         }
         .ornament(attachmentAnchor: .scene(.trailing)) {
             if let scene {
-                InstrumentsView(scene: scene, clock: shown) { t in scene.seek(to: t); shown = scene.clock }
+                InstrumentsView(scene: scene, clock: shown, seek: { t in scene.seek(to: t); shown = scene.clock },
+                                restart: { try? scene.takeHelm(again: true); shown = scene.clock })
                     .padding().glassBackgroundEffect()
             }
         }
@@ -96,7 +97,7 @@ struct ControlsView: View {
     @Environment(\.dismissWindow) private var dismissWindow
     @State private var zoom: Double = 1               // the view the buttons show as chosen
     @State private var heading: Heading = .windUp
-    @State private var helmWhy: String?               // why Take Helm could not start here
+    @State private var helmWhy: String?               // why Sail her could not start here
     @State private var soundOn = true                 // the Sound button (it lived in DioramaView, out of this view's scope; P52)
     @State private var windOn = true                  // the Wind button (Playback.windOn)
     private static let speeds: [Double] = [1, 10, 30, 60, 120, 300]   // 1x: as sailed, the water past her at her real speed
@@ -122,7 +123,7 @@ struct ControlsView: View {
             Text(scene.race.label).font(.headline)
             HStack(spacing: 16) {
                 Button {
-                    clock.playing ? scene.pause() : scene.play(); clock = scene.clock
+                    clock.playing ? scene.pause() : scene.play(); clock = scene.clock            // at the helm too: a pause
                 } label: {
                     Label(clock.playing ? "Pause" : "Play", systemImage: clock.playing ? "pause.fill" : "play.fill")
                 }
@@ -175,10 +176,10 @@ struct ControlsView: View {
                 if store.immersiveOpen {
                     Button("Leave") { Task { await dismissImmersiveSpace() } }.buttonStyle(.bordered)
                 }
-                // Take Helm: sail her yourself from here (immersed, at her helm)
+                // Take Helm: sail her yourself, from a minute before the gun or from here; at her wheel, or from behind
                 if scene.helm != nil {
                     Button("Leave helm") { scene.leaveHelm(); clock = scene.clock }.buttonStyle(.borderedProminent)
-                } else if store.immersiveOpen && store.stance == .onboard {
+                } else if store.immersiveOpen {
                     Button("Take Helm") { takeHelm() }.buttonStyle(.borderedProminent)
                 }
             }
@@ -206,7 +207,7 @@ struct ControlsView: View {
     }
 
     private func takeHelm() {
-        do { try scene.takeHelm(); helmWhy = nil } catch { helmWhy = HelmSession.reason(error) }
+        do { try scene.takeHelm(); helmWhy = nil } catch { helmWhy = SailSession.reason(error) }
         clock = scene.clock
     }
 
@@ -225,4 +226,5 @@ final class Ticker {
     var subscription: EventSubscription?
     var scene: RaceScene?
     var sinceShown: Double = 0
+    var sky: Entity?                                       // immersed: the sky round you
 }

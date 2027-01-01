@@ -101,6 +101,17 @@ vec3 skyAt(vec3 d, float lod) {
 }
 `;
 
+// the sky as you see it, the sun in it: the page's, and the Vision Pro app's (tools/bake_sky.mjs)
+export const SKY_SEEN = SKY_LIGHT + `
+uniform vec3 uSun; uniform float uSunK;
+vec3 skySeen(vec3 d) {
+    vec4 c = cloudsAt(d, 0.0); vec3 col = skyAt(d, 0.0);
+    float cs = max(dot(d, uSun), 0.0), clear = (1.0 - c.a) * uSunK;
+    col += vec3(1.0, 0.95, 0.86) * (0.20 * pow(cs, 14.0) * (1.0 - 0.8 * c.a) + 0.42 * pow(cs, 500.0) * (0.25 + 0.75 * clear)) * uSunK;   // the glare, wide and near
+    return mix(col, vec3(1.0, 0.99, 0.95), smoothstep(0.99992, 0.99997, cs) * smoothstep(0.35, 0.85, clear));                          // the disc, half a degree wide and a bit
+}
+`;
+
 /** lite: a phone's (half the size, fewer steps). */
 export function makeSkyDome(THREE, { lite = false } = {}) {
     const W = lite ? 1536 : 3072, H = W / 4, STRIPS = lite ? 12 : 24;
@@ -117,12 +128,9 @@ export function makeSkyDome(THREE, { lite = false } = {}) {
     const geo = new THREE.PlaneGeometry(2, 2), dirs = new THREE.BufferAttribute(new Float32Array(12), 3); geo.setAttribute('aDir', dirs);
     const mat = new THREE.ShaderMaterial({ ...flat, transparent: true, depthFunc: THREE.LessEqualDepth,
         vertexShader: 'attribute vec3 aDir; varying vec3 vD; void main() { vD = aDir; gl_Position = vec4(position.xy, 1.0, 1.0); }',
-        fragmentShader: `varying vec3 vD; uniform vec3 uSun; uniform float uSunK; ${SKY_LIGHT}
+        fragmentShader: `varying vec3 vD; ${SKY_SEEN}
             void main() {
-                vec3 d = normalize(vD); vec4 c = cloudsAt(d, 0.0); vec3 col = skyAt(d, 0.0);
-                float cs = max(dot(d, uSun), 0.0), clear = (1.0 - c.a) * uSunK;
-                col += vec3(1.0, 0.95, 0.86) * (0.20 * pow(cs, 14.0) * (1.0 - 0.8 * c.a) + 0.42 * pow(cs, 500.0) * (0.25 + 0.75 * clear)) * uSunK;   // the glare, wide and near
-                col = mix(col, vec3(1.0, 0.99, 0.95), smoothstep(0.99992, 0.99997, cs) * smoothstep(0.35, 0.85, clear));                                  // the disc, half a degree wide and a bit
+                vec3 d = normalize(vD), col = skySeen(d);
                 col += (fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) - 0.5) / 255.0;                                                    // no bands
                 gl_FragColor = vec4(min(col, 1.0), smoothstep(${f(DOME.SEAM[0])}, ${f(DOME.SEAM[1])}, d.y));
             }`,

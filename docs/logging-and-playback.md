@@ -919,6 +919,9 @@ and your best time for the race (this browser only; not kept if you took over pa
   (`laylines.js`, bent by the tide), told by where the mark is: a beat, a run, or straight at it (crabbed for the tide).
   The most urgent line wins: aground, shore ahead (land within 35 s on her course), the start line, head to wind,
   trim, TACK / GYBE NOW, then steering. T does what the guide calls for.
+  Aground means on land with more of it ahead of her bow: with water ahead she sails off (before 2027-01-01 a tide setting
+  onshore could hold her there for good). The Vision Pro app sails by the same rules (`docs/visionos.md`), held by a fixture: a
+  change to `sail.js` needs `node visionos/ReplayCore/make_sail_fixture.mjs` run again.
 - **The model** is the Vision Pro's Take Helm (`Sailing.swift`), a second copy held to it by `make_sailing_fixture.mjs` and
   `SailingTests.testLikeThePage`. Speed is her ORC polar; what bad trim costs is an estimate. How fast she loses and
   builds speed (`LOSS` 20 s and 45 s) is set from her 74 logged tacks at BBS 2026: 12 s round and 37 m lost

@@ -7,9 +7,11 @@ struct InstrumentsView: View {
     let scene: RaceScene
     let clock: ReplayClock                     // redraws as it moves
     let seek: (Double) -> Void
+    /// Take Helm once more from the start
+    let restart: () -> Void
 
     var body: some View {
-        if let h = scene.helm { HelmPanel(helm: h) } else { replayPanel }
+        if let h = scene.helm { HelmPanel(helm: h, scene: scene, restart: restart) } else { replayPanel }
     }
 
     private var replayPanel: some View {
@@ -88,60 +90,108 @@ struct InstrumentsView: View {
     }
 }
 
-/// Take Helm's panel: the Helm tab's instruction, how close to the polar you are, the real Typon, the trim and
-/// steering buttons. Redrawn five times a second (the session changes every frame).
+/// Take Helm's panel, as the page's (ReplayCore SailSession): what to do now, the countdown onto the other tack, her numbers
+/// and the next mark, then Tack, steering, the race's speed and who trims. After the finish, the table. Redrawn five times a second.
 struct HelmPanel: View {
-    let helm: HelmSession
+    let helm: SailSession
+    let scene: RaceScene
+    let restart: () -> Void
+    @State private var voice = true
+    @State private var bestTime = " "
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.2)) { _ in
             VStack(alignment: .leading, spacing: 12) {
-                if let why = helm.ended {
-                    Text(why.uppercased()).font(.title2.bold())
-                } else if let v = helm.view {
-                    Text(v.main).font(.title2.bold()).foregroundStyle(colour(v.kind))
-                    Text(v.reach ? String(format: "%.0f%% polar", v.polarPct) : String(format: "VMG %.0f%% ORC", v.vmgPct))
-                        .font(.headline).monospacedDigit()
-                } else {
-                    Text("TOO LIGHT").font(.title2.bold()).foregroundStyle(.secondary)
-                }
-                // the laylines' countdown (HelmSession.laylines): TACK in 1:20, TACK NOW, OVERSTOOD +0:15; and the tide's source
-                if let l = helm.laylines, !helm.countdownText.isEmpty {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(helm.countdownText).font(.title3.bold()).monospacedDigit()
-                            .foregroundStyle(l.countdown.state == "over" ? .orange : ["now", "lay"].contains(l.countdown.state) ? .green : .primary)
-                        Text(l.source).font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                let s = helm.sailing.s
-                Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
-                    GridRow { Text("Speed"); Text(String(format: "%.1f kn", s.stw)).monospacedDigit() }
-                    GridRow { Text("Polar"); Text(String(format: "%.0f%%", helm.sailing.polarPct)).monospacedDigit() }
-                    // apparent, from the bow: what you steer by (the owner, 2026-12-21); the guidance works from it too
-                    GridRow { Text("AWA"); Text(helm.sailing.wind.map { String(format: "%.0f°", helm.sailing.polar.awaByBow(twa: abs(helm.sailing.twa), tws: $0.tws, stw: s.stw)) } ?? "–").monospacedDigit() }
-                    GridRow { Text("Heel"); Text(String(format: "%.0f°", abs(s.heel))).monospacedDigit() }
-                    if let a = helm.ghostAhead {
-                        GridRow { Text("Typon"); Text(String(format: a >= 0 ? "%.0f m ahead of her" : "%.0f m behind her", abs(a))).monospacedDigit() }
-                    }
-                }
-                sail("Jib", s.jib, 50, jib: true)
-                sail("Main", s.boom, 85, jib: false)
-                HStack(spacing: 10) {                                   // each tap: 5° of rudder; the wheel stays there
-                    Button("◀ Port") { helm.nudge(-1) }.buttonStyle(.bordered).fixedSize()
-                    Button("Centre") { helm.centre() }.buttonStyle(.bordered).fixedSize()
-                    Button("Starboard ▶") { helm.nudge(1) }.buttonStyle(.bordered).fixedSize()
-                    Text(String(format: "%+.0f°", helm.sailing.s.rudder)).monospacedDigit().frame(width: 40)
-                }
-                Text("trim losses: estimates · " + (helm.hasTide ? "the race's tide carries you, as it carried Typon"
-                                                                  : "no tide for this race, so the gap to Typon includes the tide")
-                     + (helm.estimated ? " · wind and heel estimated (tracker race)" : ""))
-                    .font(.caption).foregroundStyle(.secondary)
+                if let rows = helm.results { finished(rows) } else { sailing }
             }
-            .frame(width: 380)
+            .frame(width: 400)
         }
+        .onAppear { voice = scene.sound?.voiceOn ?? true }
     }
 
-    private func colour(_ kind: String) -> Color { kind == "groove" ? .green : kind == "build" ? .orange : .white }
+    @ViewBuilder private var sailing: some View {
+        let a = helm.advice, s = helm.sailing.s, m = helm.mark
+        Text(helm.banner(t: scene.clock.t)).font(.title2.bold()).monospacedDigit().foregroundStyle(colour(a))
+            .fixedSize(horizontal: false, vertical: true).frame(minHeight: 60, alignment: .topLeading)
+        Text(a?.act == nil && helm.helmsman.turning == nil ? a?.line ?? "" : " ").font(.title3.bold()).monospacedDigit().frame(minHeight: 24)
+        Grid(alignment: .leading, horizontalSpacing: 22, verticalSpacing: 4) {
+            GridRow { big(String(format: "%.1f", s.stw), "boat kn"); big(helm.awa.map { String(format: "%.0f°", $0) } ?? "–", "AWA"); big(String(format: "%.0f", helm.sailing.wind?.tws ?? 0), "true wind kn") }
+            GridRow { big(String(format: "%.0f%%", helm.sailing.polarPct), "polar"); big(fmtDistLL(m.metres), helm.target.label); big(bearing(m.off), "mark") }
+        }
+        if let g = helm.ghostAhead {
+            Text(String(format: g >= 0 ? "%.0f m ahead of the real Typon" : "%.0f m behind the real Typon", abs(g))).monospacedDigit()
+        }
+        HStack(spacing: 10) {
+            Button("◀ Port") { helm.nudge(-1) }.buttonStyle(.bordered).fixedSize()
+            if a?.act != nil { Button(helm.about.capitalized) { helm.goAbout() }.buttonStyle(.borderedProminent).tint(.orange).fixedSize() }
+            else { Button(helm.about.capitalized) { helm.goAbout() }.buttonStyle(.bordered).fixedSize() }
+            Button("Starboard ▶") { helm.nudge(1) }.buttonStyle(.bordered).fixedSize()
+            if !helm.holds { Button("Centre") { helm.centre() }.buttonStyle(.bordered).fixedSize() }
+        }
+        HStack(spacing: 10) {
+            ForEach(SailRate.choices, id: \.self) { v in choice("\(Int(v))×", on: helm.want == v) { helm.want = v } }
+            if helm.rate.now < helm.want { Text(String(format: "now %.0f×", helm.rate.now)).font(.caption).foregroundStyle(.secondary) }
+        }
+        HStack(spacing: 10) {
+            choice("Auto trim", on: helm.autoTrim) { helm.setAutoTrim(!helm.autoTrim) }
+            choice("Helmsman", on: helm.holds) { helm.holds.toggle() }            // holds her angle when you let go of the wheel
+            choice("Voice", on: voice) { voice.toggle(); scene.sound?.voiceOn = voice }
+        }
+        if !helm.autoTrim {
+            sail("Jib", s.jib, 50, jib: true)
+            sail("Main", s.boom, 85, jib: false)
+        }
+        Text(notes).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var notes: String {
+        var n = [helm.hasTide ? "the race's tide carries you, as it carried Typon" : "no tide for this race, so the gap to Typon includes the tide"]
+        if !helm.hasShore { n.append("NO SHORE MAP: watch the land yourself") }
+        n.append("trim losses: estimates")
+        if helm.estimated { n.append("wind and heel estimated (tracker race)") }
+        return n.joined(separator: " · ")
+    }
+
+    /// You, the real Typon and every rival with a finish time, first home first, and your best time if you started at the gun.
+    @ViewBuilder private func finished(_ rows: [SailResult]) -> some View {
+        let gun = helm.plan.gun, mine = (rows.first { $0.you }?.t ?? gun) - gun, real = (rows.first { $0.name == "The real Typon" }?.t ?? gun) - gun
+        let place = (rows.firstIndex { $0.you } ?? 0) + 1, d = real - mine
+        Text("You finished · " + hms(mine)).font(.title2.bold())
+        Text(hms(abs(d)) + (d > 0 ? " ahead of" : " behind") + " the real Typon, \(place) of \(rows.count) on the water").fixedSize(horizontal: false, vertical: true)
+        Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 3) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
+                GridRow { Text(r.name); Text(hms(r.t - gun)).monospacedDigit() }.fontWeight(r.you ? .bold : .regular)
+            }
+        }
+        Text(bestTime).font(.callout)
+            .onAppear { bestTime = helm.fresh ? best(mine) : "You took the helm part way, so no best time is kept." }
+        HStack { Button("Sail again", action: restart).buttonStyle(.borderedProminent) }
+        Text("Elapsed time, no handicap. Speed from Typon's ORC polar in the wind she logged; what bad trim costs is an estimate. Rivals do not react to you.")
+            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+    /// kept on this headset, one per race
+    private func best(_ mine: Double) -> String {
+        let key = "sail-best-" + scene.race.id, was = UserDefaults.standard.double(forKey: key)
+        if was == 0 || mine < was { UserDefaults.standard.set(mine, forKey: key) }
+        return was == 0 ? "Your first time on this course." : mine < was ? "A new best (was \(hms(was)))." : "Your best: \(hms(was))."
+    }
+    private func hms(_ s: Double) -> String { let n = Int(s.rounded()); return String(format: "%d:%02d:%02d", n / 3600, n / 60 % 60, n % 60) }
+
+    private func colour(_ a: SailAdvice?) -> Color {
+        guard let a else { return .secondary }
+        if a.act != nil || ["aground", "shore", "irons", "early", "over"].contains(a.key) { return .orange }
+        return ["groove", "fetch"].contains(a.key) ? .green : .white
+    }
+    private func bearing(_ off: Double) -> String { let n = Int(abs(off).rounded()); return n < 3 ? "ahead" : off < 0 ? "◀\(n)°" : "\(n)°▶" }
+    private func big(_ value: String, _ name: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(value).font(.title.bold()).monospacedDigit().lineLimit(1)
+            Text(name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        }.frame(width: 118, alignment: .leading)
+    }
+    private func choice(_ title: String, on: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(title, action: action).buttonStyle(.bordered).tint(on ? Color.accentColor : nil).fixedSize()
+    }
 
     /// a sail's set angle as a bar (no "right" mark: you learn it from the sails and the speed), and its buttons
     private func sail(_ name: String, _ angle: Double, _ most: Double, jib: Bool) -> some View {
@@ -153,7 +203,6 @@ struct HelmPanel: View {
             Text(String(format: "%.0f°", angle)).monospacedDigit().frame(width: 36)
         }
     }
-
 }
 
 private extension Double {

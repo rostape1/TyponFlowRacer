@@ -297,6 +297,30 @@ def write_extras(race, out):
     shutil.rmtree(work, ignore_errors=True)
 
 
+SKIES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "skies")      # tools/bake_sky.mjs
+
+
+def write_sky(image, out, n=96, m=24):
+    """The race's sky on a dome a metre round you, seen from inside (the app makes it 20 km): x east, y up, z south, as the
+    board. The image is azimuth 0..360 from north by height 0..90; below the horizon its lowest row, the haze."""
+    work = tempfile.mkdtemp(prefix="vision-")
+    st, path = stage_at(work, "sky")
+    shutil.copy(image, os.path.join(work, "sky.jpg"))
+    rows = [(-90, 0.002), (-30, 0.002)] + [(90 * j / m, max(0.002, min(j / m, 0.998))) for j in range(m + 1)]
+    pts, uvs, idx = [], [], []
+    for el, v in rows:
+        for i in range(n + 1):
+            a, e = 2 * math.pi * i / n, math.radians(el)
+            pts.append((math.cos(e) * math.sin(a), math.sin(e), -math.cos(e) * math.cos(a))); uvs.append((0.0005 + 0.999 * i / n, v))
+    for j in range(len(rows) - 1):
+        for i in range(n):
+            a, b = j * (n + 1) + i, (j + 1) * (n + 1) + i
+            idx += [a, a + 1, b + 1, a, b + 1, b]                      # anticlockwise from within
+    AR.mesh(st, "/Root/Sky", pts, [tuple(-c for c in p) for p in pts], idx, AR.material(st, {}, texture="sky.jpg", finish="matte"), uvs=uvs)
+    package(st, path, out)
+    shutil.rmtree(work, ignore_errors=True)
+
+
 def digest(obj):
     return hashlib.sha1(json.dumps(obj, sort_keys=True).encode()).hexdigest()[:16]
 
@@ -342,6 +366,14 @@ def main(src, out_dir, offline=False, relief=True):
             print("%s: unchanged" % extras)
         else:
             write_extras(race, extras)
+        # its sky, where there is an image of it; a new race without one gets the app's plain gradient until bake_sky.mjs is run
+        sky, sky_out, sky_key = os.path.join(SKIES, rid + ".jpg"), os.path.join(out_dir, rid + ".sky.usdz"), None
+        if os.path.exists(sky):
+            sky_key = digest([hashlib.sha1(open(sky, "rb").read()).hexdigest(), 1, VERSION])
+            if not (prev and prev.get("sky_key") == sky_key and os.path.exists(sky_out)):
+                write_sky(sky, sky_out)
+        else:
+            print("%s: no sky image (tools/bake_sky.mjs)" % rid)
         boats = [{"name": b["name"], "own": b["own"], "model": b["model"], "hull": b["hull"], "stripe": b["stripe"],
                   "kite": b["kite"], "marks": b["marks"]} for b in race["boats"]]
         lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * proj["cy"])))); lon = proj["cx"] * 360 - 180
@@ -362,7 +394,7 @@ def main(src, out_dir, offline=False, relief=True):
         with open(board[1], "w") as f:
             json.dump(doc, f, separators=(",", ":"))
         index.append({"id": rid, "label": race["label"], "day": race["day"], "start": race["replay"]["t0"] + 60,
-                      "boats": len(boats), "board_key": key, "extras_key": extras_key})
+                      "boats": len(boats), "board_key": key, "extras_key": extras_key, **({"sky_key": sky_key} if sky_key else {})})
         print("%s: %d boats, %.0f KB" % (board[1], len(boats), os.path.getsize(board[1]) / 1e3))
     want = {r["id"] for r in index}
     for name in os.listdir(out_dir):                   # a race that is gone takes its files with it

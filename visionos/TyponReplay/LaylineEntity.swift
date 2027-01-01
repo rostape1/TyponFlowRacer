@@ -2,7 +2,7 @@ import RealityKit
 import UIKit
 import ReplayCore
 
-/// Take Helm's laylines on the water (HelmSession.laylines, LegTracker.swift): two ribbons from the next mark,
+/// Take Helm's laylines on the water (SailSession.laylines, LegTracker.swift): two ribbons from the next mark,
 /// port tack red and starboard green, see-through, just over the tracks; hidden on a reach or with no course.
 /// Rebuilt at most twice a second, as the lines are recomputed.
 @MainActor

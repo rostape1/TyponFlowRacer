@@ -20,6 +20,9 @@ const AHURL = 'data:text/javascript;base64,' + Buffer.from(read('static/js/ahead
 const AH = await import(AHURL);
 // the course (static/js/course.js): marks, the estimated start and finish lines, the finish card's gaps
 const CO = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/course.js').replace("from './sailboat3d.js'", "from '" + sbUrl + "'").replace("from './ahead.js'", "from '" + AHURL + "'")).toString('base64'));
+// the page's "Sail it yourself" (static/js/sail.js): the marks in order, the finish and her smoothed wind, for Take Helm
+const moduleUrl = (file, urls) => 'data:text/javascript;base64,' + Buffer.from(Object.entries(urls).reduce((s, [f, u]) => s.replaceAll("from './" + f + "'", "from '" + u + "'"), read('static/js/' + file))).toString('base64');
+const SAIL = await import(moduleUrl('sail.js', { 'sailboat3d.js': sbUrl, 'laylines.js': moduleUrl('laylines.js', {}), 'course.js': moduleUrl('course.js', { 'sailboat3d.js': sbUrl, 'ahead.js': AHURL }) }));
 const RV = await import('data:text/javascript;base64,' + Buffer.from(read('static/js/rival3d.js').replace("from './sailboat3d.js'", "from '" + sbUrl + "'")).toString('base64'));
 const glb = f => { const b = fs.readFileSync(new URL('static/models/' + f, root)); return RV.parseGlb(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 const RIVAL_PARTS = { generic: glb('sailboat.glb'), j105: glb('j105.glb') };
@@ -300,10 +303,18 @@ function courseOf(race, boats, key) {
     const start = CO.startLineAt(SB.stateAt(own.pts, gun, 30, RaceTracks.GAP_BREAK_S), pos), fin = CO.finishOf(own.pts, race.finish / 1000);
     let headline = null;
     try { if (race.review) headline = CO.headlineOf(read('static/' + race.review)); } catch { /* no review */ }
-    return { marks: CO.courseMarks(own.pts, gun, race.finish / 1000, marksOf(key)).map(m => ({ ...m, at: R5(m.at) })),
+    const marks = CO.courseMarks(own.pts, gun, race.finish / 1000, marksOf(key));
+    return { sail: sailOf(own.pts, gun, race.finish / 1000, marksOf(key), marks, fin, R5), marks: marks.map(m => ({ ...m, at: R5(m.at) })),
         legs: CO.courseLegs(own.pts, gun, race.finish / 1000, marksOf(key)).map(l => ({ ...l, at: R5(l.at) })),   // in the order rounded, for the laylines
         start: start && start.map(R5), finish: fin.line.map(R5),
         card: { t: race.finish / 1000, headline, rows: CO.finishRows(race, boats, fin.at, RaceTracks.GAP_BREAK_S).map(r => [r.name, Math.round(r.dt), r.m == null ? null : Math.round(r.m / 10) * 10]) } };
+}
+
+// Take Helm's race (ReplayCore SailPlan): as the page's startHelm makes its game. No wind logged: none, it cannot be sailed
+function sailOf(pts, gun, end, known, marks, fin, R5) {
+    const wind = SAIL.windOf(pts), dt = 10, t0 = gun - 60;
+    return wind && { gun, legs: SAIL.courseOf(pts, gun, end, known, marks).map(({ at, label, t }) => ({ at: R5(at), label, t })), at: R5(fin.at), crs: R1(fin.crs), t0, dt,
+        wind: Array.from({ length: Math.ceil((end - t0) / dt) + 1 }, (_, i) => { const w = wind(t0 + i * dt); return [R1(w.twd), R1(w.tws)]; }) };
 }
 
 const index = JSON.parse(read('static/races/index.json'));

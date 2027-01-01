@@ -1097,7 +1097,9 @@ function stepHelm(dt) {
         const e = 1 - Math.exp(-h / 0.8);                              // the boom and jib swing across, they do not jump
         g.drawn.boom += (b.side * b.boom - g.drawn.boom) * e; g.drawn.jib += (b.side * b.jib - g.drawn.jib) * e;
     }
-    g.aground = (map.queryTerrainElevation?.([b.lon, b.lat]) || 0) > 2.5;
+    // on land with more of it ahead of her bow; with water ahead she sails off, or a tide setting onshore held her there for good
+    const high = m => (map.queryTerrainElevation?.([b.lon + m * Math.sin(b.hdg * DEG) / (111320 * Math.cos(b.lat * DEG)), b.lat + m * Math.cos(b.hdg * DEG) / 111320]) || 0) > 2.5;
+    g.aground = high(0) && [50, 100, 150].some(high);
     if (g.aground) { [b.lat, b.lon] = was; b.stw = 0; b.vel = [0, 0]; }
     const up = Math.abs(b.twa) < 90, pts = own.pts, p = pointOf(b, tt, g.drawn, up ? 'u' : 'd');
     if (pts.length > 1 && pts.at(-1).t - pts.at(-2).t < 1) pts.pop();   // the last point is now; one a second stays behind

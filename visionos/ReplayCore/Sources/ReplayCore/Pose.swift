@@ -85,22 +85,24 @@ public struct ReplayClock: Sendable, Equatable {
     /// race seconds per real second
     public var speed: Double
     public private(set) var playing = false
+    /// you sail her (Take Helm): the clock runs on past the race's end until you finish
+    public var open = false
 
     public init(start: Double, end: Double, speed: Double = 30) {
         self.start = start; self.end = end; self.t = start; self.speed = speed
     }
 
-    public mutating func play() { if t >= end { t = start }; playing = true }
+    public mutating func play() { if t >= end && !open { t = start }; playing = true }
     public mutating func pause() { playing = false }
     public mutating func seek(to time: Double) { t = min(max(time, start), end) }
 
     /// Moves the clock on by real seconds; stops at the end.
     public mutating func advance(by seconds: Double) {
         guard playing, seconds > 0 else { return }
-        t = min(end, t + seconds * speed)
-        if t >= end { playing = false }
+        t = open ? t + seconds * speed : min(end, t + seconds * speed)
+        if t >= end && !open { playing = false }
     }
 
     /// How far through the race, 0...1
-    public var fraction: Double { end > start ? (t - start) / (end - start) : 0 }
+    public var fraction: Double { end > start ? min(1, (t - start) / (end - start)) : 0 }
 }
