@@ -128,9 +128,26 @@ right side first by itself: on a 4 nm beat in 14 kn, 20 deg over an hour is wort
 - *How the wind differs from place to place, now:* the forecast is right about the direction. Fort Point to the sea buoy 18.7 deg off with its difference,
   60.3 without; to Richmond 20.7 against 53.1. Its differences in strength are no help.
 
-So with our own or a typed wind the route takes **all of how it differs by place and half of how it is to change** (`SHIFT_SHARE`); before, all of both.
+So with our own or a typed wind the route takes **all of how it differs by place and half of how it is to change** (`SHIFT_SHARE`) where the forecast fits our wind (below); before, all of both.
 A plan made from the forecast alone still follows it as it is. On the 29 legs half and all are level (median 0.0 min; `FC=1 FIELD=1`: 1,131
 against 1,125, all of it one leg of April 2026 that moves 10 min with any setting). These legs had never been run with a forecast before.
+**When the forecast does not fit our wind** it is believed less (`trust` in nav-engine.js; the owner agreed 1 Jan 2027, after a made-up 250 deg westerly got
+"goes 32 deg left" from a forecast of 14 deg). Same stations, miss in deg with none, half and all of the forecast's difference, by how far it is off:
+
+| Forecast off by | a change to come: none / half / all | from place to place: none / half / all |
+|---|---|---|
+| 0-15 | 8.3 / 8.2 / 9.6 | 43.1 / 26.0 / 15.0 |
+| 15-30 | 10.6 / 11.5 / 14.5 | 46.4 / 30.1 / 22.1 |
+| 30-45 | 11.4 / 14.9 / 21.8 | 58.5 / 42.7 / 35.4 |
+| 45-60 (19 and 25 days) | 18.4 / 24.2 / 34.5 | 53.6 / 44.3 / 45.3 |
+| over 60 (15 and 21 days) | 14.1 / 33.1 / 53.5 | 54.4 / 57.7 / 67.3 |
+
+So its shifts count by half up to 15 deg off, fading to nothing at 30; how it differs by place counts in full to 45, nothing from 60. It fades so that the
+advice does not jump. Our side is the 20 min mean, and with instruments the forecast is first put over the water. *Why* says how many degrees the route
+counts on, or that the shift is not counted on. Plans made from the forecast itself are not touched.
+In our eight races the forecast was mostly within 25 deg, once over 45 (25 April 2026, light air). On the 29 legs it gains nothing: 28 are level, and the sail home
+that April day is 18 min and 6 turns worse in the wind as logged, 2.6 min when the wind also differs by place. That leg moves by minutes with any setting, so the
+rule was not fitted to it; it rests on the stations. (`FC=1`: 1,138 min against 1,120; `FC=1 FIELD=1`: 1,139 against 1,134.)
 **Seen and not built in:** on our eight races the gap between our wind and the forecast's seemed to fade in 40 min (18 deg off an hour ahead against 23; `tools/wind_ahead.mjs`).
 At Fort Point, Alameda and the sea buoy that guess was no better or worse, so it may be those few days. The forecast was 2 to 6 kn too light in the six September races
 and 1 to 4 too strong on the two April days, and both ways at the stations: no correction. Our measured strength is far better than the forecast's.
