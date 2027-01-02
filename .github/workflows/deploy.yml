@@ -55,6 +55,9 @@ jobs:
       - name: Race navigator
         run: node tests/test_nav.mjs
 
+      - name: Race courses
+        run: node tests/test_courses.mjs
+
       - name: Offline download
         run: node tests/test_download.mjs
 
