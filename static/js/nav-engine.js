@@ -34,7 +34,7 @@ var NavEngine = (function () {
     function trust(off) { off = Math.abs(wrap(off)); return { shift: SHIFT_SHARE * clip((30 - off) / 15, 0, 1), place: clip((60 - off) / 15, 0, 1) }; }
     var SEA_LON = -122.57, SEA_STEP = 4, FAR_DT = 45;      // west of Point Bonita, legs over 12 km only
     var SHORE_M = 100;              // the owner's margin off the land (2026-12-25)
-    var TURN_WORTH_S = 10;          // a planned tack or gybe must win its own cost back, and this much more
+    var TURN_WORTH_S = 5;           // a planned tack or gybe must win its own cost back, and this much more
     var REACH_STEPS = [62, 78, 95, 115];
 
     function wrap(a) { return ((a + 180) % 360 + 360) % 360 - 180; }
@@ -45,8 +45,9 @@ var NavEngine = (function () {
     function bearing(a, b) { return norm(Math.atan2((b.lon - a.lon) * mPerLon(a.lat), (b.lat - a.lat) * M_LAT) / D2R); }
     function offset(p, brg, m) { return { lat: p.lat + m * Math.cos(brg * D2R) / M_LAT, lon: p.lon + m * Math.sin(brg * D2R) / mPerLon(p.lat) }; }
 
-    // Seconds a tack or gybe costs in this wind (docs/polar.md section 6)
-    function tackCost(tws) { return tws < 13 ? 10 : tws < 16 ? 14 : 16; }
+    // Seconds a turn costs: ground lost, not the time to be back at speed. Tacks: 48 of our own. Gybes: 5 clean ones, 1 to 9 s.
+    // Under 6 kn we have none of either: 20 s is a guess, for a heavy boat that is slow to get going again (docs/navigator.md)
+    function tackCost(tws, down) { return tws < 6 ? 20 : down ? 5 : tws < 13 ? 10 : tws < 16 ? 14 : 16; }
 
     function inPoly(lat, lon, ring) {
         var inside = false;
@@ -270,7 +271,7 @@ var NavEngine = (function () {
         if (env.water.at(from.lat, from.lon) === 3) return { ok: false, why: 'we are off the map' };
 
         var side0 = opts.turn ? -from.side : from.side, w0 = env.wind(from.lat, from.lon, from.t);
-        var t0 = from.t + (opts.turn ? tackCost(w0.tws) : 0), lockT = opts.hold ? from.t + opts.hold : 0;
+        var t0 = from.t + (opts.turn ? tackCost(w0.tws, Math.abs(wrap(bearing(from, to) - w0.twd)) > 90) : 0), lockT = opts.hold ? from.t + opts.hold : 0;
         // the best tide anywhere could be this strong: keeps the estimate from hiding a good detour
         var maxC = 0, i;
         for (i = 0; i <= 8; i++) { var q = env.tide.at(from.lat + (to.lat - from.lat) * i / 8, from.lon + (to.lon - from.lon) * i / 8, from.t + i * 300); if (q) maxC = Math.max(maxC, Math.hypot(q.e, q.n)); }
@@ -286,25 +287,26 @@ var NavEngine = (function () {
             seen[key] = 1; steps++;
             var lat = from.lat + n.y / M_LAT, lon = from.lon + n.x / kx, w = env.wind(lat, lon, n.t), c = env.tide.at(lat, lon, n.t);
             if (!c) { noTide++; c = { e: 0, n: 0 }; }
-            var tg = env.polar.target(w.tws), dx = X - n.x, dy = Y - n.y, dGo = Math.hypot(dx, dy), brg = Math.atan2(dx, dy) / D2R, cost = tackCost(w.tws);
+            var tg = env.polar.target(w.tws), dx = X - n.x, dy = Y - n.y, dGo = Math.hypot(dx, dy), brg = Math.atan2(dx, dy) / D2R;
             var aim = fetchTo(brg, w, c, env.polar), locked = n.t < lockT && n.side;
             // straight to the mark from close by: exact, so a layline is a layline and not the nearest cell
             if (aim && dGo < Math.max(700, 3 * celln) && !(locked && aim.side !== n.side)) {
                 var clear = true;
                 for (var s = 1; s * 60 < dGo && clear; s++) clear = open(n.x + dx * s * 60 / dGo, n.y + dy * s * 60 / dGo);
                 if (clear) {
-                    var tn = n.side && aim.side !== n.side ? 1 : 0, ta = n.t + dGo / (aim.sog * KN) + tn * cost;
+                    var tn = n.side && aim.side !== n.side ? 1 : 0, ta = n.t + dGo / (aim.sog * KN) + tn * tackCost(w.tws, aim.twa > 90);
                     push(heap, { x: X, y: Y, t: ta, side: aim.side, twa: aim.twa, prev: n, f: ta + n.pen + tn * worth, done: true });
                 }
             }
             for (var sd = -1; sd <= 1; sd += 2) {
                 if (locked && sd !== n.side) continue;
-                var turn = n.side && sd !== n.side ? cost : 0;
+                var turns = n.side && sd !== n.side;
                 var list = [tg.up, tg.up + 7, tg.down - 12, tg.down].concat(REACH_STEPS);
                 if (aim && aim.side === sd) list.push(aim.twa);
                 for (i = 0; i < list.length; i++) {
                     var twa = list[i], v = env.polar.speed(twa, w.tws) * KN, h = (w.twd + sd * twa) * D2R;
                     if (v < 0.2) continue;
+                    var turn = turns ? tackCost(w.tws, twa > 90) : 0;
                     // slow over the ground (light wind, foul tide): sail on until out of this cell, or every step ends where it began
                     // and the search gives up with "no way through"
                     var vx = v * Math.sin(h) + c.e * KN, vy = v * Math.cos(h) + c.n * KN, go = opts.slow ? clip(1.1 * celln / Math.max(Math.hypot(vx, vy), 0.01), dtn, 8 * dtn) : dtn;
@@ -410,6 +412,12 @@ var NavEngine = (function () {
         for (var i = 0; i < marks.length; i++) {
             if (opts && opts.plain && env.tide.end && at.t > env.tide.end) return { ok: false, why: 'past the end of the tide forecast', ends: env.tide.end, leg: i, legs: legs };
             var o = i ? { coarse: 1.4, fine: opts && opts.fine, worth: opts && opts.worth, slow: opts && opts.slow } : opts, r = solveLeg(at, marks[i], env, o);
+            // a plan: searched once more, shy of turns. The steps are coarse, and now and then that way comes out quicker: the quicker one counts
+            if (r.ok && opts && opts.plain) {
+                var calmer = {}; for (var key in o) calmer[key] = o[key]; calmer.worth = 45;
+                var r2 = solveLeg(at, marks[i], env, calmer), price = function (x) { return x.t + (o.worth || TURN_WORTH_S) * turnsOf(x.path).length; };
+                if (r2.ok && price(r2) < price(r)) r = r2;
+            }
             // too little wind for the tide just now: a crew anchors till it eases, so a plan does too, and says so (wait, s)
             for (var z = 1; !r.ok && opts && opts.plain && z <= 10; z++) {
                 var later = at.t + z * 1800;

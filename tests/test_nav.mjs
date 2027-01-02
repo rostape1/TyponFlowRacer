@@ -25,6 +25,14 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
     const drift = E.solveLeg(at, E.offset(at, 90, 3704), env({ tide: tideOf(() => ({ e: 1, n: 0 })) }));
     near(drift.t, 3704 / ((polar.speed(90, 12) + 1) * E.KN), 25, 'a knot with us');
 }
+// 1b. The least time wins, each turn at what it costs: in the slack by the shore extra tacks are taken when they pay, not when they do not
+{
+    ok(E.tackCost(10) === 10 && E.tackCost(10, true) < E.tackCost(10) && E.tackCost(3) > E.tackCost(10), 'a gybe costs less than a tack, light air more');
+    const m = E.offset(at, 0, 4000), strip = foul => tideOf((lat, lon) => ({ e: 0, n: Math.abs(lon + 122.452) < 0.0035 ? 0 : -foul })), from = { lat: at.lat, lon: -122.452, t: 0, side: 1 };
+    const go = (foul, worth) => E.solveLeg(from, m, env({ tide: strip(foul) }), worth ? { worth } : {}), n = r => E.turnsOf(r.path).length, strong = go(1.5), none = go(0.05), shy = go(1.5, 120);
+    ok(n(strong) > n(none), `turns pay in 1.5 kn of foul tide (${n(strong)}), not in none (${n(none)})`);
+    ok(strong.t < shy.t - 20, `and the route is the quicker one: ${Math.round(strong.t)} s, ${Math.round(shy.t)} when shy of turns`);
+}
 // 2. Tide: it crosses to the relief, and it uses the tide of the hour it gets there
 {
     const foul = tideOf((lat, lon) => ({ e: 0, n: lon > -122.45 + 0.003 ? 0 : -2 })), r = E.solveLeg(at, E.offset(at, 0, 5000), env({ tide: foul }));

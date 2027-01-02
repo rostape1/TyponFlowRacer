@@ -71,7 +71,20 @@ with Typon's speeds (*Boat speed*, below), the NOAA tide **at the hour we will b
 **What a tack costs**: 10 s under 13 kn true, 14 s to 16 kn, 16 s above. 44 clean tacks of the six September 2026 races: by boat speed
 and wind angle 6.5, 7.3 and 11.6 s (medians), by GPS, which also has the slip after a tack, 9, 17 and 16 (means 10, 13, 16;
 `tools/tack_cost.cjs`). Short tacks one after the other are not in it: a tack needs 90 s of steady sailing before it to be measured.
-It is in every route, and each planned turn must win `TURN_S` more than that: least time first, then fewest turns.
+It is the ground lost, not the time to be back at speed: that takes about 55 s, but she only falls from 6.3 to 4.5 kn. With the less clean ones
+too, 48 tacks: 7, 14 and 11 s (means, GPS; `tools/turn_cost.cjs`).
+**What a gybe costs**: 5 s. Only 5 clean ones in the six races: -1 to 9 s by boat speed; `docs/polar.md` has half a boat length, 2 to 3 s.
+Under 6 kn we have measured neither: 20 s is a guess.
+**The route is the one with the least time in all, turns included** (owner, 2 Jan 2027: "shortest time to finish with the best estimate on cost of
+turns"). Before that each turn had to win 25 s more than it cost in a race, 45 in a plan and 120 in light air. `TURN_S` 5 is only for ties: smaller
+differences are noise in the search. A plan searches each leg twice, the second time shy of turns, and keeps the quicker. On 34 plans (real
+wind and tide): 13 min less in all, 204 turns for 159, up to 2:20 in a race; 4 came out 11 to 49 s slower, about 0.3 %, by the coarse steps.
+Sailed by the advice over the six races with instruments (24 legs, both rules at the new turn costs; old rule / new): the wind Typon logged, used
+everywhere, 771.2 / 768.8 min and 43 / 51 turns; the same changed by what HRRR says differs between the two places (`FIELD=1`), 773.2 / 770.9. Typon's
+own tracks 797.0 and 81 (about 69 tacks and 17 gybes in the whole races). Numbers before 2 Jan 2027 say 127 or 138 turns for her: that count took
+every roll downwind for a gybe (R3: 68 for about 6), which also made her tracks 4 min too slow. So about 0.3 % either way: right in kind, small in size. Her log is the wind where she was; far from her track it is a guess.
+The two offshore races in `nav_bench` have **no measured wind**: it is worked out from tacks and gybes and jumps 100 deg in minutes (25 Apr 2026, home
+from sea: 15 gybes, old rule and new). Judge no rule by them.
 
 **How far out into the foul tide.** Tack back when the tide where you are is worse than the average on this tack by (ground made to
 windward per second x cost of a tack / time on the tack). At 4 kn made good and 14 s: 0.3 kn after 3 min, 0.2 after 5, 0.1 after 10.
@@ -86,7 +99,7 @@ stay inside of: 500 to 1,300 m are within about 50 s, fewest tacks wins. No othe
 300 to 480 m (one 760); R1, 1:40 PM, in light wind 660 and 1,110 m.
 
 **Always a pick, and the second route beside it** (the owner, 30 Dec 2026: "a point of view, not either is fine"). The map's dotted line is the best way by another
-side of the channel, else 800 m to one side of ours, with the time and turns it would win or lose. `TACK NOW` needs 20 s left after the cost, and 25 s more for each turn it adds to the leg (one it saves counts the other way; until 1 Jan 2027 only the route counted turns. Done for the owner's "fewest tacks", not for speed: on the 29 legs with a forecast 1,120 min and 68 turns with it against 1,134 and 85 in one wind, but 1,134 and 76 against 1,131 and 77 when the wind also differs by place), in at least 4 of 5 what-ifs (tide and wind a little off), on two
+side of the channel, else 800 m to one side of ours, with the time and turns it would win or lose. `TACK NOW` needs 20 s left after the cost, and 5 s more for each turn it adds to the leg (one it saves counts the other way; until 1 Jan 2027 only the route counted turns. Done for the owner's "fewest tacks", not for speed: on the 29 legs with a forecast 1,120 min and 68 turns with it against 1,134 and 85 in one wind, but 1,134 and 76 against 1,131 and 77 when the wind also differs by place), in at least 4 of 5 what-ifs (tide and wind a little off), on two
 looks running, and never within 3 minutes of the last turn. It also says so when the route itself turns now at the shore,
 a closed area or the layline. A turn planned for tide or shift within 150 s is not counted down while making it now would
 lose more than 15 s.
@@ -197,8 +210,8 @@ and once along Typon's own track. Minutes:
   1-3 min in that wind; in the wind of 2:05 alone the two are within 0.6 min. Four tacks too many are about 1 min; the rest of the 5 min is
   where she turned against the shifts and tide, with hindsight. Fewer turns cost little: 6 instead of 10 was 0.6 min slower.
 - **30 Dec 2026, with the measured cost of a tack** (`SAYS=1`, 29 legs): the app 1,114 min and 72 turns, Typon's own tracks at the model's
-  speed 1,155 min and 138 turns. `TURN_S` 25 instead of 10: 1,115 min, 73 turns, the same on 26 legs; 25 is used, so that a
-  level choice goes to the way with fewer turns. R3's first leg: her own track 80.2 min (19 turns), the app 81.1 (5).
+  speed 1,155 min and 138 turns. `TURN_S` 25 instead of 10: 1,115 min, 73 turns, the same on 26 legs; 25 was used till 2 Jan 2027, so that a
+  level choice went to the way with fewer turns. R3's first leg: her own track 80.2 min (19 turns), the app 81.1 (5).
 - The plan before the start, from the wind just after the gun, against the time Typon took (minutes): R1 236 / 248, R2 68 / 63,
   R3 172 / 184, R4 45 / 47, R5 165 / 156, R6 121 / 119.
 - Checks made with the old speeds: starts 15 min off the real ones, 5 % less, 25 of 29; the real tide 20 min ahead of the
@@ -318,3 +331,12 @@ Paste the key as the only line, then restart the server. `ANTHROPIC_API_KEY` wor
   raw logs. It mostly affects the measured tide.
 - No laylines for mark-rounding side, no right-of-way, no wind shadow of land or boats.
 - Not yet tried on the water.
+
+## To do
+
+- **Spinnaker Cup to Monterey** (owner, 2 Jan 2027). Start off the St. Francis, out under the bridge, down the coast to the entrance of Monterey
+  harbor, rocks left to the side. To be worked out: start, finish and any marks from the sailing instructions; the shore, rocks and shoals down the
+  coast, with our margin (`bay_shore.json` is the Bay and the Gate); wind south of our grid, and for a race that runs into the night.
+  Tide: our grid ends at 37.40 N, Monterey is at about 36.6. South of it use the ocean current the app
+  already fetches (HYCOM, `data/hycom/currents.json`: 36.4 to 38.16 N, 24 h in 3 h steps, cells of 4 by 7 km): far coarser than our tide, so say
+  once that it is, and check first whether it holds the tide at all and how it joins our grid. Otherwise the same as now: least time, turns at their measured cost, the same polar.

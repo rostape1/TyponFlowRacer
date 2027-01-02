@@ -75,7 +75,7 @@ function run(leg) {
                 if (top[0]) { if (top[0][0] !== side) stay = b.t + 120; side = top[0][0]; nx = step(b, side, top[0][1], w, DT); }
             }
             if (water.at(b.lat, b.lon) && E.dist(b, mark) > 250 && E.dist(b, start) > 250) inShut += DT / 60;
-            if (side !== b.side) { tacks++; nx.t += E.tackCost(w.tws); at = -1e9; }
+            if (side !== b.side) { tacks++; nx.t += E.tackCost(w.tws, !up); at = -1e9; }
             b = nx;
         }
         return { min: away(b.t), tacks, path, inShut };
@@ -83,11 +83,13 @@ function run(leg) {
     // our own track at the model's speed: each stretch at the best she could do that way, tacks charged
     function ours() {
         let t = leg.t0, p = own[0], tacks = 0;
+        // off the wind the side comes from her heel and flickers as she rolls: a new side counts once she has kept it a minute
+        const held = own.filter((x, i) => !i || x.side !== own[i - 1].side).filter((x, i, a) => x.side && (i + 1 < a.length ? a[i + 1].t : own.at(-1).t) - x.t >= 60), sideAt = at => { let q = 0; for (const x of held) if (x.t <= at) q = x.side; return q; };
         for (const x of own.filter((_, i) => i % 6 === 5).concat(mark)) {
             const d = E.dist(p, x); if (d < 5) continue; const w = wind(p, t), c = tide(p, t), brg = E.bearing(p, x), tg = polar.target(w.tws), f = E.fetchTo(brg, w, c, polar), al = c.e * Math.sin(brg * Math.PI / 180) + c.n * Math.cos(brg * Math.PI / 180);
             let v = f && f.twa >= tg.up && f.twa <= tg.down ? f.sog : 0;
             if (!v) { const a = Math.abs(E.wrap(brg - w.twd)) * Math.PI / 180; v = al + (a < Math.PI / 2 ? tg.vmgUp / Math.cos(Math.min(a, 1)) : tg.vmgDown / -Math.cos(Math.max(a, 2.1))); }
-            t += d / (Math.max(v, 0.5) * KN); if (x.side && p.side && x.side !== p.side) { t += E.tackCost(w.tws); tacks++; } p = x;
+            t += d / (Math.max(v, 0.5) * KN); if (p.t && x.t && sideAt(x.t) && sideAt(p.t) && sideAt(x.t) !== sideAt(p.t)) { t += E.tackCost(w.tws, Math.abs(E.wrap(brg - w.twd)) > 90); tacks++; } p = x;
         }
         return { min: away(t), tacks, inShut: own.filter(p => water.at(p.lat, p.lon) && E.dist(p, mark) > 250 && E.dist(p, start) > 250).length / own.length * (leg.t1 - leg.t0) / 60 };
     }

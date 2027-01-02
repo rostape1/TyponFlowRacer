@@ -54,7 +54,7 @@ for (const c of courses.courses.filter(c => c.race)) {
                     let nx = go(side);
                     // the shore: turn rather than sail into the margin, or deeper into it
                     if (water.at(nx.lat, nx.lon)) { const other = go(-side); if (!water.at(other.lat, other.lon) || water.land(nx.lat, nx.lon) && !water.land(other.lat, other.lon)) { side = -side; nx = other; } }
-                    if (side !== b.side) { tacks++; lastTurn = b.t; b = { ...b, t: b.t + E.tackCost(w.tws) }; }
+                    if (side !== b.side) { tacks++; lastTurn = b.t; b = { ...b, t: b.t + E.tackCost(w.tws, !up) }; }
                     b = { ...nx, t: b.t + 15, side };
                     if (E.dist(b, mark) < 60) break;
                 }
