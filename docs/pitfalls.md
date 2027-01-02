@@ -1158,3 +1158,16 @@ over the **ground**; the polar and our instruments' true wind are over the **wat
 - The race benchmark does the same with the logged wind, or it would judge the router by the wrong wind.
 
 Guarded by `test_nav.mjs` (7e3).
+
+## [P63] The plan's words were tested for words, not for truth
+
+**Symptom (2 Jan 2027).** "The hard part: the beat to Duxbury Reef, 125 min, 1.7 kn of tide behind us." The owner's first look at it found it.
+
+**Cause.** The hard leg was mostly the longest one, whatever the tide did. Around it: one spot with 1.2 kn against us was called the worst of a
+leg with the tide behind it; "the worst of it" was said of helping tide; a mean was given when the forecast covered only half of the leg (1.7 said,
+0.8 met); the straight line was called shorter where it crosses land; "we keep the spinnaker up" when it was down. The test looked for words, on
+one course, and seven briefings had been read for tone, none of them offshore.
+
+**Rule.** A leg is hard only for a reason (tide against us, light wind, a shadow or a turn to hit, a side that costs), and where no leg is, it says
+so. A mean needs 90 % of the leg covered. A tide that changes by 0.6 kn or more is told in halves. "Worst" is ten minutes long.
+`tests/test_brief.mjs` works every claim out again with its own code. A new sentence in `brief` needs its check there.

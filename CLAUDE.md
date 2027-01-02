@@ -85,6 +85,16 @@ before concluding anything — a hard reload, or a temporary `console.log`.
 Pages** (`P15`). If `/browse` is wedged, say the change is unverified rather than reasoning about it
 from source.
 
+### Test real situations, and whether it is any use — the owner's rule (2 Jan 2027)
+
+A test that the code runs, or that a word appears, is not a test of the feature. Before saying something works:
+
+- **Use it as it will be used**: real race days and the live forecast, every kind of case (all courses, in and out of the Gate,
+  flood and ebb, light wind), and the awkward moments: still loading, half the data missing, a phone held sideways.
+- **Check that what it says is true**, worked out again by other code from the data, not by the code under test (`tests/test_brief.mjs`).
+- **Read or look at the result as the crew would** and ask of each line: is it true, and does it help them? If not, fix or drop it.
+- **Say what was checked and what was not**, with the numbers. "All good" after a few samples is not a report. Why: `P63`.
+
 ### Adding an environmental data layer — 5-file checklist
 
 The Pi's cache key is SHA1 of the upstream URL, so a layer that is not mirrored *exactly* on both
@@ -260,6 +270,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 - `ndbc.yml`'s prefix `restore-keys` is what puts SFBOFS data in the deploy `P32`
 - GitHub's timer drops hourly jobs; `forecast-clock.yml` starts them in a chain that must not run away `P59`
 - 3D replay: our sea must win over the map's flat water, and nothing below the view may resize it while playing `P62`
+- The plan in words (`NavAdvice.brief`): every sentence needs its reason to hold; `test_brief.mjs` works each one out again `P63`
 - A light is green only for what arrives, never for "connected"; a time limit is "nothing arrived for N s", to the end of the reply (`_fetchJsonWithTimeout`) `P61`
 - `deploy.yml` is main's but tests `live`: name no test or script in it, or hourly forecasts stop until a publish `P60`
 
@@ -435,6 +446,7 @@ SQLite schema they use (`vessels`, `positions`, WAL mode) is superseded in the b
 | `tests/test_forecast_clock.py` | The hourly chain (`P59`): what is started when, one chain only, no running away without a wait timer. In CI. |
 | `tests/test_helm.mjs` | Helm tab: Python↔JS parity of the calibration chain, target angle and polar (fixture from `build_polar.py --write-js`, `P20`), every rule and boundary, the engine (fail-visible states, banner hold, tack/reach detection, replay seek), heel sign on a real log line. Mutation-tested. In CI. |
 | `tests/test_nav.mjs` | Race navigator: routes against arithmetic, tide by the hour and its clock, land and closed areas on every course, when it may say tack, the plan before the start, nothing from the future in a past race, stale inputs. Mutation-checked. In CI. |
+| `tests/test_brief.mjs` | Is what the plan's words say true: real courses, wind and tide, each claim worked out again (`ALL=1/4`..`4/4` for every course, `SAY=1` to read them) |
 | `tests/test_boat_model.mjs` | Typon's 3D model: `TYPON_LINES` and `typonAnchors()`, `boat_lines.mjs`, `parseGlbScene` (nested transforms, vertex colours, empty nodes; the rival models golden), and `typon.glb` against the tables: size, beam, draft, nodes, budgets, every attachment point within 1 cm (`P48`), the load failing loudly. Mutation-checked. In CI. |
 | `tests/test_ahead.mjs` | Who's ahead (`ahead.js`), the course (`course.js`) and the tide (`tide.js`), shared by the 3D page and the Vision Pro export: up/down the wind, nothing on a reach or past 2 km, along the track from a tracker; the start and finish lines, the review's headline. Mutation-checked. In CI. |
 | `tests/test_laylines.mjs` | The laylines (`laylines.js`): straight with no tide, pushed upstream by a current, the tide at the time she gets there, a current stronger than the boat, no tide off the grid, the leg's mode with the 0/360 wrap, every countdown state. Mutation-checked. In CI. |
@@ -459,6 +471,7 @@ python3 tests/test_wind_forecast.py # hourly wind file
 python3 tests/test_forecast_clock.py # hourly forecast jobs
 node tests/test_helm.mjs           # Helm tab rules + Python parity
 node tests/test_nav.mjs            # Race navigator
+node tests/test_brief.mjs          # Is what the plan's words say true
 node tests/test_boat_model.mjs     # boat tables, typon.glb, attachment points
 node tests/test_crew.mjs           # Typon's crew in a tack
 node tests/test_city.mjs           # the buildings along the shore
@@ -472,7 +485,7 @@ CI runs every `tests/test_*` in `deploy.yml`'s `test` job (a new one needs no st
 on all shell scripts.
 
 **26 of the 49 pitfalls are mechanically enforced** — a test fails if you undo the fix. Those are
-`P01` `P03` `P06` `P07` `P08` `P10` `P11` `P15` `P16` `P18` `P20` `P21` `P22` `P24` `P33` `P34` `P36` `P37` `P40` `P41` `P42` `P43` `P44` `P45` `P48` `P49` `P55` `P56` `P57` `P58` `P59` `P60` `P61` `P62`. The rest are
+`P01` `P03` `P06` `P07` `P08` `P10` `P11` `P15` `P16` `P18` `P20` `P21` `P22` `P24` `P33` `P34` `P36` `P37` `P40` `P41` `P42` `P43` `P44` `P45` `P48` `P49` `P55` `P56` `P57` `P58` `P59` `P60` `P61` `P62` `P63`. The rest are
 documentation-only: the index is the only thing standing between you and re-introducing them. If you
 fix a doc-only pitfall's code area, consider whether an assertion could move it into the enforced set.
 
