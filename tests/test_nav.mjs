@@ -62,7 +62,7 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
         const legs = [{ t: 3600, path: [P(0, 37.82, -122.44, 1, 42), P(1800, 37.835, -122.47, 1, 42), P(3600, 37.82, -122.50, -1, 42)] }, { t: 5400, path: [P(3600, 37.82, -122.50, 1, 150), P(5400, 37.82, -122.44, 1, 150)] }];
         const o = { title: 'Course 1', start: 'Sat', wind: { twd: 270, tws: 10 }, eta: 5400, legs, marks, clock: t => t + 's', tideAt: () => ({ e: 1, n: 0 }), why: [] };
         const b = A.brief(o), all = JSON.stringify(b), none = JSON.stringify(A.brief({ ...o, tideAt: null }));
-        ok(b[2][0] === 'Four Fathom Bank, 3600s' && /against us/.test(b[2][1][0]) && /behind us/.test(b[3][1][0]) && /Yellow Bluff \(1800s\), then tack and lay the mark/.test(all) && /Spinnaker up at Four Fathom Bank/.test(all), 'brief: marks, tide, tack and spinnaker in words');
+        ok(b[2][0] === 'Four Fathom Bank, 3600s' && /against us/.test(b[2][1][0]) && /behind us/.test(b[3][1][0]) && /Yellow Bluff \(1800s\), then tack and lay the mark/.test(all) && /Starboard hoist at Four Fathom Bank/.test(all), 'brief: marks, tide, tack and spinnaker in words');
         ok(!/undefined|NaN|null|shadow/.test(all + none) && /no tide forecast/.test(none) && !/against us/.test(none), 'brief: nothing made up without a tide');
     }
     ok(A.hm(14100) === '3 h 55 min' && A.hm(3599) === '1 h 0 min' && A.NOTES.every(n => n[0] && n[1].every(x => x && !/undefined|NaN/.test(x))), 'the notes for the crew are whole');

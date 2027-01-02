@@ -10,7 +10,7 @@ closed areas in the course file, not depths, piers, moorings or traffic.
   says what is planned, *Edit* opens the settings (course, start, wind, boat or a past race) and the reasons.
 - **One time slider**: before the start it runs from the start to the finish and puts the boat where the plan has it, over the tide of
   that minute (the hours before and after, mixed: `RaceView.tideMap`, the same files the route uses). *Play* runs it at 300×. In a race it
-  looks ahead from now: orange clock with NOT now, our real boats faded, back to now after 30 s; the banner always speaks of now.
+  looks ahead from now: orange clock with "in 25 min" and a Now button, our real boats faded, back to now after 30 s; the banner always speaks of now.
   The Map's own tide refresh, wind and tide-height layers are off meanwhile (`_mapLayers`), since they only know their own time. The mark list reads the
   course back: check it against the sailing instructions.
 - **When we are at each mark**: the marks stand on the time line, moved apart where they would touch. Tap one, or the mark on the map, and the boat and
@@ -267,9 +267,11 @@ old race's track and tide box stayed under the new course. In race mode the tide
 words, chart between. The app's menu hides until the cross is tapped. Edit puts the set-up at the right.
 
 **The screen says each thing once** (Jan 2027, the owner: "still super busy"). Top bar: close, what comes next, *i*, Layers. Until an hour before the
-start it gives the course and its times instead of a countdown. Sheet: play, the time shown, where she is going, next turn, tide, wind, boat speed, and
-the time line: 104 px on a phone instead of 304. The drag is our own (`_dragging`): iOS moves a range control only by its knob. Nothing stands on the chart
-but what is wrong or not of the time shown ("Old forecast", "Live wind of 8:18 PM"). Looking ahead in a race, "NOT now" comes before all that may be cut off (P01).
+start it gives the course, its start and the hard leg (`brief().short`) instead of a countdown. Sheet: play, the time shown, where she is going, next turn,
+arrival, boat speed, wind, tide, finish, and the time line. Times have AM or PM, speeds kts (`RaceView.kts`; the engine's words have kn).
+Within 15 min of a mark where the spinnaker goes up it says the side: wind over the port side is a *starboard hoist* (`brief().hoists`).
+It is 126 px on a phone instead of 304. The drag is our own (`_dragging`): iOS moves a range control only by its knob. Nothing stands on the chart
+but what is wrong or not of the time shown ("Old forecast", "Live wind of 8:18 PM"). Looking ahead in a race, the time comes before all that may be cut off (P01).
 
 ## The i button: the plan explained
 Under the banner, which stays in sight. Written from the live result by

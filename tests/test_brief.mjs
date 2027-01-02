@@ -12,7 +12,7 @@ const hind = new URL('../tools/wind_hindcast.json', import.meta.url), H = exists
 const list = C.courses.filter(c => !c.race), SAMPLE = ['Lightship', 'Duxship', '34', '19', '5', '39', '74', '30', '12', '67'], day = ['R1', 'R3', 'R5', 'R6', 'R2', 'R4'];
 const [part, parts] = (process.env.ALL || '').split('/').map(Number), todo = [];
 list.forEach((c, i) => { if (!part) { if (SAMPLE.includes(c.number)) todo.push([c, day[i % 6], 0]); } else if (i % parts === part - 1) { todo.push([c, day[i % 6], 0], [c, day[(i + 2) % 6], 1]); } });
-let bad = 0, claims = 0; const says = {};
+let bad = 0, claims = 0, hoists = 0; const says = {};
 for (const [c0, d, late] of todo) {
     const id = 'BBS2026-' + d, race = doc.races.find(r => r.id === id), file = J(`races/tide/${id}.json`), t = race.start / 1000 + late * 1800, fc = H && F.windGrid(H[id]);
     const w = fc ? fc(c0.start.lat, c0.start.lon, t) : { twd: 245, tws: 11 }, c = A.place(c0, w.twd), layers = [F.tideFile(file)], tide = E.makeTide(layers).raw;
@@ -26,7 +26,7 @@ for (const [c0, d, late] of todo) {
     const avg = o => { const g = o.filter(p => p.v != null); return g.length >= 0.9 * o.length && g.length ? g.reduce((s, p) => s + p.v, 0) / g.length : null; }, near = (a, b, e) => Math.abs(a - b) <= e, all = JSON.stringify(B);
     ok(!/undefined|NaN|null|Infinity|1DR|\d+m\d/.test(all), 'broken words: ' + all.match(/.{30}(undefined|NaN|null|Infinity|1DR).{10}/));
     const S = B.slice(B.findIndex(s => s[0] === 'The hard part') + 1), W = x.legs.map((l, i) => walk(l.path, c.marks[i])), M = W.map(avg);
-    let up = false;
+    let up = false, wasUp = false;
     x.legs.forEach((l, i) => {
         const k = c.marks[i], T = S[i][1].join(' '), at = where + ' to ' + k.name + ': ', o = W[i], turns = l.path.filter((p, j) => j && l.path[j - 1].side && p.side !== l.path[j - 1].side).length, tw = o.reduce((s, p) => s + p.twa, 0) / (o.length || 1), cl = S[i][0].split(', ').pop();
         ok(cl === clock(l.t), at + 'time ' + cl);
@@ -39,9 +39,14 @@ for (const [c0, d, late] of todo) {
         else ok(num.length === 1 && near(num[0][0], Math.abs(M[i]), 0.15) && (num[0][1] === ' behind us') === M[i] > 0, at + M[i] + ' ' + first);
         ok(near(+first.match(/for (\d+) min/)[1], (l.t - l.path[0].t) / 60, 0.6), at + 'minutes');
         // the point of sail
-        const run = /spinnaker up|run with the spinnaker/i.test(first), beat = /beat/.test(first);
+        const run = /spinnaker up|hoist/i.test(first), beat = /beat/.test(first);
         ok(!run || tw > 115, at + 'spinnaker at ' + tw); ok(!beat || tw < 85, at + 'a beat at ' + tw); ok(run || beat || tw > 45 && tw < 150, at + 'a reach at ' + tw);
-        if (/^Spinnaker down/.test(first)) ok(up, at + 'down, but it was not up'); if (/keep the spinnaker/.test(first)) ok(up, at + 'kept, but it was not up'); up = run;
+        if (/^Spinnaker down/.test(first)) ok(up, at + 'down, but it was not up'); if (/keep the spinnaker/.test(first)) ok(up, at + 'kept, but it was not up'); wasUp = up; up = run;
+        const turnT = l.path.filter((p, j) => j && j < l.path.length - 1 && p.side && l.path[j + 1].side !== p.side).map(p => p.t);
+        // the hoist: wind over the port side puts the spinnaker to starboard. From the way she moves through the water and the wind there
+        const hs = T.match(/(port|starboard) hoist/i); ok(!!hs === (run && !wasUp), at + 'a hoist said, or left out');
+        if (hs) { const from = l.path.find(p => E.dist(p, l.path[0]) >= 150) || l.path.at(-1), early = l.path.findIndex((p, j) => j && l.path[j - 1].side && p.side !== l.path[j - 1].side && E.dist(l.path[j - 1], l.path[0]) < 150), t1 = l.path[Math.max(0, early - 1)].t, pts = o.filter(p => p.t > t1 && p.t < t1 + 240 && !turnT.some(u => u > t1 && p.t > u)), a = pts[0], b = pts.at(-1);
+            if (pts.length > 2 && a !== b) { const z = tide(a.lat, a.lon, a.t) || { e: 0, n: 0 }, h = E.bearing(a, b) * rad, v = E.dist(a, b) / (b.t - a.t) / E.KN, course = Math.atan2(v * Math.sin(h) - z.e, v * Math.cos(h) - z.n) / rad, wd = fc ? fc(a.lat, a.lon, a.t).twd : w.twd, off = E.wrap(wd - course); if (Math.abs(off) < 168) { hoists++; ok((off < 0) === /starboard/i.test(hs[1]), at + hs[0] + ', wind ' + Math.round(off) + ' off the bow'); } } }
         // turns
         if (/, no (tacks|gybes)/.test(first)) ok(!turns, at + turns + ' turns, says none'); else { const m = T.match(/Then (\d+) more/), says2 = /(Tack|Gybe) back/.test(T) ? 2 : m ? 1 + +m[1] : 1; ok(says2 === turns, at + turns + ' turns, says ' + says2); }
         // the Gate
@@ -63,10 +68,13 @@ for (const [c0, d, late] of todo) {
                 if (/much the same/.test(P)) { let w = 0; for (const p of W[i]) { const u = W[i].filter(z => z.t >= p.t && z.t < p.t + 600); if (u.length >= 28) w = Math.max(w, -(avg(u) ?? 0)); } ok(w < foul[i] + 0.45, 'not the same all the way, ' + w + ': ' + P); }
                 const z = P.match(/(?:worst of it|strongest) .* about (\d+)m, ([\d.]+) kn against/); if (z) { const u = W[i].filter(p => Math.abs(p.t - t - z[1] * 60) < 300), v = avg(u); ok(v != null && near(-v, +z[2], 0.3), `worst: ${v} ${z[0]}`); } } }
     }
+    // the one line for the top bar: a leg by its numbers on the map, and the same tide as worked out here
+    { const z = B.short.match(/^Hard leg: (\w+) to (\w+), ()([\d.]+) kn foul tide$/); ok(B.short && B.short.length < 46, 'short: ' + B.short); if (/^Hard/.test(B.short)) ok(!/^(No leg|We cannot)/.test(P), 'short says hard, the long one does not: ' + B.short);
+        if (z) { const i = z[2] === 'finish' ? c.marks.length - 1 : z[2] - 1; ok(z[1] === (i ? String(i) : 'start') && (near(+z[4], foul[i], 0.15) || [0, 1].some(h => { const q = W[i], m = q.length >> 1; return near(+z[4], -avg(h ? q.slice(m) : q.slice(0, m)), 0.2) && +z[4] >= foul[i]; })), B.short + ', here ' + foul[i]); } }
     // half the tide hours missing: no number from the part that came (what the owner saw while the page was loading)
     const half = (la, lo, u) => u < t + (x.legs.at(-1).t - t) * 0.5 ? tide(la, lo, u) : null, B2 = A.brief({ title: 'x', start: 'X', wind: w, eta: x.eta, late: '', legs: x.legs, marks: c.marks, why: [], clock, tideAt: half });
     x.legs.forEach((l, i) => { const n = W[i].filter(p => p.v != null && p.t < t + (x.legs.at(-1).t - t) * 0.5).length / (W[i].length || 1), T = B2[B2.findIndex(s => s[0] === 'The hard part') + 1 + i][1][0]; if (n < 0.85 && !/^Just/.test(T)) ok(/no tide forecast for part/.test(T), 'a tide from ' + Math.round(n * 100) + ' % of the leg: ' + T); });
     B.forEach(s => s[1].forEach(z => { const k = z.replace(/[\d.]+/g, '#'); says[k] = (says[k] || 0) + 1; }));
 }
-console.log(bad ? bad + ' of ' + claims + ' claims failed' : `brief: ${claims} claims in ${todo.length} plans hold`);
+console.log(bad ? bad + ' of ' + claims + ' claims failed' : `brief: ${claims} claims in ${todo.length} plans hold, ${hoists} hoists`);
 process.exitCode = bad ? 1 : 0;
