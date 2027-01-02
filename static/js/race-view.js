@@ -579,10 +579,10 @@ class RaceView {
     }
     _picker(on) {
         this.root.classList.toggle('race-picking', on);
-        if (on) {
+        if (on && this.pickList) {      // tapped before the courses came: the list shows as soon as it is in
             const r = (this.pickRows || []).filter(b => b.className.indexOf(' on') > 0)[0];
             this.pickList.scrollTop = r ? Math.max(0, r.offsetTop - this.pickList.offsetTop - 60) : 0;
-        } else { this.held = false; }
+        } else if (!on) { this.held = false; }
         this._draw(); if (!this.held) this._fit();
     }
     _pickerMark() { const n = this.src === 'live' && this.course ? this.course.number : ''; (this.pickRows || []).forEach(b => { b.className = 'race-pick-row' + (b.course === n ? ' on' : ''); b.setAttribute('aria-pressed', b.course === n); }); }
