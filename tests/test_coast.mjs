@@ -102,6 +102,10 @@ console.log('4. the words');
     const R = new Function('NavAdvice', 'NavEngine', 'NavFeed', readFileSync(S + 'js/race-view.js', 'utf8') + ';return RaceView')(A, E, F), k = wet.calls.filter(k => k.turn), me = { calls: { key: 1, kite: 'Spinnaker down by 4:10 PM' }, _callsNow: () => k, _clock: clock }, say = s => R.prototype._coastSay.call(me, t0, s);
     const hold = say({ kind: 'hold', main: 'HOLD', sub: 'next gybe in 343 min', why: [] });
     check('HOLD for hours gives way to the turn and the spinnaker', /^Turn at/.test(hold.main) && /Santa Cruz · Spinnaker down by/.test(hold.sub) && hold.why[0] === 'Next gybe in 343 min', JSON.stringify(hold));
+    // a plan the evening before: with the slider at any time of the race its headlands are on the map; in the race calls not renewed for 30 min are gone
+    const T0 = t0 - 12 * 3600, v = (now, at) => ({ _t: () => now, _isPre: t => t < t0, _startT: () => t0, course: { number: 'x' }, calls: { at, key: 'x,' + t0, calls: [{ t: t0 + 7200 }, { t: t0 + 14400 }] } }), n = (me, t) => R.prototype._callsNow.call(me, t).length;
+    check('calls of a plan show at the start and along the slider', n(v(T0, T0), t0) === 2 && n(v(T0, T0), t0 + 9000) === 1);
+    check('in the race they go when they are 30 min old', n(v(t0 + 3600, t0 + 3000), t0 + 3600) === 2 && n(v(t0 + 3600, t0 + 1000), t0 + 3600) === 0);
     check('GYBE NOW does not', say({ kind: 'tack', main: 'GYBE NOW', sub: 'x', why: [] }).main === 'GYBE NOW');
 }
 console.log('5. the other courses do not feel any of it');
