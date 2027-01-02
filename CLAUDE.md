@@ -85,6 +85,11 @@ before concluding anything — a hard reload, or a temporary `console.log`.
 Pages** (`P15`). If `/browse` is wedged, say the change is unverified rather than reasoning about it
 from source.
 
+### Words on the screen — the owner's rule (2 Jan 2027)
+
+Say each thing once, and nothing the crew can see for themselves ("no data" needs no "no advice" after it; a time picked on the slider needs
+no "not now"). Big letters are for what to do now, never for a fault. Settings go in Edit or Layers, not on the map or as a big button.
+
 ### Test real situations, and whether it is any use — the owner's rule (2 Jan 2027)
 
 A test that the code runs, or that a word appears, is not a test of the feature. Before saying something works:

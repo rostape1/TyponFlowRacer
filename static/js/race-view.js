@@ -733,7 +733,7 @@ class RaceView {
         const has = on && this.windGrid && this.windGrid.covers(T), old = this.fcWind && this._t() - this.fcWind.made > 6 * 3600;
         this.mWind.style.display = this.src === 'live' ? '' : 'none';
         [[this.mTide, this.showTide], [this.mWind, on], [this.mNow, this.windOn]].forEach(x => { x[0].className = x[1] ? 'on' : ''; x[0].setAttribute('aria-checked', !!x[1]); });
-        const note = !on ? '' : has ? old ? 'Old forecast: ' + Math.round((this._t() - this.fcWind.made) / 3600) + ' h' : '' : this.windBusy ? 'Loading wind' : this.windGrid ? 'No wind forecast for this time' : 'No wind forecast';
+        const note = !on ? '' : has ? old && !/wind/i.test(this.warn.textContent) ? 'Old forecast: ' + Math.round((this._t() - this.fcWind.made) / 3600) + ' h' : '' : this.windBusy ? 'Loading wind' : this.windGrid ? 'No wind forecast for this time' : 'No wind forecast';
         this.windNote.textContent = [note, this.nowNote].filter(Boolean).join(' · ');
         const size = map.getSize(), key = has && [Math.round(T / 300), this.fcWind.got, map.getZoom(), map.getPixelBounds().min, size, this.course && this.course.number].join();
         if (!this.windCv) { if (!has) return; this.windCv = document.createElement('canvas'); this.windCv.className = 'race-wind-cv'; map.createPane('racewind').style.zIndex = 560; map.getPane('racewind').style.pointerEvents = 'none'; map.getPane('racewind').appendChild(this.windCv); }
@@ -916,7 +916,7 @@ class RaceView {
         if (say.main === 'NO ADVICE') {
             const why = String(say.sub || 'No route'), lost = /^No GPS/.test(why) && this.src === 'live';
             this.bMain.textContent = lost ? 'No position from the boat' : RaceView.kts(why.charAt(0).toUpperCase() + why.slice(1));
-            this.bSub.textContent = lost && !this.saved.gps ? 'Or turn on GPS in Edit' : 'No advice until this is fixed';
+            this.bSub.textContent = lost && !this.saved.gps ? 'Turn on GPS in Edit' : '';
         }
         // looking ahead during a race ends by itself: the map goes back to now
         if (this.view != null && !pre && !this.play.on && Date.now() - this.viewAt > 30000) this.view = null;
@@ -958,8 +958,9 @@ class RaceView {
             const F = this.fcTry || this.src !== 'live' ? this._forecasts(t) : ['Tide', 'Wind'].map(n => ({ name: n, state: 'wait', text: 'loading' })), bad = F.some(f => f.state === 'bad'), next = pre || bad ? this.next : this.marks;
             if (this.fcBox.nextSibling !== next) this.fcBox.parentNode.insertBefore(this.fcBox, next);
             // in a few words; the whole account is in the card under Edit
-            const plain = f => f.name + (/MISSING/.test(f.text) ? ' forecast has hours missing: ' + ((this.fcAgain || 0) <= 3 && f.name === 'Tide' ? 'loading them again' : 'the route there is a guess') : /NOT LOADED/.test(f.text) ? ' forecast did not load: trying again' : /TOO EARLY/.test(f.text) ? ' forecast does not reach that far yet: look again nearer the start' : /DOES NOT COVER/.test(f.text) ? ' forecast does not cover the race' : ' forecast is too old to trust');
-            this.warn.textContent = F.filter(f => f.state === 'bad').map(plain).concat(silent && this.gpsMsg && !pre ? [this.gpsMsg] : []).join('. ');
+            const plain = f => (/MISSING/.test(f.text) ? ' forecast has hours missing: ' + ((this.fcAgain || 0) <= 3 && f.name === 'Tide' ? 'loading them again' : 'the route there is a guess') : /NOT LOADED/.test(f.text) ? ' forecast did not load: trying again' : /TOO EARLY/.test(f.text) ? ' forecast does not reach that far yet: look again nearer the start' : /DOES NOT COVER/.test(f.text) ? ' forecast does not cover the race' : ' forecast too old');
+            const said = {}; F.filter(f => f.state === 'bad').forEach(f => { const w = plain(f); said[w] = (said[w] || []).concat(f.name); });      // the same wrong with both: said once
+            this.warn.textContent = Object.keys(said).map(w => said[w].join(' and ').replace('and W', 'and w') + w).concat(silent && this.gpsMsg && !pre ? [this.gpsMsg] : []).join('. ');
             this._lines(this.fcBox, 'Forecasts', []);
             F.forEach(f => { const l = this._el('div', 'race-line race-fc race-fc-' + f.state, this.fcBox); this._el('b', '', l, f.name + ' '); this._el('span', '', l, f.text); });
             if (F[1].state === 'bad') this._el('div', 'race-note', this.fcBox, (F[1].text.indexOf('TOO OLD') ? '' : 'Trying for a newer one every ' + (this.fcWind ? '5 min' : 'minute') + '. ') + (pre ? this._preWind(t) ? 'The plan uses the old one meanwhile.' : 'The route is drawn as soon as it is in.' : 'The route uses the measured or entered wind.'));

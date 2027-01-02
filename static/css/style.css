@@ -3098,6 +3098,7 @@ select.race-value option { color: #000; background: #fff; }
 .race-banner { display: flex; align-items: center; padding: 4px; }
 .race-banner-words { flex: 1 1 0; min-width: 0; padding: 2px 4px; }
 .race-calm .race-banner-main { font-size: 17px; line-height: 1.25; letter-spacing: -0.01em; }
+.race-calm .race-banner-sub:empty { display: none; }
 .race-calm .race-banner-sub { font-size: 15px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .race-ib { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: none; color: inherit; font-size: 18px; font-weight: 600; cursor: pointer; }
 .race-i { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 22px; font-weight: 700; }
