@@ -473,7 +473,7 @@ console.log('Water-level refresh failure (P44):');
     check('HTTP 503: last reading is kept', !!r.get('9414290'));
 }
 
-// --- Down the coast: a refresh that fails does not take away what is in use; an old run is refused all the same ---
+// --- Down the coast: a refresh that fails does not take away the wind in use ---
 console.log('Coast files:');
 {
     let mode = 'ok', shift = 0;
@@ -484,18 +484,15 @@ console.log('Coast files:');
         parseInt, parseFloat, isNaN, AbortController, setTimeout, clearTimeout, Promise, window: undefined,
         fetch: async () => { if (mode === 'throw') throw new TypeError('offline'); return { ok: true, headers: { get: () => null }, json: async () => ({ run, runs: [run, run], t: [1, 2], u: [[1], [1]], v: [[1], [1]], e: [[1], [1]], n: [[1], [1]] }) }; },
     };
-    const keys = Object.keys(sb), F = new Function(...keys, src + '\n; return { fetchCoastCurrents, fetchCoastWind };')(...keys.map(k => sb[k]));
+    const keys = Object.keys(sb), F = new Function(...keys, src + '\n; return { fetchCoastWind };')(...keys.map(k => sb[k]));
     mode = 'throw';
-    check('never loaded: null', await F.fetchCoastCurrents() === null && await F.fetchCoastWind() === null);
+    check('never loaded: null', await F.fetchCoastWind() === null);
     mode = 'ok';
-    const c = await F.fetchCoastCurrents(), w = await F.fetchCoastWind();
-    check('loaded', c && c.run === run && w && w.runs[0] === run);
+    const w = await F.fetchCoastWind();
+    check('loaded', w && w.runs[0] === run);
     mode = 'throw'; shift = 2 * 3600000;
-    const c2 = await F.fetchCoastCurrents(), w2 = await F.fetchCoastWind();
-    check('the next refresh fails: both are kept, with their own run', c2 && c2.run === run && w2 && w2.runs[0] === run);
-    shift = 23 * 3600000;
-    const c3 = await F.fetchCoastCurrents();
-    check('past 36 h the run is refused', c3 && c3.stale === true && c3.runAgeHours === 37, JSON.stringify(c3));
+    const w2 = await F.fetchCoastWind();
+    check('the next refresh fails: it is kept, with its own run', w2 && w2.runs[0] === run);
 }
 
 // --- Tide marker: show the measurement when we have a fresh one (P44) ---

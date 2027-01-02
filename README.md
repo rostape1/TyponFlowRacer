@@ -16,7 +16,7 @@ Open **[the race screen](https://rostape1.github.io/TyponFlowRacer/#race)**, cho
 
 **How it chooses.** The route with the shortest total time wins, every turn included at what it costs Typon: 10 to 16 seconds for a tack, depending on the wind, and 5 for a gybe. The tacks are measured in our 2026 Big Boat Series races; the gybe figure rests on only five clean ones. Boat speeds come from Typon's own polar.
 
-**What it does not know:** depth, swell, other boats' wind shadow, and wind the forecast misses. West of NOAA's tide model it has no tide and says so; down the coast the current is coarser. It is an aid for the crew, not a replacement for a chart and a lookout. Details: [docs/navigator.md](docs/navigator.md).
+**What it does not know:** depth, swell, other boats' wind shadow, and wind the forecast misses. West of NOAA's tide model it has no tide and says so; south of Pacifica no current is in the plan. It is an aid for the crew, not a replacement for a chart and a lookout. Details: [docs/navigator.md](docs/navigator.md).
 
 ## More
 

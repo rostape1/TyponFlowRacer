@@ -246,7 +246,6 @@ its freshness. **Audit before changing offline behavior.** Mechanics and rationa
 | SFBOFS currents | `/data/sfbofs/{hour}.json` | ✓ hours 0-48 | ✓ flow legend | GH Pages → Pi cache |
 | SFBOFS GG hi-res | `/data/sfbofs_gg/{hour}.json` | ✓ hours 0-24 | ✓ | the race navigator's fine tide near the Gate |
 | HYCOM currents | `/data/hycom/*` | ✗ | ✗ | optional, outside SF Bay |
-| Coast current (NOAA WCOFS) | `/data/coast/currents.json` | ✓ | ✓ race mode, Forecasts | Spinnaker Cup only; one run a day, made in `sfbofs.yml`; refused over 36 h old |
 | Coast wind (NOAA HRRR, 3 km) | `/data/coast/wind.json` | ✓ | ✓ race mode, Forecasts | Spinnaker Cup only; written with the wind grid; left out over 6 h old |
 | Wind grid (NOAA HRRR) | `/data/wind/grid.json` | ✓ `env_prewarm_loop` | ✓ wind legend | made hourly in `sfbofs.yml`, 176 points |
 | Wind grid in reserve (Open-Meteo) | `/api/open-meteo/v1/forecast` | ✓ `env_prewarm_loop` | ✓ wind legend | when ours is missing or 3 h old |
@@ -356,7 +355,6 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 | File | Purpose |
 |------|---------|
 | `scripts/fetch_sfbofs.py` | Download NOAA SFBOFS NetCDF (f000-f048), regrid (netCDF4+scipy), write per-hour JSON |
-| `scripts/fetch_coast.py` | The current from the Gate to Monterey (NOAA WCOFS, h5py byte ranges), one file, once a day — [docs/navigator.md](docs/navigator.md) |
 | `scripts/fetch_ndbc.py` | NDBC buoy real-time observations (9 stations) |
 | `workflows/sfbofs.yml` | :31 and :47 past 04/10/16/22z (NOAA posts ~cycle+1h23m), plus hourly at :20 as fallback; retries until all 48h fetched |
 | `workflows/ndbc.yml` | Every 10 min; also commits the weekly keepalive heartbeat (`P02`) |

@@ -893,7 +893,7 @@ const DL_LOST = 6;                 // so many hours in a row not to be had: the 
 
 async function downloadAllForOffline(onProgress, onCategory) {
     const { begin, end } = _noaaDateRange(0);
-    const HOURS = 49, totalItems = 2 * HOURS + 1 + Object.keys(TIDE_STATIONS).length + Object.keys(CURRENT_STATIONS).length + 3;
+    const HOURS = 49, totalItems = 2 * HOURS + 1 + Object.keys(TIDE_STATIONS).length + Object.keys(CURRENT_STATIONS).length + 2;
     let completed = 0;
 
     function tick(to = completed + 1) {
@@ -955,11 +955,9 @@ async function downloadAllForOffline(onProgress, onCategory) {
     try { await _fetchJsonWithTimeout(`${dataBase()}/wind/stations.json`, 10000); } catch (e) {}
     tick();
 
-    // current and wind down the coast, for the plan to Monterey
-    for (const f of ['currents', 'wind']) {
-        try { await _fetchJsonWithTimeout(`${dataBase()}/coast/${f}.json`, DL_FILE_MS, { cache: 'reload' }); } catch (e) {}
-        tick();
-    }
+    // wind down the coast, for the plan to Monterey
+    try { await _fetchJsonWithTimeout(`${dataBase()}/coast/wind.json`, DL_FILE_MS, { cache: 'reload' }); } catch (e) {}
+    tick();
 
     // NOAA API (the SW caches each response). Counted only with a real answer: offline the SW says 503, which is no error thrown.
     async function _noaa(stations, product) {
@@ -1007,35 +1005,18 @@ function getSfbofsRunTime() {
     return _sfbofsRunTime;
 }
 
-// --- The current down the coast to Monterey, for the race plan: NOAA's West Coast model (fetch_coast.py), one run a day ---
+// --- The wind down the coast to Monterey, for the race plan ---
 
-// Made at 03 UTC and out some hours later: the newest can rightly be a day and a half old, no more
-const COAST_RUN_STALE_HOURS = 36;
-let _coastCache = null; // { data, fetchedAt }
 let _coastWind = null;
 
 /** The wind down the coast, every 3 km (fetch_wind.py), or null. The caller looks at its age: runs[0].
- *  A refresh that fails gives the one we had, here and below: it carries its own clock. */
+ *  A refresh that fails gives the one we had: it carries its own clock. */
 async function fetchCoastWind() {
     try {
         const { json } = await _fetchJsonWithTimeout(`${dataBase()}/coast/wind.json`, 30000);
         if (json && json.t && json.t.length > 1 && json.e.length === json.t.length) _coastWind = json;
     } catch (e) { /* the one we had */ }
     return _coastWind;
-}
-
-/** The file, or { stale: true, runAgeHours } for a run too old to use, or null. */
-async function fetchCoastCurrents() {
-    if (!_coastCache || Date.now() - _coastCache.fetchedAt > 3600000) {
-        try {
-            const { json } = await _fetchJsonWithTimeout(`${dataBase()}/coast/currents.json`, 30000);
-            if (json && json.run && json.t && json.t.length === json.u.length) _coastCache = { data: json, fetchedAt: Date.now() };
-        } catch (e) { /* the one we had */ }
-        if (!_coastCache) return null;
-    }
-    const age = (Date.now() / 1000 - _coastCache.data.run) / 3600;
-    if (age > COAST_RUN_STALE_HOURS) { _coastCache = null; return { stale: true, runAgeHours: Math.round(age) }; }
-    return _coastCache.data;
 }
 
 // --- HYCOM Ocean Currents (for coastal routing outside SF Bay) ---

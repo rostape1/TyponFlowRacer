@@ -14,7 +14,7 @@ class RaceView {
         this.course = null; this.idx = 0; this.done = [];
         this.res = null; this.resAt = 0; this.busy = 0; this.lookT = -1e9; this.asked = 0;
         this.play = { on: false, t: 0, rate: 30, last: 0 };
-        this.layersFor = null; this.tideMsg = ''; this.fcTide = this.fcWind = this.fcCoast = this.fcShore = null; this.tideBusy = this.windBusy = false;
+        this.layersFor = null; this.tideMsg = ''; this.fcTide = this.fcWind = this.fcShore = null; this.tideBusy = this.windBusy = false;
         this.saved = {};
         try { this.saved = JSON.parse(localStorage.getItem('raceNav') || '{}'); } catch (e) { /* private mode */ }
     }
@@ -104,7 +104,7 @@ class RaceView {
     }
     // the closed areas in force: all of them, less those the crew has opened for today's race
     _zones() { const off = this.saved.open || []; return this.doc.zones.filter(z => off.indexOf(z.name) < 0).concat(this.course && this.course.zones || []); }
-    // a course down the coast: its own shore, areas and current
+    // a course down the coast: its own shore, areas and wind
     _coast() { return this.course && this.course.coast || null; }
     _sendWater() {
         const c = this._coast(), send = more => this.worker.postMessage({ water: Object.assign({ shore: this.shore, zones: this._zones() }, more) });
@@ -125,7 +125,7 @@ class RaceView {
         if (src === 'live') this.fStart.value = this.saved.start && this.saved.start > this._now() - 12 * 3600000 ? RaceView.local(this.saved.start) : '';
         this.worker && this.worker.postMessage({ layers: [], wind: null, fresh: true });
         this._tide([]); this.view = null;
-        this.layersFor = this.bayLayers = null; this.tideMsg = ''; this.fcTide = this.fcWind = this.fcCoast = this.fcShore = this.windGrid = null;
+        this.layersFor = null; this.tideMsg = ''; this.fcTide = this.fcWind = this.fcShore = this.windGrid = null;
         this.tideBusy = this.windBusy = false; this.fcAsk = (this.fcAsk || 0) + 1;
         if (src === 'live') {
             this.feed = this.live;
@@ -162,7 +162,7 @@ class RaceView {
         this.idx = this.course ? Math.min(idx, this.course.marks.length) : 0;
         this.done = []; this.since = this._now() / 1000; this.shiftIdx = 0;
         if (this.worker && this.waterFor !== (this.course && this.course.zones ? number : '')) this._sendWater();
-        if (this.src === 'live' && this.fcTry && this._coast() && !this.fcCoast) this._liveForecast();
+        if (this.src === 'live' && this.fcTry && this._coast() && !this.fcShore) this._liveWind();
         this.sCourse.textContent = this.course ? RaceView.title(this.course) + ' ›' : 'Choose ›';
         this._pickerMark();
         if (this.src === 'live') { this.saved.course = number; this.saved.idx = this.idx; this._save(); }
@@ -241,7 +241,6 @@ class RaceView {
         this.fcTry = Date.now(); this.tideBusy = true; this.tideGot = 0; this.tideOf = 2 * hours.length;
         let refused = 0, lost = 0;                     // the age of a run too old to use; hours that did not come
         this._liveWind();                              // small, and nothing is planned without it
-        const coast = this._coast() && typeof fetchCoastCurrents === 'function' ? fetchCoastCurrents().catch(() => null) : Promise.resolve(null);
         const limit = p => Promise.race([p, new Promise(done => setTimeout(done, 45000, null))]);      // a file that hangs half way
         const ask = (f, h, again) => limit(f(h * 60)).catch(() => null).then(g => {
             if (g && g.stale) refused = g.runAgeHours;
@@ -254,26 +253,14 @@ class RaceView {
             const got = [], rest = hours.slice(1), next = () => rest.length && asked === this.fcAsk ? ask(f, rest.shift(), true).then(x => { if (x) got.push(x); return next(); }) : null;
             return ask(f, hours[0], true).then(x => { if (x) got.push(x); return Promise.all([next(), next(), next(), next()]); }).then(() => got.sort((x, y) => x.h - y.h));
         };
-        grab(kinds[0]).then(a => grab(kinds[1]).then(b => coast.then(c => {
+        grab(kinds[0]).then(a => grab(kinds[1]).then(b => {
             const last = b.length ? b[b.length - 1].g : a.length ? a[a.length - 1].g : null, run = last && _parseSfbofsRunTime(last.model_run), layers = [], held = [[], []];
             if (asked !== this.fcAsk) return;              // the start time changed meanwhile
             this.tideBusy = false;
-            // down the coast the current there stands by itself: off Ano Nuevo the Bay's tide may be too old, and is not needed
-            if (this._coast()) {
-                if (!c) lost++;
-                this.fcCoast = c ? c.stale ? { refused: c.runAgeHours } : { run: c.run, t: c.t } : null;
-            }
-            const shoreLayer = c && !c.stale && this.src === 'live' ? [NavFeed.coastLayer(c)] : [];
-            const noBay = () => {
-                if (!this.layersFor) this.tideMsg = 'No tide forecast';
-                if (!shoreLayer.length) return;
-                const all = (this.bayLayers || []).concat(shoreLayer);
-                this.worker.postMessage({ layers: all }); this._tide(all); this.lookT = -1e9;
-            };
             // hours still missing: once more in 20 s, a few times
             if (lost && !refused && (this.fcAgain = (this.fcAgain || 0) + 1) <= 3) setTimeout(() => { if (asked === this.fcAsk) this._liveForecast(); }, 20000); else if (!lost) this.fcAgain = 0;
             if (refused && !(this.fcTide && this.fcTide.run)) this.fcTide = { refused: refused };     // one still in use shows its own age
-            if (!run || this.src !== 'live') { noBay(); return; }
+            if (!run || this.src !== 'live') { if (!this.layersFor) this.tideMsg = 'No tide forecast'; return; }
             // a second try on a worse link must not lose the hours the first one got
             const H = this.tideHeld && this.tideHeld.run === last.model_run && this.tideHeld.s0 === s0 ? this.tideHeld.hours : [{}, {}];
             this.tideHeld = { run: last.model_run, s0: s0, hours: H };
@@ -284,24 +271,23 @@ class RaceView {
                 if (l && l.t.length > 1) { layers.push(l); held[k] = l.t; }
             });
             if (!layers.length && !refused && s0 && s0 > run.getTime() / 1000 + 47 * 3600) this.fcTide = { ends: run.getTime() / 1000 + 48 * 3600 };
-            if (!layers.length) { noBay(); return; }
+            if (!layers.length) { if (!this.layersFor) this.tideMsg = 'No tide forecast'; return; }
             this.tideMsg = 'NOAA tide forecast, run ' + this._when(run.getTime() / 1000);
             this.fcTide = { run: run.getTime() / 1000, t: held[1], fine: held[0] };
-            this.bayLayers = layers;
-            const all = layers.concat(shoreLayer);
-            this.worker.postMessage({ layers: all }); this._tide(all);
+            this.worker.postMessage({ layers: layers }); this._tide(layers);
             this.layersFor = Date.now(); this.lookT = -1e9;
-        }))).catch(() => { if (asked === this.fcAsk) { this.tideBusy = false; if (!this.layersFor) this.tideMsg = 'No tide forecast'; } });
+        })).catch(() => { if (asked === this.fcAsk) { this.tideBusy = false; if (!this.layersFor) this.tideMsg = 'No tide forecast'; } });
     }
     _liveWind() {
         if (this.src !== 'live' || typeof fetchWindField !== 'function') return;
         const s0 = this._startT(), now = Date.now(), asked = this.fcAsk, last = Math.max(now, s0 ? s0 * 1000 : 0) / 1000 + ((this._coast() ? 24 : this.fcHours || 8) + 1) * 3600;
         this.windTry = now; this.windBusy = true;
+        const mine = this.windAsk = (this.windAsk || 0) + 1;       // a slower, older answer does not undo this one
         const coast = this._coast() && typeof fetchCoastWind === 'function' ? fetchCoastWind() : Promise.resolve(null);
         // the coast's wind 3 s after the other at most, or a second time when it comes: on a slow link the other does not wait for it
         let late = false;
         fetchWindField(0).then(w => { const use = c => {
-            if (asked !== this.fcAsk) return;
+            if (asked !== this.fcAsk || mine !== this.windAsk) return;
             this.windBusy = false;
             if (!w || !w.grid) return;
             // hour 0 is the hour the forecast was made for, not this one: the Pi may hand out one it fetched hours ago
@@ -321,7 +307,7 @@ class RaceView {
             this.worker.postMessage({ wind: W });
         };
             return Promise.race([coast, new Promise(done => setTimeout(() => { late = true; done(null); }, 3000))]).then(c => { use(c); if (late && !c) coast.then(x => { if (x) use(x); }); });
-        }).catch(() => { if (asked === this.fcAsk) this.windBusy = false; });
+        }).catch(() => { if (asked === this.fcAsk && mine === this.windAsk) this.windBusy = false; });
     }
     /** The forecasts, checked against the hours this race needs: from now or the start, to the finish we expect. */
     _forecasts(t) {
@@ -331,7 +317,7 @@ class RaceView {
         const to = res && res.eta > from ? res.eta : from + Math.max(1800, m / (6 * NavEngine.KN));     // no route yet: at 6 kn round the marks
         // to Monterey: the Bay's tide for the first 4 h, less once we are out there
         const c = this._coast(), st = this.inp && this.inp.st, out = c && st && !this._isPre(t) && st.lat < 37.6;
-        return NavFeed.forecasts({ now: t, from: from, to: to, coasting: !!c, coast: this.fcCoast, shoreWind: this.fcShore, outside: !!out, tideTo: c ? Math.min(to, from + (out ? 0 : 4 * 3600)) : 0, tide: this.fcTide, wind: this.fcWind, tideBusy: this.tideBusy, windBusy: this.windBusy || !this.fcWind && this.tideBusy }, x => this._when(x));
+        return NavFeed.forecasts({ now: t, from: from, to: to, coasting: !!c, shoreWind: this.fcShore, outside: !!out, tideTo: c ? Math.min(to, from + (out ? 0 : 4 * 3600)) : 0, tide: this.fcTide, wind: this.fcWind, tideBusy: this.tideBusy, windBusy: this.windBusy || !this.fcWind && this.tideBusy }, x => this._when(x));
     }
 
     // ------------------------------------------------------------ each second
@@ -401,7 +387,7 @@ class RaceView {
     _callKey() { return [this.src, this.course && this.course.number, this.idx, this._startT()].join(); }
     /** In or out at each headland came in. After a new forecast: what it changed, said for 15 min. */
     _called(calls, eta) {
-        const key = [this.course.number, this._startT()].join(), run = [this.fcTide, this.fcWind, this.fcCoast].map(f => f ? f.run || f.made : 0).join(), old = this.calls;
+        const key = [this.course.number, this._startT()].join(), run = [this.fcTide, this.fcWind].map(f => f ? f.run || f.made : 0).join(), old = this.calls;
         if (old && old.key === key && old.run !== run && calls.length) { const s = NavAdvice.changed(old, { eta: eta, calls: calls }); if (s) this.fcNews = { s: s, at: Date.now(), key: key }; }
         // the forecast's word on the spinnaker, when it has to come down
         const legs = this.res && this.res.legs, W = this.windGrid, kite = legs && W && this.tideAt ? NavAdvice.coastWords(legs[legs.length - 1].path, (a, b, x) => W.covers(x) ? W(a, b, x) : null, this.tideAt, x => this._clock(x), []).short || '' : '';
@@ -764,7 +750,7 @@ class RaceView {
         this.soon.textContent = (peek && !pre && m ? ['in ' + late] : []).concat(slow ? [slow] : turn && plan && !atMark ? [(turn.up ? 'tack ' : 'gybe ') + this._clock(turn.t)] : [], hoist ? [hoist + ' hoist'] : []).join(' · ');
         this.there.textContent = goal && plan && !atMark ? 'there ' + this._clock(legs[i].t) : '';
         // all of them the forecast's, also in the race: what we measure is in the details
-        this.here.textContent = (ghost ? ['boat ' + ghost.kn.toFixed(1) + ' kts'] : []).concat(at && w ? ['wind ' + Math.round(w.tws) + ' kts'] : [], at ? [c ? 'tide ' + Math.hypot(c.e, c.n).toFixed(1) + ' kts' : 'no tide forecast here'] : []).join(' · ');
+        this.here.textContent = (ghost ? ['boat ' + ghost.kn.toFixed(1) + ' kts'] : []).concat(at && w ? ['wind ' + Math.round(w.tws) + ' kts'] : [], at ? c ? ['tide ' + Math.hypot(c.e, c.n).toFixed(1) + ' kts'] : at.lat < NavEngine.TIDE_SOUTH ? [] : ['no tide forecast here'] : []).join(' · ');
         this.here2.textContent = this.here.textContent;      // on its side a phone has no line to spare
         this.ends.textContent = pre && this.res && this.res.eta && !away ? 'finish ' + this._clock(this.res.eta) : '';
         // the marks on the line, last: the words above take their room first
@@ -1024,9 +1010,9 @@ class RaceView {
             if (this.fcBox.nextSibling !== next) this.fcBox.parentNode.insertBefore(this.fcBox, next);
             // in a few words; the whole account is in the card under Edit
             // the last hour of a forecast that runs out on the way, or 0
-            const ends = f => { const x = { Tide: this.fcTide, Wind: this.fcWind, 'Coast current': this.fcCoast, 'Coast wind': this.fcShore }[f.name], e = x && x.t && x.t.length ? x.t[x.t.length - 1] : 0; return e > Math.max(t, this._startT() || 0) ? e : 0; };
+            const ends = f => { const x = { Tide: this.fcTide, Wind: this.fcWind, 'Coast wind': this.fcShore }[f.name], e = x && x.t && x.t.length ? x.t[x.t.length - 1] : 0; return e > Math.max(t, this._startT() || 0) ? e : 0; };
             const plain = f => (/MISSING/.test(f.text) ? ' forecast has hours missing: ' + ((this.fcAgain || 0) <= 3 && f.name === 'Tide' ? 'loading them again' : 'the route there is a guess') : /NOT LOADED/.test(f.text) ? ' forecast did not load: trying again' : /TOO EARLY/.test(f.text) ? ' forecast does not reach that far yet: look again nearer the start' : /DOES NOT COVER/.test(f.text) ? ends(f) ? ' forecast ends at ' + this._clock(ends(f)) + ': the route after that is a guess' : ' forecast does not cover the race' : ' forecast is ' + (/(\d+) h old/.exec(f.text) || ['', 'many'])[1] + ' hours old');
-            const said = {}, stale = F.filter(f => /^TOO OLD/.test(f.text)); F.filter((f, i) => f.state === 'bad' && stale.indexOf(f) < 0 && !(i === 3 && F[1].state === 'bad')).forEach(f => { const w = plain(f); said[w] = (said[w] || []).concat(f.name); });      // the same wrong with both: said once
+            const said = {}, stale = F.filter(f => /^TOO OLD/.test(f.text)); F.filter(f => f.state === 'bad' && stale.indexOf(f) < 0 && !(f.name === 'Coast wind' && F[1].state === 'bad')).forEach(f => { const w = plain(f); said[w] = (said[w] || []).concat(f.name); });      // the same wrong with both: said once
             const ages = stale.map((f, i) => i ? f.name.toLowerCase() + plain(f).replace(/ forecast is| hours old/g, '') : f.name + plain(f)).join(', ');      // 'Tide forecast is 14 hours old, wind 8'
             this.warn.textContent = (stale.length ? [ages + '. Go online to refresh'] : []).concat(Object.keys(said).map(w => said[w].join(' and ').replace('and W', 'and w') + w)).concat(silent && this.gpsMsg && !pre ? [this.gpsMsg] : []).join('. ');
             this._lines(this.fcBox, 'Forecasts', []);
