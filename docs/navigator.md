@@ -13,10 +13,10 @@ closed areas in the course file, not depths, piers, moorings or traffic.
   looks ahead from now: orange clock with NOT now, our real boats faded, back to now after 30 s; the banner always speaks of now.
   The Map's own tide refresh, wind and tide-height layers are off meanwhile (`_mapLayers`), since they only know their own time. The mark list reads the
   course back: check it against the sailing instructions.
-- **When we are at each mark**: the row under the slider lists every stop with its time. Tap one, or the mark on the map, and the boat and
+- **When we are at each mark**: the marks stand on the time line, moved apart where they would touch. Tap one, or the mark on the map, and the boat and
   the tide jump to that moment. A mark rounded twice goes to the next time round.
 - **One track**: the leg being sailed at the time shown is bright and wide, the others pale. Marks are small numbered buttons, red ring to
-  port, green to starboard. The map fits the whole course once; after that it is pinch and drag, with *Re-centre* to come back.
+  port, green to starboard. The map fits the whole course once; after that it is pinch and drag, and a tap on the top bar to come back.
 - **Before the start**: set the start time. It is San Francisco's time whatever zone the device is in (`RaceView.at`/`local`);
   away from the course with no start ahead the page says SET THE START, with a Tomorrow button (`_away`, 15 nm). It plans the whole course with the tide of that hour and says which
   side to take first and by how much. Wind: what you type, else measured on board (from 90 min before the start), else the
@@ -25,7 +25,7 @@ closed areas in the course file, not depths, piers, moorings or traffic.
   that leg; otherwise the short way is, and *Why* gives both times and tides. The first leg's other way is the dotted line.
 - **Light air (under 5 kn at the start of a leg)**: a long way round is held against the straighter one in the forecast wind and with 1 and
   2 kn more, and taken only when 5 % faster on average. On 27 Dec 2026, course 5 at 8:00, the city front was 21 min faster to Little Harding
-  in exactly the forecast 3 kn and 73 min slower with 1 kn more. The way not taken is dotted, with both numbers under the slider.
+  in exactly the forecast 3 kn and 73 min slower with 1 kn more. The way not taken is dotted, with the difference in time on the map and the rest under *i*.
 - **Hardly moving**: a stretch of 25 min or more within 400 m (wind and foul tide even) is drawn as one line and said, not shown as gybes.
 - **A leg it cannot plan** is drawn dotted red with the reason: the tide too strong for the wind, or the end of the tide
   forecast. Nothing after it is planned. 8 h of tide are loaded, 16 once a plan runs past that.
@@ -35,9 +35,9 @@ closed areas in the course file, not depths, piers, moorings or traffic.
 - **Too little wind for the tide just now**: the plan waits at anchor, in half hours up to 5 h, until the leg can be sailed, and the banner
   says for how long.
 - **Shore wind**: small arrows with knots at NOAA's stations, tap one for direction and time. With the slider on a later time
-  they are off until you press *Live wind*; then they are edged in orange and the button gives the time of the reading, for they are not the plan's wind.
-- **Map**: + and −, pinch and drag. It stays where you put it until the leg changes or you press *Re-centre*. *Done* gives the chart the whole screen.
-- **Hide**, beside *Edit*: the sheet shrinks to one line with the time shown; a warning stays. It opens by itself when there is a course or start to choose.
+  they are off until you tick *Live wind* under Layers; then they are edged in orange and a note on the map gives the time of the reading, for they are not the plan's wind.
+- **Map**: pinch and drag (+ and − on an iPad). Tap the words in the top bar for the whole course again; in a race it comes back by itself after 30 s untouched.
+- **Layers** (top bar, right): Tide with its colour scale, Forecast wind, and Live wind when the time shown is not now.
 - **Forecasts card** (live): tide and wind, each with when it was made, its age and the hours it covers. Green: every hour
   from now (or the start) to the expected finish is there. Red: not loaded, hours missing, too old (tide run over 12 h,
   wind over 6 h), or the start is past the end of the forecast. Top of the page before the start and whenever
@@ -263,9 +263,13 @@ A past race has its own course. Choosing another course while one plays goes bac
 old race's track and tide box stayed under the new course. In race mode the tide colours fade out where the forecast ends (`gridOnly` in tidal-flow.js).
 
 
-**A phone on its side** (landscape, under 500 px high): one 44 px strip on top (close, notes, banner, Tide and Wind ticks), one below (Play, slider,
-time, Edit, and the marks with their times), chart between. The app's menu hides until the cross is tapped. Edit puts the set-up at the right.
-Rules: the last block of style.css; `_fit` takes a clear part down to 120 px there (190 otherwise).
+**A phone on its side** (landscape, under 500 px high): the same two bars as 44 px strips, one on top and one below with the time line beside the
+words, chart between. The app's menu hides until the cross is tapped. Edit puts the set-up at the right.
+
+**The screen says each thing once** (Jan 2027, the owner: "still super busy"). Top bar: close, what comes next, *i*, Layers. Until an hour before the
+start it gives the course and its times instead of a countdown. Sheet: play, the time shown, where she is going, next turn, tide, wind, boat speed, and
+the time line: 104 px on a phone instead of 304. The drag is our own (`_dragging`): iOS moves a range control only by its knob. Nothing stands on the chart
+but what is wrong or not of the time shown ("Old forecast", "Live wind of 8:18 PM"). Looking ahead in a race, "NOT now" comes before all that may be cut off (P01).
 
 ## The i button: the plan explained
 Under the banner, which stays in sight. Written from the live result by
@@ -276,7 +280,7 @@ Two folds under it: *The numbers behind it* and *How the navigator works* (`NavA
 Writing it out showed a plan for tomorrow started from the wind measured now: with more than 90 min to go it is now the forecast for the start.
 
 ## Tide and Wind on the map
-Two ticks in race mode, either or both. Wind is white arrows pointing where it blows, with knots, for the slider's time, from the same HRRR forecast the
+Ticks under Layers in race mode, either or both. Wind is white arrows pointing where it blows, with knots, for the slider's time, from the same HRRR forecast the
 route uses; always white, because colours mean tide. Live only: past races have no saved forecast on the page. No forecast for that time: it says so and draws none.
 
 ## Where it runs
