@@ -58,6 +58,9 @@ jobs:
       - name: What the race plan says is true
         run: node tests/test_brief.mjs
 
+      - name: Down the coast, the Spinnaker Cup
+        run: node tests/test_coast.mjs
+
       - name: Race courses
         run: node tests/test_courses.mjs
 
