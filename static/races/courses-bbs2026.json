@@ -1,6 +1,6 @@
 {
  "regatta": "BBS 2026",
- "source": "Read from where Typon turned in each race, not from the sailing instructions; a mark with est: true is where Typon turned, near no charted mark. Anita Rock's mark is placed where the boats turned, about 120 m north of the rock. side: leave the mark to P(ort) or S(tarboard). docs/navigator.md The offshore courses: buoys as in the YRA mark list (github.com/nkiesel/YRA-Marks), which Typon's tracks of 2023 to 2026 pass within 50 m; start, finish and side are from those tracks.",
+ "source": "Read from where Typon turned in each race, not from the sailing instructions; a mark with est: true is where Typon turned, near no charted mark. Anita Rock's mark is placed where the boats turned. Courses with a number only are the event's own list (tools/bbs_courses.py). side: leave the mark to P(ort) or S(tarboard). docs/navigator.md The offshore courses: buoys as in the YRA mark list (github.com/nkiesel/YRA-Marks), which Typon's tracks of 2023 to 2026 pass within 50 m; start, finish and side are from those tracks.",
  "zones": [
   {
    "name": "Golden Gate Bridge south tower",
@@ -26,30 +26,72 @@
   },
   {
    "name": "Inside Anita Rock",
-   "note": "Owner: closed in most races. Between the rock (charted 37.8109, -122.457) and the shore, and 50 m outside it",
+   "note": "Owner: closed in most races. Between the rock (the light on NOAA's chart, 37.8083, -122.4535) and the shore, and 50 m outside it",
    "ring": [
     [
-     37.8114,
-     -122.4578
+     37.8089,
+     -122.4548
     ],
     [
-     37.8114,
-     -122.4562
-    ],
-    [
-     37.805,
-     -122.454
+     37.8089,
+     -122.4525
     ],
     [
      37.805,
-     -122.46
+     -122.4515
+    ],
+    [
+     37.805,
+     -122.456
+    ]
+   ]
+  },
+  {
+   "name": "Shallow water off Crissy Field",
+   "note": "Inside the 17 ft line on NOAA's chart (8 to 10 ft at low water, 400 m off the beach), which the 100 m margin does not cover",
+   "ring": [
+    [
+     37.8095,
+     -122.4699
+    ],
+    [
+     37.8088,
+     -122.4662
+    ],
+    [
+     37.8086,
+     -122.4637
+    ],
+    [
+     37.8081,
+     -122.4614
+    ],
+    [
+     37.8079,
+     -122.4589
+    ],
+    [
+     37.8073,
+     -122.4581
+    ],
+    [
+     37.8053,
+     -122.4582
+    ],
+    [
+     37.8028,
+     -122.466
+    ],
+    [
+     37.8082,
+     -122.4706
     ]
    ]
   }
  ],
  "courses": [
   {
-   "number": "1",
+   "number": "R1",
    "race": "BBS2026-R1",
    "name": "Ocean course: Four Fathom Bank, Ocean Beach, Government mark, Four Fathom Bank, North Channel",
    "start": {
@@ -101,10 +143,11 @@
      "finish": true,
      "est": true
     }
-   ]
+   ],
+   "title": "BBS 2026 R1"
   },
   {
-   "number": "2",
+   "number": "R2",
    "race": "BBS2026-R2",
    "name": "Windward-leeward, two laps, off Alcatraz",
    "start": {
@@ -140,10 +183,11 @@
      "finish": true,
      "est": true
     }
-   ]
+   ],
+   "title": "BBS 2026 R2"
   },
   {
-   "number": "3",
+   "number": "R3",
    "race": "BBS2026-R3",
    "name": "Out to Four Fathom Bank, North Channel, city front",
    "start": {
@@ -176,10 +220,11 @@
      "finish": true,
      "est": true
     }
-   ]
+   ],
+   "title": "BBS 2026 R3"
   },
   {
-   "number": "4",
+   "number": "R4",
    "race": "BBS2026-R4",
    "name": "Windward-leeward, two laps, Berkeley Circle side",
    "start": {
@@ -215,23 +260,18 @@
      "finish": true,
      "est": true
     }
-   ]
+   ],
+   "title": "BBS 2026 R4"
   },
   {
-   "number": "5",
+   "number": "R5",
    "race": "BBS2026-R5",
-   "name": "Little Harding, Cavallo, North Channel, under the bridge",
+   "name": "Point Cavallo, North Channel, Point Diablo, Anita Rock",
    "start": {
     "lat": 37.85512,
     "lon": -122.38342
    },
    "marks": [
-    {
-     "name": "12 Little Harding Rock",
-     "lat": 37.8435,
-     "lon": -122.4533,
-     "side": "P"
-    },
     {
      "name": "Cavallo mark",
      "lat": 37.826,
@@ -253,16 +293,23 @@
      "side": "P"
     },
     {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
      "name": "Finish, St. Francis YC",
      "lat": 37.80941,
      "lon": -122.44685,
      "finish": true,
      "est": true
     }
-   ]
+   ],
+   "title": "BBS 2026 R5"
   },
   {
-   "number": "6",
+   "number": "R6",
    "race": "BBS2026-R6",
    "name": "Bay Tour: Diablo, North Channel, city front",
    "start": {
@@ -296,7 +343,8 @@
      "finish": true,
      "est": true
     }
-   ]
+   ],
+   "title": "BBS 2026 R6"
   },
   {
    "number": "Lightship",
@@ -320,7 +368,8 @@
      "finish": true,
      "est": true
     }
-   ]
+   ],
+   "sailed": "YRA offshore"
   },
   {
    "number": "Duxship",
@@ -349,6 +398,2997 @@
      "lon": -122.4471,
      "finish": true,
      "est": true
+    }
+   ],
+   "sailed": "YRA offshore"
+  },
+  {
+   "number": "2",
+   "name": "Blackaller, Yellow Bluff, Golden Gate YC, Anita Rock",
+   "from": "St. Francis YC",
+   "nm": 6.1,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "15 Yellow Bluff",
+     "lat": 37.8393,
+     "lon": -122.466,
+     "side": "S"
+    },
+    {
+     "name": "X Golden Gate YC",
+     "lat": 37.8111,
+     "lon": -122.443,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "3",
+   "name": "Blackaller, Harding Rock, Golden Gate YC, Little Harding, Anita Rock",
+   "from": "St. Francis YC",
+   "nm": 9.3,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "17 Harding Rock",
+     "lat": 37.8382,
+     "lon": -122.446,
+     "side": "S"
+    },
+    {
+     "name": "X Golden Gate YC",
+     "lat": 37.8111,
+     "lon": -122.443,
+     "side": "S"
+    },
+    {
+     "name": "12 Little Harding",
+     "lat": 37.8435,
+     "lon": -122.4533,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "4",
+   "name": "Blackaller, Little Harding, Yellow Bluff, Golden Gate YC, Anita Rock",
+   "from": "St. Francis YC",
+   "nm": 7.1,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "12 Little Harding",
+     "lat": 37.8435,
+     "lon": -122.4533,
+     "side": "P"
+    },
+    {
+     "name": "15 Yellow Bluff",
+     "lat": 37.8393,
+     "lon": -122.466,
+     "side": "P"
+    },
+    {
+     "name": "X Golden Gate YC",
+     "lat": 37.8111,
+     "lon": -122.443,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "5",
+   "name": "Blackaller, Harding Rock, Little Harding, Golden Gate YC, Little Harding, Anita Rock",
+   "from": "St. Francis YC",
+   "nm": 10.2,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "17 Harding Rock",
+     "lat": 37.8382,
+     "lon": -122.446,
+     "side": "P"
+    },
+    {
+     "name": "12 Little Harding",
+     "lat": 37.8435,
+     "lon": -122.4533,
+     "side": "P"
+    },
+    {
+     "name": "X Golden Gate YC",
+     "lat": 37.8111,
+     "lon": -122.443,
+     "side": "S"
+    },
+    {
+     "name": "12 Little Harding",
+     "lat": 37.8435,
+     "lon": -122.4533,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "6",
+   "name": "Blackaller, Yellow Bluff, Anita Rock, Yellow Bluff, Anita Rock",
+   "from": "St. Francis YC",
+   "nm": 8.9,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "15 Yellow Bluff",
+     "lat": 37.8393,
+     "lon": -122.466,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "15 Yellow Bluff",
+     "lat": 37.8393,
+     "lon": -122.466,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "7",
+   "name": "Blackaller, Yellow Bluff, Anita Rock",
+   "from": "St. Francis YC",
+   "nm": 5.3,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "15 Yellow Bluff",
+     "lat": 37.8393,
+     "lon": -122.466,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "8",
+   "name": "Blackaller, Little Harding, Golden Gate YC, Anita Rock",
+   "from": "St. Francis YC",
+   "nm": 6.4,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "12 Little Harding",
+     "lat": 37.8435,
+     "lon": -122.4533,
+     "side": "S"
+    },
+    {
+     "name": "X Golden Gate YC",
+     "lat": 37.8111,
+     "lon": -122.443,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "9",
+   "name": "Anita Rock, Little Harding, Yellow Bluff, Harding Rock, Golden Gate YC, Anita Rock",
+   "from": "St. Francis YC",
+   "nm": 6.9,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "S"
+    },
+    {
+     "name": "12 Little Harding",
+     "lat": 37.8435,
+     "lon": -122.4533,
+     "side": "P"
+    },
+    {
+     "name": "15 Yellow Bluff",
+     "lat": 37.8393,
+     "lon": -122.466,
+     "side": "P"
+    },
+    {
+     "name": "17 Harding Rock",
+     "lat": 37.8382,
+     "lon": -122.446,
+     "side": "S"
+    },
+    {
+     "name": "X Golden Gate YC",
+     "lat": 37.8111,
+     "lon": -122.443,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "10",
+   "name": "Windward, Gate, Windward",
+   "from": "west of Treasure Island",
+   "nm": 4.5,
+   "start": {
+    "lat": 37.8201,
+    "lon": -122.383
+   },
+   "marks": [
+    {
+     "name": "Windward mark",
+     "est": true,
+     "up": 1.25,
+     "lat": 37.8201,
+     "lon": -122.40936,
+     "side": "P"
+    },
+    {
+     "name": "Gate",
+     "est": true,
+     "up": 0.3,
+     "lat": 37.8201,
+     "lon": -122.38933
+    },
+    {
+     "name": "Windward mark",
+     "est": true,
+     "up": 1.25,
+     "lat": 37.8201,
+     "lon": -122.40936,
+     "side": "P"
+    },
+    {
+     "name": "Finish, west of Treasure Island",
+     "lat": 37.8201,
+     "lon": -122.383,
+     "finish": true
+    }
+   ],
+   "windward": true,
+   "sailed": "BBS 2026 R4"
+  },
+  {
+   "number": "11",
+   "name": "Windward, Gate, Windward",
+   "from": "west of Treasure Island",
+   "nm": 4.5,
+   "start": {
+    "lat": 37.8201,
+    "lon": -122.383
+   },
+   "marks": [
+    {
+     "name": "Windward mark",
+     "est": true,
+     "up": 1.25,
+     "lat": 37.8201,
+     "lon": -122.40936,
+     "side": "S"
+    },
+    {
+     "name": "Gate",
+     "est": true,
+     "up": 0.3,
+     "lat": 37.8201,
+     "lon": -122.38933
+    },
+    {
+     "name": "Windward mark",
+     "est": true,
+     "up": 1.25,
+     "lat": 37.8201,
+     "lon": -122.40936,
+     "side": "S"
+    },
+    {
+     "name": "Finish, west of Treasure Island",
+     "lat": 37.8201,
+     "lon": -122.383,
+     "finish": true
+    }
+   ],
+   "windward": true
+  },
+  {
+   "number": "12",
+   "name": "Fort Mason, Gate, Fort Mason",
+   "from": "north of Treasure Island",
+   "nm": 13.8,
+   "start": {
+    "lat": 37.8515,
+    "lon": -122.375
+   },
+   "marks": [
+    {
+     "name": "6 Fort Mason",
+     "lat": 37.8113,
+     "lon": -122.431,
+     "side": "P"
+    },
+    {
+     "name": "Gate",
+     "est": true,
+     "lat": 37.84814,
+     "lon": -122.37968
+    },
+    {
+     "name": "6 Fort Mason",
+     "lat": 37.8113,
+     "lon": -122.431,
+     "side": "P"
+    },
+    {
+     "name": "Finish, north of Treasure Island",
+     "lat": 37.8515,
+     "lon": -122.375,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "13",
+   "name": "Anita Rock, Gate, Fort Mason",
+   "from": "north of Treasure Island",
+   "nm": 15.8,
+   "start": {
+    "lat": 37.8515,
+    "lon": -122.375
+   },
+   "marks": [
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Gate",
+     "est": true,
+     "lat": 37.84885,
+     "lon": -122.38036
+    },
+    {
+     "name": "6 Fort Mason",
+     "lat": 37.8113,
+     "lon": -122.431,
+     "side": "P"
+    },
+    {
+     "name": "Finish, north of Treasure Island",
+     "lat": 37.8515,
+     "lon": -122.375,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "14",
+   "name": "Harding Rock east, Gate, Harding Rock east",
+   "from": "north of Treasure Island",
+   "nm": 12.5,
+   "start": {
+    "lat": 37.8515,
+    "lon": -122.375
+   },
+   "marks": [
+    {
+     "name": "9 Harding Rock east",
+     "lat": 37.8372,
+     "lon": -122.439,
+     "side": "P"
+    },
+    {
+     "name": "Gate",
+     "est": true,
+     "lat": 37.85014,
+     "lon": -122.38109
+    },
+    {
+     "name": "9 Harding Rock east",
+     "lat": 37.8372,
+     "lon": -122.439,
+     "side": "P"
+    },
+    {
+     "name": "Finish, north of Treasure Island",
+     "lat": 37.8515,
+     "lon": -122.375,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "15",
+   "name": "Point Cavallo, North Channel 1, Anita Rock",
+   "from": "north of Treasure Island",
+   "nm": 10.1,
+   "start": {
+    "lat": 37.8515,
+    "lon": -122.375
+   },
+   "marks": [
+    {
+     "name": "22 Point Cavallo",
+     "lat": 37.8241,
+     "lon": -122.462,
+     "side": "P"
+    },
+    {
+     "name": "21 North Channel 1",
+     "lat": 37.832,
+     "lon": -122.409,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "16",
+   "name": "Blackaller, North Channel 2, Anita Rock",
+   "from": "north of Treasure Island",
+   "nm": 12.5,
+   "start": {
+    "lat": 37.8515,
+    "lon": -122.375
+   },
+   "marks": [
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "7 North Channel 2",
+     "lat": 37.8333,
+     "lon": -122.396,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "17",
+   "name": "Point Diablo, North Channel 1, Anita Rock",
+   "from": "north of Treasure Island",
+   "nm": 13.3,
+   "start": {
+    "lat": 37.8515,
+    "lon": -122.375
+   },
+   "marks": [
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "21 North Channel 1",
+     "lat": 37.832,
+     "lon": -122.409,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "18",
+   "name": "Point Cavallo, Fort Mason, Blossom Rock, Point Diablo, Anita Rock",
+   "from": "north of Treasure Island",
+   "nm": 14.3,
+   "start": {
+    "lat": 37.8515,
+    "lon": -122.375
+   },
+   "marks": [
+    {
+     "name": "22 Point Cavallo",
+     "lat": 37.8241,
+     "lon": -122.462,
+     "side": "P"
+    },
+    {
+     "name": "6 Fort Mason",
+     "lat": 37.8113,
+     "lon": -122.431,
+     "side": "P"
+    },
+    {
+     "name": "18 Blossom Rock",
+     "lat": 37.8184,
+     "lon": -122.403,
+     "side": "P"
+    },
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "19",
+   "name": "Point Cavallo, North Channel 4, Point Diablo, Anita Rock",
+   "from": "north of Treasure Island",
+   "nm": 15.3,
+   "start": {
+    "lat": 37.8515,
+    "lon": -122.375
+   },
+   "marks": [
+    {
+     "name": "22 Point Cavallo",
+     "lat": 37.8241,
+     "lon": -122.462,
+     "side": "P"
+    },
+    {
+     "name": "8 North Channel 4",
+     "lat": 37.847,
+     "lon": -122.396,
+     "side": "P"
+    },
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ],
+   "sailed": "BBS 2026 R5"
+  },
+  {
+   "number": "20",
+   "name": "Blackaller, North Channel 4, Point Diablo, Anita Rock",
+   "from": "north of Treasure Island",
+   "nm": 16.6,
+   "start": {
+    "lat": 37.8515,
+    "lon": -122.375
+   },
+   "marks": [
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "8 North Channel 4",
+     "lat": 37.847,
+     "lon": -122.396,
+     "side": "P"
+    },
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "21",
+   "name": "Point Cavallo, Blossom Rock, North Channel 4, Point Diablo, Anita Rock",
+   "from": "north of Treasure Island",
+   "nm": 16.4,
+   "start": {
+    "lat": 37.8515,
+    "lon": -122.375
+   },
+   "marks": [
+    {
+     "name": "22 Point Cavallo",
+     "lat": 37.8241,
+     "lon": -122.462,
+     "side": "P"
+    },
+    {
+     "name": "18 Blossom Rock",
+     "lat": 37.8184,
+     "lon": -122.403,
+     "side": "P"
+    },
+    {
+     "name": "8 North Channel 4",
+     "lat": 37.847,
+     "lon": -122.396,
+     "side": "P"
+    },
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "22",
+   "name": "Point Diablo, North Channel 4, Point Diablo, Anita Rock",
+   "from": "north of Treasure Island",
+   "nm": 18.4,
+   "start": {
+    "lat": 37.8515,
+    "lon": -122.375
+   },
+   "marks": [
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "8 North Channel 4",
+     "lat": 37.847,
+     "lon": -122.396,
+     "side": "P"
+    },
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "23",
+   "name": "Point Diablo, North Channel 1, Blackaller, Harding Rock east, Point Diablo, Anita Rock",
+   "from": "west of Treasure Island",
+   "nm": 20.1,
+   "start": {
+    "lat": 37.8201,
+    "lon": -122.383
+   },
+   "marks": [
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "21 North Channel 1",
+     "lat": 37.832,
+     "lon": -122.409,
+     "side": "S"
+    },
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "9 Harding Rock east",
+     "lat": 37.8372,
+     "lon": -122.439,
+     "side": "P"
+    },
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "24",
+   "name": "Four Fathom Bank, North Channel 4, Point Diablo, Anita Rock",
+   "from": "north of Treasure Island",
+   "nm": 22.8,
+   "start": {
+    "lat": 37.8515,
+    "lon": -122.375
+   },
+   "marks": [
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "8 North Channel 4",
+     "lat": 37.847,
+     "lon": -122.396,
+     "side": "P"
+    },
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "25",
+   "name": "Blackaller, North Channel 4, Point Cavallo, Fort Mason, Blossom Rock, Point Diablo, Anita Rock",
+   "from": "west of Treasure Island",
+   "nm": 21.5,
+   "start": {
+    "lat": 37.8201,
+    "lon": -122.383
+   },
+   "marks": [
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "8 North Channel 4",
+     "lat": 37.847,
+     "lon": -122.396,
+     "side": "P"
+    },
+    {
+     "name": "22 Point Cavallo",
+     "lat": 37.8241,
+     "lon": -122.462,
+     "side": "P"
+    },
+    {
+     "name": "6 Fort Mason",
+     "lat": 37.8113,
+     "lon": -122.431,
+     "side": "P"
+    },
+    {
+     "name": "18 Blossom Rock",
+     "lat": 37.8184,
+     "lon": -122.403,
+     "side": "P"
+    },
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "26",
+   "name": "Blackaller, North Channel 4, Point Diablo, Blossom Rock, Anita Rock",
+   "from": "west of Treasure Island",
+   "nm": 20.7,
+   "start": {
+    "lat": 37.8201,
+    "lon": -122.383
+   },
+   "marks": [
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "8 North Channel 4",
+     "lat": 37.847,
+     "lon": -122.396,
+     "side": "P"
+    },
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "18 Blossom Rock",
+     "lat": 37.8184,
+     "lon": -122.403,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "27",
+   "name": "Windward, Gate, Point Diablo, Anita Rock",
+   "from": "west of Treasure Island",
+   "nm": 9.8,
+   "start": {
+    "lat": 37.8201,
+    "lon": -122.383
+   },
+   "marks": [
+    {
+     "name": "Windward mark",
+     "est": true,
+     "up": 1.25,
+     "lat": 37.8201,
+     "lon": -122.40936,
+     "side": "P"
+    },
+    {
+     "name": "Gate",
+     "est": true,
+     "up": 0.3,
+     "lat": 37.8201,
+     "lon": -122.38933
+    },
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ],
+   "windward": true
+  },
+  {
+   "number": "30",
+   "name": "Windward, Gate, Windward",
+   "from": "Alcatraz",
+   "nm": 4.5,
+   "start": {
+    "lat": 37.8262,
+    "lon": -122.429
+   },
+   "marks": [
+    {
+     "name": "Windward mark",
+     "est": true,
+     "up": 1.25,
+     "lat": 37.8262,
+     "lon": -122.45536,
+     "side": "P"
+    },
+    {
+     "name": "Gate",
+     "est": true,
+     "up": 0.3,
+     "lat": 37.8262,
+     "lon": -122.43533
+    },
+    {
+     "name": "Windward mark",
+     "est": true,
+     "up": 1.25,
+     "lat": 37.8262,
+     "lon": -122.45536,
+     "side": "P"
+    },
+    {
+     "name": "Finish, Alcatraz",
+     "lat": 37.8262,
+     "lon": -122.429,
+     "finish": true
+    }
+   ],
+   "windward": true,
+   "sailed": "BBS 2026 R2"
+  },
+  {
+   "number": "31",
+   "name": "Windward, Gate, Windward, Anita Rock",
+   "from": "Alcatraz",
+   "nm": 4.3,
+   "start": {
+    "lat": 37.8262,
+    "lon": -122.429
+   },
+   "marks": [
+    {
+     "name": "Windward mark",
+     "est": true,
+     "up": 1.25,
+     "lat": 37.8262,
+     "lon": -122.45536,
+     "side": "P"
+    },
+    {
+     "name": "Gate",
+     "est": true,
+     "up": 0.3,
+     "lat": 37.8262,
+     "lon": -122.43533
+    },
+    {
+     "name": "Windward mark",
+     "est": true,
+     "up": 1.25,
+     "lat": 37.8262,
+     "lon": -122.45536,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ],
+   "windward": true
+  },
+  {
+   "number": "32",
+   "name": "Windward, Gate, Windward",
+   "from": "Alcatraz",
+   "nm": 4.5,
+   "start": {
+    "lat": 37.8262,
+    "lon": -122.429
+   },
+   "marks": [
+    {
+     "name": "Windward mark",
+     "est": true,
+     "up": 1.25,
+     "lat": 37.8262,
+     "lon": -122.45536,
+     "side": "S"
+    },
+    {
+     "name": "Gate",
+     "est": true,
+     "up": 0.3,
+     "lat": 37.8262,
+     "lon": -122.43533
+    },
+    {
+     "name": "Windward mark",
+     "est": true,
+     "up": 1.25,
+     "lat": 37.8262,
+     "lon": -122.45536,
+     "side": "S"
+    },
+    {
+     "name": "Finish, Alcatraz",
+     "lat": 37.8262,
+     "lon": -122.429,
+     "finish": true
+    }
+   ],
+   "windward": true
+  },
+  {
+   "number": "33",
+   "name": "Point Diablo, North Channel 2, Anita Rock",
+   "from": "Alcatraz",
+   "nm": 11.7,
+   "start": {
+    "lat": 37.8262,
+    "lon": -122.429
+   },
+   "marks": [
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "7 North Channel 2",
+     "lat": 37.8333,
+     "lon": -122.396,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ],
+   "sailed": "BBS 2026 R6"
+  },
+  {
+   "number": "34",
+   "name": "Four Fathom Bank, North Channel 2, Anita Rock",
+   "from": "Alcatraz",
+   "nm": 16.1,
+   "start": {
+    "lat": 37.8262,
+    "lon": -122.429
+   },
+   "marks": [
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "7 North Channel 2",
+     "lat": 37.8333,
+     "lon": -122.396,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ],
+   "sailed": "BBS 2026 R3"
+  },
+  {
+   "number": "35",
+   "name": "Point Diablo, North Channel 2, Point Cavallo, North Channel 2, Anita Rock",
+   "from": "Alcatraz",
+   "nm": 18.0,
+   "start": {
+    "lat": 37.8262,
+    "lon": -122.429
+   },
+   "marks": [
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "7 North Channel 2",
+     "lat": 37.8333,
+     "lon": -122.396,
+     "side": "S"
+    },
+    {
+     "name": "22 Point Cavallo",
+     "lat": 37.8241,
+     "lon": -122.462,
+     "side": "P"
+    },
+    {
+     "name": "7 North Channel 2",
+     "lat": 37.8333,
+     "lon": -122.396,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "36",
+   "name": "Four Fathom Bank, North Channel 2, Point Diablo, Anita Rock",
+   "from": "Alcatraz",
+   "nm": 19.6,
+   "start": {
+    "lat": 37.8262,
+    "lon": -122.429
+   },
+   "marks": [
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "7 North Channel 2",
+     "lat": 37.8333,
+     "lon": -122.396,
+     "side": "S"
+    },
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "37",
+   "name": "Blackaller, Blossom Rock, Blackaller, Blossom Rock, Point Diablo, Anita Rock",
+   "from": "Alcatraz",
+   "nm": 18.4,
+   "start": {
+    "lat": 37.8262,
+    "lon": -122.429
+   },
+   "marks": [
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "18 Blossom Rock",
+     "lat": 37.8184,
+     "lon": -122.403,
+     "side": "P"
+    },
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "18 Blossom Rock",
+     "lat": 37.8184,
+     "lon": -122.403,
+     "side": "P"
+    },
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "38",
+   "name": "Blackaller, North Channel 4, Point Cavallo, Fort Mason, Blossom Rock, Point Diablo, Anita Rock",
+   "from": "Alcatraz",
+   "nm": 19.5,
+   "start": {
+    "lat": 37.8262,
+    "lon": -122.429
+   },
+   "marks": [
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "8 North Channel 4",
+     "lat": 37.847,
+     "lon": -122.396,
+     "side": "P"
+    },
+    {
+     "name": "22 Point Cavallo",
+     "lat": 37.8241,
+     "lon": -122.462,
+     "side": "P"
+    },
+    {
+     "name": "6 Fort Mason",
+     "lat": 37.8113,
+     "lon": -122.431,
+     "side": "P"
+    },
+    {
+     "name": "18 Blossom Rock",
+     "lat": 37.8184,
+     "lon": -122.403,
+     "side": "P"
+    },
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "39",
+   "name": "Four Fathom Bank, Blossom Rock, Little Harding, Yellow Bluff, North Channel 2, Anita Rock",
+   "from": "Alcatraz",
+   "nm": 22.4,
+   "start": {
+    "lat": 37.8262,
+    "lon": -122.429
+   },
+   "marks": [
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "18 Blossom Rock",
+     "lat": 37.8184,
+     "lon": -122.403,
+     "side": "P"
+    },
+    {
+     "name": "12 Little Harding",
+     "lat": 37.8435,
+     "lon": -122.4533,
+     "side": "P"
+    },
+    {
+     "name": "15 Yellow Bluff",
+     "lat": 37.8393,
+     "lon": -122.466,
+     "side": "P"
+    },
+    {
+     "name": "7 North Channel 2",
+     "lat": 37.8333,
+     "lon": -122.396,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "40",
+   "name": "Four Fathom Bank, North Channel 2, Point Cavallo, North Channel 2, Anita Rock",
+   "from": "Alcatraz",
+   "nm": 22.4,
+   "start": {
+    "lat": 37.8262,
+    "lon": -122.429
+   },
+   "marks": [
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "7 North Channel 2",
+     "lat": 37.8333,
+     "lon": -122.396,
+     "side": "S"
+    },
+    {
+     "name": "22 Point Cavallo",
+     "lat": 37.8241,
+     "lon": -122.462,
+     "side": "P"
+    },
+    {
+     "name": "7 North Channel 2",
+     "lat": 37.8333,
+     "lon": -122.396,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "41",
+   "name": "Point Diablo, North Channel 2, Point Cavallo, Golden Gate YC, North Channel 4, Harding Rock east, North Channel 2, Anita Rock",
+   "from": "Alcatraz",
+   "nm": 23.7,
+   "start": {
+    "lat": 37.8262,
+    "lon": -122.429
+   },
+   "marks": [
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "7 North Channel 2",
+     "lat": 37.8333,
+     "lon": -122.396,
+     "side": "S"
+    },
+    {
+     "name": "22 Point Cavallo",
+     "lat": 37.8241,
+     "lon": -122.462,
+     "side": "P"
+    },
+    {
+     "name": "X Golden Gate YC",
+     "lat": 37.8111,
+     "lon": -122.443,
+     "side": "P"
+    },
+    {
+     "name": "8 North Channel 4",
+     "lat": 37.847,
+     "lon": -122.396,
+     "side": "P"
+    },
+    {
+     "name": "9 Harding Rock east",
+     "lat": 37.8372,
+     "lon": -122.439,
+     "side": "P"
+    },
+    {
+     "name": "7 North Channel 2",
+     "lat": 37.8333,
+     "lon": -122.396,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "42",
+   "name": "Windward, Gate, Point Diablo, Anita Rock",
+   "from": "Alcatraz",
+   "nm": 7.6,
+   "start": {
+    "lat": 37.8262,
+    "lon": -122.429
+   },
+   "marks": [
+    {
+     "name": "Windward mark",
+     "est": true,
+     "up": 1.25,
+     "lat": 37.8262,
+     "lon": -122.45536,
+     "side": "P"
+    },
+    {
+     "name": "Gate",
+     "est": true,
+     "up": 0.3,
+     "lat": 37.8262,
+     "lon": -122.43533
+    },
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ],
+   "windward": true
+  },
+  {
+   "number": "43",
+   "name": "Blackaller, Gate, Blackaller",
+   "from": "Alcatraz",
+   "nm": 7.8,
+   "start": {
+    "lat": 37.8262,
+    "lon": -122.429
+   },
+   "marks": [
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "Gate",
+     "est": true,
+     "lat": 37.82377,
+     "lon": -122.43453
+    },
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "Finish, Alcatraz",
+     "lat": 37.8262,
+     "lon": -122.429,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "60",
+   "name": "Four Fathom Bank, Ocean Beach, Four Fathom Bank, Government mark, Four Fathom Bank, Anita Rock",
+   "from": "St. Francis YC",
+   "nm": 16.0,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "OB Ocean Beach",
+     "lat": 37.7715,
+     "lon": -122.5359,
+     "side": "S"
+    },
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "B3 Government mark",
+     "lat": 37.8265,
+     "lon": -122.5509,
+     "side": "S"
+    },
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "61",
+   "name": "Four Fathom Bank, Ocean Beach, Ship Channel 8, Anita Rock",
+   "from": "St. Francis YC",
+   "nm": 16.7,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "OB Ocean Beach",
+     "lat": 37.7715,
+     "lon": -122.5359,
+     "side": "S"
+    },
+    {
+     "name": "R8 Ship Channel 8",
+     "lat": 37.7754,
+     "lon": -122.587,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "62",
+   "name": "Four Fathom Bank, Ocean Beach, Government mark, Four Fathom Bank, North Channel 1, Anita Rock",
+   "from": "St. Francis YC",
+   "nm": 21.0,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "OB Ocean Beach",
+     "lat": 37.7715,
+     "lon": -122.5359,
+     "side": "S"
+    },
+    {
+     "name": "B3 Government mark",
+     "lat": 37.8265,
+     "lon": -122.5509,
+     "side": "S"
+    },
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "21 North Channel 1",
+     "lat": 37.832,
+     "lon": -122.409,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ],
+   "sailed": "BBS 2026 R1"
+  },
+  {
+   "number": "63",
+   "name": "Four Fathom Bank, Blossom Rock, Four Fathom Bank, Anita Rock",
+   "from": "St. Francis YC",
+   "nm": 22.2,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "18 Blossom Rock",
+     "lat": 37.8184,
+     "lon": -122.403,
+     "side": "P"
+    },
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "64",
+   "name": "Four Fathom Bank, Ocean Beach, Government mark, Four Fathom Bank, Point Cavallo, Four Fathom Bank",
+   "from": "St. Francis YC",
+   "nm": 23.5,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "OB Ocean Beach",
+     "lat": 37.7715,
+     "lon": -122.5359,
+     "side": "S"
+    },
+    {
+     "name": "B3 Government mark",
+     "lat": 37.8265,
+     "lon": -122.5509,
+     "side": "S"
+    },
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "22 Point Cavallo",
+     "lat": 37.8241,
+     "lon": -122.462,
+     "side": "P"
+    },
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "65",
+   "name": "Four Fathom Bank, Ocean Beach, Bonita Channel, Ocean Beach, Government mark, Four Fathom Bank",
+   "from": "St. Francis YC",
+   "nm": 23.9,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "OB Ocean Beach",
+     "lat": 37.7715,
+     "lon": -122.5359,
+     "side": "S"
+    },
+    {
+     "name": "41 Bonita Channel",
+     "lat": 37.8336,
+     "lon": -122.568,
+     "side": "S"
+    },
+    {
+     "name": "OB Ocean Beach",
+     "lat": 37.7715,
+     "lon": -122.5359,
+     "side": "S"
+    },
+    {
+     "name": "B3 Government mark",
+     "lat": 37.8265,
+     "lon": -122.5509,
+     "side": "S"
+    },
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "66",
+   "name": "Four Fathom Bank, Ocean Beach, Government mark, Four Fathom Bank, St. Francis outer buoy, Blossom Rock, Blackaller, Harding Rock, Little Harding, Anita Rock",
+   "from": "St. Francis YC",
+   "nm": 26.2,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "OB Ocean Beach",
+     "lat": 37.7715,
+     "lon": -122.5359,
+     "side": "S"
+    },
+    {
+     "name": "B3 Government mark",
+     "lat": 37.8265,
+     "lon": -122.5509,
+     "side": "S"
+    },
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "A St. Francis outer buoy",
+     "lat": 37.8108,
+     "lon": -122.445,
+     "side": "P"
+    },
+    {
+     "name": "18 Blossom Rock",
+     "lat": 37.8184,
+     "lon": -122.403,
+     "side": "P"
+    },
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "17 Harding Rock",
+     "lat": 37.8382,
+     "lon": -122.446,
+     "side": "P"
+    },
+    {
+     "name": "12 Little Harding",
+     "lat": 37.8435,
+     "lon": -122.4533,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "67",
+   "name": "Four Fathom Bank, Treasure Island, Four Fathom Bank, Anita Rock",
+   "from": "St. Francis YC",
+   "nm": 25.2,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "TE Treasure Island",
+     "lat": 37.8385,
+     "lon": -122.3744,
+     "side": "P"
+    },
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "68",
+   "name": "Four Fathom Bank, Ocean Beach, Four Fathom Bank, Ocean Beach, St. Francis outer buoy, Blossom Rock, North Channel 6, Four Fathom Bank",
+   "from": "St. Francis YC",
+   "nm": 33.9,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "OB Ocean Beach",
+     "lat": 37.7715,
+     "lon": -122.5359,
+     "side": "P"
+    },
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "OB Ocean Beach",
+     "lat": 37.7715,
+     "lon": -122.5359,
+     "side": "P"
+    },
+    {
+     "name": "A St. Francis outer buoy",
+     "lat": 37.8108,
+     "lon": -122.445,
+     "side": "P"
+    },
+    {
+     "name": "18 Blossom Rock",
+     "lat": 37.8184,
+     "lon": -122.403,
+     "side": "P"
+    },
+    {
+     "name": "24 North Channel 6",
+     "lat": 37.8609,
+     "lon": -122.396,
+     "side": "P"
+    },
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "69",
+   "name": "Four Fathom Bank, Ocean Beach, Bonita Channel, Four Fathom Bank, St. Francis outer buoy, Blossom Rock, North Channel 6, Four Fathom Bank",
+   "from": "St. Francis YC",
+   "nm": 33.9,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "OB Ocean Beach",
+     "lat": 37.7715,
+     "lon": -122.5359,
+     "side": "S"
+    },
+    {
+     "name": "41 Bonita Channel",
+     "lat": 37.8336,
+     "lon": -122.568,
+     "side": "S"
+    },
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "A St. Francis outer buoy",
+     "lat": 37.8108,
+     "lon": -122.445,
+     "side": "P"
+    },
+    {
+     "name": "18 Blossom Rock",
+     "lat": 37.8184,
+     "lon": -122.403,
+     "side": "P"
+    },
+    {
+     "name": "24 North Channel 6",
+     "lat": 37.8609,
+     "lon": -122.396,
+     "side": "P"
+    },
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "70",
+   "name": "Four Fathom Bank, Ocean Beach, Bonita Channel, Four Fathom Bank, St. Francis outer buoy, Blossom Rock, North Channel 6, Four Fathom Bank",
+   "from": "St. Francis YC",
+   "nm": 34.1,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "OB Ocean Beach",
+     "lat": 37.7715,
+     "lon": -122.5359,
+     "side": "S"
+    },
+    {
+     "name": "41 Bonita Channel",
+     "lat": 37.8336,
+     "lon": -122.568,
+     "side": "S"
+    },
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "A St. Francis outer buoy",
+     "lat": 37.8108,
+     "lon": -122.445,
+     "side": "P"
+    },
+    {
+     "name": "18 Blossom Rock",
+     "lat": 37.8184,
+     "lon": -122.403,
+     "side": "P"
+    },
+    {
+     "name": "24 North Channel 6",
+     "lat": 37.8609,
+     "lon": -122.396,
+     "side": "P"
+    },
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "71",
+   "name": "Four Fathom Bank, Harding Rock east, Four Fathom Bank, St. Francis outer buoy, Blossom Rock, North Channel 6, Four Fathom Bank",
+   "from": "St. Francis YC",
+   "nm": 35.7,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "9 Harding Rock east",
+     "lat": 37.8372,
+     "lon": -122.439,
+     "side": "P"
+    },
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "A St. Francis outer buoy",
+     "lat": 37.8108,
+     "lon": -122.445,
+     "side": "P"
+    },
+    {
+     "name": "18 Blossom Rock",
+     "lat": 37.8184,
+     "lon": -122.403,
+     "side": "P"
+    },
+    {
+     "name": "24 North Channel 6",
+     "lat": 37.8609,
+     "lon": -122.396,
+     "side": "P"
+    },
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "72",
+   "name": "Four Fathom Bank, Ocean Beach, Bonita Channel, Four Fathom Bank, St. Francis outer buoy, Treasure Island, North Channel 6, Four Fathom Bank",
+   "from": "St. Francis YC",
+   "nm": 34.9,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "OB Ocean Beach",
+     "lat": 37.7715,
+     "lon": -122.5359,
+     "side": "S"
+    },
+    {
+     "name": "41 Bonita Channel",
+     "lat": 37.8336,
+     "lon": -122.568,
+     "side": "S"
+    },
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "A St. Francis outer buoy",
+     "lat": 37.8108,
+     "lon": -122.445,
+     "side": "P"
+    },
+    {
+     "name": "TE Treasure Island",
+     "lat": 37.8385,
+     "lon": -122.3744,
+     "side": "P"
+    },
+    {
+     "name": "24 North Channel 6",
+     "lat": 37.8609,
+     "lon": -122.396,
+     "side": "P"
+    },
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "73",
+   "name": "Four Fathom Bank, Blossom Rock, Southampton Shoal, Four Fathom Bank, St. Francis outer buoy, Blossom Rock, Blackaller",
+   "from": "St. Francis YC",
+   "nm": 36.2,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "18 Blossom Rock",
+     "lat": 37.8184,
+     "lon": -122.403,
+     "side": "P"
+    },
+    {
+     "name": "30 Southampton Shoal",
+     "lat": 37.9162,
+     "lon": -122.422,
+     "side": "P"
+    },
+    {
+     "name": "PB Four Fathom Bank",
+     "lat": 37.8125,
+     "lon": -122.541,
+     "side": "P"
+    },
+    {
+     "name": "A St. Francis outer buoy",
+     "lat": 37.8108,
+     "lon": -122.445,
+     "side": "P"
+    },
+    {
+     "name": "18 Blossom Rock",
+     "lat": 37.8184,
+     "lon": -122.403,
+     "side": "P"
+    },
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "74",
+   "name": "Point Diablo, North Channel 6, Southampton Shoal, North Channel 1, Blackaller, Anita Rock",
+   "from": "St. Francis YC",
+   "nm": 20.6,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "24 North Channel 6",
+     "lat": 37.8609,
+     "lon": -122.396,
+     "side": "P"
+    },
+    {
+     "name": "30 Southampton Shoal",
+     "lat": 37.9162,
+     "lon": -122.422,
+     "side": "P"
+    },
+    {
+     "name": "21 North Channel 1",
+     "lat": 37.832,
+     "lon": -122.409,
+     "side": "S"
+    },
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "75",
+   "name": "Blackaller, Treasure Island, Southampton Shoal, North Channel 1, Blackaller, Anita Rock",
+   "from": "St. Francis YC",
+   "nm": 20.3,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "TE Treasure Island",
+     "lat": 37.8385,
+     "lon": -122.3744,
+     "side": "P"
+    },
+    {
+     "name": "30 Southampton Shoal",
+     "lat": 37.9162,
+     "lon": -122.422,
+     "side": "P"
+    },
+    {
+     "name": "21 North Channel 1",
+     "lat": 37.832,
+     "lon": -122.409,
+     "side": "S"
+    },
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "76",
+   "name": "Point Diablo, Treasure Island, Southampton Shoal, North Channel 1, Blackaller, Anita Rock",
+   "from": "St. Francis YC",
+   "nm": 22.8,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "TE Treasure Island",
+     "lat": 37.8385,
+     "lon": -122.3744,
+     "side": "P"
+    },
+    {
+     "name": "30 Southampton Shoal",
+     "lat": 37.9162,
+     "lon": -122.422,
+     "side": "P"
+    },
+    {
+     "name": "21 North Channel 1",
+     "lat": 37.832,
+     "lon": -122.409,
+     "side": "S"
+    },
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
+    }
+   ]
+  },
+  {
+   "number": "77",
+   "name": "Point Diablo, Blossom Rock, Southampton Shoal, North Channel 1, Point Diablo, St. Francis outer buoy, Blossom Rock, Blackaller, Anita Rock",
+   "from": "St. Francis YC",
+   "nm": 30.8,
+   "start": {
+    "lat": 37.8093,
+    "lon": -122.446
+   },
+   "marks": [
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "18 Blossom Rock",
+     "lat": 37.8184,
+     "lon": -122.403,
+     "side": "P"
+    },
+    {
+     "name": "30 Southampton Shoal",
+     "lat": 37.9162,
+     "lon": -122.422,
+     "side": "P"
+    },
+    {
+     "name": "21 North Channel 1",
+     "lat": 37.832,
+     "lon": -122.409,
+     "side": "S"
+    },
+    {
+     "name": "19 Point Diablo",
+     "lat": 37.8209,
+     "lon": -122.4957,
+     "side": "P"
+    },
+    {
+     "name": "A St. Francis outer buoy",
+     "lat": 37.8108,
+     "lon": -122.445,
+     "side": "P"
+    },
+    {
+     "name": "18 Blossom Rock",
+     "lat": 37.8184,
+     "lon": -122.403,
+     "side": "P"
+    },
+    {
+     "name": "16 Blackaller",
+     "lat": 37.8095,
+     "lon": -122.467,
+     "side": "S"
+    },
+    {
+     "name": "16o Blackaller offset",
+     "lat": 37.8118,
+     "lon": -122.4671,
+     "side": "S"
+    },
+    {
+     "name": "1 Anita Rock",
+     "lat": 37.8109,
+     "lon": -122.457,
+     "side": "P"
+    },
+    {
+     "name": "Finish, St. Francis YC",
+     "lat": 37.8093,
+     "lon": -122.446,
+     "finish": true
     }
    ]
   }
