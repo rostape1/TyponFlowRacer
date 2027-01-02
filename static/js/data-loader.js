@@ -1012,13 +1012,16 @@ function getSfbofsRunTime() {
 // Made at 03 UTC and out some hours later: the newest can rightly be a day and a half old, no more
 const COAST_RUN_STALE_HOURS = 36;
 let _coastCache = null; // { data, fetchedAt }
+let _coastWind = null;
 
-/** The wind down the coast, every 3 km (fetch_wind.py), or null. The caller looks at its age: runs[0]. */
+/** The wind down the coast, every 3 km (fetch_wind.py), or null. The caller looks at its age: runs[0].
+ *  A refresh that fails gives the one we had, here and below: it carries its own clock. */
 async function fetchCoastWind() {
     try {
         const { json } = await _fetchJsonWithTimeout(`${dataBase()}/coast/wind.json`, 30000);
-        return json && json.t && json.t.length > 1 && json.e.length === json.t.length ? json : null;
-    } catch (e) { return null; }
+        if (json && json.t && json.t.length > 1 && json.e.length === json.t.length) _coastWind = json;
+    } catch (e) { /* the one we had */ }
+    return _coastWind;
 }
 
 /** The file, or { stale: true, runAgeHours } for a run too old to use, or null. */
@@ -1026,9 +1029,9 @@ async function fetchCoastCurrents() {
     if (!_coastCache || Date.now() - _coastCache.fetchedAt > 3600000) {
         try {
             const { json } = await _fetchJsonWithTimeout(`${dataBase()}/coast/currents.json`, 30000);
-            if (!json || !json.run || !json.t || json.t.length !== json.u.length) return null;
-            _coastCache = { data: json, fetchedAt: Date.now() };
-        } catch (e) { return null; }
+            if (json && json.run && json.t && json.t.length === json.u.length) _coastCache = { data: json, fetchedAt: Date.now() };
+        } catch (e) { /* the one we had */ }
+        if (!_coastCache) return null;
     }
     const age = (Date.now() / 1000 - _coastCache.data.run) / 3600;
     if (age > COAST_RUN_STALE_HOURS) { _coastCache = null; return { stale: true, runAgeHours: Math.round(age) }; }

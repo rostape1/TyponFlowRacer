@@ -192,7 +192,7 @@ var NavFeed = (function () {
         }
         // down the coast the Bay's tide is needed only until we are out of it (tideTo), then the coast's current
         var T = i.tide, W = i.wind, K = i.coast;
-        return [one('Tide', T, i.tideBusy, T && T.t, T && T.run, 12, 'NOAA run', T && (T.fine || []), i.tideTo), one('Wind', W, i.windBusy, W && W.t, W && (W.made || W.got), 6, 'forecast of')].concat(i.coasting ? [one('Coast current', K, i.tideBusy, K && K.t, K && K.run, 36, 'NOAA run'), one('Coast wind', i.shoreWind, i.windBusy, i.shoreWind && i.shoreWind.t, i.shoreWind && i.shoreWind.run, 6, 'forecast of')] : []);
+        return [i.outside ? { name: 'Tide', state: 'ok', text: 'not needed out here' } : one('Tide', T, i.tideBusy, T && T.t, T && T.run, 12, 'NOAA run', T && (T.fine || []), i.tideTo), one('Wind', W, i.windBusy, W && W.t, W && (W.made || W.got), 6, 'forecast of')].concat(i.coasting ? [one('Coast current', K, i.tideBusy, K && K.t, K && K.run, 36, 'NOAA run'), one('Coast wind', i.shoreWind, i.windBusy, i.shoreWind && i.shoreWind.t, i.shoreWind && i.shoreWind.run, 6, 'forecast of')] : []);
     }
 
     return { VAR_E: VAR_E, forecasts: forecasts, windGrid: windGrid, replay: replay, live: live, tideFile: tideFile, tideGrids: tideGrids, coastLayer: coastLayer, coastWind: coastWind, deviation: deviation };

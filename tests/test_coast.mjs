@@ -5,7 +5,7 @@ import { readFileSync } from 'fs';
 const require = createRequire(import.meta.url), S = new URL('../static/', import.meta.url).pathname;
 const E = require(S + 'js/nav-engine.js'), A = require(S + 'js/nav-advice.js'), F = require(S + 'js/nav-feed.js'), J = f => JSON.parse(readFileSync(S + f));
 const box = {}; new Function('module', ['helm-targets', 'helm-logic'].map(f => readFileSync(S + 'js/' + f + '.js', 'utf8')).join('') + ';module.L=HelmLogic')(box);
-let bad = 0; const check = (name, ok, more) => { if (!ok) bad++; console.log((ok ? '  ok   ' : '  FAIL ') + name + (ok || more === undefined ? '' : ': ' + more)); };
+const C5 = 6; let bad = 0; const check = (name, ok, more) => { if (!ok) bad++; console.log((ok ? '  ok   ' : '  FAIL ') + name + (ok || more === undefined ? '' : ': ' + more)); };
 const D = J('races/courses-bbs2026.json'), shore = J('races/bay_shore.json'), land = J('data/land_mask.json'), polar = E.makePolar(box.L), t0 = Date.UTC(2027, 4, 22, 18) / 1000;
 const bayOnly = E.makeWater(shore, D.zones);
 // the sea's current: south at 0.5 kn, everywhere, as the coast file has it
@@ -52,6 +52,13 @@ console.log('3. in the race, off Pillar Point');
     const p = { lat: 37.45, lon: -122.60 }, T = t0 + 4 * 3600, hist = []; for (let i = -1500; i <= 0; i += 10) hist.push({ t: T + i, twd: 300, tws: 16 });
     const inp = { st: { t: T, ...p, side: -1, sog: 7, cog: 160 }, wind: hist, tide: [], boats: [], own: [], marks: one.c.marks }, r = A.look(inp, wet.data, A.create());
     check('a route from where we are', r.legs && r.eta > T, r.why || JSON.stringify(r.say));
+    for (const [la, lo] of [[37.45, -122.6], [37.2, -122.55]]) { const x = A.look({ ...inp, st: { ...inp.st, lat: la, lon: lo } }, one.data, A.create()); check('no word about the Gate from ' + la, x.legs && !x.doors, JSON.stringify(x.doors)); }
+    // the other way shown beside the route is never a quicker one, and a route stitched from two searches runs on without a jump
+    for (const d of [one.data, wet.data]) for (const [la, lo] of [[37.4, -122.6], [36.87, -122.13]]) {
+        const x = A.look({ ...inp, st: { ...inp.st, lat: la, lon: lo } }, d, A.create()), P = x.legs[0].path;
+        check('from ' + la + ': no "faster" other way', !x.alt || x.alt.loss > -C5, x.alt && x.alt.says);
+        check('  time and place run on', P.every((p, i) => !i || p.t > P[i - 1].t && E.dist(p, P[i - 1]) / (p.t - P[i - 1].t) < 9) && Math.abs(P.at(-1).t - x.eta) < 2);
+    }
     const k = r.legs ? A.inOrOut(inp.st, r.legs, one.c.marks, wet.data) : [];
     check('only headlands still ahead are called, in order', k.length >= 2 && k[0].name === 'Pigeon Point' && k.every((x, i) => x.t > T && (!i || x.t > k[i - 1].t)), k.map(x => x.name).join());
 }

@@ -1534,7 +1534,7 @@ def build_app(args) -> web.Application:
     app.router.add_get("/data/sfbofs/{tail:.*}", _make_gh_pages_handler("data/sfbofs", TTL_SFBOFS_S, MAX_STALE_SFBOFS_S))
     app.router.add_get("/data/sfbofs_gg/{tail:.*}", _make_gh_pages_handler("data/sfbofs_gg", TTL_SFBOFS_S, MAX_STALE_SFBOFS_S))
     app.router.add_get("/data/wind/{tail:.*}", _make_gh_pages_handler("data/wind", TTL_NDBC_S, MAX_STALE_NDBC_S, DEFAULT_TIMEOUT))  # small files: our copy before the page gives up at 20 s
-    app.router.add_get("/data/coast/{tail:.*}", _make_gh_pages_handler("data/coast", TTL_SFBOFS_S, MAX_STALE_COAST_S))
+    app.router.add_get("/data/coast/{tail:.*}", _make_gh_pages_handler("data/coast", TTL_SFBOFS_S, MAX_STALE_COAST_S, DEFAULT_TIMEOUT))  # the same: the page gives up at 30 s
     app.router.add_get("/data/hycom/{tail:.*}", _make_gh_pages_handler("data/hycom", TTL_SFBOFS_S, MAX_STALE_SFBOFS_S))
     # Catch-all for any other /data/<file>.json (land_mask.json, etc.) —
     # cache + GH Pages + local-static fallback so the router never breaks.

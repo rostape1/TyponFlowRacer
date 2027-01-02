@@ -161,17 +161,33 @@ var NavAdvice = (function () {
         }
         out.doors = doors(st, on.mark, env({}), null, on.leg);
         if (!on.part && reroute(course, 0, out.doors)) out.turns = E.turnsOf(leg.path);
+        var by = out.doors ? null : beside(st, on.mark, env({}), on.leg);
+        if (on.part || marks[0].lat < 37.4) {
+            // the whole leg is searched in long steps, its first hours in short ones: whichever is quicker is the route, never the "other way"
+            var near = E.solveLeg(st, on.mark, env({}), { worth: C.TURN_S, slow: true }), quick = on.leg;
+            if (near.ok && near.t < quick.t - C.TURN_S) quick = near;
+            if (by && by[1].t < quick.t - C.TURN_S) { quick = by[1]; by = null; }
+            if (quick !== on.leg) { begin(course, on, quick); on.leg = { ok: true, path: quick.path, t: quick.t }; if (by) by[0] = on.leg; out.turns = E.turnsOf(leg.path); }
+        }
         explain(out, st, marks[0], data.water, tide);
-        out.alt = second(on.leg, out.doors, out.doors ? null : beside(st, on.mark, env({}), on.leg));
+        out.alt = second(on.leg, out.doors, by);
         return out;
     }
 
     /** The plan takes the quicker way doors() found on a long leg, and the legs after it start that much sooner. */
+    function later(p, by) { var q = {}; for (var j in p) q[j] = p[j]; q.t += by; return q; }
+    /** The first hours of the leg by a quicker way to the same point (ahead()'s), the rest that much sooner. */
+    function begin(course, on, way) {
+        var by = way.t - on.leg.t, l = course.legs[0];
+        l.path = way.path.concat(l.path.slice(on.leg.path.length).map(function (p) { return later(p, by); })).filter(function (p, i, P) { return !i || p.t > P[i - 1].t; });
+        course.legs.forEach(function (x, k) { x.t += by; if (k) x.path = x.path.map(function (p) { return later(p, by); }); });
+        if (course.eta) course.eta += by;
+    }
     function reroute(course, i, d) {
         if (!d || !d.route) return false;
         var l = course.legs[i], by = d.route.t - l.t;
         l.path = d.route.path;
-        course.legs.forEach(function (x, k) { if (k >= i) x.t += by; if (k > i) x.path = x.path.map(function (p) { var q = {}; for (var j in p) q[j] = p[j]; q.t += by; return q; }); });
+        course.legs.forEach(function (x, k) { if (k >= i) x.t += by; if (k > i) x.path = x.path.map(function (p) { return later(p, by); }); });
         if (course.eta) course.eta += by;
         return true;
     }
@@ -349,6 +365,7 @@ var NavAdvice = (function () {
     }
     var AHEAD_S = 7200;
     function doors(st, mark, env, opt, main) {
+        if (st.lat < 37.7) return null;                                      // down the coast she is west of the Gate too, and long past it
         var L = DOORS.filter(function (d) { return (st.lon - d.lon) * (mark.lon - d.lon) < 0 && Math.abs(st.lon - d.lon) > 0.007 && Math.abs(mark.lon - d.lon) > 0.02; })
             .sort(function (a, b) { return Math.abs(a.lon - st.lon) - Math.abs(b.lon - st.lon); });
         if (!L.length) return null;

@@ -10,6 +10,7 @@ Its surface files are 74 MB an hour but not compressed, so only the rows we need
 import io
 import json
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -28,6 +29,8 @@ HEAD = 262144           # the file's table of contents lies in its first 256 kB
 def get(url, a, b, tries=3):
     """Bytes a..b (b not in it)."""
     for k in range(tries):
+        if k:
+            time.sleep(5 * k)
         try:
             with urlopen(Request(url, headers={"User-Agent": "sailing-forecast/1.0", "Range": f"bytes={a}-{b - 1}"}), timeout=60) as r:
                 d = r.read()
@@ -168,13 +171,15 @@ def main():
             try:
                 get(S3.format(run, run, HOURS), 0, 8)      # the last hour is out: so are the others
                 break
-            except HTTPError:
+            except HTTPError as e:
+                if e.code not in (403, 404):      # not "not out yet" but trouble: yesterday's run would take the place of today's
+                    raise
                 continue
         else:
             sys.exit("no WCOFS run of the last three days: file left as it is")
         try:
-            if json.loads(out.read_text())["run"] == int(run.timestamp()):
-                print("have the run of", run)
+            if json.loads(out.read_text())["run"] >= int(run.timestamp()):
+                print("have the run of", run, "or newer")
                 return
         except (OSError, ValueError, KeyError):
             pass
