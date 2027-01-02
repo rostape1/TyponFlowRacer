@@ -3122,7 +3122,13 @@ select.race-value option { color: #000; background: #fff; }
 .race-lines { flex: 1 1 0; min-width: 0; margin-left: 12px; line-height: 1.25; }
 .race-line1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 17px; font-weight: 600; }
 .race-clock { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; margin-right: 7px; }
-.race-here { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.race-line2 { font-size: 14px; color: rgba(235, 235, 245, 0.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.race-line2 span:not(:empty) ~ span:not(:empty)::before { content: ' · '; }
+.race-line2 .race-here2 { display: none; }
+.race-ends:empty { display: none; }
+.race-nums { display: flex; justify-content: space-between; flex: 1 0 100%; box-sizing: border-box; padding: 2px 2px 0; font-size: 13.5px; line-height: 20px; white-space: nowrap; color: rgba(235, 235, 245, 0.8); }
+.race-here { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: inherit; }
+.race-ends { flex: none; margin-left: 8px; }
 .race-track { position: relative; flex: 1 0 100%; height: 44px; cursor: pointer; -webkit-user-select: none; user-select: none; touch-action: none; }
 .race-track .race-slider { position: absolute; left: 0; top: 0; width: 100%; height: 44px; margin: 0; pointer-events: none; }
 .race-track::before { content: ''; position: absolute; left: 2px; right: 2px; top: 19px; height: 6px; border-radius: 3px; background: rgba(120, 120, 128, 0.6); }
@@ -3133,12 +3139,20 @@ select.race-value option { color: #000; background: #fff; }
 .race-stops button.by { border-color: #0a84ff; background: #0a84ff; }
 /* the line with the course and Edit is for choosing: once it is set and closed, the sheet is the time alone */
 #race-view.race-set.race-closed .race-sum, #race-view:not(.race-closed) .race-edit { display: none; }
+@media (max-width: 600px) and (orientation: portrait) {
+    .race-lines { margin-left: 10px; }
+    .race-line1 { font-size: 16px; letter-spacing: -0.01em; }
+    .race-clock { font-size: 18px; margin-right: 5px; }
+}
 @media (max-width: 389px) and (orientation: portrait) {
     .race-banner { padding: 4px 0; }
     .race-calm .race-banner-main { font-size: 16px; }
-    .race-calm .race-banner-sub { font-size: 14px; }
+    .race-calm .race-banner-sub { font-size: 13px; }
+    .race-banner-words { padding: 2px 0; }
     .race-go .race-edit { padding-left: 4px; }
-    .race-here { font-size: 13px; }
+    .race-nums { font-size: 12.5px; }
+    .race-clock { font-size: 17px; }
+    .race-line1 { font-size: 15px; }
 }
 /* nothing chosen yet: one button, and Edit for the rest */
 #race-view.race-closed:not(.race-set) .race-time { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 10px 16px; }
@@ -3149,7 +3163,8 @@ select.race-value option { color: #000; background: #fff; }
     .race-calm .race-banner-sub { font-size: 18px; }
     .race-clock { font-size: 26px; }
     .race-line1 { font-size: 21px; }
-    .race-here { font-size: 17px; }
+    .race-line2, .race-nums { font-size: 17px; line-height: 24px; }
+    .race-ends { display: none; }
 }
 
 /* the plan in words: over the chart and the sheet, under the banner */
@@ -3179,8 +3194,11 @@ select.race-value option { color: #000; background: #fff; }
     .race-zoom { display: none; }
     #race-view .race-time { border-radius: 24px; padding: 2px 12px; }
     .race-go { flex-wrap: nowrap; }
-    .race-lines { flex: 0 1 250px; }
-    .race-track { flex: 1 1 200px; margin: 0 4px; }
+    .race-lines { flex: 0 1 auto; max-width: 330px; }
+    .race-nums, .race-line2 .race-there { display: none; }
+    .race-line2 .race-here2 { display: inline; }
+    .race-line2 { font-size: 12px; }
+    .race-track { flex: 1 0 210px; margin: 0 4px; order: 2; }
     .race-go .race-edit { order: 9; }
     #race-view:not(.race-closed) .race-time > :not(.race-sum):not(.race-warn) { display: none !important; }
     .race-sum { margin: 0; }

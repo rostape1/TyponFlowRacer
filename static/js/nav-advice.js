@@ -280,7 +280,7 @@ var NavAdvice = (function () {
                 if (good && streak >= C.HOLD_LOOKS && (shut || st.t - lastFlip > C.QUIET_FLIP_S || last === 'tack')) {
                     if (last !== 'tack') lastFlip = st.t;
                     last = 'tack';
-                    return { kind: 'tack', main: word + ' NOW', sub: shut ? 'no room ahead' : tk.time != null && tk.time < C.GAIN_S ? 'fewer turns from here' : secs(tk.time == null ? tk.gain : tk.time) + ' better', why: why, conf: tk.agree === 1 ? 'high' : 'fair' };
+                    return { kind: 'tack', main: word + ' NOW', sub: shut ? 'no room ahead' : tk.time != null && tk.time < C.GAIN_S ? 'fewer turns from here' : 'saves ' + secs(tk.time == null ? tk.gain : tk.time), why: why, conf: tk.agree === 1 ? 'high' : 'fair' };
                 }
                 // a shore, a closed area or the layline makes its own case; a turn for tide or shift must also stand up by itself
                 var forced = first && (first.why === 'shore' || first.why === 'zone' || first.why === 'layline');
@@ -508,7 +508,7 @@ var NavAdvice = (function () {
         explain({ course: course, turns: out.turns }, st, mark, data.water, tide);
         out.wind = { twd: st.twd, tws: st.tws, shift: null }; out.up = up; out.gains = gains;
         if (g == null) out.say.sub = 'first leg is not a beat: no side to choose';
-        else out.say.sub = 'go ' + (right ? 'right' : 'left') + ' first, ' + (Math.abs(g) < 10 ? 'by a few seconds' : secs(Math.abs(g)) + ' better') + (agree < 0.75 * gains.length && Math.abs(g) >= 10 ? ' (in ' + agree + ' of ' + gains.length + ' what-ifs)' : '');
+        else out.say.sub = 'go ' + (right ? 'right' : 'left') + ' first, ' + (Math.abs(g) < 10 ? 'by a few seconds' : secs(Math.abs(g)) + ' faster than ' + (right ? 'left' : 'right')) + (agree < 0.75 * gains.length && Math.abs(g) >= 10 ? ' (in ' + agree + ' of ' + gains.length + ' what-ifs)' : '');
         var W = out.say.why, brg = E.bearing(st, mark);
         if (out.stuck) W.push('No route from ' + out.stuck.from.name + ' to ' + marks[course.leg].name + ': ' + course.why + (out.stuck.foul ? '. More wind, or another start time, changes this' : ''));
         if (st.tws < 5) W.push('Only ' + Math.round(st.tws) + ' kn of wind: the tide decides nearly everything, and times can be far out');
@@ -720,6 +720,11 @@ var NavAdvice = (function () {
             if (x.short || x.s < 0.12 * (last.t - t0) || !(x.l.stall || foul(x) >= 0.3 || light(x) || x.shadow || x.past || x.altLoss >= 120)) return;
             var v = x.s * (foul(x) * (x.mode === 'beat' ? 1 : 0.7) + (light(x) ? 0.5 : 0) + (x.l.stall ? 1 : 0) + (x.shadow || x.past ? 0.3 : 0) + 0.1); if (v > top) { top = v; hard = x; }
         });
+        // the same for the top bar, by the numbers on the map: 'Hard leg: 1 to 2, 1.9 kn foul tide'
+        var n = X.indexOf(hard), two = hard && hard.a != null && hard.b != null && Math.abs(hard.a - hard.b) >= 0.6;      // then the worse half of it
+        out.short = !hard ? (W ? 'Wind ' + Math.round(W.tws) + ' kn from the ' + compass(W.twd) : '') : 'Hard leg: ' + (n ? n : 'start') + ' to ' + (hard.k.finish ? 'finish' : n + 1) + ', ' +
+            (hard.l.stall ? 'hardly moving at ' + clock(hard.l.stall.from) : light(hard) ? 'only ' + Math.round(hard.wind.tws) + ' kn of wind' : foul(hard) >= 0.3 ? knots(two ? Math.max(-hard.a, -hard.b) : foul(hard)) + ' foul tide' :
+                hard.shadow ? 'use ' + hard.shadow.name + '\'s shadow' : hard.past ? 'do not overstand' : 'the side matters');
         if (X.length > 1 && hard) {
             var F = [], bad = hard.worst, T1 = hard.turns[0];
             if (hard.l.stall) F.push('We hardly move from ' + clock(hard.l.stall.from) + ' to ' + clock(hard.l.stall.to) + ', because the tide is as strong as the wind can push us. Keep the boat rolling and wait for it');
@@ -739,12 +744,15 @@ var NavAdvice = (function () {
 
         // ---- leg by leg
         var flying = false;
+        out.hoists = [];
+        // the side the spinnaker goes up on: to leeward on the first board that lasts. Wind over the port side: a starboard hoist
+        function hoist(x, i) { var p = x.l.path, j = 1; while (j < p.length - 1 && E.dist(p[0], p[j]) < 150) j++; return out.hoists[i] = p[j].side > 0 ? 'starboard' : 'port'; }
         X.forEach(function (x, i) {
             var l = x.l, S = [], T = x.turns, n = T.length, down = n ? !T[0].up : x.mode === 'run', word = down ? 'gybe' : 'tack', more = T.some(function (u) { return u.up !== T[0].up; }) ? 'turn' : word, nx = X[i + 1], tide = tideWords(x);
             if (x.short) S.push('Just round it.');
             else {
                 // what it is, how long, and the tide
-                S.push((x.mode === 'beat' ? flying ? 'Spinnaker down, then we beat' : i ? 'We beat' : 'First a beat' : x.mode === 'run' ? flying ? 'We keep the spinnaker up' : i ? 'Spinnaker up at ' + X[i - 1].name + ' and we run' : 'First a run with the spinnaker' : flying ? 'Spinnaker down, and we reach' : i ? 'We reach' : 'First a reach') +
+                S.push((x.mode === 'beat' ? flying ? 'Spinnaker down, then we beat' : i ? 'We beat' : 'First a beat' : x.mode === 'run' ? flying ? 'We keep the spinnaker up' : i ? hoist(x, i).replace(/^./, function (c) { return c.toUpperCase(); }) + ' hoist at ' + X[i - 1].name + ', and we run' : 'First a run, ' + hoist(x, i) + ' hoist,' : flying ? 'Spinnaker down, and we reach' : i ? 'We reach' : 'First a reach') +
                     ' for ' + mins(x.s) + (n ? '' : ', no ' + word + 's') + ', with ' + tide + '.');
                 if (l.stall && x !== hard) S.push('We hardly move from ' + clock(l.stall.from) + ' to ' + clock(l.stall.to) + ': the tide is as strong as the wind can push us.');
                 var gate = x.gate, better = x.better;
