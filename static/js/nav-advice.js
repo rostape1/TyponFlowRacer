@@ -183,7 +183,7 @@ var NavAdvice = (function () {
             'It is a helper, not a skipper. It knows the shoreline, the closed areas, the tide, the wind and how fast Typon sails. It does not know depth, swell, ships, piers or other boats\' rights.']],
         ['The tide', ['It uses NOAA\'s tide forecast for San Francisco Bay, hour by hour. What counts is the tide at each place when we will be there, not the tide now.',
             'While we sail, it compares that with the tide we measure: our speed over the ground against our speed through the water. If the tide is running early or late, it moves the forecast\'s clock, by an hour at most.',
-            'The forecast ends about 2 nm short of the Lightship and Duxbury buoys. Beyond that it counts no tide, and says so.']],
+            'It covers the Bay from the South Bay to Vallejo, and the sea out past the Lightship and Duxbury buoys. Where there is no forecast it counts no tide, and says so.']],
         ['The wind', ['Before the start it uses, in this order: a wind you typed in, the wind measured on board if the start is within an hour and a half, or the forecast for the start. The forecast is NOAA\'s HRRR, made new every hour.',
             'In the race our own instruments come first. The forecast only adds how the wind differs from place to place, and half of any change it expects later. In our checks the forecast was good at the first and poor at the second.',
             'If the forecast direction does not fit the wind we measure, it is believed less. More than about 60° off, it is not used at all.',
@@ -200,7 +200,7 @@ var NavAdvice = (function () {
             'If our position, wind or heading is missing or old, it says NO ADVICE instead of guessing.']]
     ];
 
-    /** Offshore the tide forecast ends (122.65 W): said, since the route takes it as none there. */
+    /** Where the tide forecast ends (122.78 W) or has gaps: said, since the route takes it as none there. */
     function noTideWords(legs) { return legs.some(function (l) { return l.noTide > 0.03; }) ? 'Part of this course has no tide forecast: the route takes it as no tide there' : null; }
 
     /** How far the forecast is off our wind here and now, deg, or null. Ours is its 20 min mean; over the water with instruments: give the tide. */

@@ -58,6 +58,19 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
         c.marks.forEach(k => ok(k.finish || k.side === 'P' || k.side === 'S', 'a side for ' + k.name));
     });
     ok(A.hm(14100) === '3 h 55 min' && A.hm(3599) === '1 h 0 min' && A.NOTES.every(n => n[0] && n[1].every(x => x && !/undefined|NaN/.test(x))), 'the notes for the crew are whole');
+    // 4c. The whole Bay: Berkeley and Richmond have shoreline and tide, and a leg to Vallejo is not too long
+    {
+        const tide = E.makeTide([F.tideFile(J('races/tide/BBS2026-R1.json'))]), t = J('races/tide/BBS2026-R1.json').hours[1], e = env({ water, tide, wind: blow(250, 14) }), B = { lat: 37.863, lon: -122.325 }, R = { lat: 37.9, lon: -122.385 }, S = { lat: 37.811, lon: -122.446 }, V = { lat: 38.07, lon: -122.24 };
+        for (const [a, b] of [[B, S], [S, B], [R, S], [B, R]]) { const r = E.solveLeg({ ...a, t, side: 0 }, b, e, { worth: 45 }); ok(r.ok && r.noTide < 0.05 && r.path.every(p => !water.land(p.lat, p.lon)), 'Berkeley and Richmond: ' + (r.why || r.noTide)); }
+        const v = E.solveLeg({ ...R, t, side: 0 }, V, e, { worth: 45 }); ok(v.ok, 'Richmond to Vallejo: ' + v.why);
+    }
+    // 4d. Hours missing from the tide are no tide, not a straight line through the turn; two grid sizes never mix
+    {
+        const g = (h, n, v) => ({ t: h * 3600, g: { bounds: { south: 37, north: 38, west: -123, east: -122 }, nx: n, ny: n, u: Array(n).fill(Array(n).fill(v)), v: Array(n).fill(Array(n).fill(0)) } });
+        const T = E.makeTide([F.tideGrids([g(0, 5, 2), g(1, 5, 2), g(4, 5, -2), g(5, 5, -2)])]);
+        ok(T.raw(37.5, -122.5, 1800).e === 2 && T.raw(37.5, -122.5, 9000) === null && T.raw(37.5, -122.5, 15000).e === -2, 'missing hours are not guessed');
+        const L = F.tideGrids([g(0, 5, 1), g(1, 6, 1), g(2, 6, 1)]); ok(L.nx === 6 && L.t.length === 2, 'the commonest grid is kept');
+    }
     // 4b. Offshore: the Lightship and Duxship courses plan in light and fresh wind, keep off the land, and say where the tide forecast ends
     const sea = F.tideFile(J('races/tide/BBS2026-R1.json')), t0 = sea.t[0];       // the boat has this file too
     for (const [c, twd, tws] of [[6, 255, 7.8], [6, 290, 18], [7, 255, 12]]) {
@@ -66,7 +79,7 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
         p.legs.forEach((l, i) => { ok(Math.abs(l.path[l.path.length - 1].t - l.t) < 1 && (!i || Math.abs(l.path[0].t - p.legs[i - 1].t) < 1), C.title + ': each leg starts when the one before ends');
             l.path.forEach(q => ok(!water.land(q.lat, q.lon) && water.at(q.lat, q.lon) !== 2, `${C.title} leg ${i + 1} on land or in a closed area at ${q.lat},${q.lon}`)); });
         ok(p.home && A.doorWords(p.home.doors, t0).length >= 3 && (p.doors || c === 7), C.title + ': the sides of the Gate, out and home');
-        ok(p.say.why.some(x => /no tide forecast/.test(x)), C.title + ': says the tide forecast ends');
+        ok(p.say.why.some(x => /no tide forecast/.test(x)), C.title + ': says where there is no tide forecast');
         ok(/depth and swell/.test(p.say.why[0]), C.title + ': says what it does not know');
     }
     ok(!E.solveLeg(at, { lat: 37.78, lon: -122.45 }, env({ water })).ok, 'a mark in the city is refused');

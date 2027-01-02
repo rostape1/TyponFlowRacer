@@ -220,6 +220,8 @@ function interpolateCurrent(sfbofsGrids, sfbofsGridsHR, hycomGrids, startTimeMs,
     const v0 = _bilinearGrid(g0, lat, lon);
     const v1 = _bilinearGrid(g1, lat, lon);
     if (!v0 && !v1) return _interpolateHycom(hycomGrids, hoursFromStart, lat, lon);
+    // inside SFBOFS's box but outside its water (the sea west of Pacifica): 0/0 is no answer, the ocean model's is
+    if (v0 && v1 && !v0.vx && !v0.vy && !v1.vx && !v1.vy) return _interpolateHycom(hycomGrids, hoursFromStart, lat, lon) || v0;
     if (!v0) return v1;
     if (!v1) return v0;
     return { vx: _lerp(v0.vx, v1.vx, frac), vy: _lerp(v0.vy, v1.vy, frac) };

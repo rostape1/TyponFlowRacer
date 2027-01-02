@@ -124,10 +124,13 @@ var NavFeed = (function () {
     /** The live forecast's hourly grids [{t, g: {bounds, nx, ny, u: rows, v: rows}}] of one kind, as a layer. */
     function tideGrids(list) {
         if (!list.length) return null;
-        var g0 = list[0].g, b = g0.bounds;
+        // one grid size only: the one most hours have (two can meet in a cache when the forecast's area changes)
+        var size = {}, key = function (x) { return x.g.nx + 'x' + x.g.ny; }; list.forEach(function (x) { size[key(x)] = (size[key(x)] || 0) + 1; });
+        list = list.filter(function (x) { return !list.some(function (y) { return size[key(y)] > size[key(x)]; }); });
+        var g0 = list[list.length - 1].g, b = g0.bounds;
         function flat(rows) { var o = new Float32Array(g0.nx * g0.ny), i = 0; rows.forEach(function (r) { r.forEach(function (x) { o[i++] = x || 0; }); }); return o; }
         list = list.filter(function (x) { return x.g.nx === g0.nx && x.g.ny === g0.ny; });
-        return { t: list.map(function (x) { return x.t; }), south: b.south, west: b.west, dlat: (b.north - b.south) / (g0.ny - 1), dlon: (b.east - b.west) / (g0.nx - 1), nx: g0.nx, ny: g0.ny,
+        return { gap: 7500, t: list.map(function (x) { return x.t; }), south: b.south, west: b.west, dlat: (b.north - b.south) / (g0.ny - 1), dlon: (b.east - b.west) / (g0.nx - 1), nx: g0.nx, ny: g0.ny,
             u: list.map(function (x) { return flat(x.g.u); }), v: list.map(function (x) { return flat(x.g.v); }) };
     }
 

@@ -579,6 +579,7 @@ class RaceView {
         const T = layer && layer.t, n = T ? T.length : 0;
         if (n < 2 || t < T[0] - 60 || t > T[n - 1] + 60) return null;
         let h = 0; while (h < n - 2 && T[h + 1] <= t) h++;
+        if (layer.gap && T[h + 1] - T[h] > layer.gap) return null;      // hours missing: as the route takes it
         const f = Math.max(0, Math.min(1, (t - T[h]) / (T[h + 1] - T[h]))), nx = layer.nx;
         const mix = (a, b) => { const rows = []; for (let y = 0; y < layer.ny; y++) { const r = new Float32Array(nx); for (let x = 0, i = y * nx; x < nx; x++, i++) r[x] = a[i] + f * (b[i] - a[i]); rows.push(r); } return rows; };
         return { bounds: { south: layer.south, north: layer.south + layer.dlat * (layer.ny - 1), west: layer.west, east: layer.west + layer.dlon * (nx - 1) }, nx: nx, ny: layer.ny, u: mix(layer.u[h], layer.u[h + 1]), v: mix(layer.v[h], layer.v[h + 1]) };
