@@ -465,7 +465,6 @@ class RaceView {
         this.preNote = this._el('div', 'race-note', side, '');
         this.bPick = this._button(plan, 'Choose a course', () => { this._open(true); this._picker(true); });
         this.bTomorrow = this._button(plan, 'Tomorrow', () => { this.fStart.value = RaceView.tomorrow(this.fStart.value, this._now()); this._preChanged(); });
-        this.bGps = this._button(plan, 'Use this device\'s GPS', gps);
         this.fcBox = this._el('div', 'race-card', side);
         this.next = this._el('div', 'race-card race-next', side);
         this.doorBox = this._el('div', 'race-card', side);
@@ -697,7 +696,11 @@ class RaceView {
         const legs = this.res && this.res.legs, i = legs && !away ? legs.findIndex(l => T <= l.t) : -1, goal = i >= 0 && this.course && this.course.marks[this.idx + i], turn = goal && (this.res.turns || []).filter(u => u.t > T && u.t < legs[i].t)[0];
         const stall = goal && pre && legs[i].stall, last = this.course && !away && legs && T >= legs[legs.length - 1].t - 45;
         const atMark = here && here.i >= 0 && !away, plan = pre || peek, name = k => k.finish ? 'the finish' : NavAdvice.plainName(k);
-        this.to.textContent = atMark ? 'at ' + name(this.course.marks[here.i]) : goal && plan ? 'to ' + name(goal) : last ? 'finished' : '';
+        // with the mark's number as the map has it, so the name can be found there
+        const mk = atMark ? this.course.marks[here.i] : goal && plan ? goal : null;
+        this.to.textContent = mk ? atMark ? 'at ' : 'to ' : last ? 'finished' : '';
+        if (mk && !mk.finish) this._el('span', 'race-num' + (mk.side === 'S' ? ' race-num-s' : mk.side === 'P' ? ' race-num-p' : ''), this.to, this.course.marks.indexOf(mk) + 1);
+        if (mk) this.to.appendChild(document.createTextNode(name(mk)));
         // what comes next on this leg, and from 15 min before the mark the side the spinnaker goes up on there
         const at0 = plan && !away && legs ? atMark ? here.i - this.idx + 1 : goal && legs[i].t - T < 900 ? i + 1 : here && here.i < 0 ? 0 : -1 : -1, hoist = at0 >= 0 && this._brief(t, this.res).hoists[at0];
         const slow = stall && T < stall.to && !atMark ? 'hardly moving ' + this._clock(stall.from) + ' to ' + this._clock(stall.to) : '';
@@ -940,7 +943,6 @@ class RaceView {
         if (!pre) this.fTwd.placeholder = this.fTws.placeholder = 'forecast';
         this.bTomorrow.style.display = this._away(t) ? '' : 'none';
         this.bPick.style.display = C ? 'none' : ''; this.transport.style.display = C ? '' : 'none';
-        this.bGps.style.display = C && silent && !pre && !this.saved.gps && !this._away(t) ? '' : 'none';
         this.bGpsSet.parentNode.style.display = silent || live && this.saved.gps ? '' : 'none'; this.bGpsSet.textContent = this.saved.gps ? 'On' : 'Off';
         if (!pre) this.preNote.textContent = silent && this.gpsMsg ? this.gpsMsg : backup ? 'BACKUP: position from this device, ' + this.hand.from + '. Magnetic wind plus 13° is true. No measured tide, no wind shifts. Enter the wind again when it changes.' : silent && this.saved.gps ? 'Enter the wind (true direction and knots); an entry counts for 45 min.' : '';
         // what it plans with, live only: at the top until the start and whenever something is wrong, else under what it sees
