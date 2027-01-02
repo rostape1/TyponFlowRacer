@@ -246,6 +246,8 @@ its freshness. **Audit before changing offline behavior.** Mechanics and rationa
 | SFBOFS currents | `/data/sfbofs/{hour}.json` | ✓ hours 0-48 | ✓ flow legend | GH Pages → Pi cache |
 | SFBOFS GG hi-res | `/data/sfbofs_gg/{hour}.json` | ✓ hours 0-24 | ✓ | the race navigator's fine tide near the Gate |
 | HYCOM currents | `/data/hycom/*` | ✗ | ✗ | optional, outside SF Bay |
+| Coast current (NOAA WCOFS) | `/data/coast/currents.json` | ✓ | ✓ race mode, Forecasts | Spinnaker Cup only; one run a day, made in `sfbofs.yml`; refused over 36 h old |
+| Coast wind (NOAA HRRR, 3 km) | `/data/coast/wind.json` | ✓ | ✓ race mode, Forecasts | Spinnaker Cup only; written with the wind grid; left out over 6 h old |
 | Wind grid (NOAA HRRR) | `/data/wind/grid.json` | ✓ `env_prewarm_loop` | ✓ wind legend | made hourly in `sfbofs.yml`, 176 points |
 | Wind grid in reserve (Open-Meteo) | `/api/open-meteo/v1/forecast` | ✓ `env_prewarm_loop` | ✓ wind legend | when ours is missing or 3 h old |
 | Wind stations (NDBC) | `/data/wind/stations.json` | ✓ | ✗ | static JSON |
@@ -354,6 +356,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 | File | Purpose |
 |------|---------|
 | `scripts/fetch_sfbofs.py` | Download NOAA SFBOFS NetCDF (f000-f048), regrid (netCDF4+scipy), write per-hour JSON |
+| `scripts/fetch_coast.py` | The current from the Gate to Monterey (NOAA WCOFS, h5py byte ranges), one file, once a day — [docs/navigator.md](docs/navigator.md) |
 | `scripts/fetch_ndbc.py` | NDBC buoy real-time observations (9 stations) |
 | `workflows/sfbofs.yml` | :31 and :47 past 04/10/16/22z (NOAA posts ~cycle+1h23m), plus hourly at :20 as fallback; retries until all 48h fetched |
 | `workflows/ndbc.yml` | Every 10 min; also commits the weekly keepalive heartbeat (`P02`) |
@@ -441,6 +444,7 @@ SQLite schema they use (`vessels`, `positions`, WAL mode) is superseded in the b
 | File | Purpose |
 |------|---------|
 | `tests/test_physics.mjs` | `route-worker.js` polar lookup + apparent wind math, `new Function` sandbox with stubbed `self`. In CI. |
+| `tests/test_coast.mjs` | The Spinnaker Cup: off the land and the reefs, in or out with known answers, spinnaker words. In CI. |
 | `tests/test_staleness.mjs` | SFBOFS staleness gate (`P01`) + download sweep (`P03`): stale-seed deadlock, NOW-vs-+4h aliasing, high-res parity, 49-call request budget. Sandboxed `fetch`, no network. In CI. |
 | `tests/test_invariants.mjs` | Cross-file invariants — the traps that live in the gap between two files. Includes the `sw.js` precache manifest (`P43`): every `ASSETS` path must exist **and be tracked in git**. `sw.js` host matching (`P18`) and quota eviction (`P16`) are **functional**: `sw.js` is loaded in a sandbox with a fake Cache API and its real functions called. Tile zoom range (`P15`) and the Pi port/scheme (`P24`) are cross-file source assertions, because the thing under test *is* agreement between two files' literals. In CI. |
 | `tests/test_boat_server.py` | Pi proxy + cache: JS↔Python parity (`P20`, incl. `toFixed` comparison against real `node`), UTC-rollover alias (`P06`), captive portals (`P07`), 404-vs-5xx (`P08`), stale ceilings, single-flight, prune, allowlists. Also the NMEA transports (`P40`): UDP reassembly, source filtering, bridge-task liveness in `/api/health`. In CI; needs `pip install -r pi/requirements.txt`. |

@@ -7,6 +7,9 @@ point against a daily limit per internet address, and phones share addresses (P5
 
 HRRR runs every hour to 18 h, and at 00/06/12/18z to 48 h. Each valid hour is taken from the newest run that has it,
 and only fetched again once a run 3 h newer is out: about 1.7 GB a day from the public S3 copy, not from NOAA itself.
+Down the coast to Monterey the same fields again in HRRR's own detail (static/data/coast/wind.json): the lee of the Santa Cruz
+mountains is a few miles wide and falls between the app's points, 10 km apart. Only HRRR's sea cells count there: a land cell's
+wind is that of the trees and would put a false shadow along every shore.
 The file has the shape of an Open-Meteo answer (one entry per point, hour 0 = `time`), so the app reads both alike.
 """
 import json
@@ -26,6 +29,9 @@ OLDEST_RUN_H = 5        # no newer run than this (about 4 h is normal): write no
 
 # the app's grid (WIND_BOUNDS, WIND_NX, WIND_NY in static/js/data-loader.js; tests/test_wind_forecast.py compares)
 SOUTH, NORTH, WEST, EAST, NX, NY = 36.40, 38.10, -122.95, -121.80, 11, 16
+
+COAST = OUT.parents[1] / "coast" / "wind.json"
+C_SOUTH, C_WEST, C_STEP, C_NX, C_NY = 36.50, -122.85, 0.03, 37, 41
 
 # HRRR's own grid: Lambert conformal, tangent at 38.5 N, upright at 97.5 W
 R, LAT0, LON0, LAT1, LON1, STEP, COLS, ROWS = 6371229.0, 38.5, -97.5, 21.138123, -122.719528, 3000.0, 1799, 1059
@@ -68,6 +74,30 @@ def at(field, lat, lon):
     return sum(float(field[(j + q) * COLS + i + p]) * (a if p else 1 - a) * (b if q else 1 - b) for p in (0, 1) for q in (0, 1))
 
 
+def coast_cells(land):
+    """For each point of the coast grid: [(cell of HRRR, weight)] over its sea cells, and the longitude. land: HRRR's LAND field."""
+    out = []
+    for j in range(C_NY):
+        for i in range(C_NX):
+            lat, lon = C_SOUTH + j * C_STEP, C_WEST + i * C_STEP
+            x, y = cell(lat, lon)
+            a, b, k = x - int(x), y - int(y), int(y) * COLS + int(x)
+            w = [(k, (1 - a) * (1 - b)), (k + 1, a * (1 - b)), (k + COLS, (1 - a) * b), (k + COLS + 1, a * b)]
+            sea = [(c, f) for c, f in w if land[c] < 0.5 and f > 0]
+            s = sum(f for _, f in sea)
+            out.append(([(c, f / s) for c, f in sea] if s > 0.05 else w, lon))
+    return out
+
+
+def coast_wind(got, cells):
+    """[east], [north] in tenths of a knot, toward where it blows, at each point of the coast grid."""
+    e, n = [], []
+    for w, lon in cells:
+        u, v = true_wind(sum(float(got["U"][c]) * f for c, f in w), sum(float(got["V"][c]) * f for c, f in w), lon)
+        e.append(round(u * KN * 10)); n.append(round(v * KN * 10))
+    return e, n
+
+
 def get(url, rng=None, tries=3):
     for k in range(tries):
         try:
@@ -100,7 +130,7 @@ def newest(now, lead, hours):
 
 
 def fetch(run, lead):
-    """[speed kn, from deg true, gust kn] at each point."""
+    """([speed kn, from deg true, gust kn] at each point, the coast's wind)."""
     import eccodes
     url = S3.format(run, run, lead)
     starts, names = [], []
@@ -108,7 +138,7 @@ def fetch(run, lead):
         p = line.split(":")
         starts.append(int(p[1])); names.append(p[3] + ":" + p[4])
     got = {}
-    for name in ("UGRD:10 m above ground", "VGRD:10 m above ground", "GUST:surface"):
+    for name in ("UGRD:10 m above ground", "VGRD:10 m above ground", "GUST:surface") + (() if CELLS else ("LAND:surface",)):
         k = names.index(name)
         h = eccodes.codes_new_from_message(get(url, f"{starts[k]}-{starts[k + 1] - 1}"))
         try:
@@ -123,7 +153,12 @@ def fetch(run, lead):
         u, v = true_wind(at(got["U"], lat, lon), at(got["V"], lat, lon), lon)
         s, frm = speed_from(u, v)
         out.append([s, frm, round(max(s, at(got["G"], lat, lon) * KN), 1)])
-    return out
+    if "L" in got:
+        CELLS[:] = coast_cells(got["L"])      # four of these run at once: each writes the same list
+    return out, coast_wind(got, CELLS)
+
+
+CELLS = []      # coast_cells(), once per run of this script
 
 
 def plan(now, short, long, held):
@@ -141,9 +176,22 @@ def plan(now, short, long, held):
     return out
 
 
+def save(path, doc):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(doc, separators=(",", ":")))
+    tmp.replace(path)
+
+
 def main(now=None):
     now = now or datetime.now(timezone.utc)
-    held, data = {}, {}
+    held, data, coast = {}, {}, {}
+    try:
+        was = json.loads(COAST.read_text())
+        if [was[k] for k in ("south", "west", "step", "nx", "ny")] == [C_SOUTH, C_WEST, C_STEP, C_NX, C_NY]:
+            coast = {t: (r, e, n) for t, r, e, n in zip(was["t"], was["runs"], was["e"], was["n"])}
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print("no earlier coast file to build on:", repr(e))
     try:
         old = json.loads(OUT.read_text())
         t0 = datetime.fromisoformat(old["points"][0]["current"]["time"] + "+00:00")
@@ -158,20 +206,20 @@ def main(now=None):
     hours = plan(now, short, long, held)
     if not hours or now - hours[0][1] > OLDEST_RUN_H * HOUR or len(hours) < 30:
         sys.exit(f"no usable HRRR run (18 h: {short}, 48 h: {long}, hours: {len(hours)}): file left as it is")
-    todo = [(t, r) for t, r in hours if held.get(t) != r]
+    sec = lambda t: int(t.timestamp())
+    todo = [(t, r) for t, r in hours if held.get(t) != r or coast.get(sec(t), [0])[0] != sec(r)]
     print(f"runs {short} and {long}: {len(todo)} of {len(hours)} hours to fetch")
     with ThreadPoolExecutor(4) as ex:
-        for (t, _), got in zip(todo, ex.map(lambda x: fetch(x[1], round((x[0] - x[1]) / HOUR)), todo)):
-            data[t] = got
+        for (t, r), (got, near) in zip(todo, ex.map(lambda x: fetch(x[1], round((x[0] - x[1]) / HOUR)), todo)):
+            data[t], coast[sec(t)] = got, (sec(r), *near)
     iso = "%Y-%m-%dT%H:%M"
     pts = []
     for k in range(NX * NY):
         cols = [[data[t][k][c] for t, _ in hours] for c in range(3)]
         pts.append({"current": {"time": hours[0][0].strftime(iso), **{n: c[0] for n, c in zip(KEYS, cols)}}, "hourly": dict(zip(KEYS, cols))})
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    tmp = OUT.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"source": "NOAA HRRR", "fetched_at": now.strftime("%Y-%m-%d %H:%M UTC"), "runs": [r.strftime(iso) for _, r in hours], "points": pts}, separators=(",", ":")))
-    tmp.replace(OUT)
+    save(COAST, {"source": "NOAA HRRR", "south": C_SOUTH, "west": C_WEST, "step": C_STEP, "nx": C_NX, "ny": C_NY, "t": [sec(t) for t, _ in hours],
+                 **{k: [coast[sec(t)][c] for t, _ in hours] for c, k in enumerate(("runs", "e", "n"))}})
+    save(OUT, {"source": "NOAA HRRR", "fetched_at": now.strftime("%Y-%m-%d %H:%M UTC"), "runs": [r.strftime(iso) for _, r in hours], "points": pts})
     print(f"wrote {OUT.stat().st_size} bytes, {len(hours)} hours from {hours[0][0]:%a %H}z")
 
 

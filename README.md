@@ -6,16 +6,17 @@ It runs in two places: as a website on GitHub Pages, for planning at home, and o
 
 ## Race planning
 
-Open **[the race screen](https://rostape1.github.io/TyponFlowRacer/#race)**, choose a course (Big Boat Series, Lightship, Duxship and others) and a start time.
+Open **[the race screen](https://rostape1.github.io/TyponFlowRacer/#race)**, choose a course (Big Boat Series, Lightship, Duxship, the Spinnaker Cup to Monterey and others) and a start time.
 
 - **Route for the whole course** in the forecast wind and tide, leg by leg, with the next best way and how much slower it is
 - **Time slider** — where the boat should be at any time, with the wind, tide, boat speed, spinnaker side and time of day there
 - **"i" button** — the plan in plain words: where to go, when to turn, and the hard part
+- **Down the coast to Monterey**: at each headland how far off to pass, what closer in or further out would cost, when to turn for the harbor, and when the spinnaker has to come down
 - **During the race**, with the boat's instruments: when to tack or gybe and what it gains, laylines, and the time to the next mark
 
 **How it chooses.** The route with the shortest total time wins, every turn included at what it costs Typon: 10 to 16 seconds for a tack, depending on the wind, and 5 for a gybe. The tacks are measured in our 2026 Big Boat Series races; the gybe figure rests on only five clean ones. Boat speeds come from Typon's own polar.
 
-**What it does not know:** depth, swell, other boats' wind shadow, and wind the forecast misses. West and south of NOAA's tide model it has no tide and says so. It is an aid for the crew, not a replacement for a chart and a lookout. Details: [docs/navigator.md](docs/navigator.md).
+**What it does not know:** depth, swell, other boats' wind shadow, and wind the forecast misses. West of NOAA's tide model it has no tide and says so; down the coast the current is coarser. It is an aid for the crew, not a replacement for a chart and a lookout. Details: [docs/navigator.md](docs/navigator.md).
 
 ## More
 

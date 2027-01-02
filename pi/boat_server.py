@@ -81,6 +81,7 @@ MAX_STALE_CURRENTS_S = 30 * 24 * 3600  # same
 MAX_STALE_WATER_LEVEL_S = 24 * 3600    # real-time gauge — stale = misleading
 MAX_STALE_OPEN_METEO_S = 7 * 24 * 3600
 MAX_STALE_SFBOFS_S = 7 * 24 * 3600     # SFBOFS only forecasts 48h anyway
+MAX_STALE_COAST_S = 2 * 24 * 3600      # one run a day; the page refuses a run over 36 h old
 MAX_STALE_NDBC_S = 7 * 24 * 3600
 MAX_STALE_META_S = 24 * 3600
 
@@ -1140,7 +1141,7 @@ async def sfbofs_prewarm_loop(app: web.Application):
                         cycle_failed = True
                     await asyncio.sleep(PREWARM_REQUEST_GAP_S)
                 # NDBC + miscellaneous /data/* one-shots.
-                for relpath in ("data/wind/stations.json", "data/wind/grid.json", "data/land_mask.json", "data/meta.json"):
+                for relpath in ("data/wind/stations.json", "data/wind/grid.json", "data/coast/currents.json", "data/coast/wind.json", "data/land_mask.json", "data/meta.json"):
                     url = f"{base}/{relpath}"
                     if await _prewarm_url(
                         app, url, relpath, timeout=DATA_TIMEOUT
@@ -1363,6 +1364,7 @@ def build_app(args) -> web.Application:
     app.router.add_get("/data/sfbofs/{tail:.*}", _make_gh_pages_handler("data/sfbofs", TTL_SFBOFS_S, MAX_STALE_SFBOFS_S))
     app.router.add_get("/data/sfbofs_gg/{tail:.*}", _make_gh_pages_handler("data/sfbofs_gg", TTL_SFBOFS_S, MAX_STALE_SFBOFS_S))
     app.router.add_get("/data/wind/{tail:.*}", _make_gh_pages_handler("data/wind", TTL_NDBC_S, MAX_STALE_NDBC_S, DEFAULT_TIMEOUT))  # small files: our copy before the page gives up at 20 s
+    app.router.add_get("/data/coast/{tail:.*}", _make_gh_pages_handler("data/coast", TTL_SFBOFS_S, MAX_STALE_COAST_S))
     app.router.add_get("/data/hycom/{tail:.*}", _make_gh_pages_handler("data/hycom", TTL_SFBOFS_S, MAX_STALE_SFBOFS_S))
     # Catch-all for any other /data/<file>.json (land_mask.json, etc.) —
     # cache + GH Pages + local-static fallback so the router never breaks.

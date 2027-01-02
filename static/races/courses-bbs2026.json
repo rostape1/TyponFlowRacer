@@ -1,6 +1,6 @@
 {
  "regatta": "BBS 2026",
- "source": "Read from where Typon turned in each race, not from the sailing instructions; a mark with est: true is where Typon turned, near no charted mark. Anita Rock's mark is placed where the boats turned. Courses with a number only are the event's own list (tools/bbs_courses.py). side: leave the mark to P(ort) or S(tarboard). docs/navigator.md The offshore courses: buoys as in the YRA mark list (github.com/nkiesel/YRA-Marks), which Typon's tracks of 2023 to 2026 pass within 50 m; start, finish and side are from those tracks.",
+ "source": "Read from where Typon turned in each race, not from the sailing instructions; a mark with est: true is where Typon turned, near no charted mark. Anita Rock's mark is placed where the boats turned. Courses with a number only are the event's own list (tools/bbs_courses.py). side: leave the mark to P(ort) or S(tarboard). docs/navigator.md The offshore courses: buoys as in the YRA mark list (github.com/nkiesel/YRA-Marks), which Typon's tracks of 2023 to 2026 pass within 50 m; start, finish and side are from those tracks. The Spinnaker Cup courses: start, finish, buoy R8 and closed areas from its 2026 sailing instructions and NOAA's chart.",
  "zones": [
   {
    "name": "Golden Gate Bridge south tower",
@@ -401,6 +401,212 @@
     }
    ],
    "sailed": "YRA offshore"
+  },
+  {
+   "number": "Spinnaker Cup",
+   "title": "Spinnaker Cup",
+   "name": "Out the Gate and down the coast to Monterey, about 84 nm",
+   "start": {
+    "lat": 37.811,
+    "lon": -122.4457
+   },
+   "marks": [
+    {
+     "name": "Finish, Monterey",
+     "lat": 36.6085,
+     "lon": -121.888,
+     "finish": true
+    }
+   ],
+   "sailed": "Spinnaker Cup",
+   "source": "Spinnaker Cup sailing instructions 2026 (amendment 1); 2027's may differ",
+   "coast": {
+    "from": 37.7,
+    "offing": 1852,
+    "near": {
+     "lat": 36.6085,
+     "lon": -121.888,
+     "r": 3000
+    }
+   },
+   "zones": [
+    {
+     "name": "Inside Mile Rock",
+     "note": "Spinnaker Cup instructions 2026, 4.5.8: nobody passes between Mile Rock and the shore",
+     "ring": [
+      [
+       37.794,
+       -122.5115
+      ],
+      [
+       37.794,
+       -122.5085
+      ],
+      [
+       37.788,
+       -122.499
+      ],
+      [
+       37.78,
+       -122.513
+      ],
+      [
+       37.786,
+       -122.515
+      ]
+     ]
+    },
+    {
+     "name": "Reef off Pillar Point",
+     "note": "Southeast Reef and the rocks off Pillar Point on NOAA's chart reach over 1 nm from the beach: outside the buoys by 1,000 m",
+     "ring": [
+      [
+       37.5,
+       -122.523
+      ],
+      [
+       37.47,
+       -122.515
+      ],
+      [
+       37.448,
+       -122.485
+      ],
+      [
+       37.44,
+       -122.456
+      ],
+      [
+       37.456,
+       -122.44
+      ],
+      [
+       37.5,
+       -122.47
+      ]
+     ]
+    },
+    {
+     "name": "Pigeon Point",
+     "note": "1.5 nm off the light",
+     "lat": 37.1819,
+     "lon": -122.3935,
+     "r": 2780
+    },
+    {
+     "name": "Ano Nuevo",
+     "note": "1.5 nm off the island, which the land map does not have; its reef runs out to the buoy",
+     "lat": 37.1091,
+     "lon": -122.3383,
+     "r": 2780
+    }
+   ]
+  },
+  {
+   "number": "Spinnaker Cup 2",
+   "title": "Spinnaker Cup, course 2",
+   "name": "By channel buoy R8, then down the coast to Monterey, about 87 nm",
+   "start": {
+    "lat": 37.811,
+    "lon": -122.4457
+   },
+   "marks": [
+    {
+     "name": "Channel buoy R8",
+     "lat": 37.7753,
+     "lon": -122.5875,
+     "side": "P"
+    },
+    {
+     "name": "Finish, Monterey",
+     "lat": 36.6085,
+     "lon": -121.888,
+     "finish": true
+    }
+   ],
+   "sailed": "Spinnaker Cup",
+   "source": "Spinnaker Cup sailing instructions 2026 (amendment 1); 2027's may differ",
+   "coast": {
+    "from": 37.7,
+    "offing": 1852,
+    "near": {
+     "lat": 36.6085,
+     "lon": -121.888,
+     "r": 3000
+    }
+   },
+   "zones": [
+    {
+     "name": "Inside Mile Rock",
+     "note": "Spinnaker Cup instructions 2026, 4.5.8: nobody passes between Mile Rock and the shore",
+     "ring": [
+      [
+       37.794,
+       -122.5115
+      ],
+      [
+       37.794,
+       -122.5085
+      ],
+      [
+       37.788,
+       -122.499
+      ],
+      [
+       37.78,
+       -122.513
+      ],
+      [
+       37.786,
+       -122.515
+      ]
+     ]
+    },
+    {
+     "name": "Reef off Pillar Point",
+     "note": "Southeast Reef and the rocks off Pillar Point on NOAA's chart reach over 1 nm from the beach: outside the buoys by 1,000 m",
+     "ring": [
+      [
+       37.5,
+       -122.523
+      ],
+      [
+       37.47,
+       -122.515
+      ],
+      [
+       37.448,
+       -122.485
+      ],
+      [
+       37.44,
+       -122.456
+      ],
+      [
+       37.456,
+       -122.44
+      ],
+      [
+       37.5,
+       -122.47
+      ]
+     ]
+    },
+    {
+     "name": "Pigeon Point",
+     "note": "1.5 nm off the light",
+     "lat": 37.1819,
+     "lon": -122.3935,
+     "r": 2780
+    },
+    {
+     "name": "Ano Nuevo",
+     "note": "1.5 nm off the island, which the land map does not have; its reef runs out to the buoy",
+     "lat": 37.1091,
+     "lon": -122.3383,
+     "r": 2780
+    }
+   ]
   },
   {
    "number": "2",

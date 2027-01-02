@@ -1,0 +1,84 @@
+/** The Spinnaker Cup: a route down the coast that stays off it, and calls for in or out that are true. node tests/test_coast.mjs
+ *  The wind here is made up so that the right answer is known: a lee close to the land, or none. */
+import { createRequire } from 'module';
+import { readFileSync } from 'fs';
+const require = createRequire(import.meta.url), S = new URL('../static/', import.meta.url).pathname;
+const E = require(S + 'js/nav-engine.js'), A = require(S + 'js/nav-advice.js'), F = require(S + 'js/nav-feed.js'), J = f => JSON.parse(readFileSync(S + f));
+const box = {}; new Function('module', ['helm-targets', 'helm-logic'].map(f => readFileSync(S + 'js/' + f + '.js', 'utf8')).join('') + ';module.L=HelmLogic')(box);
+let bad = 0; const check = (name, ok, more) => { if (!ok) bad++; console.log((ok ? '  ok   ' : '  FAIL ') + name + (ok || more === undefined ? '' : ': ' + more)); };
+const D = J('races/courses-bbs2026.json'), shore = J('races/bay_shore.json'), land = J('data/land_mask.json'), polar = E.makePolar(box.L), t0 = Date.UTC(2027, 4, 22, 18) / 1000;
+const bayOnly = E.makeWater(shore, D.zones);
+// the sea's current: south at 0.5 kn, everywhere, as the coast file has it
+const nx = 33, ny = 32, sea = F.coastLayer({ t: [0, 1, 2].map(h => t0 + h * 86400 - 3600), south: 36.48, west: -123.04, step: 0.04, nx, ny, u: [0, 1, 2].map(() => Array(nx * ny).fill(0)), v: [0, 1, 2].map(() => Array(nx * ny).fill(-50)) });
+sea.gap = 1e9;
+// and the Bay's, an ebb of 1 kn to the west
+const bay = { t: sea.t, south: 37.6, west: -122.78, dlat: 0.04, dlon: 0.04, nx: 18, ny: 14, u: [0, 1, 2].map(() => new Float32Array(252).fill(-1)), v: [0, 1, 2].map(() => new Float32Array(252).fill(0.01)) };
+const dry = E.makeWater(land, [], 0), coastLon = lat => { let lon = -123; while (!dry.land(lat, lon) && lon < -121.8) lon += 0.005; return lon; };
+const edge = {}; for (let k = 3640; k <= 3790; k++) edge[k] = coastLon(k / 100);
+const off = (lat, lon) => ((edge[Math.round(lat * 100)] || -122.5) - lon) * 111195 * Math.cos(lat * Math.PI / 180) / 1852;      // nm from the land to the east
+const wind = f => { const w = (la, lo, t) => ({ twd: 300, tws: f(la, lo, t) }); w.covers = () => true; return w; };
+const race = (number, fc) => {
+    const c = D.courses.find(c => c.number === number), water = E.makeCoast(E.makeWater(shore, D.zones.concat(c.zones)), land, { ...c.coast, zones: c.zones }), data = { water, polar, layers: [bay, sea], fc }, w = fc(c.start.lat, c.start.lon, t0);
+    const st = { t: t0, lat: c.start.lat, lon: c.start.lon, twd: w.twd, tws: w.tws, forecast: true }, x = A.prestart({ st, marks: c.marks }, data);
+    return { c, data, st, x, calls: A.inOrOut(st, x.legs, c.marks, data) };
+};
+const clock = t => Math.round((t - t0) / 60) + 'm', steady = wind(() => 16), lee = wind((la, lo) => la > 37.45 ? 16 : Math.max(4, Math.min(16, 4 + 2.4 * (off(la, lo) - 2))));
+
+console.log('1. both courses, steady 16 kn');
+const one = race('Spinnaker Cup', steady), two = race('Spinnaker Cup 2', steady);
+for (const r of [one, two]) {
+    const h = (r.x.eta - t0) / 3600, P = []; r.x.legs.forEach(l => l.path.forEach((b, i) => { if (!i) return; const a = l.path[i - 1]; for (let k = 0; k < 20; k++) P.push({ lat: a.lat + (b.lat - a.lat) * k / 20, lon: a.lon + (b.lon - a.lon) * k / 20 }); }));
+    check(r.c.title + ': 84 to 87 nm in 9 to 13 h', r.x.eta && h > 9 && h < 13, r.x.why || h);
+    const sea = P.filter(p => p.lat < 37.65 && E.dist(p, r.c.marks.at(-1)) > 4000), clear = Math.min(...sea.map(p => { let d = 9; for (let b = 0; b < 360; b += 15) for (let m = 200; m < 3000; m += 200) { const q = E.offset(p, b, m); if (r.data.water.land(q.lat, q.lon)) d = Math.min(d, m / 1852); } return d; }));
+    check('  never nearer the land than 0.9 nm', clear > 0.9, clear.toFixed(2));
+    for (const [n, la, lo, nm] of [['the reef off Pillar Point, buoy 1S', 37.4645, -122.4697, 0.4], ['Pigeon Point', 37.1819, -122.3935, 1.4], ['Ano Nuevo Island', 37.1091, -122.3383, 1.4], ['Mile Rock', 37.7928, -122.5103, 0.05]])
+        check('  outside ' + n, Math.min(...P.map(p => E.dist(p, { lat: la, lon: lo }))) / 1852 > nm, Math.min(...P.map(p => E.dist(p, { lat: la, lon: lo }))) / 1852);
+    check('  and to seaward of Mile Rock, not behind it', !P.some(p => p.lat < 37.7925 && p.lat > 37.785 && p.lon > -122.5115));
+}
+check('course 2 leaves buoy R8 to port', (() => { const a = two.x.legs[0].path.at(-1), b = two.x.legs[1].path[1]; return E.dist(a, two.c.marks[0]) < 50 && b.lat < a.lat; })());
+
+console.log('2. in or out: a lee close to the land below Pillar Point');
+const wet = race('Spinnaker Cup', lee), at = (r, n) => r.calls.find(k => k.name === n);
+check('steady wind: nobody gains by going further out', one.calls.every(k => !k.far || k.far.loss > 60), JSON.stringify(one.calls.map(k => [k.name, k.far && k.far.loss])));
+check('with a lee the route stays further out at Pigeon Point', at(wet, 'Pigeon Point').off > at(one, 'Pigeon Point').off + 1.5, at(wet, 'Pigeon Point').off + ' against ' + at(one, 'Pigeon Point').off);
+check('and says what going in costs: less wind there, and minutes', at(wet, 'Pigeon Point').near && at(wet, 'Pigeon Point').near.loss > 60 && at(wet, 'Pigeon Point').near.tws < at(wet, 'Pigeon Point').tws, JSON.stringify(at(wet, 'Pigeon Point')));
+const turnL = wet.calls.find(k => k.turn || k.name === 'Santa Cruz'), turnS = one.calls.find(k => k.turn || k.name === 'Santa Cruz');
+check('and turns for Monterey further off Santa Cruz', turnL.off > turnS.off + 0.5, turnL.off + ' against ' + turnS.off);
+// the same by another road: our route sailed 3 nm further in, by hand, is slower in the lee
+check('its route beats one kept by force close to the land all the way', (() => { const k = at(wet, 'Ano Nuevo'); return !k.near || k.near.loss > 0; })());
+
+console.log('3. in the race, off Pillar Point');
+{
+    const p = { lat: 37.45, lon: -122.60 }, T = t0 + 4 * 3600, hist = []; for (let i = -1500; i <= 0; i += 10) hist.push({ t: T + i, twd: 300, tws: 16 });
+    const inp = { st: { t: T, ...p, side: -1, sog: 7, cog: 160 }, wind: hist, tide: [], boats: [], own: [], marks: one.c.marks }, r = A.look(inp, wet.data, A.create());
+    check('a route from where we are', r.legs && r.eta > T, r.why || JSON.stringify(r.say));
+    const k = r.legs ? A.inOrOut(inp.st, r.legs, one.c.marks, wet.data) : [];
+    check('only headlands still ahead are called, in order', k.length >= 2 && k[0].name === 'Pigeon Point' && k.every((x, i) => x.t > T && (!i || x.t > k[i - 1].t)), k.map(x => x.name).join());
+}
+{
+    // in the lee, 2 to 4 kn of wind: short steps once never got out of it, and the finish came out an hour late
+    const e = { water: wet.data.water, polar, tide: E.makeTide([bay, sea]), wind: lee };
+    for (const [la, lo] of [[37.2, -122.5], [36.95, -122.2], [36.8, -122.0], [36.68, -121.97]]) {
+        const T = [undefined, 0.7].map(coarse => E.solveLeg({ lat: la, lon: lo, t: t0, side: 0 }, one.c.marks[0], e, { worth: 5, coarse }).t - t0);
+        check('from ' + la + ', ' + lo + ': the same time in fine steps, within 2%', Math.abs(T[0] / T[1] - 1) < 0.02, T.map(x => Math.round(x / 60)).join(' and ') + ' min');
+    }
+}
+console.log('4. the words');
+{
+    const say = (r, fc) => A.brief({ title: 'x', start: 'X', from: 'f', wind: r.st, eta: r.x.eta, legs: r.x.legs, marks: r.c.marks, calls: r.calls, why: [], clock, tideAt: () => null, windAt: fc }), of = b => JSON.stringify(b);
+    const low = of(say(one, steady)), some = of(say(one, wind(() => 26))), gale = of(say(one, wind((la) => la > 37.2 ? 18 : 33)));
+    check('16 kn: a hoist, and no warning', /hoist/.test(low) && !/ripped|down by/.test(low), low);
+    check('26 kn: it stays up, with the warning', /hoist/.test(some) && /ripped near 25/.test(some) && !/down by/.test(some));
+    check('33 kn later: down before it, while it is still possible', /Spinnaker down by|Too much wind for the spinnaker/.test(gale), gale);
+    check('33 kn from the start: no hoist at all', (g => /Too much wind/.test(g) && !/hoist/.test(g))(of(say(one, wind(() => 33)))));
+    check('in or out is said once, before the legs', say(one, steady).filter(s => s[0] === 'In or out').length === 1);
+    const now = one.calls.map(k => ({ ...k }));
+    check('a new forecast that changes nothing is not news', A.changed({ eta: one.x.eta, calls: one.calls }, { eta: one.x.eta + 60, calls: now }) === null);
+    now[1].off += 3; check('one that moves us out is', /^New forecast: .*nm off/.test(A.changed({ eta: one.x.eta, calls: one.calls }, { eta: one.x.eta, calls: now })));
+}
+console.log('5. the other courses do not feel any of it');
+{
+    const c = D.courses.find(c => c.number === 'Lightship'), w = { water: bayOnly, polar, layers: [bay, sea], fc: steady }, st = { t: t0, lat: c.start.lat, lon: c.start.lon, twd: 300, tws: 16, forecast: true }, x = A.prestart({ st, marks: c.marks }, w);
+    check('no calls for in or out on the way to the Lightship', x.legs && A.inOrOut(st, x.legs, c.marks, w).length === 0);
+}
+console.log(bad ? bad + ' FAILED' : 'all passed'); process.exit(bad ? 1 : 0);
