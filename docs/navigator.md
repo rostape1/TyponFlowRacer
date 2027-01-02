@@ -383,5 +383,27 @@ with every new forecast, which says what it changed when that is 1.5 nm or 5 min
 From five places at three times, steps of 0.7, 1 and 1.4 now agree within 1%. The 68 min showed only in the real wind and current of 2 and 3 Jan
 2027: five made-up lees did not bring it out, so `tests/test_coast.mjs` does not guard it.
 
-**Not checked against a race.** The owner has an AIS track of a past Spinnaker Cup to compare with. To remember: HRRR's 3 km do not hold a lee of less
+**Checked against our own four** (2 Jan 2027, `tools/coast_trips.py` and `.cjs`; the tracks stay out of the repo). From the Gate to Monterey, planned with nothing but
+the HRRR forecast of that morning:
+
+| | We took | Plan | Off Pillar Point, we / plan | Off Ano Nuevo, we / plan |
+|---|---|---|---|---|
+| 28 May 2022 | 16.9 h | 15.5 h | 11.2 / 4.3 nm | 16.6 / 14.2 nm |
+| 27 May 2023 | 14.0 h | 13.3 h | 3.5 / 1.4 nm | 2.2 / 3.8 nm |
+| 25 May 2024 | 11.7 h | 11.8 h | 1.6 / 1.4 nm | 2.9 / 2.7 nm |
+| 24 May 2025 | 11.5 h | 11.4 h | 2.3 / 2.1 nm | 2.7 / 2.2 nm |
+
+No number was fitted to these. The tide was in for 2025 only (the archive has no older hours). Sailed by our polar in the wind HRRR gave an hour ahead, our 2025 track would
+have taken 18 h: on those two days (2024, 2025) the runs made during the race had 3 to 6 kn where we did 6 kts. At NOAA's buoys over 40 to 80 afternoons (May and June 2022 and 2023)
+the newest run is as good as the older ones or better (rms 2.5 to 2.8 kn against 2.5 to 3.8 at 12 h), so the newest still counts; on deck our own instruments do.
+
+**The way home** (`coast.home`, `coast.motor`). The owner, 2 Jan 2027: the engine only where sailing makes less than 4 kn through the water, then 6 to 6.5. So each step
+is sailed at 4 kn or more, else under engine at 6.25 (`MOTOR_FAN`); a change between the two has to win 10 min (`SWITCH_S`, our guess). Beside it the time under engine all the way,
+because that is what we did: home on 27 May 2024 (14.8 h) and 25 May 2025 (13.2 h) we went nearly straight into the forecast wind: in 2025 six hours within 30 degrees of it, 12 to 18 kn, at 5.5 to 7 kts; the rule gives
+15.8 and 15.6 h, the engine alone 13.7. The tide is asked for the hours we can be in the Gate (`_gateHours`), not for the start. *When to leave* plans a start every 3 h, 12 h either side,
+those only that end inside the wind and the tide forecast, and does not recommend one that meets 28 kn or more while another does not.
+
+**Inside a closed area** the boat gets the shortest way out of it: in 2023 we passed the Gate inside the one off the south tower, and the plan from there was "no route".
+
+To remember: HRRR's 3 km do not hold a lee of less
 than a few miles; swell, kelp and fishing gear are not in it; HRRR reaches 48 h, and only from its 00, 06, 12 and 18 UTC runs.

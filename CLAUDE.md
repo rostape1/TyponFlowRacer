@@ -442,6 +442,7 @@ SQLite schema they use (`vessels`, `positions`, WAL mode) is superseded in the b
 | File | Purpose |
 |------|---------|
 | `tests/test_physics.mjs` | `route-worker.js` polar lookup + apparent wind math, `new Function` sandbox with stubbed `self`. In CI. |
+| `tests/test_home.mjs` | The way home from Monterey: sail or engine, when to leave, out of a closed area. In CI. |
 | `tests/test_coast.mjs` | The Spinnaker Cup: off the land and the reefs, in or out with known answers, spinnaker words. In CI. |
 | `tests/test_staleness.mjs` | SFBOFS staleness gate (`P01`) + download sweep (`P03`): stale-seed deadlock, NOW-vs-+4h aliasing, high-res parity, 49-call request budget. Sandboxed `fetch`, no network. In CI. |
 | `tests/test_invariants.mjs` | Cross-file invariants — the traps that live in the gap between two files. Includes the `sw.js` precache manifest (`P43`): every `ASSETS` path must exist **and be tracked in git**. `sw.js` host matching (`P18`) and quota eviction (`P16`) are **functional**: `sw.js` is loaded in a sandbox with a fake Cache API and its real functions called. Tile zoom range (`P15`) and the Pi port/scheme (`P24`) are cross-file source assertions, because the thing under test *is* agreement between two files' literals. In CI. |

@@ -167,13 +167,13 @@ var NavFeed = (function () {
 
     /** Is each forecast in hand, how old is it, and does it cover the race? For the page's Forecasts card.
      *  i: {now, from, to: the hours needed; tide: {run, t: [hours held], fine: [same, the 100 m grid], refused: age in h of a run too old to use, or ends: where a run stops short of the start} or null,
-     *  wind: {got: when fetched, t} or null, tideBusy, windBusy}; when(t) -> text. -> [{name, state: ok | bad | wait, text}] */
+     *  wind: {got: when fetched, t} or null, tideBusy, windBusy; tideTo, tideFrom: the hours the tide is needed, when they are others}; when(t) -> text. -> [{name, state: ok | bad | wait, text}] */
     function forecasts(i, when) {
-        function gaps(T, to) { var have = {}, out = []; (T || []).forEach(function (t) { have[Math.round(t / 3600)] = 1; }); for (var h = Math.floor(i.from / 3600); h <= Math.ceil((to || i.to) / 3600); h++) if (!have[h]) out.push(h * 3600); return out; }
+        function gaps(T, to, from) { var have = {}, out = []; (T || []).forEach(function (t) { have[Math.round(t / 3600)] = 1; }); for (var h = Math.floor((from || i.from) / 3600); h <= Math.ceil((to || i.to) / 3600); h++) if (!have[h]) out.push(h * 3600); return out; }
         function age(t) { var m = Math.max(0, Math.round((i.now - t) / 60)); return m < 90 ? m + ' min old' : Math.round(m / 60) + ' h old'; }
         function span(T) { return 'covers ' + when(T[0]) + ' to ' + when(T[T.length - 1]); }
-        function one(name, x, busy, T, made, oldH, label, fine, to) {
-            var g = x ? gaps(T, to) : [];
+        function one(name, x, busy, T, made, oldH, label, fine, to, from) {
+            var g = x ? gaps(T, to, from) : [];
             if (busy && (!x || g.length)) return { name: name, state: 'wait', text: 'loading' };
             if (x && x.refused) return { name: name, state: 'bad', text: 'NOT USED: the newest run is ' + x.refused + ' h old' };
             if (x && x.ends) return { name: name, state: 'bad', text: 'TOO EARLY: the forecast ends ' + when(x.ends) + ', look again nearer the start' };
@@ -181,13 +181,13 @@ var NavFeed = (function () {
             var about = label + ' ' + when(made) + ', ' + age(made) + ', ' + span(T);
             if (i.now - made > oldH * 3600) return { name: name, state: 'bad', text: 'TOO OLD: ' + about };
             if (g.length) return { name: name, state: 'bad', text: (g[0] > T[T.length - 1] || g[g.length - 1] < T[0] ? 'DOES NOT COVER THE RACE: ' : g.length + (g.length > 1 ? ' HOURS' : ' HOUR') + ' MISSING, from ' + when(g[0]) + ': ') + about };
-            var f = fine ? gaps(fine, to) : [];
+            var f = fine ? gaps(fine, to, from) : [];
             if (f.length) return busy ? { name: name, state: 'wait', text: 'loading the fine grid near the Gate' } : { name: name, state: 'bad', text: 'FINE GRID NEAR THE GATE MISSING ' + f.length + (f.length > 1 ? ' HOURS' : ' HOUR') + ', from ' + when(f[0]) + ': ' + about };
             return { name: name, state: 'ok', text: 'ready: ' + about };
         }
         // down the coast the Bay's tide is needed only until we are out of it (tideTo)
         var T = i.tide, W = i.wind;
-        return [i.outside ? { name: 'Tide', state: 'ok', text: 'not needed out here' } : one('Tide', T, i.tideBusy, T && T.t, T && T.run, 12, 'NOAA run', T && (T.fine || []), i.tideTo), one('Wind', W, i.windBusy, W && W.t, W && (W.made || W.got), 6, 'forecast of')].concat(i.coasting ? [one('Coast wind', i.shoreWind, i.windBusy, i.shoreWind && i.shoreWind.t, i.shoreWind && i.shoreWind.run, 6, 'forecast of')] : []);
+        return [i.outside ? { name: 'Tide', state: 'ok', text: 'not needed out here' } : one('Tide', T, i.tideBusy, T && T.t, T && T.run, 12, 'NOAA run', T && (T.fine || []), i.tideTo, i.tideFrom), one('Wind', W, i.windBusy, W && W.t, W && (W.made || W.got), 6, 'forecast of')].concat(i.coasting ? [one('Coast wind', i.shoreWind, i.windBusy, i.shoreWind && i.shoreWind.t, i.shoreWind && i.shoreWind.run, 6, 'forecast of')] : []);
     }
 
     return { VAR_E: VAR_E, forecasts: forecasts, windGrid: windGrid, replay: replay, live: live, tideFile: tideFile, tideGrids: tideGrids, coastWind: coastWind, deviation: deviation };
