@@ -78,6 +78,13 @@ windward per second x cost of a tack / time on the tack). At 4 kn made good and 
 The search does this by itself, with laylines, shifts and shores. R3's north shore, 2:10 to 2:45 PM: it came out at 800 to 1,100 m, 7 to 9 min;
 Typon mostly went 2 to 4 min.
 
+**The city front in the flood** (`tools/city_front.mjs`, Fort Mason to the bridge, 45 half hours of flood, wind 245 to 265). Short tacks between the
+100 m line and a fixed distance outside it. With 0.8 kn or more of flood 900 m out: best at 300 to 600 m outside the line in 10 kn, 500 to 600 m in
+16 kn, so 400 to 700 m off the shore. 100 m outside costs 1 to 4.5 min over the 25 to 34 min beat (20 tacks and more), 1,000 m mostly 1 to 3 min.
+Anything from 300 to 600 m is within about 50 s. There the tide is 0.3 to 0.4 kn worse than inshore: a good moment to turn. In a weak flood (under 0.8) there is no edge to
+stay inside of: 500 to 1,300 m are within about 50 s, fewest tacks wins. No other boats, wind shadow or depth in it. Typon's own boards: R3, 4:10 PM,
+300 to 480 m (one 760); R1, 1:40 PM, in light wind 660 and 1,110 m.
+
 **Always a pick, and the second route beside it** (the owner, 30 Dec 2026: "a point of view, not either is fine"). The map's dotted line is the best way by another
 side of the channel, else 800 m to one side of ours, with the time and turns it would win or lose. `TACK NOW` needs 20 s left after the cost, and 25 s more for each turn it adds to the leg (one it saves counts the other way; until 1 Jan 2027 only the route counted turns. Done for the owner's "fewest tacks", not for speed: on the 29 legs with a forecast 1,120 min and 68 turns with it against 1,134 and 85 in one wind, but 1,134 and 76 against 1,131 and 77 when the wind also differs by place), in at least 4 of 5 what-ifs (tide and wind a little off), on two
 looks running, and never within 3 minutes of the last turn. It also says so when the route itself turns now at the shore,
@@ -180,6 +187,10 @@ and once along Typon's own track. Minutes:
   happened: the boat rolling on a run reads as a gybe (R3's second leg).
 - With the speeds used until 25 Dec 2026, judged by the same corrected boat: 1,157 min, all of the difference on one leg (R1 to Anita
   Rock); on the other 28 the choices are worth the same. Correcting the speeds made the times right, not the choices better.
+- **2 Jan 2027** (`SAYS=1`, 28 legs, closed areas as now): the app 1,109 min and 70 turns, Typon's own tracks at the model's speed 1,152 and 138;
+  she took 1,113. Big Boat Series alone: 774 against 800 sailed; the two offshore races: 335 against 313, so there it is no guide to follow.
+- A plan from the HRRR wind is slow when the wind is under-forecast: R3, R5, R6 had 8, 11, 7 kn at the start in it, and 15.5, 15.4, 11.7 measured
+  (median of the race). R1: 7 and 8.4, and that plan was 2 min off.
 - **R3, first leg, 2:05 PM: cross at the bridge or stay north** (owner's question). The app said tack at the south tower, then the north
   shore. Sailed by the model from there in the wind as logged, known in advance (it went from 240 to 262 true): stay north to Diablo
   49.3 min, app's route 50.9-52.2, Typon's own track 54.2 (14 tacks against 7-10); she took 55.7. She stayed north, which was right by

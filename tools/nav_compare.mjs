@@ -55,7 +55,7 @@ if (process.argv[2] === 'gate') {
 }
 const sum = { us: [], mir: [], any: [], anyMir: [], fleet: [], usFleet: [], side: 0, n: 0, sideF: 0, nF: 0 };
 console.log('leg                                    nm   us   nearest boat   typical boat   us to boats   mirrored(us)  side: nav/us/boats');
-for (const c of courses.courses) {
+for (const c of courses.courses.filter(c => c.race)) {
     const race = doc.races.find(r => r.id === c.race), fd = F.replay(race, doc.fields, J('races/' + c.race + '-fleet.json')), data = { water, polar, layers: [F.tideFile(J('races/tide/' + c.race + '.json'))] };
     const at = A.progress(fd.track, c.marks, 0, fd.start).at, fl = J('races/' + c.race + '-fleet.json').vessels.map(v => ({ name: v.name, pts: v.pts.map(r => ({ t: r[0], lat: r[1], lon: r[2] })) }));
     for (let i = 0; i < at.length; i++) {

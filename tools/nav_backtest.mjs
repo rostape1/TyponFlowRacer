@@ -12,7 +12,7 @@ const pad = (s, n) => String(s).padEnd(n);
 const GAIN = +(process.env.GAIN || 15);
 let totA = 0, totB = 0;
 
-for (const c of courses.courses) {
+for (const c of courses.courses.filter(c => c.race)) {
     if (only && only !== c.race) continue;
     const race = doc.races.find(r => r.id === c.race), feed = F.replay(race, doc.fields, J(`races/${c.race}-fleet.json`)), layers = [F.tideFile(J(`races/tide/${c.race}.json`))];
     const data = { water, polar, layers };
