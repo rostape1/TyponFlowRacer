@@ -34,6 +34,7 @@ OUT = RACES / 'tide'
 CACHE = Path(os.environ.get('TIDE_CACHE', Path.home() / '.cache' / 'typon-sfbofs'))
 STEP = 0.002            # degrees, ~200 m: the live map's grid
 MARGIN = 0.012          # degrees round the boats' tracks
+BAY = {'south': 37.77, 'north': 37.93, 'west': -122.58, 'east': -122.30}   # always shown: the Bay from Bonita to Berkeley and Richmond
 PAD_S = 1800            # the hours from half an hour before the start to half an hour after the finish
 CYCLES = (3, 9, 15, 21)
 
@@ -131,13 +132,14 @@ def race_tide(race):
     snap = lambda v, d: round(math.floor(v / STEP) * STEP if d < 0 else math.ceil(v / STEP) * STEP, 3)
     bounds = {'south': snap(min(lat) - MARGIN, -1), 'north': snap(max(lat) + MARGIN, 1),
               'west': snap(min(lon) - MARGIN, -1), 'east': snap(max(lon) + MARGIN, 1)}
+    bounds = {k: (min if k in ('south', 'west') else max)(v, BAY[k]) for k, v in bounds.items()}
     t0, t1 = race['start'] / 1000 - PAD_S, race['finish'] / 1000 + PAD_S
     h0 = datetime.fromtimestamp(t0 // 3600 * 3600, timezone.utc)
     hours = [h0 + timedelta(hours=i) for i in range(int((t1 - h0.timestamp()) // 3600) + 2)]
     secs = [int(h.timestamp()) for h in hours]
     old = OUT / f'{race["id"]}.json'
     prev = json.loads(old.read_text()) if old.exists() else None
-    if prev and prev['bounds'] == bounds and prev['hours'] == secs and prev['step'] == STEP:
+    if prev and prev['bounds'] == bounds and prev['hours'] == secs and prev['step'] == STEP and prev['ny'] == round((bounds['north'] - bounds['south']) / STEP) + 1:
         # the grids already in the repo: a rerun after race_tracks.py (for the fit) downloads nothing
         shape = (prev['ny'], prev['nx'])
         grids = [(np.array(u).reshape(shape) / 100, np.array(v).reshape(shape) / 100) for u, v in zip(prev['u'], prev['v'])]

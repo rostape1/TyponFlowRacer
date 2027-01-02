@@ -30,8 +30,8 @@ MODEL_RUNS = ["21", "15", "09", "03"]
 
 BOUNDS = {
     "south": 37.40,
-    "north": 38.05,
-    "west": -122.65,
+    "north": 38.12,      # Vallejo
+    "west": -122.78,     # past the Lightship and Duxbury buoys; the model itself ends near 122.9 W
     "east": -122.10,
 }
 
@@ -202,8 +202,8 @@ def _extract_and_regrid(nc_path: str, forecast_hour: int, bounds=BOUNDS, grid_sp
             logger.error("Too few points in bounding box")
             return None
 
-        ny = int((bounds["north"] - bounds["south"]) / grid_spacing) + 1
-        nx = int((bounds["east"] - bounds["west"]) / grid_spacing) + 1
+        ny = round((bounds["north"] - bounds["south"]) / grid_spacing) + 1   # int() lost a row to 79.99999
+        nx = round((bounds["east"] - bounds["west"]) / grid_spacing) + 1
 
         grid_lat = np.linspace(bounds["south"], bounds["north"], ny)
         grid_lon = np.linspace(bounds["west"], bounds["east"], nx)
@@ -266,6 +266,17 @@ def _process_hour(args: tuple) -> tuple[int, dict | None, dict | None]:
             pass
 
 
+def _grid_changed() -> bool:
+    """True if the hours on disk were cut to other bounds than today's: one run must not mix two grids."""
+    for folder, b, step in ((OUTPUT_DIR, BOUNDS, GRID_SPACING), (OUTPUT_DIR_GG, GG_BOUNDS, GG_GRID_SPACING)):
+        want = (round((b["east"] - b["west"]) / step) + 1, round((b["north"] - b["south"]) / step) + 1)
+        for f in sorted(folder.glob("hour_*.json"))[:1]:
+            g = json.loads(f.read_text())
+            if (g.get("nx"), g.get("ny")) != want:
+                return True
+    return False
+
+
 def main():
     run_info = _find_latest_run()
     if not run_info:
@@ -283,7 +294,7 @@ def main():
         except Exception:
             pass
 
-    same_run = meta.get("sfbofs_run") == f"{date_str}_t{run_hour}z"
+    same_run = meta.get("sfbofs_run") == f"{date_str}_t{run_hour}z" and not _grid_changed()
     cached_hours = meta.get("sfbofs_hours", 0)
     cached_max = meta.get("sfbofs_max_hour", -1)
 

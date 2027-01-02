@@ -33,12 +33,14 @@ function cell(tide, j, lat, lon) {
 }
 
 /** Arrows for the map at time t, one every `every` grid cells: GeoJSON LineStrings (shaft and head),
- *  `perKnot` metres long per knot, each with its speed in knots (`kn`) for the colour. */
-export function tideArrows(tide, t, { every = 2, perKnot = 160 } = {}) {
+ *  only within about 5 km of `near` [lat, lon] if given, `perKnot` metres long per knot, each with its speed in knots (`kn`) for the colour. */
+export function tideArrows(tide, t, { every = 2, perKnot = 160, near = null } = {}) {
     const { bounds: B, step, nx, ny } = tide, out = [];
     for (let y = 1; y < ny - 1; y += every) {
         for (let x = 1; x < nx - 1; x += every) {
-            const lat = B.south + y * step, lon = B.west + x * step, c = tideAt(tide, t, lat, lon);
+            const lat = B.south + y * step, lon = B.west + x * step;
+            if (near && (Math.abs(lat - near[0]) > 0.045 || Math.abs(lon - near[1]) > 0.057)) continue;
+            const c = tideAt(tide, t, lat, lon);
             if (!c) continue;
             const kn = Math.hypot(c.e, c.n);
             if (kn < 0.05) continue;

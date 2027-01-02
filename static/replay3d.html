@@ -592,10 +592,12 @@ function drawTide() {
     // sized on the screen: an arrow every ~40 px, 22 px long per knot, whatever the zoom
     const mpp = 40075016.686 * Math.cos(map.getCenter().lat * DEG) / (512 * 2 ** map.getZoom());
     const every = Math.max(1, Math.round(40 * mpp / (tide.step * 111320)));
-    const on = $('tide').checked, key = on ? `${Math.round(t / 120)}/${every}/${Math.round(Math.log2(mpp) * 4)}` : null;
+    // close up every cell has its arrow: only those round the view, or the file's whole Bay costs the playback its smoothness
+    const c = map.getCenter(), near = every > 1 ? null : [Math.round(c.lat / 0.01) * 0.01, Math.round(c.lng / 0.01) * 0.01];
+    const on = $('tide').checked, key = on ? `${near}/${Math.round(t / 120)}/${every}/${Math.round(Math.log2(mpp) * 4)}` : null;
     if (key === tideShown) return;
     tideShown = key;
-    map.getSource('tide').setData(on ? tideArrows(tide, Math.round(t / 120) * 120, { every, perKnot: 22 * mpp }) : { type: 'FeatureCollection', features: [] });
+    map.getSource('tide').setData(on ? tideArrows(tide, Math.round(t / 120) * 120, { every, perKnot: 22 * mpp, near }) : { type: 'FeatureCollection', features: [] });
 }
 $('tide').addEventListener('change', drawTide);
 map.on('zoomend', drawTide);

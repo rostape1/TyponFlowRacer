@@ -131,6 +131,7 @@ var NavEngine = (function () {
                 if (t < T[0] - 60 || t > T[n - 1] + 60) continue;
                 var h = 0;
                 while (h < n - 2 && T[h + 1] <= t) h++;
+                if (L.gap && n > 1 && T[h + 1] - T[h] > L.gap) continue;    // live hours missing: the tide can turn in them, so none rather than a guess
                 var a = cellAt(L, h, lat, lon), b = n > 1 ? cellAt(L, h + 1, lat, lon) : a;
                 if (!a || !b) continue;
                 var f = n > 1 ? clip((t - T[h]) / (T[h + 1] - T[h]), 0, 1) : 0;
@@ -323,6 +324,8 @@ var NavEngine = (function () {
             }
         }
         if (!best && !opts.slow) { var again = { slow: true }; for (i in opts) if (i !== 'slow') again[i] = opts[i]; return solveLeg(from, to, env, again); }
+        // too long for these steps (Richmond to Vallejo, Berkeley to the Lightship): longer ones, twice
+        if (!best && steps >= 60000 && D > 12000 && (opts.coarse || 1) < 2.2) { var wide = {}; for (i in opts) wide[i] = opts[i]; wide.coarse = (opts.coarse || 1) * 1.5; return solveLeg(from, to, env, wide); }
         if (!best && steps >= 60000) return { ok: false, why: 'this leg is too long to work out' };      // ours to fix, not the tide's fault
         if (!best) {
             // light wind in a foul tide: say so, it is a fact about the race and not a fault in the route

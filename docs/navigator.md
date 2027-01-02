@@ -223,9 +223,14 @@ word, drawn by eye: check them against the sailing instructions.
 **Offshore** (Lightship, Duxship; from 1 Jan 2027). Buoys as in the YRA mark list (github.com/nkiesel/YRA-Marks); Typon's five
 tracks of 2023 to 2026 pass within 50 m of them. Left to port, as Typon did in four of five Lightship roundings: the
 sailing instructions decide. Start and finish are where Typon's tracks begin and end, off St. Francis YC.
-- The shoreline now reaches 122.78 W (the old area is unchanged, cell for cell). The tide forecast ends at 122.65 W, 3.7 km short of
-  both buoys: no tide is taken there, and the plan says so. The wind forecast reaches 122.95 W. So the Farallones do not
-  fit yet: they need a wider wind grid, shoreline and a longer plan.
+- Coverage, from 2 Jan 2027: shoreline 37.60 to 38.12 N, 122.78 to 122.20 W (the old area is unchanged, cell for cell); live tide 37.40 to
+  38.12 N, 122.78 to 122.10 W, so both buoys, Berkeley, Richmond and Vallejo are in. NOAA's tide model itself ends near 122.9 W at the Lightship's latitude and has
+  nothing at SE Farallon; the wind forecast ends at 122.95 W. So the Farallones do not fit. Until then tide stopped at 122.65 W and
+  the shoreline at 122.35 W, which put Berkeley off the map.
+- Past races show the whole Bay from Bonita to Berkeley (`BAY` in tools/race_tide.py), not only a box round the track (the April 2025 offshore race keeps its own box).
+- Changing the live tide's bounds refetches the whole run (`_grid_changed`), so one run never mixes two grids. Hours missing from a tide are taken as no tide, never
+  drawn straight across. Their files had lost a row where
+  `int()` cut 79.99999: R1, R3, R6 and April 2026 lay up to 223 m too far south at the north edge. Rebuilt.
 - Legs over 12 km are searched in 45 s steps, and in 3 min steps west of Point Bonita (`SEA_LON`, `SEA_STEP`). Before, the search ran out
   and blamed the tide. Steps of 60, 45 and 36 s give the same course time within 2 min, but the sides of the Gate differ by
   about 1 min: read a smaller difference than that as level.
