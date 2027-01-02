@@ -138,24 +138,32 @@ def fetch(run, lead):
         p = line.split(":")
         starts.append(int(p[1])); names.append(p[3] + ":" + p[4])
     got = {}
-    for name in ("UGRD:10 m above ground", "VGRD:10 m above ground", "GUST:surface") + (() if CELLS else ("LAND:surface",)):
+    def field(name):
         k = names.index(name)
         h = eccodes.codes_new_from_message(get(url, f"{starts[k]}-{starts[k + 1] - 1}"))
         try:
             shape = [eccodes.codes_get(h, x) for x in ("Ni", "Nj", "LoVInDegrees", "LaDInDegrees", "uvRelativeToGrid", "jScansPositively")]
             if shape != [COLS, ROWS, 360 + LON0, LAT0, 1, 1]:
                 raise ValueError(f"HRRR's grid is not the one known here: {shape}")
-            got[name[0]] = eccodes.codes_get_values(h)
+            return eccodes.codes_get_values(h)
         finally:
             eccodes.codes_release(h)
+
+    for name in ("UGRD:10 m above ground", "VGRD:10 m above ground", "GUST:surface"):
+        got[name[0]] = field(name)
     out = []
     for lat, lon in points():
         u, v = true_wind(at(got["U"], lat, lon), at(got["V"], lat, lon), lon)
         s, frm = speed_from(u, v)
         out.append([s, frm, round(max(s, at(got["G"], lat, lon) * KN), 1)])
-    if "L" in got:
-        CELLS[:] = coast_cells(got["L"])      # four of these run at once: each writes the same list
-    return out, coast_wind(got, CELLS)
+    try:                                      # the coast is an extra: whatever is wrong with it, the grid everybody uses goes out
+        if not CELLS:
+            CELLS[:] = coast_cells(field("LAND:surface"))      # four of these run at once: each writes the same list
+        near = coast_wind(got, CELLS)
+    except Exception as e:
+        print("no coast wind for", run, lead, repr(e))
+        near = None
+    return out, near
 
 
 CELLS = []      # coast_cells(), once per run of this script
@@ -211,16 +219,26 @@ def main(now=None):
     print(f"runs {short} and {long}: {len(todo)} of {len(hours)} hours to fetch")
     with ThreadPoolExecutor(4) as ex:
         for (t, r), (got, near) in zip(todo, ex.map(lambda x: fetch(x[1], round((x[0] - x[1]) / HOUR)), todo)):
-            data[t], coast[sec(t)] = got, (sec(r), *near)
+            data[t] = got
+            if near:
+                coast[sec(t)] = (sec(r), *near)      # else an earlier run's, if there is one
     iso = "%Y-%m-%dT%H:%M"
     pts = []
     for k in range(NX * NY):
         cols = [[data[t][k][c] for t, _ in hours] for c in range(3)]
         pts.append({"current": {"time": hours[0][0].strftime(iso), **{n: c[0] for n, c in zip(KEYS, cols)}}, "hourly": dict(zip(KEYS, cols))})
-    save(COAST, {"source": "NOAA HRRR", "south": C_SOUTH, "west": C_WEST, "step": C_STEP, "nx": C_NX, "ny": C_NY, "t": [sec(t) for t, _ in hours],
-                 **{k: [coast[sec(t)][c] for t, _ in hours] for c, k in enumerate(("runs", "e", "n"))}})
     save(OUT, {"source": "NOAA HRRR", "fetched_at": now.strftime("%Y-%m-%d %H:%M UTC"), "runs": [r.strftime(iso) for _, r in hours], "points": pts})
     print(f"wrote {OUT.stat().st_size} bytes, {len(hours)} hours from {hours[0][0]:%a %H}z")
+    have = []
+    for t, _ in hours:                        # in one piece, from now on
+        if sec(t) not in coast:
+            break
+        have.append(sec(t))
+    if len(have) < 2:
+        print("no coast wind: that file is left as it is")
+        return
+    save(COAST, {"source": "NOAA HRRR", "south": C_SOUTH, "west": C_WEST, "step": C_STEP, "nx": C_NX, "ny": C_NY, "t": have,
+                 **{k: [coast[t][c] for t in have] for c, k in enumerate(("runs", "e", "n"))}})
 
 
 KEYS = ("wind_speed_10m", "wind_direction_10m", "wind_gusts_10m")

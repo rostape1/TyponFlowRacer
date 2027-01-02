@@ -92,5 +92,10 @@ with tempfile.TemporaryDirectory() as d:
     except SystemExit:
         stopped = True
     ok("only an old run: the file is left alone", stopped and W.OUT.read_text() == before)
+    # the coast part fails (NOAA renames a record): the grid still goes out, and the coast keeps the hours it has
+    whole, W.fetch = W.fetch, lambda run, lead: (whole(run, lead)[0], None)
+    run["short"] += 4 * H; f, right, h0 = job(now + 4 * H); k = json.loads(W.COAST.read_text())
+    ok("no coast wind: the grid is made all the same", right and f["runs"][0] == run["short"].strftime("%Y-%m-%dT%H:%M"))
+    ok("and the coast shows its own, older run", k["runs"][0] == int(short.timestamp()) and k["t"][0] == int((now + 4 * H).replace(minute=0, second=0, microsecond=0).timestamp()))
 print("all passed" if not bad else f"{bad} failed")
 sys.exit(bad > 0)

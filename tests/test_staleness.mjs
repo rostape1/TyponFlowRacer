@@ -473,6 +473,31 @@ console.log('Water-level refresh failure (P44):');
     check('HTTP 503: last reading is kept', !!r.get('9414290'));
 }
 
+// --- Down the coast: a refresh that fails does not take away what is in use; an old run is refused all the same ---
+console.log('Coast files:');
+{
+    let mode = 'ok', shift = 0;
+    const now = () => Date.now() + shift, run = Math.floor(Date.now() / 1000) - 14 * 3600;
+    class D extends Date { static now() { return now(); } }
+    const sb = {
+        localStorage: { getItem: () => '{}' }, console, Date: D, Math, JSON, Map, Set, Array, Number, String, Object,
+        parseInt, parseFloat, isNaN, AbortController, setTimeout, clearTimeout, Promise, window: undefined,
+        fetch: async () => { if (mode === 'throw') throw new TypeError('offline'); return { ok: true, headers: { get: () => null }, json: async () => ({ run, runs: [run, run], t: [1, 2], u: [[1], [1]], v: [[1], [1]], e: [[1], [1]], n: [[1], [1]] }) }; },
+    };
+    const keys = Object.keys(sb), F = new Function(...keys, src + '\n; return { fetchCoastCurrents, fetchCoastWind };')(...keys.map(k => sb[k]));
+    mode = 'throw';
+    check('never loaded: null', await F.fetchCoastCurrents() === null && await F.fetchCoastWind() === null);
+    mode = 'ok';
+    const c = await F.fetchCoastCurrents(), w = await F.fetchCoastWind();
+    check('loaded', c && c.run === run && w && w.runs[0] === run);
+    mode = 'throw'; shift = 2 * 3600000;
+    const c2 = await F.fetchCoastCurrents(), w2 = await F.fetchCoastWind();
+    check('the next refresh fails: both are kept, with their own run', c2 && c2.run === run && w2 && w2.runs[0] === run);
+    shift = 23 * 3600000;
+    const c3 = await F.fetchCoastCurrents();
+    check('past 36 h the run is refused', c3 && c3.stale === true && c3.runAgeHours === 37, JSON.stringify(c3));
+}
+
 // --- Tide marker: show the measurement when we have a fresh one (P44) ---
 console.log('Tide marker reading (P44):');
 {
