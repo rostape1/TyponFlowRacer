@@ -256,7 +256,7 @@ old race's track and tide box stayed under the new course. In race mode the tide
 words, chart between. The app's menu hides until the cross is tapped. Edit puts the set-up at the right.
 
 **The screen says each thing once** (Jan 2027, the owner: "still super busy"). Top bar: close, what comes next, *i*, Layers. Until an hour before the
-start it gives the course, its start and the hard leg (`brief().short`) instead of a countdown. Sheet: play, the time shown, where she is going, next turn,
+start it gives the course, its start and the hard leg (`brief().short`) instead of a countdown. Sheet: play, the time shown, where she is going (with the mark's number and colour from the map), next turn,
 arrival, boat speed, wind, tide, finish, and the time line. Times have AM or PM, speeds kts (`RaceView.kts`; the engine's words have kn).
 Within 15 min of a mark where the spinnaker goes up it says the side: wind over the port side is a *starboard hoist* (`brief().hoists`).
 It is 126 px on a phone instead of 304. The drag is our own (`_dragging`): iOS moves a range control only by its knob. Nothing stands on the chart
@@ -280,7 +280,7 @@ In the browser, in a worker (`nav-worker.js`): the Pi only serves the files and 
 or wind forecast; the Pi keeps the last one, and pre-warms the fine tide grid for the first 24 h of each run.
 
 **Backup when the Pi or the instruments are down**: open the public website on an iPad or phone with internet, Race
-tab, *Use this device's GPS*, and type the true wind (an entry counts for 45 min; blank uses the forecast). It then
+tab, *Edit*, *This device's GPS*, and type the true wind (an entry counts for 45 min; blank uses the forecast). It then
 routes on GPS, that wind and the forecast tide, marked BACKUP: no measured tide and no wind shifts. The Pi's own page
 cannot use the device GPS, because browsers allow that only over https.
 
