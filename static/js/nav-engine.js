@@ -84,7 +84,9 @@ var NavEngine = (function () {
         (zones || []).forEach(function (z) {
             for (var j = 0; j < ny; j++) for (var i = 0; i < nx; i++) {
                 var lat = g.south + (j + 0.5) * R, lon = g.west + (i + 0.5) * R;
-                if (z.ring ? inPoly(lat, lon, z.ring) : dist(z, { lat: lat, lon: lon }) < z.r) shut[j * nx + i] = 2;
+                // a cell is shut if the area has its middle or a corner: with the middle alone a route cut a corner by 22 m
+                if (z.ring ? inPoly(lat, lon, z.ring) || inPoly(lat - R / 2, lon - R / 2, z.ring) || inPoly(lat - R / 2, lon + R / 2, z.ring) || inPoly(lat + R / 2, lon - R / 2, z.ring) || inPoly(lat + R / 2, lon + R / 2, z.ring)
+                    : dist(z, { lat: lat, lon: lon }) < z.r) shut[j * nx + i] = 2;
             }
         });
         function cell(lat, lon) {

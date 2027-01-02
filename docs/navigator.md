@@ -16,7 +16,7 @@ closed areas in the course file, not depths, piers, moorings or traffic.
 - **When we are at each mark**: the row under the slider lists every stop with its time. Tap one, or the mark on the map, and the boat and
   the tide jump to that moment. A mark rounded twice goes to the next time round.
 - **One track**: the leg being sailed at the time shown is bright and wide, the others pale. Marks are small numbered buttons, red ring to
-  port, green to starboard. In a race a two-way switch shows *This leg* or *Course*; a plan always shows the whole course.
+  port, green to starboard. The map fits the whole course once; after that it is pinch and drag, with *Re-centre* to come back.
 - **Before the start**: set the start time. It is San Francisco's time whatever zone the device is in (`RaceView.at`/`local`);
   away from the course with no start ahead the page says SET THE START, with a Tomorrow button (`_away`, 15 nm). It plans the whole course with the tide of that hour and says which
   side to take first and by how much. Wind: what you type, else measured on board (from 90 min before the start), else the
@@ -251,13 +251,21 @@ sailing instructions decide. Start and finish are where Typon's tracks begin and
 A past race has its own course. Choosing another course while one plays goes back to live planning (`_pickCourse`); before 1 Jan 2027 the
 old race's track and tide box stayed under the new course. In race mode the tide colours fade out where the forecast ends (`gridOnly` in tidal-flow.js).
 
+
+**A phone on its side** (landscape, under 500 px high): one 44 px strip on top (close, notes, banner, Tide and Wind ticks), one below (Play, slider,
+time, Edit, and the marks with their times), chart between. The app's menu hides until the cross is tapped. Edit puts the set-up at the right.
+Rules: the last block of style.css; `_fit` takes a clear part down to 120 px there (190 otherwise).
+
 ## The i button: the plan explained
-Under the banner, which stays in sight. *This plan* is written from the live result (`_notesPlan` in race-view.js); *How it works* is
-`NavAdvice.NOTES`, with its numbers taken from the settings. Change the logic, change the note beside it.
+Under the banner, which stays in sight. Written from the live result by
+`NavAdvice.brief`, the way a tactician would say it: the race, the hard part (the leg with the most time at stake: long, upwind, against
+the tide, light), then a few sentences a leg. Every sentence has a test behind it and is left out when the plan does not show it: an
+island's shadow (tide under 55 % of that 1.4 km to the side), a turn not to overshoot (0.4 kn more against us 700 m on), the straight line's worse tide.
+Two folds under it: *The numbers behind it* and *How the navigator works* (`NavAdvice.NOTES`, its numbers taken from the settings).
 Writing it out showed a plan for tomorrow started from the wind measured now: with more than 90 min to go it is now the forecast for the start.
 
-## Tide, Wind or Both on the map
-The switch in race mode. Wind is white arrows pointing where it blows, with knots, for the slider's time, from the same HRRR forecast the
+## Tide and Wind on the map
+Two ticks in race mode, either or both. Wind is white arrows pointing where it blows, with knots, for the slider's time, from the same HRRR forecast the
 route uses; always white, because colours mean tide. Live only: past races have no saved forecast on the page. No forecast for that time: it says so and draws none.
 
 ## Where it runs

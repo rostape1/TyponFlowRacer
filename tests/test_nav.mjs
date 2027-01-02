@@ -57,6 +57,14 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
         r.legs.forEach((l, i) => l.path.forEach(p => ok(!water.land(p.lat, p.lon) && water.at(p.lat, p.lon) !== 2, `course ${c.number} leg ${i + 1} crosses land or a closed area at ${p.lat},${p.lon}`)));
         c.marks.forEach(k => ok(k.finish || k.side === 'P' || k.side === 'S', 'a side for ' + k.name));
     });
+{ // the plan in words: says only what the plan shows
+        const P = (t, lat, lon, side, twa) => ({ t, lat, lon, side, twa }), marks = [{ name: 'PB Four Fathom Bank', lat: 37.82, lon: -122.50 }, { name: 'Finish, X', lat: 37.82, lon: -122.44, finish: true }];
+        const legs = [{ t: 3600, path: [P(0, 37.82, -122.44, 1, 42), P(1800, 37.835, -122.47, 1, 42), P(3600, 37.82, -122.50, -1, 42)] }, { t: 5400, path: [P(3600, 37.82, -122.50, 1, 150), P(5400, 37.82, -122.44, 1, 150)] }];
+        const o = { title: 'Course 1', start: 'Sat', wind: { twd: 270, tws: 10 }, eta: 5400, legs, marks, clock: t => t + 's', tideAt: () => ({ e: 1, n: 0 }), why: [] };
+        const b = A.brief(o), all = JSON.stringify(b), none = JSON.stringify(A.brief({ ...o, tideAt: null }));
+        ok(b[2][0] === 'Four Fathom Bank, 3600s' && /against us/.test(b[2][1][0]) && /behind us/.test(b[3][1][0]) && /Yellow Bluff \(1800s\), then tack and lay the mark/.test(all) && /Spinnaker up at Four Fathom Bank/.test(all), 'brief: marks, tide, tack and spinnaker in words');
+        ok(!/undefined|NaN|null|shadow/.test(all + none) && /no tide forecast/.test(none) && !/against us/.test(none), 'brief: nothing made up without a tide');
+    }
     ok(A.hm(14100) === '3 h 55 min' && A.hm(3599) === '1 h 0 min' && A.NOTES.every(n => n[0] && n[1].every(x => x && !/undefined|NaN/.test(x))), 'the notes for the crew are whole');
     // 4c. The whole Bay: Berkeley and Richmond have shoreline and tide, and a leg to Vallejo is not too long
     {
@@ -201,7 +209,7 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
     const west = { lat: 37.818, lon: -122.51, name: 'W' }, from = { lat: 37.818, lon: -122.455, t: 0, side: -1 }, T = f => env({ water, wind: blow(270, 14), tide: tideOf(lat => ({ e: f(lat) ? 0.2 : 3, n: 0 })) });
     const c = A.doors(from, west, T(l => l < 37.817)), n = A.doors(from, west, T(l => l > 37.822));
     ok(c.loss[0] === 0 && c.loss[2] > 60, 'relief by the city: ' + c.loss); ok(n.loss[2] < 80 && n.loss[0] > 80, 'relief to the north: ' + n.loss);
-    ok(Math.abs(c.tide[2] + 3) < 0.01 && /north side: .*slower, tide 3.0 kn against/.test(A.doorWords(c, 0).join('|')), A.doorWords(c, 0).join('|'));
+    ok(Math.abs(c.tide[2] + 3) < 0.01 && /north side: [^|]*slower(, \d fewer turns)?, tide 3.0 kn against/.test(A.doorWords(c, 0).join('|')), A.doorWords(c, 0).join('|'));
     ok(!/No real difference|as good/.test(A.doorWords(A.doors(from, west, T(() => true)), 0).join('|')), 'level sides still get a pick');
     // foul everywhere but along the city as far as the front, and to the north at the bridge: hug the city, then cross
     const far = { ...from, lon: -122.425, lat: 37.813 }, late = A.doors(far, { ...west, lat: 37.8235 }, { ...T(), tide: tideOf((lat, lon) => ({ e: lon > -122.455 ? lat < 37.816 ? 0 : 3 : lat > 37.821 ? 0 : 3, n: 0 })) });
