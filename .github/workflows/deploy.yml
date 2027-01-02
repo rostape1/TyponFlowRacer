@@ -55,6 +55,9 @@ jobs:
       - name: Race navigator
         run: node tests/test_nav.mjs
 
+      - name: What the race plan says is true
+        run: node tests/test_brief.mjs
+
       - name: Race courses
         run: node tests/test_courses.mjs
 

@@ -507,6 +507,7 @@ class RaceView {
                 wind: by || own, eta: res.eta, late: res.why || 'the rest is not worked out', legs: res.legs, marks: C.marks.slice(first), why: say.why, clock: x => this._clock(x),
                 tideAt: this.tideAt, windAt: live && this.windGrid ? (la, lo, x) => this.windGrid.covers(x) ? this.windGrid(la, lo, x) : null : null
             }).forEach(x => S.push(x));
+            if (live && (this.tideBusy || this.windBusy)) S.unshift(['Still loading', ['The ' + (this.tideBusy ? 'tide' : 'wind') + ' forecast is not all here yet, so this plan will still change.']]);
             const way = (d, at) => NavAdvice.doorWords(d, at);
             if (res.doors) N.push(['City side, middle or north' + (res.home ? ', going out' : ''), way(res.doors, pre ? res.t : t)]);
             if (res.home) N.push(['The same on the way to ' + C.marks[first + res.home.i].name, way(res.home.doors, res.t)]);

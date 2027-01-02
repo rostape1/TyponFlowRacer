@@ -85,6 +85,16 @@ before concluding anything — a hard reload, or a temporary `console.log`.
 Pages** (`P15`). If `/browse` is wedged, say the change is unverified rather than reasoning about it
 from source.
 
+### Test real situations, and whether it is any use — the owner's rule (2 Jan 2027)
+
+A test that the code runs, or that a word appears, is not a test of the feature. Before saying something works:
+
+- **Use it as it will be used**: real race days and the live forecast, every kind of case (all courses, in and out of the Gate,
+  flood and ebb, light wind), and the awkward moments: still loading, half the data missing, a phone held sideways.
+- **Check that what it says is true**, worked out again by other code from the data, not by the code under test (`tests/test_brief.mjs`).
+- **Read or look at the result as the crew would** and ask of each line: is it true, and does it help them? If not, fix or drop it.
+- **Say what was checked and what was not**, with the numbers. "All good" after a few samples is not a report. Why: `P63`.
+
 ### Adding an environmental data layer — 5-file checklist
 
 The Pi's cache key is SHA1 of the upstream URL, so a layer that is not mirrored *exactly* on both
@@ -254,6 +264,7 @@ safely. Look up your group's IDs in [docs/pitfalls.md](docs/pitfalls.md), by ID,
 - The download badge counts forecast *reach*, never file count; gaps must go amber `P04`
 - Fetch NOAA's `f` files (forecast), never the `n` files (nowcast/analysis) `P05`
 - `ndbc.yml`'s prefix `restore-keys` is what puts SFBOFS data in the deploy `P32`
+- The plan in words (`NavAdvice.brief`): every sentence needs its reason to hold; `test_brief.mjs` works each one out again `P63`
 - A light is green only for what arrives, never for "connected"; a time limit is "nothing arrived for N s", to the end of the reply (`_fetchJsonWithTimeout`) `P61`
 
 ### Touching the Pi reverse proxy or disk cache
@@ -417,6 +428,7 @@ SQLite schema they use (`vessels`, `positions`, WAL mode) is superseded in the b
 | `tests/test_helm.mjs` | Helm tab: Python↔JS parity of the calibration chain, target angle and polar (fixture from `build_polar.py --write-js`, `P20`), every rule and boundary, the engine (fail-visible states, banner hold, tack/reach detection, replay seek), heel sign on a real log line. Mutation-tested. In CI. |
 | `tests/test_helm_calc.mjs` | The StopWatch's helm calculator (`pi/helm_calc.js`): numbers and instruction equal the Helm tab's, a number that cannot be corrected is null (never raw), replay runs on log time. Mutation-tested. In CI. |
 | `tests/test_nav.mjs` | Race navigator: routes against arithmetic, tide by the hour and its clock, land and closed areas on every course, when it may say tack, the plan before the start, nothing from the future in a past race, stale inputs. Mutation-checked. In CI. |
+| `tests/test_brief.mjs` | Is what the plan's words say true: real courses, wind and tide, each claim worked out again (`ALL=1/4`..`4/4` for every course, `SAY=1` to read them) |
 | `tests/test_route.mjs` | End-to-end route runs against live SFBOFS + Open-Meteo. Prints ETA/distance/avg/ratio per variant, ~13s for four. **Use this instead of screenshots for router work.** Not in CI (network). |
 | `pi/test_boat_server.sh` | Curl smoke test against a running Pi: proxy byte-parity, local fallback, SSRF rejection, `X-Cache` MISS→HIT, `/nmea` upgrade. Not in CI (live server). |
 
@@ -432,6 +444,7 @@ python3 tests/test_wind_forecast.py # hourly wind file
 node tests/test_helm.mjs           # Helm tab rules + Python parity
 node tests/test_helm_calc.mjs      # StopWatch helm calculator
 node tests/test_nav.mjs            # Race navigator
+node tests/test_brief.mjs          # Is what the plan's words say true
 ```
 
 CI runs all nine in `deploy.yml`'s `test` job, plus `py_compile` on the Pi/root Python and `bash -n`

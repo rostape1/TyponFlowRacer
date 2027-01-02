@@ -492,6 +492,8 @@ var NavAdvice = (function () {
         var course = E.solveCourse({ lat: st.lat, lon: st.lon, t: st.t, side: g == null ? 0 : right ? 1 : -1 }, marks, env({}), { hold: g == null ? 0 : 240, plain: true, slow: true, fine: st.tws < 8, worth: st.tws < 5 ? LIGHT_WORTH_S : PLAN_WORTH_S });
         // the leg it could not plan, for the map: from is where that leg starts
         if (!course.ok) out.stuck = { leg: course.leg, why: course.why, ends: course.ends || null, foul: course.foul || 0, from: course.leg ? marks[course.leg - 1] : { lat: st.lat, lon: st.lon } };
+        // a mark set upwind of the start, in a wind that puts it ashore
+        if (!course.ok && /on land/.test(course.why) && marks[course.leg].up) course.why = 'in this wind the windward mark would be on the shore, so expect another course';
         if (!course.legs.length) { out.why = out.say.sub = 'No route: ' + course.why; return out; }
         course.legs.forEach(function (l) { var c = l.wait ? { path: l.path, stall: null } : calm(l.path); l.path = c.path; l.stall = c.stall; });
         var gate = course.legs.map(function (l, i) {
@@ -500,7 +502,7 @@ var NavAdvice = (function () {
             reroute(course, i, d);
             return d;
         });
-        out.legs = course.legs.map(function (l) { return { t: l.t, stall: l.stall, noTide: l.noTide, path: l.path, other: l.other && { path: l.other.path, says: otherWay(l.other) } }; });
+        out.legs = course.legs.map(function (l) { return { t: l.t, stall: l.stall, noTide: l.noTide, open: openLine(data.water, l.path), path: l.path, other: l.other && { path: l.other.path, says: otherWay(l.other) } }; });
         out.eta = course.ok ? course.eta : null; out.why = course.ok ? null : course.why;
         out.turns = E.turnsOf(course.legs[0].path);
         explain({ course: course, turns: out.turns }, st, mark, data.water, tide);
@@ -592,7 +594,7 @@ var NavAdvice = (function () {
         var fcast = p.ok && coming(data.fc, st, p.course.legs[0].t, up, false, inMin(st.t), forecastOff(st, data.fc, st.backup ? null : p.tideNow)); if (fcast) out.say.why.push(fcast);
         var gap = p.ok && noTideWords(p.course.legs); if (gap) out.say.why.push(gap);
         if (p.ok) {
-            out.legs = p.course.legs.map(function (l) { return { t: l.t, noTide: l.noTide, path: l.path }; });
+            out.legs = p.course.legs.map(function (l) { return { t: l.t, noTide: l.noTide, open: openLine(data.water, l.path), path: l.path }; });
             out.eta = p.course.ok ? p.course.eta : null; out.why = p.course.ok ? null : p.course.why;
             out.turns = p.turns; out.tack = p.tack; out.doors = p.doors; out.alt = p.alt;
         } else out.why = p.why;
@@ -600,6 +602,12 @@ var NavAdvice = (function () {
         return out;
     }
 
+    /** No land on the straight line of a leg: only then is it a way to compare with */
+    function openLine(water, path) {
+        var a = path[0], b = path[path.length - 1], n = Math.ceil(E.dist(a, b) / 40);
+        for (var i = 0; i <= n; i++) if (water.land(a.lat + (b.lat - a.lat) * i / n, a.lon + (b.lon - a.lon) * i / n)) return false;
+        return true;
+    }
     // ---- the plan as a person would tell it, for the i button ----
     /** Places the crew knows: [name, lat, lon, how near counts, m] */
     var PLACES = [['Alcatraz', 37.8267, -122.423, 1100], ['the south end of Angel Island', 37.853, -122.419, 1500], ['the west side of Angel Island', 37.861, -122.445, 1000],
@@ -611,11 +619,12 @@ var NavAdvice = (function () {
     var WAYS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
     function compass(d) { return WAYS[Math.round(E.norm(d) / 45) % 8]; }
     /** A mark's name without its code on the course list: "PB Four Fathom Bank" -> "Four Fathom Bank" */
-    function plainName(k) { return k.finish ? 'the finish' : k.name === 'Gate' ? 'the gate' : k.name.replace(/^([A-Z]|[A-Z]?\d+o?|PB|OB|TE) (?=\S)/, '').replace(/^(Windward|Leeward) mark$/, function (x) { return 'the ' + x.toLowerCase(); }); }
+    function plainName(k) { return k.finish ? 'the finish' : k.name === 'Gate' ? 'the gate' : k.name.replace(/^([A-Z]|[A-Z]?\d+o?|PB|OB|TE) (?=\S)/, '').replace(/ (1DR|SF)$/, '').replace(/^Lightship buoy$/, 'the Lightship').replace(/^(Windward|Leeward) mark$/, function (x) { return 'the ' + x.toLowerCase(); }); }
     function toThe(x) { return Math.round(x / 0.1) / 10; }
     function spot(p, mark) {
         var best = null, near = 1;
         PLACES.forEach(function (q) { var d = E.dist(p, { lat: q[1], lon: q[2] }) / q[3]; if (d < near) { near = d; best = q[0]; } });
+        if (best && mark.name && plainName(mark).indexOf(best) >= 0) best = null;      // not 'as far as Yellow Bluff' on the way to Yellow Bluff
         if (best) return (/^the middle/.test(best) ? 'at ' : 'off ') + best;
         var m = E.dist(p, mark) / 1852;
         return m < 0.2 ? 'close to the mark' : toThe(m).toFixed(1) + ' nm ' + compass(E.bearing(mark, p)) + ' of the mark';
@@ -627,56 +636,67 @@ var NavAdvice = (function () {
         var KN = 0.514444, out = [], clock = o.clock, tideAt = o.tideAt || function () { return null; }, t0 = o.legs[0].path[0].t, last = o.legs[o.legs.length - 1];
         function speed(q) { return q ? Math.hypot(q.e, q.n) : null; }
         function toward(q, b) { return q.e * Math.sin(b * Math.PI / 180) + q.n * Math.cos(b * Math.PI / 180); }
-        // mean tide along b over the time of a path, kn, + with us; null where the forecast covers less than half
-        function push(path, b, half) {
-            var sum = 0, got = 0, all = 0, mid = (path[0].t + path[path.length - 1].t) / 2;
+        // the tide toward the mark along a path, every minute or so: [{t, lat, lon, v: kn, + with us, or null}]. Toward the mark from there, not from the last one
+        function met(path, k) {
+            var R = [];
             for (var i = 1; i < path.length; i++) {
-                var p = path[i - 1], r = path[i], n = Math.max(1, Math.round((r.t - p.t) / 120)), dt = (r.t - p.t) / n;
+                var p = path[i - 1], r = path[i], n = Math.max(1, Math.round((r.t - p.t) / 60)), dt = (r.t - p.t) / n;
                 for (var j = 0; j < n; j++) {
-                    var f = (j + 0.5) / n, t = p.t + f * (r.t - p.t); if (half && (half < 0) !== (t < mid)) continue;
-                    var q = tideAt(p.lat + f * (r.lat - p.lat), p.lon + f * (r.lon - p.lon), t); all += dt;
-                    if (q) { sum += toward(q, b) * dt; got += dt; }
+                    var f = (j + 0.5) / n, c = { t: p.t + f * (r.t - p.t), lat: p.lat + f * (r.lat - p.lat), lon: p.lon + f * (r.lon - p.lon), dt: dt }, q = tideAt(c.lat, c.lon, c.t);
+                    c.v = q ? toward(q, E.bearing(c, k)) : null; R.push(c);
                 }
             }
-            return all && got > all / 2 ? sum / got : null;
+            return R;
         }
+        // its mean, or null where the forecast covers less than `least` of the time: the mean of half a leg is not the leg's (2 Jan 2027: 1.7 kn said, 0.8 met)
+        function mean(R, least) { var s = 0, g = 0, a = 0; R.forEach(function (c) { a += c.dt; if (c.v != null) { g += c.dt; s += c.v * c.dt; } }); return g && g >= (least || 0.9) * a ? s / g : null; }
         function share(path, from, to) { var a = 0, n = 0; for (var i = 1; i < path.length; i++) { var d = path[i].t - path[i - 1].t, w = Math.abs(path[i].twa); n += d; if (w >= from && w < to) a += d; } return n ? a / n : 0; }
         function knots(x) { return toThe(x).toFixed(1) + ' kn'; }
         function mins(s) { return Math.round(s / 60) + ' min'; }
+        function side(v) { return v > 0 ? 'behind us' : 'against us'; }
         function tideWords(x) {
-            if (x.push == null) return 'no tide forecast for most of it';
-            if (x.a != null && x.b != null && x.a * x.b < 0 && Math.abs(x.a) >= 0.35 && Math.abs(x.b) >= 0.35) return x.a < 0 ? 'the tide is against us at first and with us later' : 'the tide is with us at first and against us later';
-            if (Math.abs(x.push) < 0.25) return 'almost no tide';
-            return toThe(Math.abs(x.push)).toFixed(1) + ' kn of tide ' + (x.push > 0 ? 'behind us' : 'against us');
-        }
-        // an island's shadow on the way: slack close to it, while it runs on both sides further off
-        function shadow(path, b) {
-            for (var i = 0; i < path.length; i++) {
-                var p = path[i], q = tideAt(p.lat, p.lon, p.t); if (!q) continue;
-                for (var k = 0; k < ISLANDS.length; k++) {
-                    var I = ISLANDS[k], c = { lat: I[1], lon: I[2] }; if (E.dist(p, c) > I[3]) continue;
-                    var l = E.offset(p, b - 90, 1400), r = E.offset(p, b + 90, 1400), ql = tideAt(l.lat, l.lon, p.t), qr = tideAt(r.lat, r.lon, p.t);
-                    var open = Math.max(ql ? speed(ql) : 0, qr ? speed(qr) : 0);
-                    if (open >= 0.8 && speed(q) < 0.55 * open && toward(ql && speed(ql) === open ? ql : qr, b) < 0) return { name: I[0], here: speed(q), open: open };
-                }
+            var a = x.a, b = x.b;
+            if (x.push == null) return 'no tide forecast for part of it';
+            if (a != null && b != null && Math.abs(a - b) >= 0.6) {
+                if (Math.abs(b) < 0.25) return knots(Math.abs(a)) + ' of tide ' + side(a) + ' at first, then almost none';
+                if (Math.abs(a) < 0.25) return 'almost no tide at first, then ' + knots(Math.abs(b)) + ' ' + side(b);
+                return knots(Math.abs(a)) + ' of tide ' + side(a) + ' at first, ' + knots(Math.abs(b)) + (a * b < 0 ? ' ' + side(b) : '') + ' later';
             }
-            return null;
+            return Math.abs(x.push) < 0.25 ? 'almost no tide' : knots(Math.abs(x.push)) + ' of tide ' + side(x.push);
+        }
+        // an island's shadow on the way: slack close to it, for 4 min or more, while the tide runs against us on one side further off
+        function shadow(R, k) {
+            var best = null;
+            ISLANDS.forEach(function (I) {
+                var n = 0, here = 0, open = 0;
+                R.forEach(function (c) {
+                    if (c.v == null || E.dist(c, { lat: I[1], lon: I[2] }) > I[3]) return;
+                    var b = E.bearing(c, k), foul = 0;
+                    [-90, 90].forEach(function (d) { var z = E.offset(c, b + d, 1400), q = tideAt(z.lat, z.lon, c.t); if (q) foul = Math.max(foul, -toward(q, b)); });
+                    if (foul >= 0.8 && -c.v < 0.55 * foul) { n += c.dt; here += Math.max(0, -c.v) * c.dt; open += foul * c.dt; }
+                });
+                if (n >= 240 && (!best || n > best.n)) best = { n: n, name: I[0], here: here / n, open: open / n };
+            });
+            return best;
         }
         var X = o.legs.map(function (l, i) {
             var p = l.path, k = o.marks[i], b = E.bearing(p[0], k), w = o.windAt && o.windAt(k.lat, k.lon, l.t), x = { l: l, k: k, b: b, s: l.t - p[0].t, name: plainName(k), nm: E.dist(p[0], k) / 1852, turns: E.turnsOf(p), wind: w || null };
-            x.push = push(p, b); x.a = push(p, b, -1); x.b = push(p, b, 1);
+            var R = met(p, k), mid = p[0].t + x.s / 2;
+            x.push = mean(R); x.a = mean(R.filter(function (c) { return c.t < mid; })); x.b = mean(R.filter(function (c) { return c.t >= mid; }));
             x.mode = share(p, 0, 62) >= 0.5 ? 'beat' : share(p, 125, 181) >= 0.6 ? 'run' : 'reach';
             x.short = x.nm < 0.3 && i > 0 && !k.finish;
             // the turn that matters: on past it, does the tide get worse?
-            var u = x.turns[0], n = u && p.filter(function (q) { return q.t <= u.t; }), e = n && n.length > 1 && E.offset(u, E.bearing(n[n.length - 2], u), 700), q0 = u && tideAt(u.lat, u.lon, u.t), q1 = e && tideAt(e.lat, e.lon, u.t);
-            if (q0 && q1 && toward(q0, b) - toward(q1, b) >= 0.4 && toward(q1, b) < -0.3) x.past = -toward(q1, b);
-            x.shadow = shadow(p, b);
+            var u = x.turns[0], n = u && p.filter(function (q) { return q.t <= u.t; }), e = n && n.length > 1 && E.offset(u, E.bearing(n[n.length - 2], u), 700), q0 = u && tideAt(u.lat, u.lon, u.t), q1 = e && tideAt(e.lat, e.lon, u.t), v0 = q0 && toward(q0, E.bearing(u, k)), v1 = q1 && toward(q1, E.bearing(e, k));
+            if (q0 && q1 && v0 - v1 >= 0.5 && v1 <= -0.8) x.past = -v1;
+            // the worst ten minutes of it
+            for (var m = 0; m < R.length; m++) { var z = R.filter(function (c) { return c.t >= R[m].t && c.t < R[m].t + 600; }), v = mean(z, 0.99); if (v != null && R[m].t + 600 <= l.t && (!x.worst || -v > x.worst.kn)) x.worst = { kn: -v, at: z[z.length >> 1] }; }
+            x.shadow = shadow(R, k);
             // the way not taken, or else the straight line: how much more tide it has against us
             var alt = l.other && l.other.path;
-            if (alt && alt.length > 1) { var y = push(alt, E.bearing(alt[0], k)); x.altPush = y; x.altLoss = alt[alt.length - 1].t - l.t; }
+            if (alt && alt.length > 1) { x.altPush = mean(met(alt, k)); x.altLoss = alt[alt.length - 1].t - l.t; }
             var st = []; for (var j = 0; j <= 10; j++) st.push({ lat: p[0].lat + (k.lat - p[0].lat) * j / 10, lon: p[0].lon + (k.lon - p[0].lon) * j / 10, t: p[0].t + x.s * j / 10 });
-            x.line = push(st, b);
-            x.better = x.push != null && x.line != null && x.push - x.line >= 0.2 ? x.push - x.line : 0;
+            x.line = mean(met(st, k), 0.99);                       // over land there is no tide: then it is no way to compare with
+            x.better = l.open && x.push != null && x.line != null && x.push - x.line >= 0.2 ? x.push - x.line : 0;
             var g = null; for (j = 1; j < p.length && g == null; j++) { var c = p[j - 1], d = p[j]; if (c.lon !== d.lon && (c.lon + 122.4783) * (d.lon + 122.4783) <= 0) g = c.lat + (d.lat - c.lat) * (-122.4783 - c.lon) / (d.lon - c.lon); }
             x.gate = g > 37.809 && g < 37.828 ? g < 37.8175 ? 'on the city side' : g > 37.8225 ? 'on the north side' : 'in the middle' : null;
             return x;
@@ -692,56 +712,59 @@ var NavAdvice = (function () {
         if (first) h.push('The tide ' + (first > 0 ? 'floods in' : 'ebbs out') + ' through the Gate ' + (turned ? 'until about ' + clock(turned) + ', then it turns.' : 'the whole race.'));
         out.push(['The race', h]);
 
-        // ---- the hard part: where the most time is at stake
-        // where on a path the tide is most against us: {at, kn}
-        function worst(x) {
-            var w = null;
-            x.l.path.forEach(function (p) { var q = tideAt(p.lat, p.lon, p.t), v = q && -toward(q, x.b); if (q && (!w || v > w.kn)) w = { at: p, kn: v }; });
-            return w;
-        }
-        var hard = null, top = 0;
-        X.forEach(function (x) { if (x.short) return; var v = x.s * (1 + (x.mode === 'beat' ? 0.5 : 0) + Math.max(0, -(x.push || 0)) * 0.6 + (x.wind && x.wind.tws < 6 ? 0.5 : 0) + (x.l.stall ? 1 : 0)); if (v > top) { top = v; hard = x; } });
-        if (X.length > 1) {
-            var F = [], bad = worst(hard), deep = bad && bad.kn >= 0.8 && bad.kn > 0.4 - (hard.push || 0);
+        // ---- the hard part: the leg with the most to lose, and only for a reason: tide against us, light wind, a shadow or a turn to hit, or a side that costs
+        function foul(x) { return Math.max(0, -(x.push || 0)); }
+        function light(x) { return x.wind && x.wind.tws < 6; }
+        var kind = { beat: 'beat', run: 'run', reach: 'reach' }, hard = null, top = 0, long = X.reduce(function (a, x) { return x.s > a.s ? x : a; });
+        X.forEach(function (x) {
+            if (x.short || x.s < 0.12 * (last.t - t0) || !(x.l.stall || foul(x) >= 0.3 || light(x) || x.shadow || x.past || x.altLoss >= 120)) return;
+            var v = x.s * (foul(x) * (x.mode === 'beat' ? 1 : 0.7) + (light(x) ? 0.5 : 0) + (x.l.stall ? 1 : 0) + (x.shadow || x.past ? 0.3 : 0) + 0.1); if (v > top) { top = v; hard = x; }
+        });
+        if (X.length > 1 && hard) {
+            var F = [], bad = hard.worst, T1 = hard.turns[0];
             if (hard.l.stall) F.push('We hardly move from ' + clock(hard.l.stall.from) + ' to ' + clock(hard.l.stall.to) + ', because the tide is as strong as the wind can push us. Keep the boat rolling and wait for it');
-            if (hard.shadow) F.push('We want to get into the shadow of ' + hard.shadow.name + ' and stay there: ' + knots(hard.shadow.here) + ' of tide inside it, ' + knots(hard.shadow.open) + ' outside');
-            if (hard.past && !hard.shadow) F.push('The ' + (hard.turns[0].up ? 'tack ' : 'gybe ') + spot(hard.turns[0], hard.k) + ' is the one to get right: any further and the tide against us builds to ' + knots(hard.past));
-            if (hard.better) F.push('The plan is to stay out of the worst of it' + (hard.gate && hard.gate !== 'in the middle' ? ', ' + hard.gate : '') + '. Hold that even if the straight line looks shorter: the tide there is ' + knots(hard.better) + ' worse');
-            if (deep && !hard.l.stall) F.push('The worst of it is ' + spot(bad.at, hard.k) + ' about ' + clock(bad.at.t) + ', ' + knots(bad.kn) + ' against us, so get across there fast');
-            if (hard.wind && hard.wind.tws < 6) F.push('The wind is down to ' + Math.round(hard.wind.tws) + ' kn by then, so boat speed comes first, and no extra turns');
-            if (!F.length && (hard.mode === 'beat' && hard.turns.length || hard.push != null && hard.push < -0.3)) F.push('It is about boat speed' + (hard.turns.length ? ' and clean ' + (hard.turns[0].up ? 'tacks: every extra one costs about ' + E.tackCost(W ? W.tws : 10) + ' seconds' : 'gybes') : ', since there is no better tide close by'));
-            out.push(['The hard part', F.length ? ['The ' + { beat: 'beat', run: 'run', reach: 'leg' }[hard.mode] + ' to ' + hard.name + ': ' + mins(hard.s) + ', ' + tideWords(hard) + '.'].concat(F.slice(0, 2).map(function (x) { return x + '.'; }))
-                : ['Nothing tricky in the route: the legs are straight and the tide is kind. Clean roundings and boat speed decide it.']]);
+            if (light(hard)) F.push('The wind is only ' + Math.round(hard.wind.tws) + ' kn by the end of it, so boat speed comes first, and no extra turns');
+            if (hard.shadow) F.push('We want to get into the shadow of ' + hard.shadow.name + ' and stay there: ' + knots(hard.shadow.here) + ' of tide against us inside it, ' + knots(hard.shadow.open) + ' outside');
+            if (hard.past && !hard.shadow) F.push('The ' + (T1.up ? 'tack ' : 'gybe ') + spot(T1, hard.k) + ' is the one to get right: any further and the tide against us builds to ' + knots(hard.past));
+            if (hard.better >= 0.3 && foul(hard) >= 0.25) F.push('The plan keeps out of the strongest tide' + (hard.gate && hard.gate !== 'in the middle' ? ', ' + hard.gate : '') + '. Hold that even if the straight line looks shorter: it has ' + knots(hard.better) + ' more against us');
+            if (bad && bad.kn >= 0.8 && bad.kn > foul(hard) + 0.4 && !hard.l.stall) F.push('The worst of it is ' + spot(bad.at, hard.k) + ' about ' + clock(bad.at.t) + ', ' + knots(bad.kn) + ' against us');
+            if (hard.altLoss >= 120 && F.length < 2) F.push('The side matters here: the next best way is ' + mins(hard.altLoss) + ' slower');
+            if (!F.length && bad && bad.kn > foul(hard) + 0.3) F.push('It is strongest ' + spot(bad.at, hard.k) + ' about ' + clock(bad.at.t) + ', ' + knots(bad.kn) + ' against us');
+            if (!F.length) F.push('The tide is much the same all the way, so it is about boat speed' + (T1 ? ' and clean ' + (T1.up ? 'tacks: every extra one costs about ' + E.tackCost(W ? W.tws : 10) + ' seconds' : 'gybes') : ''));
+            out.push(['The hard part', ['The ' + kind[hard.mode] + ' to ' + hard.name + ': ' + mins(hard.s) + ', ' + tideWords(hard) + '.'].concat(F.slice(0, 2).map(function (x) { return x + '.'; }))]);
+        } else if (X.length > 1) {
+            var blind = X.filter(function (x) { return x.push == null && !x.short; }).map(function (x) { return x.name; }).filter(function (n, i, a) { return a.indexOf(n) === i; });
+            out.push(['The hard part', [(blind.length ? 'We cannot say: the tide forecast does not cover all of the way to ' + (blind.length > 2 ? blind.length + ' of the marks' : blind.join(' and ')) + '. Elsewhere no leg stands out.' : 'No leg stands out: neither the tide nor the wind really holds us back.') + ' The longest is the ' + kind[long.mode] + ' to ' + long.name + ', ' + mins(long.s) + '.']]);
         }
 
         // ---- leg by leg
         var flying = false;
         X.forEach(function (x, i) {
-            var l = x.l, S = [], T = x.turns, n = T.length, down = n ? !T[0].up : x.mode === 'run', word = down ? 'gybe' : 'tack', nx = X[i + 1], keep = x.short && flying, tide = tideWords(x);
-            if (x.short) S.push('Just round it' + (nx && nx.mode === 'run' && !flying ? ' and get the spinnaker up' : '') + '.');
+            var l = x.l, S = [], T = x.turns, n = T.length, down = n ? !T[0].up : x.mode === 'run', word = down ? 'gybe' : 'tack', more = T.some(function (u) { return u.up !== T[0].up; }) ? 'turn' : word, nx = X[i + 1], tide = tideWords(x);
+            if (x.short) S.push('Just round it.');
             else {
                 // what it is, how long, and the tide
                 S.push((x.mode === 'beat' ? flying ? 'Spinnaker down, then we beat' : i ? 'We beat' : 'First a beat' : x.mode === 'run' ? flying ? 'We keep the spinnaker up' : i ? 'Spinnaker up at ' + X[i - 1].name + ' and we run' : 'First a run with the spinnaker' : flying ? 'Spinnaker down, and we reach' : i ? 'We reach' : 'First a reach') +
-                    ' for ' + mins(x.s) + (n ? '' : ', no ' + word + 's') + ', with ' + tide.replace(/^the tide is/, 'the tide') + '.');
+                    ' for ' + mins(x.s) + (n ? '' : ', no ' + word + 's') + ', with ' + tide + '.');
                 if (l.stall && x !== hard) S.push('We hardly move from ' + clock(l.stall.from) + ' to ' + clock(l.stall.to) + ': the tide is as strong as the wind can push us.');
                 var gate = x.gate, better = x.better;
                 if (n) {
                     var a = l.path[0], off = E.dist(a, T[0]), lay = 'then ' + word + ' and lay ' + (x.k.finish ? 'the finish' : 'the mark');
                     S.push(off < 150 ? (down ? 'Gybe' : 'Tack') + ' right away.' : 'We go ' + compass(E.bearing(a, T[0])) + (off < 1300 ? ' for ' + toThe(off / 1852).toFixed(1) + ' nm' : ' as far as ' + spot(T[0], x.k).replace(/^(off|at) /, '').replace(/^close to/, 'just short of')) + ' (' + clock(T[0].t) + '), ' + (n === 1 ? lay : 'then ' + word) + '.');
-                    if (n === 2) S.push((off < 150 && T[1].t - T[0].t < 420 ? 'Then ' + word + ' back' : (down ? 'Gybe' : 'Tack') + ' back') + ' ' + spot(T[1], x.k) + ' (' + clock(T[1].t) + ').');
-                    else if (n > 2) S.push('Then ' + (n - 1) + ' more ' + word + 's, the last ' + spot(T[n - 1], x.k) + ' (' + clock(T[n - 1].t) + ').');
+                    if (n === 2) S.push((T[1].up ? 'Tack' : 'Gybe') + ' back ' + spot(T[1], x.k) + ' (' + clock(T[1].t) + ').');
+                    else if (n > 2) S.push('Then ' + (n - 1) + ' more ' + more + 's, the last ' + spot(T[n - 1], x.k) + ' (' + clock(T[n - 1].t) + ').');
                 }
                 // why: the way not taken, else the tide the route keeps out of
-                if (better && x !== hard) S.push('The straight line is shorter, but the tide there is ' + knots(better) + ' worse.');
-                if (gate) S.push('Through the Gate ' + gate + (x.altLoss > 15 ? ': the other way costs about ' + (x.altLoss < 90 ? Math.round(x.altLoss / 5) * 5 + ' seconds' : mins(x.altLoss)) + (x.altPush != null && x.push != null && x.push - x.altPush >= 0.25 ? ', with ' + knots(x.push - x.altPush) + ' worse tide' : '') : '') + '.');
+                if (better && !(x === hard && better >= 0.3 && foul(x) >= 0.25)) S.push(x.push > 0.25 ? 'We go where the tide helps most: the straight line has ' + knots(better) + ' less.' : 'The straight line is shorter, but the tide there is ' + knots(better) + ' worse.');
+                if (gate) S.push('Through the Gate ' + gate + (x.altLoss > 15 ? ': the next best way costs about ' + (x.altLoss < 90 ? Math.round(x.altLoss / 5) * 5 + ' seconds' : mins(x.altLoss)) + (x.altPush != null && x.push != null && x.push - x.altPush >= 0.25 ? ', with ' + knots(x.push - x.altPush) + ' worse tide' : '') : '') + '.');
                 else if (x.altLoss > 15) S.push('The next best way costs about ' + (x.altLoss < 90 ? Math.round(x.altLoss / 5) * 5 + ' seconds' : mins(x.altLoss)) + '.');
-                if (x !== hard && x.shadow) S.push('We use the shadow of ' + x.shadow.name + ' on the way: ' + knots(x.shadow.here) + ' of tide inside it, ' + knots(x.shadow.open) + ' outside.');
+                if (x !== hard && x.shadow) S.push('We use the shadow of ' + x.shadow.name + ' on the way: ' + knots(x.shadow.here) + ' of tide against us inside it, ' + knots(x.shadow.open) + ' outside.');
                 else if (x !== hard && x.past) S.push('Do not overstand that ' + word + ': the tide against us builds to ' + knots(x.past) + '.');
                 var m = tideAt(x.k.lat, x.k.lon, l.t);
                 if (speed(m) >= 1.5) S.push('At the ' + (x.k.finish ? 'line' : 'mark') + ' the tide sets ' + compass(Math.atan2(m.e, m.n) * 180 / Math.PI) + ' at ' + knots(speed(m)) + ', so aim up-tide.');
                 if (x.mode === 'run' && nx && nx.mode === 'beat' && !nx.short) S.push('Get the spinnaker down early: the next leg is a beat.');
             }
-            flying = x.mode === 'run' || keep;
+            if (!x.short) flying = x.mode === 'run';
             out.push([(x.k.finish ? 'Finish' : x.name.charAt(0).toUpperCase() + x.name.slice(1)) + ', ' + clock(l.t), S]);
         });
         var R = (o.why || []).filter(function (x) { return /^(Too little wind|No route|Not in this plan|Part of this course|Only )/.test(x); });
