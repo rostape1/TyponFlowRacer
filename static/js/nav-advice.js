@@ -670,21 +670,21 @@ var NavAdvice = (function () {
         function miles(p) { var m = 0; for (var i = 1; i < p.length; i++) m += E.dist(p[i - 1], p[i]); return m / 1852; }
         // the turn for Monterey: where the route is furthest to seaward of the straight line from Ano Nuevo (or from us, later) to the finish
         function turnIn() {
-            var a = cross(path, 37.109) || first, B = E.bearing(a, mark), best = null, d = 1852;
-            if (a.lat < 36.8) return null;
+            var a = cross(path, 37.109) || { lat: 37.109, lon: -122.42 }, B = E.bearing(a, mark), best = null, d = 1852;
             path.forEach(function (q) { if (q.lat > a.lat || q.lat < 36.68) return; var x = E.dist(a, q) * Math.sin(E.wrap(E.bearing(a, q) - B) * Math.PI / 180); if (x > d) { d = x; best = q; } });
-            return best;
+            return best === first ? null : best;                              // turned already
         }
         var turn = turnIn(), ownNm = miles(path);
         COAST.forEach(function (k) {
             var bend = k[0] === 'Santa Cruz' && turn; if (bend) k = [k[0], turn.lat, k[2], k[1]];
             if (k[0] === 'Point Pinos') return;                               // the finish is round the corner: no choice left
-            var own = cross(path, k[1]); if (!own || E.dist(first, own) < 5000) return;             // too close to change it now
+            var own = cross(path, k[1]); if (!own) return;
+            var close = E.dist(first, own) < 5000; if (close && !bend) return;             // too close to change it now; the turn is called until we make it
             var dx = 1852 / (111195 * Math.cos(k[1] * Math.PI / 180)), here = env.wind(own.lat, own.lon, own.t).tws;
             function way(gate) { var l = go(gate), c = l && cross(l.path, k[1]); return c ? { loss: Math.max(0, l.t - base), longer: miles(l.path) - ownNm, nm: Math.abs(c.lon - own.lon) / dx, tws: env.wind(c.lat, c.lon, own.t).tws } : null; }
             var inside = own.lon + CLOSER_NM * dx;
             out.push({ name: k[0], t: own.t, lat: own.lat, lon: own.lon, off: E.dist(own, { lat: k[3] || k[1], lon: k[2] }) / 1852, turn: !!bend, straight: k[0] === 'Ano Nuevo' && !turn, tws: here,
-                near: data.water.at(k[1], inside) === 0 ? way({ lat: k[1], west: inside, east: 0 }) : null, far: way({ lat: k[1], west: -180, east: own.lon - FURTHER_NM * dx }) });
+                near: !close && data.water.at(k[1], inside) === 0 ? way({ lat: k[1], west: inside, east: 0 }) : null, far: close ? null : way({ lat: k[1], west: -180, east: own.lon - FURTHER_NM * dx }) });
         });
         return out;
     }

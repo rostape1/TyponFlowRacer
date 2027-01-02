@@ -491,14 +491,30 @@
      "note": "1.5 nm off the light",
      "lat": 37.1819,
      "lon": -122.3935,
-     "r": 2780
+     "r": 2780,
+     "soft": true
+    },
+    {
+     "name": "Pigeon Point rocks",
+     "note": "never nearer than this, also on the way out of the circle round it",
+     "lat": 37.1819,
+     "lon": -122.3935,
+     "r": 1000
     },
     {
      "name": "Ano Nuevo",
      "note": "1.5 nm off the island, which the land map does not have; its reef runs out to the buoy",
      "lat": 37.1091,
      "lon": -122.3383,
-     "r": 2780
+     "r": 2780,
+     "soft": true
+    },
+    {
+     "name": "Ano Nuevo rocks",
+     "note": "never nearer than this, also on the way out of the circle round it",
+     "lat": 37.1091,
+     "lon": -122.3383,
+     "r": 1000
     }
    ]
   },
@@ -597,14 +613,30 @@
      "note": "1.5 nm off the light",
      "lat": 37.1819,
      "lon": -122.3935,
-     "r": 2780
+     "r": 2780,
+     "soft": true
+    },
+    {
+     "name": "Pigeon Point rocks",
+     "note": "never nearer than this, also on the way out of the circle round it",
+     "lat": 37.1819,
+     "lon": -122.3935,
+     "r": 1000
     },
     {
      "name": "Ano Nuevo",
      "note": "1.5 nm off the island, which the land map does not have; its reef runs out to the buoy",
      "lat": 37.1091,
      "lon": -122.3383,
-     "r": 2780
+     "r": 2780,
+     "soft": true
+    },
+    {
+     "name": "Ano Nuevo rocks",
+     "note": "never nearer than this, also on the way out of the circle round it",
+     "lat": 37.1091,
+     "lon": -122.3383,
+     "r": 1000
     }
    ]
   },

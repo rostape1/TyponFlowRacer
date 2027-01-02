@@ -42,8 +42,9 @@ const wet = race('Spinnaker Cup', lee), at = (r, n) => r.calls.find(k => k.name 
 check('steady wind: nobody gains by going further out', one.calls.every(k => !k.far || k.far.loss > 60), JSON.stringify(one.calls.map(k => [k.name, k.far && k.far.loss])));
 check('with a lee the route stays further out at Pigeon Point', at(wet, 'Pigeon Point').off > at(one, 'Pigeon Point').off + 1.5, at(wet, 'Pigeon Point').off + ' against ' + at(one, 'Pigeon Point').off);
 check('and says what going in costs: less wind there, and minutes', at(wet, 'Pigeon Point').near && at(wet, 'Pigeon Point').near.loss > 60 && at(wet, 'Pigeon Point').near.tws < at(wet, 'Pigeon Point').tws, JSON.stringify(at(wet, 'Pigeon Point')));
+check('a beach in the way: no "closer in" at all', at(one, 'Pigeon Point').near === null && at(one, 'Pigeon Point').far);
 const turnL = wet.calls.find(k => k.turn || k.name === 'Santa Cruz'), turnS = one.calls.find(k => k.turn || k.name === 'Santa Cruz');
-check('and turns for Monterey further off Santa Cruz', turnL.off > turnS.off + 0.5, turnL.off + ' against ' + turnS.off);
+check('and turns for Monterey further off Santa Cruz', turnL.turn === true && turnL.off > turnS.off + 0.5, turnL.off + ' against ' + turnS.off);
 // the same by another road: our route sailed 3 nm further in, by hand, is slower in the lee
 check('its route beats one kept by force close to the land all the way', (() => { const k = at(wet, 'Ano Nuevo'); return !k.near || k.near.loss > 0; })());
 
@@ -53,6 +54,19 @@ console.log('3. in the race, off Pillar Point');
     const inp = { st: { t: T, ...p, side: -1, sog: 7, cog: 160 }, wind: hist, tide: [], boats: [], own: [], marks: one.c.marks }, r = A.look(inp, wet.data, A.create());
     check('a route from where we are', r.legs && r.eta > T, r.why || JSON.stringify(r.say));
     for (const [la, lo] of [[37.45, -122.6], [37.2, -122.55]]) { const x = A.look({ ...inp, st: { ...inp.st, lat: la, lon: lo } }, one.data, A.create()); check('no word about the Gate from ' + la, x.legs && !x.doors, JSON.stringify(x.doors)); }
+    // the turn for Monterey is called until it is made, and not after
+    {
+        const P = wet.x.legs[0].path, from = s => { const i = P.findIndex(p => p.t >= turnL.t + s), q = P[i]; return A.inOrOut({ ...inp.st, ...q, twd: 300, tws: 10 }, [{ t: P.at(-1).t, path: P.slice(i) }], one.c.marks, wet.data).filter(k => k.turn); };
+        const k = from(-1200);
+        check('20 min before the turn it is still called, with no price for a choice now past', k.length === 1 && !k[0].near && !k[0].far && Math.abs(k[0].t - turnL.t) < 300, JSON.stringify(k));
+        check('and 15 min after it is not', from(900).length === 0);
+    }
+    // inside the mile we keep: the way on, and out of it
+    for (const [la, nm] of [[37.60, 0.5], [37.35, 0.8], [37.25, 0.5], [37.0, 0.8], [37.18, 1.25], [37.11, 1.25]]) {
+        const lon = la === 37.18 ? -122.3935 - nm / 47.9 : la === 37.11 ? -122.3383 - nm / 47.9 : edge[Math.round(la * 100)] - nm / 47.9, r = E.solveLeg({ lat: la, lon, t: t0, side: 0 }, one.c.marks[0], { water: one.data.water, polar, tide: E.makeTide([bay, sea]), wind: steady }, { worth: 5 });
+        check('a way from ' + nm + ' nm off at ' + la, r.ok && r.path.every(p => !one.data.water.land(p.lat, p.lon)), r.why);
+    }
+    check('none from the rocks at Ano Nuevo Island', one.data.water.at(37.1091, -122.3383) === 2);
     // the other way shown beside the route is never a quicker one, and a route stitched from two searches runs on without a jump
     for (const d of [one.data, wet.data]) for (const [la, lo] of [[37.4, -122.6], [36.87, -122.13]]) {
         const x = A.look({ ...inp, st: { ...inp.st, lat: la, lon: lo } }, d, A.create()), P = x.legs[0].path;
@@ -82,6 +96,13 @@ console.log('4. the words');
     const now = one.calls.map(k => ({ ...k }));
     check('a new forecast that changes nothing is not news', A.changed({ eta: one.x.eta, calls: one.calls }, { eta: one.x.eta + 60, calls: now }) === null);
     now[1].off += 3; check('one that moves us out is', /^New forecast: .*nm off/.test(A.changed({ eta: one.x.eta, calls: one.calls }, { eta: one.x.eta, calls: now })));
+}
+{
+    // the big letters: nothing to turn for, so the call; a turn due keeps its own
+    const R = new Function('NavAdvice', 'NavEngine', 'NavFeed', readFileSync(S + 'js/race-view.js', 'utf8') + ';return RaceView')(A, E, F), k = wet.calls.filter(k => k.turn), me = { calls: { key: 1, kite: 'Spinnaker down by 4:10 PM' }, _callsNow: () => k, _clock: clock }, say = s => R.prototype._coastSay.call(me, t0, s);
+    const hold = say({ kind: 'hold', main: 'HOLD', sub: 'next gybe in 343 min', why: [] });
+    check('HOLD for hours gives way to the turn and the spinnaker', /^Turn at/.test(hold.main) && /Santa Cruz · Spinnaker down by/.test(hold.sub) && hold.why[0] === 'Next gybe in 343 min', JSON.stringify(hold));
+    check('GYBE NOW does not', say({ kind: 'tack', main: 'GYBE NOW', sub: 'x', why: [] }).main === 'GYBE NOW');
 }
 console.log('5. the other courses do not feel any of it');
 {
