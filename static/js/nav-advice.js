@@ -767,7 +767,7 @@ var NavAdvice = (function () {
                 if (gate) S.push('Through the Gate ' + gate + (x.altLoss > 15 ? ': the next best way costs about ' + (x.altLoss < 90 ? Math.round(x.altLoss / 5) * 5 + ' seconds' : mins(x.altLoss)) + (x.altPush != null && x.push != null && x.push - x.altPush >= 0.25 ? ', with ' + knots(x.push - x.altPush) + ' worse tide' : '') : '') + '.');
                 else if (x.altLoss > 15) S.push('The next best way costs about ' + (x.altLoss < 90 ? Math.round(x.altLoss / 5) * 5 + ' seconds' : mins(x.altLoss)) + '.');
                 if (x !== hard && x.shadow) S.push('We use the shadow of ' + x.shadow.name + ' on the way: ' + knots(x.shadow.here) + ' of tide against us inside it, ' + knots(x.shadow.open) + ' outside.');
-                else if (x !== hard && x.past) S.push('Do not overstand that ' + word + ': the tide against us builds to ' + knots(x.past) + '.');
+                else if (x !== hard && x.past) S.push('Do not overstand that ' + word + ': past it there is ' + knots(x.past) + ' of tide against us.');
                 var m = tideAt(x.k.lat, x.k.lon, l.t);
                 if (speed(m) >= 1.5) S.push('At the ' + (x.k.finish ? 'line' : 'mark') + ' the tide sets ' + compass(Math.atan2(m.e, m.n) * 180 / Math.PI) + ' at ' + knots(speed(m)) + ', so aim up-tide.');
                 if (x.mode === 'run' && nx && nx.mode === 'beat' && !nx.short) S.push('Get the spinnaker down early: the next leg is a beat.');
