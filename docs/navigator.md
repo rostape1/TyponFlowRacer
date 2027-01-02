@@ -84,7 +84,7 @@ looks running, and never within 3 minutes of the last turn. It also says so when
 a closed area or the layline. A turn planned for tide or shift within 150 s is not counted down while making it now would
 lose more than 15 s.
 
-It keeps 100 m off the shoreline and out of the `zones` in the course file. It says **NO ADVICE** and takes the
+It keeps 100 m off the shoreline and out of the `zones` in the course file. It gives **no advice**, says why in small letters, and takes the
 route off the map when the position, wind or heading is old, when there is no tide forecast for this place and
 hour, or when the last route is over 150 s old.
 

@@ -907,11 +907,17 @@ class RaceView {
     _draw() {
         if (!this.visible || !this.root) return;
         const t = this._t(), pre = !!this.course && this._isPre(t), say = this._say(t), C = this.course, res = say.kind === 'bad' || this._away(t) ? null : this.res;
-        this.banner.className = 'race-banner race-' + say.kind + (pre && this._startT() - t > 3600 ? ' race-calm' : '');
+        this.banner.className = 'race-banner race-' + say.kind + (pre && this._startT() - t > 3600 || say.main === 'NO ADVICE' ? ' race-calm' : '');
         // the evening before, a countdown says nothing: the course and its times instead
         const calm = pre && this._startT() - t > 3600 && say.kind === 'plan', eta = res && res.eta, sub = calm ? say.sub.replace(/^Finish about [^·]*(· )?/, '').replace(/^go (left|right) first.*/, '') || res && res.legs && this._brief(t, res).short || C.name : say.sub;      // which side first is on the map, and here again in the last hour
         this.bMain.textContent = calm ? RaceView.title(C) + ' · ' + this._when(this._startT()) + (eta && this.banner.clientWidth >= 520 ? ' to ' + this._clock(eta) : '') : say.main;
         this.bSub.textContent = (this.src === 'live' && this.course && this.inp && this.inp.st.backup && !pre && say.kind !== 'bad' && !this._away(t) ? 'BACKUP · ' : '') + RaceView.kts(calm ? sub.charAt(0).toUpperCase() + sub.slice(1) : sub);
+        // nothing to advise: the reason, in small letters, and what to do about it
+        if (say.main === 'NO ADVICE') {
+            const why = String(say.sub || 'No route'), lost = /^No GPS/.test(why) && this.src === 'live';
+            this.bMain.textContent = lost ? 'No position from the boat' : RaceView.kts(why.charAt(0).toUpperCase() + why.slice(1));
+            this.bSub.textContent = lost && !this.saved.gps ? 'Or turn on GPS in Edit' : 'No advice until this is fixed';
+        }
         // looking ahead during a race ends by itself: the map goes back to now
         if (this.view != null && !pre && !this.play.on && Date.now() - this.viewAt > 30000) this.view = null;
         this._drawTime(t);
