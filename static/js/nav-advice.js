@@ -8,7 +8,7 @@
 var NavAdvice = (function () {
     var E = typeof NavEngine !== 'undefined' ? NavEngine : require('./nav-engine.js');
     var C = {
-        TURN_S: 25,            // a turn in the route must win its own cost back and this much more: least time, then fewest turns
+        TURN_S: 5,             // the least time wins, each turn at what it costs. Differences under this much a turn are noise in the sum: then the way with fewer
         GAIN_S: 20,            // least gain worth a tack on side alone
         AGREE: 0.8,            // share of the what-if runs that must agree
         HOLD_LOOKS: 2,         // replans in a row it must last
@@ -155,7 +155,7 @@ var NavAdvice = (function () {
                 gains.push(a.ok && b.ok ? time + C.TURN_S * (E.turnsOf(a.path).length - 1 - E.turnsOf(b.path).length) : time);
             });
             var g = median(gains);
-            out.tack = { gain: g, gains: gains, time: median(times), paths: two, cost: E.tackCost(st.tws), agree: gains.filter(function (x) { return x > C.GAIN_S; }).length / gains.length,
+            out.tack = { gain: g, gains: gains, time: median(times), paths: two, cost: E.tackCost(st.tws, Math.abs(E.wrap(E.bearing(st, marks[0]) - st.twd)) > 90), agree: gains.filter(function (x) { return x > C.GAIN_S; }).length / gains.length,
                 hold: gains.filter(function (x) { return x < -C.GAIN_S; }).length / gains.length };
         }
         out.doors = doors(st, marks[0], env({}), null, leg);
@@ -189,7 +189,7 @@ var NavAdvice = (function () {
             'If the forecast direction does not fit the wind we measure, it is believed less. More than about 60° off, it is not used at all.',
             'If the wind is forecast to shift right, the right side becomes worth more, and the route goes that way by itself.']],
         ['Headers and lifts', ['A shift against the last 20 minutes is expected to swing back, half of it in ' + Math.round(C.HALF_S / 60) + ' minutes. So it does not tack on every header, only when the tack still pays.']],
-        ['What a tack costs', ['A tack loses ' + E.tackCost(10) + ' to ' + E.tackCost(20) + ' seconds, more in more wind, measured on our own tacks. A turn in the route must win that back and ' + C.TURN_S + ' seconds more.',
+        ['What a tack costs', ['A tack loses ' + E.tackCost(10) + ' to ' + E.tackCost(20) + ' seconds, more in more wind, measured on our own tacks. A gybe loses about ' + E.tackCost(10, true) + '. The route is the one with the least time in all, turns included.',
             'TACK NOW shows only for a gain of at least ' + C.GAIN_S + ' seconds after that cost. It must also hold when the wind or the tide is a little different from what we think.']],
         ['City side or north', ['For a leg through the Gate it sails each side: city, middle and north. It gives the time each would lose, for the way out and for the way home, with the tide of that hour.',
             'On an offshore course, less than about a minute between two sides is a tie. Then take the side with clear wind and fewer boats.']],
@@ -356,10 +356,10 @@ var NavAdvice = (function () {
         all.forEach(function (o) { o.turns = E.turnsOf(o.path).length; });
         all.sort(function (a, b) { return a.t + C.TURN_S * a.turns - b.t - C.TURN_S * b.turns; });
         if (!(best = all[0])) return null;
-        // a long leg is searched in coarse steps, and sailed by way of the Gate's sides it can come out quicker: then that is the
+        // the leg as a whole is searched in coarse steps, and sailed by way of the Gate's sides it can come out quicker: then that is the
         // plan (route), unless it starts on the other tack, which is for the tack advice to say
         var route = null, turns0 = main && E.turnsOf(main.path).length;
-        if (main && E.dist(st, mark) > 12000 && best.t + C.TURN_S * best.turns < main.t + C.TURN_S * turns0 && best.path[1].side === main.path[1].side) { route = best; main = null; }
+        if (main && best.t + C.TURN_S * best.turns < main.t + C.TURN_S * turns0 - (E.dist(st, mark) > 12000 ? 0 : 5) && best.path[1].side === main.path[1].side) { route = best; main = null; }
         if (main) {
             var by = L.map(function (d) {                                    // the door of each line the planned route goes by
                 for (var i = 1; i < main.path.length; i++) if ((main.path[i - 1].lon - d.lon) * (main.path[i].lon - d.lon) <= 0) {
@@ -450,7 +450,6 @@ var NavAdvice = (function () {
     /** Before the start: the course as forecast, and which side of the first leg to take. st: {t (the start), lat, lon, twd, tws}.
      *  -> as look(), with say.kind 'plan', and alt: the other side's path. Two starts, on starboard (left first) and on
      *  port (right first), each held 4 min, over the same what-ifs as in the race. */
-    var PLAN_WORTH_S = 45, LIGHT_WORTH_S = 120;  // a plan hours ahead: fewer, clearer turns; in light air fewer still (15 gybes for 7: 1 min in 4 h)
     /** Too little wind to beat the tide, and the search gybes on the spot to stay where it is: the longest stretch of 25 min or
      *  more within 400 m, made one slow line without its gybes. -> {path, stall: {from, to} or null} */
     function calm(path) {
@@ -489,7 +488,7 @@ var NavAdvice = (function () {
             if (l.ok && r.ok) gains.push(l.t - r.t);                        // + : right is quicker
         });
         var g = gains.length ? median(gains) : null, right = g > 0, agree = gains.filter(function (x) { return x > 0 === right; }).length;
-        var course = E.solveCourse({ lat: st.lat, lon: st.lon, t: st.t, side: g == null ? 0 : right ? 1 : -1 }, marks, env({}), { hold: g == null ? 0 : 240, plain: true, slow: true, fine: st.tws < 8, worth: st.tws < 5 ? LIGHT_WORTH_S : PLAN_WORTH_S });
+        var course = E.solveCourse({ lat: st.lat, lon: st.lon, t: st.t, side: g == null ? 0 : right ? 1 : -1 }, marks, env({}), { hold: g == null ? 0 : 240, plain: true, slow: true, fine: st.tws < 8, worth: C.TURN_S });
         // the leg it could not plan, for the map: from is where that leg starts
         if (!course.ok) out.stuck = { leg: course.leg, why: course.why, ends: course.ends || null, foul: course.foul || 0, from: course.leg ? marks[course.leg - 1] : { lat: st.lat, lon: st.lon } };
         // a mark set upwind of the start, in a wind that puts it ashore
