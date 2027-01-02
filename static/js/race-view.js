@@ -81,6 +81,8 @@ class RaceView {
     _load() {
         Promise.all([this._json('races/courses-bbs2026.json'), this._json('races/bay_shore.json')]).then(a => {
             this.doc = a[0]; this.shore = a[1];
+            // until 2 Jan 2027 the six courses we sailed were numbered 1 to 6 here; now the event's own numbers
+            if (!this.saved.list) { this.saved.list = 2026; this.saved.course = { 1: '62', 2: '30', 3: '34', 4: '10', 5: '19', 6: '33' }[this.saved.course] || this.saved.course; if (this.saved.course) this.saved.idx = 0; this._save(); }
             this._startWorker();
             this._drawLand();
             this._fillCourses();
@@ -143,6 +145,7 @@ class RaceView {
     // a past race has one course: another one chosen is a plan, so the old race's track and tide go (1 Jan 2027: Duxship over BBS R1's track)
     _pickCourse(number) {
         const c = this.doc.courses.filter(c => c.number === number)[0];
+        this.whole = true;
         if (this.src === 'live' || c && c.race === this.src) { this._setCourse(number, 0); return; }
         this.saved.course = number; this.saved.idx = 0;
         this.play.on = false;
@@ -150,9 +153,12 @@ class RaceView {
     }
     _setCourse(number, idx) {
         this.course = this.doc.courses.filter(c => c.number === number)[0] || null;
+        // its windward mark goes up when the wind is known: until then as it was last, else for the usual westerly
+        if (this.course && this.course.windward) this.course = NavAdvice.place(this.course, number === this.saved.course && this.saved.twd != null ? this.saved.twd : 260);
         this.idx = this.course ? Math.min(idx, this.course.marks.length) : 0;
         this.done = []; this.since = this._now() / 1000; this.shiftIdx = 0;
-        this.sCourse.value = number || '';
+        this.sCourse.textContent = this.course ? RaceView.title(this.course) + ' ›' : 'Choose ›';
+        this._pickerMark();
         if (this.src === 'live') { this.saved.course = number; this.saved.idx = this.idx; this._save(); }
         this.lookT = -1e9; this.res = null; this.asked++; this.busy = 0; this.fitted = false;
         this.view = null;
@@ -325,7 +331,13 @@ class RaceView {
             this.inp = this.feed.at(t);
             const w = this._preWind(t), key = w && [Math.round(w.twd / 3), Math.round(w.tws), this._startT()].join();
             if (this.idx) { this.idx = 0; this.done = []; }
-            this.preNote.textContent = w ? 'Wind: ' + w.from + '. Type over it to compare; clear it to go back.' : '';
+            // a windward mark set on the day: upwind of the start, in the wind we plan with
+            if (w && this.course.windward && Math.abs(NavEngine.norm(w.twd - this.course.twd + 180) - 180) > 4) {
+                this.course = NavAdvice.place(this.course, w.twd); this.saved.twd = this.course.twd; this._save();
+                this.res = null; this.lookT = -1e9; this.asked++; this.busy = 0;
+                if (this.gCourse) this._drawCourse();
+            }
+            this.preNote.textContent = w ? 'Wind: ' + w.from + '. Type over it to compare; clear it to go back.' + (this.course.windward ? ' The windward mark is drawn 1.25 nm upwind of the start; the real one is set on the day.' : '') : '';
             this.fTwd.placeholder = w ? Math.round(w.twd) + '°' : 'none yet'; this.fTws.placeholder = w ? Math.round(w.tws) + ' kn' : 'none yet';
             if (w && !this.busy && this.worker && (key !== this.preKey || !this.res || !this.res.plan || this.lookT === -1e9)) {
                 this.preKey = key; this.lookT = t; this.busy = wall; this.asked++;
@@ -439,7 +451,7 @@ class RaceView {
         const side = this._el('div', 'race-side', r), list = this._el('div', 'race-list', side);
         // the settings, as a list: what on the left, its value on the right
         const item = (label, kind, more) => { const l = this._el('label', 'race-item', list), w = this._el('span', 'race-item-k', l, label); if (more) this._el('small', '', w, more); const e = this._el(kind, 'race-value', l); e.setAttribute('aria-label', label); return e; };
-        this.sCourse = item('Course', 'select'); this.sCourse.addEventListener('change', () => this._pickCourse(this.sCourse.value));
+        this.sCourse = item('Course', 'button'); this.sCourse.addEventListener('click', () => this._picker(true));
         const field = (label, type, more) => { const e = item(label, 'input', more); e.type = type; e.addEventListener('change', () => { if (type === 'number') this.typedAt = Date.now(); this._preChanged(); }); return e; };
         this.fStart = field('Start', 'datetime-local', 'San Francisco time');
         this.fTwd = field('Wind from', 'number', '° true'); this.fTws = field('Wind speed', 'number', 'knots');
@@ -449,7 +461,7 @@ class RaceView {
         const gps = () => { this.saved.gps = !this.saved.gps; this._save(); this._gps(); this.lookT = -1e9; this._tick(); };
         this.bGpsSet = item('This device\'s GPS', 'button', 'when the boat\'s is out of reach'); this.bGpsSet.addEventListener('click', gps);
         this.preNote = this._el('div', 'race-note', side, '');
-        this.bPick = this._button(plan, 'Choose a course', () => this._open(true));
+        this.bPick = this._button(plan, 'Choose a course', () => { this._open(true); this._picker(true); });
         this.bTomorrow = this._button(plan, 'Tomorrow', () => { this.fStart.value = RaceView.tomorrow(this.fStart.value, this._now()); this._preChanged(); });
         this.bGps = this._button(plan, 'Use this device\'s GPS', gps);
         this.fcBox = this._el('div', 'race-card', side);
@@ -469,6 +481,7 @@ class RaceView {
         this.aiText = this._el('div', 'race-ai', ai, '');
         this._el('div', 'race-note', side, 'Not for navigation. Keeps 100 m off the shoreline; knows no depths, piers, moorings or traffic. Check the closed areas and marks against the sailing instructions.');
         this._aiState();
+        this.pickEl = this._el('div', 'race-pick', r);
         // the plan in words, for the whole crew. Under the banner, which stays in sight
         const notes = this.notesEl = this._el('div', 'race-notes', r), top = this._el('div', 'race-notes-top', notes);
         this._el('b', '', top, 'The plan explained'); this._button(top, 'Done', () => this._notes(false));
@@ -510,7 +523,6 @@ class RaceView {
     _fillCourses() {
         const o = (sel, v, text) => { const e = this._el('option', '', sel, text); e.value = v; };
         o(this.sSrc, 'live', 'Live: the boat');
-        o(this.sCourse, '', 'Course…');
         this._el('div', 'race-k', this.zoneBox, 'Closed areas: the route keeps out. Set from the sailing instructions');
         this.doc.zones.forEach(z => {
             const l = this._el('label', 'race-line race-check', this.zoneBox), i = this._el('input', '', l); i.type = 'checkbox'; i.checked = this._zones().indexOf(z) >= 0; this._el('span', '', l, ' ' + z.name);
@@ -520,8 +532,50 @@ class RaceView {
                 this.res = null; this.lookT = -1e9; this.asked++; this.busy = 0; this._tick();
             });
         });
-        this.doc.courses.forEach(c => { if (c.race) o(this.sSrc, c.race, 'Past race: ' + this.doc.regatta + ' R' + c.race.slice(-1)); o(this.sCourse, c.number, RaceView.title(c) + ': ' + c.name); });
+        this.doc.courses.forEach(c => { if (c.race) o(this.sSrc, c.race, 'Past race: ' + this.doc.regatta + ' R' + c.race.slice(-1)); });
+        this._fillPicker();
     }
+    /** The list of courses: those we have sailed first, then the event's own by number. A tap draws the course above and leaves the list open, to look through them. */
+    _fillPicker() {
+        const P = this.pickEl, top = this._el('div', 'race-pick-top', P), find = this._el('input', 'race-pick-find', top);
+        find.type = 'text'; find.inputMode = 'numeric'; find.placeholder = 'Number or mark'; find.setAttribute('aria-label', 'Find a course by number or mark');
+        this._button(top, 'Done', () => this._picker(false));
+        const box = this.pickList = this._el('div', 'race-pick-list', P), C = this.doc.courses.filter(c => !c.race);
+        this.pickRows = []; this.pickHeads = [];
+        const part = (title, list, own) => {
+            const h = this._el('div', 'race-pick-head', box, title), rows = list.map(c => {
+                const b = this._el('button', 'race-pick-row', box), n = /^\d/.test(c.number);
+                b.type = 'button'; b.course = c.number; b.own = own; b.words = (c.number + ' ' + c.name + ' ' + (c.from || '') + ' ' + (c.sailed || '')).toLowerCase();
+                this._el('b', n ? '' : 'race-pick-word', b, n ? c.number : RaceView.title(c));
+                const w = this._el('span', '', b); this._el('span', 'race-pick-name', w, c.name);
+                const small = [own ? c.sailed : '', c.from ? 'Starts ' + (/^(north|west)/.test(c.from) ? '' : 'off ') + c.from : '', c.nm ? c.nm + ' nm' : ''].filter(Boolean).join(' · ');
+                if (small) this._el('small', '', w, small);
+                b.addEventListener('click', () => this._pickCourse(c.number));
+                return b;
+            });
+            this.pickHeads.push([h, rows]); this.pickRows = this.pickRows.concat(rows);
+        };
+        part('Courses we have sailed', C.filter(c => c.sailed).sort((a, b) => a.sailed < b.sailed ? -1 : 1), true);
+        part('All ' + this.doc.regatta + ' courses', C.filter(c => !c.title), false);
+        // a number finds that course alone, anything else any part of the words
+        find.addEventListener('input', () => {
+            const q = find.value.trim().toLowerCase(), num = /^\d+$/.test(q);
+            this.pickRows.forEach(b => { b.style.display = !q || (num ? b.course.indexOf(q) === 0 : b.words.indexOf(q) >= 0) ? '' : 'none'; });
+            this.pickHeads.forEach(x => { x[0].style.display = x[1].some(b => !b.style.display) ? '' : 'none'; });
+            box.scrollTop = 0;
+        });
+        find.addEventListener('keydown', e => { if (e.key === 'Enter') { const hit = this.pickRows.filter(b => !b.style.display); if (hit.length) this._pickCourse(hit[0].course); find.blur(); } });
+        this._pickerMark();
+    }
+    _picker(on) {
+        this.root.classList.toggle('race-picking', on);
+        if (on) {
+            const r = (this.pickRows || []).filter(b => b.className.indexOf(' on') > 0)[0];
+            this.pickList.scrollTop = r ? Math.max(0, r.offsetTop - this.pickList.offsetTop - 60) : 0;
+        } else { this.held = false; }
+        this._draw(); if (!this.held) this._fit();
+    }
+    _pickerMark() { const n = this.src === 'live' && this.course ? this.course.number : ''; (this.pickRows || []).forEach(b => { b.className = 'race-pick-row' + (b.course === n ? ' on' : ''); b.setAttribute('aria-pressed', b.course === n); }); }
 
     // ------------------------------------------------------------ map
     _layers() {
@@ -803,7 +857,7 @@ class RaceView {
         while (n.firstChild) n.removeChild(n.firstChild);
         n.style.display = k ? '' : 'none';
         if (k) {
-            this._el('div', 'race-k', n, 'Next: mark ' + (this.idx + 1) + ' of ' + C.marks.length + (k.finish ? '' : k.side === 'S' ? ', leave to starboard' : ', leave to port'));
+            this._el('div', 'race-k', n, 'Next: mark ' + (this.idx + 1) + ' of ' + C.marks.length + (k.finish ? '' : k.side === 'S' ? ', leave to starboard' : k.side === 'P' ? ', leave to port' : ', go through'));
             this._el('div', 'race-big', n, k.name);
             if (s && s.lat != null && !s.bad && !pre && !this._away(t)) this._el('div', 'race-line', n, (NavEngine.dist(s, k) / 1852).toFixed(2) + ' nm at ' + Math.round(NavEngine.bearing(s, k)) + '° true' +
                 (res && res.legs ? ' · ' + Math.max(0, Math.round((res.legs[0].t - t) / 60)) + ' min, ' + this._clock(res.legs[0].t) : ''));

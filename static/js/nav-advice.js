@@ -200,6 +200,19 @@ var NavAdvice = (function () {
             'If our position, wind or heading is missing or old, it says NO ADVICE instead of guessing.']]
     ];
 
+    /** A course whose windward mark is set on the day, with that mark and its gate upwind of the start for a wind from twd.
+     *  Any other course comes back as it is. */
+    function place(course, twd) {
+        if (!course || !course.windward || twd == null) return course;
+        var out = {}, k; for (k in course) out[k] = course[k];
+        out.twd = E.norm(twd);
+        out.marks = course.marks.map(function (m) {
+            if (!m.up) return m;
+            var p = E.offset(course.start, out.twd, m.up * 1852), c = {}, j; for (j in m) c[j] = m[j];
+            c.lat = p.lat; c.lon = p.lon; return c;
+        });
+        return out;
+    }
     /** Where the tide forecast ends (122.78 W) or has gaps: said, since the route takes it as none there. */
     function noTideWords(legs) { return legs.some(function (l) { return l.noTide > 0.03; }) ? 'Part of this course has no tide forecast: the route takes it as no tide there' : null; }
 
@@ -587,6 +600,6 @@ var NavAdvice = (function () {
         return out;
     }
 
-    return { C: C, look: look, shoreNow: shoreNow, prestart: prestart, DOORS: DOORS, doors: doors, doorWords: doorWords, progress: progress, WHY: WHY, tideTiming: tideTiming, windTrend: windTrend, fleetSides: fleetSides, plan: plan, create: create, mmss: mmss, hm: hm, NOTES: NOTES, median: median, meanDir: meanDir };
+    return { C: C, place: place, look: look, shoreNow: shoreNow, prestart: prestart, DOORS: DOORS, doors: doors, doorWords: doorWords, progress: progress, WHY: WHY, tideTiming: tideTiming, windTrend: windTrend, fleetSides: fleetSides, plan: plan, create: create, mmss: mmss, hm: hm, NOTES: NOTES, median: median, meanDir: meanDir };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = NavAdvice;

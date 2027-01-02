@@ -3054,6 +3054,25 @@ body, button, select, input, .leaflet-container { font-family: -apple-system, Bl
 .race-item-k { flex: none; font-size: 17px; margin-right: 14px; }
 .race-item-k small { display: block; font-size: 12px; color: rgba(235, 235, 245, 0.6); }
 .race-value { flex: 1 1 0; min-width: 0; height: 44px; border: 0; outline-offset: -2px; background: none; color: #6cb6ff; font-size: 17px; text-align: right; padding: 0; -webkit-appearance: none; appearance: none; -moz-appearance: textfield; color-scheme: dark; }
+button.race-value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+/* the list of courses: it stands where the set-up does, so the course tapped is seen on the chart above */
+.race-pick { display: none; grid-area: side; min-height: 0; border-radius: 20px; background: #1c1c1e; overflow: hidden; flex-direction: column; }
+#race-view.race-picking .race-pick { display: flex; }
+#race-view.race-picking .race-side, #race-view.race-picking .race-time { display: none !important; }
+.race-pick-top { flex: none; display: flex; align-items: center; padding: 10px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+.race-pick-top .race-btn { flex: none; margin: 0 0 0 10px; }
+.race-pick-find { flex: 1 1 0; min-width: 0; height: 44px; border: 0; border-radius: 12px; padding: 0 14px; font-size: 17px; color: #fff; background: rgba(120, 120, 128, 0.32); }
+.race-pick-find::-webkit-input-placeholder { color: rgba(235, 235, 245, 0.6); }
+.race-pick-list { flex: 1 1 0; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 14px 20px; }
+.race-pick-head { padding: 14px 2px 6px; font-size: 14px; font-weight: 600; color: rgba(235, 235, 245, 0.6); }
+.race-pick-row { display: flex; align-items: center; width: 100%; min-height: 56px; padding: 7px 10px; border: 0; border-top: 1px solid rgba(255, 255, 255, 0.1); background: none; color: #fff; text-align: left; font-size: 16px; cursor: pointer; }
+.race-pick-row b { flex: none; width: 42px; font-size: 22px; }
+.race-pick-row b.race-pick-word { width: 88px; font-size: 16px; }
+.race-pick-row span { flex: 1 1 0; min-width: 0; line-height: 1.25; }
+.race-pick-row .race-pick-name { display: block; }
+.race-pick-row small { display: block; margin-top: 2px; font-size: 13px; color: rgba(235, 235, 245, 0.65); }
+.race-pick-row.on { background: #0a6fdc; border-radius: 12px; }
+.race-pick-row.on small { color: #fff; }
 select.race-value { text-align-last: right; text-overflow: ellipsis; padding-right: 18px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='16' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6l3-3 3 3M2 10l3 3 3-3'/%3E%3C/svg%3E") no-repeat right center; }
 select.race-value option { color: #000; background: #fff; }
 .race-value::-webkit-date-and-time-value { text-align: right; }
@@ -3073,6 +3092,7 @@ select.race-value option { color: #000; background: #fff; }
     .race-time { border-radius: 24px 24px 0 0; padding: 14px 16px 16px; }
     #race-view:not(.race-closed) .race-time { padding-bottom: 4px; }
     #race-view .race-time > .race-btn { top: 14px; }
+    .race-pick { height: 50vh; border-radius: 24px 24px 0 0; }
     #race-view:not(.race-closed) .race-side { margin-top: -6px; border-radius: 0; padding: 6px 16px 16px; }
     #tab-bar .tab-btn { padding: 6px 9px; }
 }

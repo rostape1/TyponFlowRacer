@@ -223,6 +223,13 @@ word, drawn by eye: check them against the sailing instructions.
 **Offshore** (Lightship, Duxship; from 1 Jan 2027). Buoys as in the YRA mark list (github.com/nkiesel/YRA-Marks); Typon's five
 tracks of 2023 to 2026 pass within 50 m of them. Left to port, as Typon did in four of five Lightship roundings: the
 sailing instructions decide. Start and finish are where Typon's tracks begin and end, off St. Francis YC.
+- **The event's own courses** (from 2 Jan 2027): all 58 of the Big Boat Series 2026, 2 to 77, from RegattaLog's list (tools/bbs_courses.py says from where, what it
+  contradicts itself on and which place we took). It is for illustration; the sailing instructions rule. Our six races were courses 62, 30, 34, 10, 19 and 33: fixed marks
+  read from the marks both boats rounded, 30 and 10 from the shape and the finish only. The sailed races keep their own marks (`race`), for replays and backtests.
+  Windward-leeward courses put the windward mark 1.25 nm upwind of the start in the wind the plan uses (`NavAdvice.place`), until the start; after it, it stays.
+- **Anita Rock's closed area was in the wrong place** until 2 Jan 2027: on the event's mark 1, 400 m north-west of the rock, where nearly every boat sails. It is now round
+  the light on NOAA's chart (37.8083, -122.4535). The old one hid the 8 to 10 ft shelf off Crissy Field by chance, so that has its own area now (inside the 17 ft line).
+  Race 5's course had a mark it did not have (Little Harding: only Typon passed it on that leg) and lacked Anita Rock at the end. Times and backtests above are from before.
 - Coverage, from 2 Jan 2027: shoreline 37.60 to 38.12 N, 122.78 to 122.20 W (the old area is unchanged, cell for cell); live tide 37.40 to
   38.12 N, 122.78 to 122.10 W, so both buoys, Berkeley, Richmond and Vallejo are in. NOAA's tide model itself ends near 122.9 W at the Lightship's latitude and has
   nothing at SE Farallon; the wind forecast ends at 122.95 W. So the Farallones do not fit. Until then tide stopped at 122.65 W and

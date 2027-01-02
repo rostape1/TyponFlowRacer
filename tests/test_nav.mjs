@@ -50,7 +50,7 @@ const at = { lat: 37.82, lon: -122.45, t: 0, side: -1 }, env = o => ({ water: op
 // 4. Land, the margin and the closed zone; every course can be sailed without touching them
 {
     ok(water.at(37.80, -122.44) === 1 && water.at(37.8262, -122.4229) === 1, 'the city and Alcatraz are land');
-    ok(water.at(37.8200, -122.4500) === 0 && water.at(37.8135, -122.4778) === 2 && water.at(37.8095, -122.457) === 2 && water.at(37.812, -122.4568) === 0 && water.at(40, -122) === 3, 'open water, the south tower, off the map');
+    ok(water.at(37.8200, -122.4500) === 0 && water.at(37.8135, -122.4778) === 2 && water.at(37.808, -122.4535) === 2 && water.at(37.8095, -122.4565) === 0 && water.at(37.8075, -122.462) === 2 && water.at(37.812, -122.4568) === 0 && water.at(40, -122) === 3, 'open water, the south tower, off the map');
     courses.courses.filter(c => c.race).forEach(c => {
         const tide = E.makeTide([F.tideFile(J('races/tide/' + c.race + '.json'))]), t = J('races/tide/' + c.race + '.json').hours[1], r = E.solveCourse({ ...c.start, t, side: -1 }, c.marks, { water, tide, wind: blow(235, 14), polar });
         ok(r.ok, `course ${c.number}: ${r.why}`);
