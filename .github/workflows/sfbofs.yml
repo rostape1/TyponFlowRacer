@@ -47,6 +47,14 @@ jobs:
           pip install -q eccodes==2.51.0
           python .github/scripts/fetch_wind.py
 
+      # The current down the coast, for the Spinnaker Cup plan: one run a day, about 1 min then, a second otherwise
+      - name: Fetch the coast current (WCOFS)
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          pip install -q h5py==3.14.0
+          python .github/scripts/fetch_coast.py
+
       - name: Save data cache
         uses: actions/cache/save@v5
         with:

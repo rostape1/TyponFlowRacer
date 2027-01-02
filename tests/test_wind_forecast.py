@@ -56,9 +56,20 @@ class Slope:                                     # one number per column and 100
 ok("between cells, each way by its own share", abs(W.at(Slope(), 37.8, -122.45) - (x + 1000 * y)) < 1e-6)
 
 # two hourly runs of the whole job with the downloads replaced: the value is the hour of the day it is for
+# down the coast a land cell never counts where there is a sea cell: its wind is the trees'
+land = [0] * (W.COLS * W.ROWS)
+x, y = W.cell(W.C_SOUTH, W.C_WEST)
+k0 = int(y) * W.COLS + int(x)
+land[k0] = 1
+first = W.coast_cells(land)[0][0]
+ok("a land cell is left out and the weights still add up", k0 not in [c for c, _ in first] and abs(sum(f for _, f in first) - 1) < 1e-9)
+U, V = {c: 0.0 for c, _ in first}, {c: 5.0 for c, _ in first}
+e, n = W.coast_wind({"U": U, "V": V}, [(first, W.LON0)])
+ok("a wind toward the north on the grid's own meridian is one", e == [0] and n == [97])
+
 with tempfile.TemporaryDirectory() as d:
-    W.OUT, asked, quiet = Path(d) / "grid.json", [], open("/dev/null", "w")
-    W.fetch = lambda run, lead: asked.append(lead) or [[(run + lead * H).hour, 270, 30]] * (W.NX * W.NY)
+    W.OUT, W.COAST, asked, quiet = Path(d) / "grid.json", Path(d) / "coast.json", [], open("/dev/null", "w")
+    W.fetch = lambda run, lead: asked.append(lead) or ([[(run + lead * H).hour, 270, 30]] * (W.NX * W.NY), ([(run + lead * H).hour * 10] * (W.C_NX * W.C_NY), [0] * (W.C_NX * W.C_NY)))
     run = {"short": short, "long": long}
     W.newest = lambda now, lead, hours: run["short" if lead == 18 else "long"]
 
@@ -72,6 +83,9 @@ with tempfile.TemporaryDirectory() as d:
     ok("the file starts now, each hour its own", right and h0 == 20 and f["runs"][0] == "2026-12-26T19:00")
     asked.clear(); f, right, h0 = job(now + H)
     ok("an hour on: hours kept are not moved, nothing asked twice", right and h0 == 21 and not asked)
+    k = json.loads(W.COAST.read_text())
+    ok("the coast file has the same hours and runs", len(k["t"]) == len(f["runs"]) == len(k["e"]) == len(k["n"]) and [datetime.fromtimestamp(x, timezone.utc).strftime("%Y-%m-%dT%H:%M") for x in k["runs"]] == json.loads(W.OUT.read_text())["runs"])
+    ok("and each hour its own wind", all(e[0] == datetime.fromtimestamp(t, timezone.utc).hour * 10 for t, e in zip(k["t"], k["e"])))
     before = W.OUT.read_text()
     try:
         job(now + 7 * H); stopped = False

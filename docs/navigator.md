@@ -318,14 +318,40 @@ Paste the key as the only line, then restart the server. `ANTHROPIC_API_KEY` wor
 - The long-way-round rule is for the plan before the start; in the race the fastest route is shown.
 - Compass deviation is taken from two published headings only (`deviation` in `nav-feed.js`); a full fit needs the
   raw logs. It mostly affects the measured tide.
-- No laylines for mark-rounding side, no right-of-way, no wind shadow of land or boats.
+- No laylines for mark-rounding side, no right-of-way, no wind shadow of boats; of land only what HRRR holds (3 km).
 - Not yet tried on the water.
 
-## To do
+## Down the coast: the Spinnaker Cup
 
-- **Spinnaker Cup to Monterey** (owner, 2 Jan 2027). Start off the St. Francis, out under the bridge, down the coast to the entrance of Monterey
-  harbor, rocks left to the side. To be worked out: start, finish and any marks from the sailing instructions; the shore, rocks and shoals down the
-  coast, with our margin (`bay_shore.json` is the Bay and the Gate); wind south of our grid, and for a race that runs into the night.
-  Tide: our grid ends at 37.40 N, Monterey is at about 36.6. South of it use the ocean current the app
-  already fetches (HYCOM, `data/hycom/currents.json`: 36.4 to 38.16 N, 24 h in 3 h steps, cells of 4 by 7 km): far coarser than our tide, so say
-  once that it is, and check first whether it holds the tide at all and how it joins our grid. Otherwise the same as now: least time, turns at their measured cost, the same polar.
+Two courses to Monterey, from the 2026 sailing instructions (amendment 1); 2027's decide. Course 1 straight there, 84 nm; course 2 by Main Ship
+Channel buoy R8, left to port, 87 nm. Start off the St. Francis, finish 36°36.51' N between 121°53.38' and 121°53.18' W. Nobody passes between Mile
+Rock and the shore. Code: a course with `coast` in `courses-bbs2026.json`.
+
+**What we assumed** (owner, 2 Jan 2027): 1 nm off the land (`offing`), 1.5 nm off Pigeon Point light and Ano Nuevo Island, outside the reef off Pillar
+Point (NOAA's chart; the land map, `land_mask.json`, has neither island nor reef). Within 3 km of the finish 300 m. The spinnaker stays up in 25 kn
+and a bit, comes down only when much more is forecast (28 here), is hard to get down and has ripped near 25: so a warning from 23, and for 28 a time to
+take it down while it is still under 25. Her speeds are not changed for it: we have no data.
+
+| | From | Detail |
+|---|---|---|
+| Tide to Pacifica (37.61 N) | SFBOFS, as for every course | hours 0 to 8: we are out by then |
+| Current south of it | NOAA's West Coast model WCOFS, tides included: `.github/scripts/fetch_coast.py` -> `data/coast/currents.json` | 4 km, one run a day at 03 UTC, 72 h. Refused over 36 h old. Never used inside the Bay |
+| Wind south of Pacifica | HRRR in its own detail, sea cells only: `fetch_wind.py` -> `data/coast/wind.json` | 0.03 degrees, 48 h. The app's wind points are 10 km apart, so the lee of the Santa Cruz mountains fell between them (3 kn off Santa Cruz, 11 a few miles out, Sun 3 Jan 2027 4 PM). Left out over 6 h old |
+
+Not HYCOM (`data/hycom/currents.json`): its file does not say what hours it is for. In WCOFS's archive a past day has only its nowcasts (n001 to n024,
+the 24 h before 03 UTC): a race of the past needs the next day's.
+
+**In or out** (`inOrOut`): at each headland, how far off our route passes, and the best way that passes 2 nm or more closer in, or 3 nm or more
+further out, each to the finish, by the same search. So the longer way and the wind out there are weighed together; the words give both. "Turn for
+Monterey" is where the route is furthest to seaward of the straight line from Ano Nuevo to the finish. In the race it is made again every 10 min and
+with every new forecast, which says what it changed when that is 1.5 nm or 5 min.
+
+**The search** had three faults that only showed on a leg of ten hours, all found by asking whether a detour or finer steps did better:
+- the time still to go was judged by the wind *here*: 20 min too slow in one of three forecasts. Down the coast it is now the best speed the forecast
+  holds anywhere (`rest`), so nothing is given up unseen;
+- in a lee, steps shorter than a cell never left it: 68 min too slow from off Santa Cruz (`slow`);
+- "left or right first" was weighed all the way to the finish each time. Now over the first 2 h (`ahead`).
+From five places at three times, steps of 0.7, 1 and 1.4 now agree within 1%. `tests/test_coast.mjs` keeps the last of these.
+
+**Not checked against a race.** The owner has an AIS track of a past Spinnaker Cup to compare with. To remember: HRRR's 3 km do not hold a lee of less
+than a few miles; swell, kelp and fishing gear are not in it; HRRR reaches 48 h, and only from its 00, 06, 12 and 18 UTC runs.

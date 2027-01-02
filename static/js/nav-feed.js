@@ -121,6 +121,16 @@ var NavFeed = (function () {
         var k = function (a) { return Float32Array.from(a, function (x) { return x / 100; }); };
         return { t: f.hours, south: f.bounds.south, west: f.bounds.west, dlat: f.step, dlon: f.step, nx: f.nx, ny: f.ny, u: f.u.map(k), v: f.v.map(k) };
     }
+    /** The current down the coast (data/coast/currents.json) as a layer, the last one: 4 km cells, for where the Bay's model ends. */
+    function coastLayer(f) {
+        var k = function (a) { return Float32Array.from(a, function (x) { return x / 100; }); };
+        return { coast: true, gap: 7500, t: f.t, south: f.south, west: f.west, dlat: f.step, dlon: f.step, nx: f.nx, ny: f.ny, u: f.u.map(k), v: f.v.map(k) };
+    }
+    /** The wind down the coast in HRRR's own detail (data/coast/wind.json): windGrid's g.fine. */
+    function coastWind(f) {
+        var k = function (a) { return Float32Array.from(a, function (x) { return x / 10; }); };
+        return { t: f.t, south: f.south, west: f.west, dlat: f.step, dlon: f.step, nx: f.nx, ny: f.ny, e: f.e.map(k), n: f.n.map(k) };
+    }
     /** The live forecast's hourly grids [{t, g: {bounds, nx, ny, u: rows, v: rows}}] of one kind, as a layer. */
     function tideGrids(list) {
         if (!list.length) return null;
@@ -137,7 +147,7 @@ var NavFeed = (function () {
     // the wind forecast, sampled by the page: {t: [unix s], south, west, dlat, dlon, nx, ny, e: [per hour], n} in knots, blowing toward
     function windGrid(g) {
         if (!g || g.t.length < 2) return null;
-        var at = function (lat, lon, t) {
+        function blow(g, lat, lon, t) {
             var h = 0, T = g.t;
             while (h < T.length - 2 && T[h + 1] <= t) h++;
             var f = E.clip((t - T[h]) / (T[h + 1] - T[h]), 0, 1);
@@ -146,7 +156,14 @@ var NavFeed = (function () {
                 var k = (j + (q >> 1)) * g.nx + i + (q & 1), w = (q >> 1 ? y - j : 1 - y + j) * (q & 1 ? x - i : 1 - x + i);
                 e += w * (g.e[h][k] * (1 - f) + g.e[h + 1][k] * f); n += w * (g.n[h][k] * (1 - f) + g.n[h + 1][k] * f);
             }
-            return { twd: E.norm(Math.atan2(-e, -n) * 180 / Math.PI), tws: Math.hypot(e, n) };
+            return [e, n];
+        }
+        // down the coast the finer grid, in its own hours: eased in over 0.06 degrees from its edges at sea
+        var K = g.fine && g.fine.t.length > 1 ? g.fine : null;
+        var at = function (lat, lon, t) {
+            var w = blow(g, lat, lon, t), k = K && t >= K.t[0] && t <= K.t[K.t.length - 1] ? E.clip(Math.min(K.south + (K.ny - 1) * K.dlat - lat, lat - K.south, lon - K.west) / 0.06, 0, 1) : 0;
+            if (k && lon < K.west + (K.nx - 1) * K.dlon) { var f = blow(K, lat, lon, t); w = [w[0] + k * (f[0] - w[0]), w[1] + k * (f[1] - w[1])]; }
+            return { twd: E.norm(Math.atan2(-w[0], -w[1]) * 180 / Math.PI), tws: Math.hypot(w[0], w[1]) };
         };
         // outside its hours it repeats the nearest one: whoever plans with it asks this first
         at.covers = function (t) { return t >= g.t[0] - 60 && t <= g.t[g.t.length - 1] + 60; };
@@ -157,11 +174,11 @@ var NavFeed = (function () {
      *  i: {now, from, to: the hours needed; tide: {run, t: [hours held], fine: [same, the 100 m grid], refused: age in h of a run too old to use, or ends: where a run stops short of the start} or null,
      *  wind: {got: when fetched, t} or null, tideBusy, windBusy}; when(t) -> text. -> [{name, state: ok | bad | wait, text}] */
     function forecasts(i, when) {
-        function gaps(T) { var have = {}, out = []; (T || []).forEach(function (t) { have[Math.round(t / 3600)] = 1; }); for (var h = Math.floor(i.from / 3600); h <= Math.ceil(i.to / 3600); h++) if (!have[h]) out.push(h * 3600); return out; }
+        function gaps(T, to) { var have = {}, out = []; (T || []).forEach(function (t) { have[Math.round(t / 3600)] = 1; }); for (var h = Math.floor(i.from / 3600); h <= Math.ceil((to || i.to) / 3600); h++) if (!have[h]) out.push(h * 3600); return out; }
         function age(t) { var m = Math.max(0, Math.round((i.now - t) / 60)); return m < 90 ? m + ' min old' : Math.round(m / 60) + ' h old'; }
         function span(T) { return 'covers ' + when(T[0]) + ' to ' + when(T[T.length - 1]); }
-        function one(name, x, busy, T, made, oldH, label, fine) {
-            var g = x ? gaps(T) : [];
+        function one(name, x, busy, T, made, oldH, label, fine, to) {
+            var g = x ? gaps(T, to) : [];
             if (busy && (!x || g.length)) return { name: name, state: 'wait', text: 'loading' };
             if (x && x.refused) return { name: name, state: 'bad', text: 'NOT USED: the newest run is ' + x.refused + ' h old' };
             if (x && x.ends) return { name: name, state: 'bad', text: 'TOO EARLY: the forecast ends ' + when(x.ends) + ', look again nearer the start' };
@@ -169,14 +186,15 @@ var NavFeed = (function () {
             var about = label + ' ' + when(made) + ', ' + age(made) + ', ' + span(T);
             if (i.now - made > oldH * 3600) return { name: name, state: 'bad', text: 'TOO OLD: ' + about };
             if (g.length) return { name: name, state: 'bad', text: (g[0] > T[T.length - 1] || g[g.length - 1] < T[0] ? 'DOES NOT COVER THE RACE: ' : g.length + (g.length > 1 ? ' HOURS' : ' HOUR') + ' MISSING, from ' + when(g[0]) + ': ') + about };
-            var f = fine ? gaps(fine) : [];
+            var f = fine ? gaps(fine, to) : [];
             if (f.length) return busy ? { name: name, state: 'wait', text: 'loading the fine grid near the Gate' } : { name: name, state: 'bad', text: 'FINE GRID NEAR THE GATE MISSING ' + f.length + (f.length > 1 ? ' HOURS' : ' HOUR') + ', from ' + when(f[0]) + ': ' + about };
             return { name: name, state: 'ok', text: 'ready: ' + about };
         }
-        var T = i.tide, W = i.wind;
-        return [one('Tide', T, i.tideBusy, T && T.t, T && T.run, 12, 'NOAA run', T && (T.fine || [])), one('Wind', W, i.windBusy, W && W.t, W && (W.made || W.got), 6, 'forecast of')];
+        // down the coast the Bay's tide is needed only until we are out of it (tideTo), then the coast's current
+        var T = i.tide, W = i.wind, K = i.coast;
+        return [one('Tide', T, i.tideBusy, T && T.t, T && T.run, 12, 'NOAA run', T && (T.fine || []), i.tideTo), one('Wind', W, i.windBusy, W && W.t, W && (W.made || W.got), 6, 'forecast of')].concat(i.coasting ? [one('Coast current', K, i.tideBusy, K && K.t, K && K.run, 36, 'NOAA run'), one('Coast wind', i.shoreWind, i.windBusy, i.shoreWind && i.shoreWind.t, i.shoreWind && i.shoreWind.run, 6, 'forecast of')] : []);
     }
 
-    return { VAR_E: VAR_E, forecasts: forecasts, windGrid: windGrid, replay: replay, live: live, tideFile: tideFile, tideGrids: tideGrids, deviation: deviation };
+    return { VAR_E: VAR_E, forecasts: forecasts, windGrid: windGrid, replay: replay, live: live, tideFile: tideFile, tideGrids: tideGrids, coastLayer: coastLayer, coastWind: coastWind, deviation: deviation };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = NavFeed;
