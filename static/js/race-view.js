@@ -91,6 +91,7 @@ class RaceView {
         this.worker.onmessage = m => {
             m = m.data;
             // the calls take a while: a newer look may be under way, and they still hold for this course, mark and start
+            if (m.leave) { if (m.key === this._leaveKey()) { this.leave = { key: m.key, L: m.leave }; this.notesFor = null; } return; }
             if (m.calls) { if (m.key === this._callKey()) this._called(m.calls, m.eta); return; }
             if (m.id !== this.asked) return;            // an answer for a course or race since left
             this.busy = 0;
@@ -106,6 +107,20 @@ class RaceView {
     _zones() { const off = this.saved.open || []; return this.doc.zones.filter(z => off.indexOf(z.name) < 0).concat(this.course && this.course.zones || []); }
     // a course down the coast: its own shore, areas and wind
     _coast() { return this.course && this.course.coast || null; }
+    // the way home: the hours after the start (or now) in which we can be in the Gate, by the miles to go; the tide is asked for those
+    _gateHours(t) {
+        const c = this._coast(); if (!c || !c.home) return null;
+        const s = !this._isPre(t) && this.inp && this.inp.st, a = s && s.lat != null ? s : this.course.start, nm = NavEngine.dist(a, this.course.marks[this.course.marks.length - 1]) / 1852;
+        return [Math.max(0, Math.floor(nm / 9) - 1), Math.ceil(nm / 4.2) + 1];
+    }
+    _leaveKey() { return [this.course && this.course.number, this._startT(), this.fcTide && this.fcTide.run, this.fcTide && this.fcTide.t && this.fcTide.t.length, this.fcWind && this.fcWind.made].join(); }
+    // when to leave: every 3 h from 12 before the start chosen to 12 after, once all forecasts are in. Sent after the plan itself is back
+    _askLeave(t) {
+        const c = this._coast(), key = c && c.home && this._leaveKey();
+        if (!key || this.leaveFor === key || !this._isPre(t) || this.busy || !this.res || !this.res.plan || this.tideBusy || this.windBusy) return;
+        this.leaveFor = key; const s0 = this._startT(), now = this._now() / 1000;
+        this.worker.postMessage({ key: key, leave: { st: this.course.start, marks: this.course.marks, starts: [-4, -3, -2, -1, 0, 1, 2, 3, 4].map(k => s0 + k * 10800).filter(x => x > now) } });
+    }
     _sendWater() {
         const c = this._coast(), send = more => this.worker.postMessage({ water: Object.assign({ shore: this.shore, zones: this._zones() }, more) });
         this.waterFor = this.course && this.course.zones ? this.course.number : '';
@@ -162,7 +177,10 @@ class RaceView {
         this.idx = this.course ? Math.min(idx, this.course.marks.length) : 0;
         this.done = []; this.since = this._now() / 1000; this.shiftIdx = 0;
         if (this.worker && this.waterFor !== (this.course && this.course.zones ? number : '')) this._sendWater();
-        if (this.src === 'live' && this.fcTry && this._coast() && !this.fcShore) this._liveWind();
+        // the way home needs other hours of tide than a race from here
+        const home = !!(this._coast() && this._coast().home), other = home !== !!this.homeHours; this.homeHours = home;
+        if (this.src === 'live' && this.fcTry && other) this._liveForecast();
+        else if (this.src === 'live' && this.fcTry && this._coast() && !this.fcShore) this._liveWind();
         this.sCourse.textContent = this.course ? RaceView.title(this.course) + ' ›' : 'Choose ›';
         this._pickerMark();
         if (this.src === 'live') { this.saved.course = number; this.saved.idx = this.idx; this._save(); }
@@ -237,8 +255,10 @@ class RaceView {
     _liveForecast() {
         if (this.src !== 'live' || typeof fetchCurrentField !== 'function') return;
         const s0 = this._startT(), skip = s0 ? Math.max(0, Math.floor(s0 / 3600) - Math.floor(Date.now() / 3600000)) : 0, asked = this.fcAsk = (this.fcAsk || 0) + 1;
-        const hours = Array.from({ length: (this.fcHours || 8) + 1 }, (_, h) => h + skip), kinds = [fetchCurrentFieldHighRes, fetchCurrentField];
-        this.fcTry = Date.now(); this.tideBusy = true; this.tideGot = 0; this.tideOf = 2 * hours.length;
+        const G = this._gateHours(this._t()), span = (a, b) => Array.from({ length: Math.max(1, b - a + 1) }, (_, h) => h + a), near = G ? span(skip + G[0], skip + G[1]) : span(skip, skip + (this.fcHours || 8));
+        // for the choice of when to leave the coarse grid also for 12 h earlier and later
+        const wide = G && this._isPre(this._t()) ? span(Math.max(0, skip + G[0] - 12), skip + G[1] + 12).filter(h => h < 49) : near, hours = near.filter(h => !G || h < 49), kinds = [fetchCurrentFieldHighRes, fetchCurrentField];
+        this.fcTry = Date.now(); this.tideBusy = true; this.tideGot = 0; this.tideOf = hours.length + wide.length;
         let refused = 0, lost = 0;                     // the age of a run too old to use; hours that did not come
         this._liveWind();                              // small, and nothing is planned without it
         const limit = p => Promise.race([p, new Promise(done => setTimeout(done, 45000, null))]);      // a file that hangs half way
@@ -249,11 +269,11 @@ class RaceView {
             lost++; return null;
         });
         // the first alone, since it tells which run there is; then four at a time
-        const grab = f => {
+        const grab = (f, hours) => {
             const got = [], rest = hours.slice(1), next = () => rest.length && asked === this.fcAsk ? ask(f, rest.shift(), true).then(x => { if (x) got.push(x); return next(); }) : null;
             return ask(f, hours[0], true).then(x => { if (x) got.push(x); return Promise.all([next(), next(), next(), next()]); }).then(() => got.sort((x, y) => x.h - y.h));
         };
-        grab(kinds[0]).then(a => grab(kinds[1]).then(b => {
+        grab(kinds[0], hours).then(a => grab(kinds[1], wide).then(b => {
             const last = b.length ? b[b.length - 1].g : a.length ? a[a.length - 1].g : null, run = last && _parseSfbofsRunTime(last.model_run), layers = [], held = [[], []];
             if (asked !== this.fcAsk) return;              // the start time changed meanwhile
             this.tideBusy = false;
@@ -280,7 +300,7 @@ class RaceView {
     }
     _liveWind() {
         if (this.src !== 'live' || typeof fetchWindField !== 'function') return;
-        const s0 = this._startT(), now = Date.now(), asked = this.fcAsk, last = Math.max(now, s0 ? s0 * 1000 : 0) / 1000 + ((this._coast() ? 24 : this.fcHours || 8) + 1) * 3600;
+        const s0 = this._startT(), now = Date.now(), asked = this.fcAsk, last = Math.max(now, s0 ? s0 * 1000 : 0) / 1000 + ((this._coast() ? this._coast().home ? 42 : 24 : this.fcHours || 8) + 1) * 3600;
         this.windTry = now; this.windBusy = true;
         const mine = this.windAsk = (this.windAsk || 0) + 1;       // a slower, older answer does not undo this one
         const coast = this._coast() && typeof fetchCoastWind === 'function' ? fetchCoastWind() : Promise.resolve(null);
@@ -316,8 +336,8 @@ class RaceView {
         C.marks.slice(this.idx).forEach(k => { m += NavEngine.dist(p, k); p = k; });
         const to = res && res.eta > from ? res.eta : from + Math.max(1800, m / (6 * NavEngine.KN));     // no route yet: at 6 kn round the marks
         // to Monterey: the Bay's tide for the first 4 h, less once we are out there
-        const c = this._coast(), st = this.inp && this.inp.st, out = c && st && !this._isPre(t) && st.lat < 37.6;
-        return NavFeed.forecasts({ now: t, from: from, to: to, coasting: !!c, shoreWind: this.fcShore, outside: !!out, tideTo: c ? Math.min(to, from + (out ? 0 : 4 * 3600)) : 0, tide: this.fcTide, wind: this.fcWind, tideBusy: this.tideBusy, windBusy: this.windBusy || !this.fcWind && this.tideBusy }, x => this._when(x));
+        const c = this._coast(), st = this.inp && this.inp.st, G = this._gateHours(t), out = c && !G && st && !this._isPre(t) && st.lat < 37.6;
+        return NavFeed.forecasts({ now: t, from: from, to: to, coasting: !!c, shoreWind: this.fcShore, outside: !!out, tideFrom: G ? Math.max(from, (res && res.eta > from ? res.eta : from + G[1] * 3600) - 3 * 3600) : 0, tideTo: G ? to : c ? Math.min(to, from + (out ? 0 : 4 * 3600)) : 0, tide: this.fcTide, wind: this.fcWind, tideBusy: this.tideBusy, windBusy: this.windBusy || !this.fcWind && this.tideBusy }, x => this._when(x));
     }
 
     // ------------------------------------------------------------ each second
@@ -381,7 +401,7 @@ class RaceView {
                 this.worker.postMessage({ id: this.asked, key: this._callKey(), look: inp });
             }
         } else this.inp = this.feed.at(t);
-        this._helm(t);
+        this._helm(t); this._askLeave(t);
         if (this.visible) this._draw();
     }
     _callKey() { return [this.src, this.course && this.course.number, this.idx, this._startT()].join(); }
@@ -398,6 +418,9 @@ class RaceView {
     _callsNow(t) { const now = this._t(); return this.calls && this.course && (this._isPre(now) || now - this.calls.at < 1800) && this.calls.key === [this.course.number, this._startT()].join() ? this.calls.calls.filter(k => k.t > t) : []; }
     // down the coast, when there is no turn to call: the next headland in big letters, under it what a new forecast changed or the spinnaker
     _coastSay(t, s) {
+        // going home: the engine first, for as long as the plan has it on
+        const on = this._coast().home && this.res && this.res.legs && (!s.main || s.kind === 'hold') && NavAdvice.stretches(this.res.legs[0].path).filter(m => m.from <= t + 60 && m.to > t)[0];
+        if (on) return { kind: 'hold', main: 'Engine until ' + this._clock(on.to), sub: 'too little wind to sail at 4 kts', why: [] };
         const n = this.fcNews, k = this._callsNow(t)[0], at = k && (k.turn ? NavAdvice.offWords(k.off) + ' ' + k.name : k.name + (k.near ? '' : ', ' + NavAdvice.offWords(k.off)));
         if (!k) return s;
         const news = n && Date.now() - n.at < 900000 && n.key === this.calls.key ? n.s : '';
@@ -561,6 +584,8 @@ class RaceView {
         else {
             const first = C.marks.length - res.legs.length;
             this._brief(t, res).forEach(x => S.push(x));
+            const go = this.leave && this.leave.key === this._leaveKey() && pre ? NavAdvice.leaveWords(this.leave.L, x => this._when(x)) : [];
+            if (go.length) S.splice(1, 0, ['When to leave', go, true]);
             if (live && (this.tideBusy || this.windBusy)) S.unshift(['Still loading', ['The ' + (this.tideBusy ? 'tide' : 'wind') + ' forecast is not all here yet, so this plan will still change.']]);
             const way = (d, at) => NavAdvice.doorWords(d, at);
             if (res.doors) N.push(['City side, middle or north' + (res.home ? ', going out' : ''), way(res.doors, pre ? res.t : t)]);
@@ -699,7 +724,7 @@ class RaceView {
             const a = P[i - 1], b = P[i];
             if (b.t <= a.t || t > b.t && i < P.length - 1) continue;
             const f = Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t)));
-            return { lat: a.lat + f * (b.lat - a.lat), lon: a.lon + f * (b.lon - a.lon), hdg: NavEngine.bearing(a, b), kn: NavEngine.dist(a, b) / (b.t - a.t) / NavEngine.KN };
+            return { lat: a.lat + f * (b.lat - a.lat), lon: a.lon + f * (b.lon - a.lon), hdg: NavEngine.bearing(a, b), motor: !!b.motor, kn: NavEngine.dist(a, b) / (b.t - a.t) / NavEngine.KN };
         }
         return null;
     }
@@ -750,7 +775,7 @@ class RaceView {
         this.soon.textContent = (peek && !pre && m ? ['in ' + late] : []).concat(slow ? [slow] : turn && plan && !atMark ? [(turn.up ? 'tack ' : 'gybe ') + this._clock(turn.t)] : [], hoist ? [hoist + ' hoist'] : []).join(' · ');
         this.there.textContent = goal && plan && !atMark ? 'there ' + this._clock(legs[i].t) : '';
         // all of them the forecast's, also in the race: what we measure is in the details
-        this.here.textContent = (ghost ? ['boat ' + ghost.kn.toFixed(1) + ' kts'] : []).concat(at && w ? ['wind ' + Math.round(w.tws) + ' kts'] : [], at ? c ? ['tide ' + Math.hypot(c.e, c.n).toFixed(1) + ' kts'] : at.lat < NavEngine.TIDE_SOUTH ? [] : ['no tide forecast here'] : []).join(' · ');
+        this.here.textContent = (ghost ? [(ghost.motor ? 'engine ' : 'boat ') + ghost.kn.toFixed(1) + ' kts'] : []).concat(at && w ? ['wind ' + Math.round(w.tws) + ' kts'] : [], at ? c ? ['tide ' + Math.hypot(c.e, c.n).toFixed(1) + ' kts'] : at.lat < NavEngine.TIDE_SOUTH ? [] : ['no tide forecast here'] : []).join(' · ');
         this.here2.textContent = this.here.textContent;      // on its side a phone has no line to spare
         this.ends.textContent = pre && this.res && this.res.eta && !away ? 'finish ' + this._clock(this.res.eta) : '';
         // the marks on the line, last: the words above take their room first
@@ -898,6 +923,8 @@ class RaceView {
             const past = !(this.feed && this.feed.replay) && this._isPre(t) ? -1e12 : t, lines = res.legs.map((l, i) => ({ i: i, at: l.path.filter((p, j) => i || p.t >= past || j === l.path.length - 1 || l.path[j + 1].t >= past).map(p => [p.lat, p.lon]) }));
             lines.forEach(l => this._path('polyline', l.at, { color: '#07203a', weight: l.i === on ? 9 : 6, opacity: 0.75, interactive: false }).addTo(G));
             lines.sort((a, b) => (a.i === on) - (b.i === on)).forEach(l => this._path('polyline', l.at, { color: l.i === on ? '#27e0ff' : '#d9f6ff', weight: l.i === on ? 5 : 2.5, interactive: false }).addTo(G));
+            // the way home: where the engine runs, white dashes along it
+            if (this._coast() && this._coast().home) res.legs.forEach(l => { let run = []; l.path.forEach((p, j) => { if (p.motor) { if (!run.length) run.push(l.path[j - 1]); run.push(p); } if (run.length && (!p.motor || j === l.path.length - 1)) { this._path('polyline', run.map(q => [q.lat, q.lon]), { color: '#fff', weight: 4, dashArray: '3 9', interactive: false }).addTo(G); run = []; } }); });
             // the second route, dotted, with what it would win or lose against ours
             const pre = this._isPre(t), alt = on === 0 && res.alt, two = pre && res.legs[on].other || alt;
             if (two) this._path('polyline', two.path.map(p => [p.lat, p.lon]), { color: '#07203a', weight: 3, opacity: 0.85, dashArray: '2 7', interactive: false }).addTo(G);

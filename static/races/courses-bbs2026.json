@@ -641,6 +641,127 @@
    ]
   },
   {
+   "number": "Home from Monterey",
+   "title": "Monterey to San Francisco",
+   "name": "The way home: up the coast and in through the Gate, about 85 nm",
+   "start": {
+    "lat": 36.6085,
+    "lon": -121.888
+   },
+   "marks": [
+    {
+     "name": "Finish, off St Francis",
+     "lat": 37.811,
+     "lon": -122.4457,
+     "finish": true
+    }
+   ],
+   "sailed": "Spinnaker Cup, the way home",
+   "source": "Not a race: the owner's rule for the engine, 2 Jan 2027",
+   "coast": {
+    "from": 37.7,
+    "offing": 1852,
+    "near": {
+     "lat": 36.6085,
+     "lon": -121.888,
+     "r": 3000
+    },
+    "home": true,
+    "motor": {
+     "below": 4,
+     "kn": 6.25
+    }
+   },
+   "zones": [
+    {
+     "name": "Inside Mile Rock",
+     "note": "Spinnaker Cup instructions 2026, 4.5.8: nobody passes between Mile Rock and the shore",
+     "ring": [
+      [
+       37.794,
+       -122.5115
+      ],
+      [
+       37.794,
+       -122.5085
+      ],
+      [
+       37.788,
+       -122.499
+      ],
+      [
+       37.78,
+       -122.513
+      ],
+      [
+       37.786,
+       -122.515
+      ]
+     ]
+    },
+    {
+     "name": "Reef off Pillar Point",
+     "note": "Southeast Reef and the rocks off Pillar Point on NOAA's chart reach over 1 nm from the beach: outside the buoys by 1,000 m",
+     "ring": [
+      [
+       37.5,
+       -122.523
+      ],
+      [
+       37.47,
+       -122.515
+      ],
+      [
+       37.448,
+       -122.485
+      ],
+      [
+       37.44,
+       -122.456
+      ],
+      [
+       37.456,
+       -122.44
+      ],
+      [
+       37.5,
+       -122.47
+      ]
+     ]
+    },
+    {
+     "name": "Pigeon Point",
+     "note": "1.5 nm off the light",
+     "lat": 37.1819,
+     "lon": -122.3935,
+     "r": 2780,
+     "soft": true
+    },
+    {
+     "name": "Pigeon Point rocks",
+     "note": "never nearer than this, also on the way out of the circle round it",
+     "lat": 37.1819,
+     "lon": -122.3935,
+     "r": 1000
+    },
+    {
+     "name": "Ano Nuevo",
+     "note": "1.5 nm off the island, which the land map does not have; its reef runs out to the buoy",
+     "lat": 37.1091,
+     "lon": -122.3383,
+     "r": 2780,
+     "soft": true
+    },
+    {
+     "name": "Ano Nuevo rocks",
+     "note": "never nearer than this, also on the way out of the circle round it",
+     "lat": 37.1091,
+     "lon": -122.3383,
+     "r": 1000
+    }
+   ]
+  },
+  {
    "number": "2",
    "name": "Blackaller, Yellow Bluff, Golden Gate YC, Anita Rock",
    "from": "St. Francis YC",

@@ -19,6 +19,7 @@ onmessage = function (m) {
         if (m.fresh) voice = NavAdvice.create();
         var res;
         if (m.plan) { postMessage({ id: m.id, res: res = NavAdvice.prestart(m.plan, data) }); calls(m.key, res, m.plan.st, m.plan.marks, true); }
+        if (m.leave) { postMessage({ key: m.key, leave: NavAdvice.leave(m.leave.st, m.leave.marks, m.leave.starts, data) }); }
         if (m.look) { postMessage({ id: m.id, res: res = NavAdvice.look(m.look, data, voice) }); if (res.legs) calls(m.key, res, m.look.st, m.look.marks); }
     } catch (e) { postMessage({ id: m.id, error: String(e && e.message || e) }); }
 };

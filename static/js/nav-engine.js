@@ -34,6 +34,8 @@ var NavEngine = (function () {
     function trust(off) { off = Math.abs(wrap(off)); return { shift: SHIFT_SHARE * clip((30 - off) / 15, 0, 1), place: clip((60 - off) / 15, 0, 1) }; }
     var SEA_LAT = 37.765, COAST_M = 50000, COAST_STEP = 10;      // down the coast: open sea south of Lands End too; 7 min steps there came within 1 min in 10 h of 4 min ones
     var SEA_LON = -122.57, SEA_STEP = 4, FAR_DT = 45;      // west of Point Bonita, legs over 12 km only
+    // going home, not racing (course.coast.motor {below, kn}, the owner 2 Jan 2027): the engine where sailing makes less than `below` through the water
+    var MOTOR_FAN = [0, -12, 12, -25, 25, -45, 45, -70, 70, -100, 100], SWITCH_S = 600;      // each change between sail and engine has to win 10 min, or light air is one change after another
     var SHORE_M = 100;              // the owner's margin off the land (2026-12-25)
     var TURN_WORTH_S = 5;           // a planned tack or gybe must win its own cost back, and this much more
     var REACH_STEPS = [62, 78, 95, 115];
@@ -107,7 +109,7 @@ var NavEngine = (function () {
     function makeCoast(bay, land, c) {
         var wide = makeWater(land, c.zones, c.offing), near = makeWater(land, c.zones, 300);
         function pick(lat, lon) { return lat >= c.from && bay.at(lat, lon) !== 3 ? bay : c.near && dist(c.near, { lat: lat, lon: lon }) < c.near.r ? near : wide; }
-        return { at: function (lat, lon) { return pick(lat, lon).at(lat, lon); }, land: function (lat, lon) { return pick(lat, lon).land(lat, lon); } };
+        return { motor: c.motor || null, at: function (lat, lon) { return pick(lat, lon).at(lat, lon); }, land: function (lat, lon) { return pick(lat, lon).land(lat, lon); } };
     }
 
     /** The forecast tide. layers: finest first, each {t: [unix s], south, west, dlat, dlon, nx, ny, u: [Float array per
@@ -267,23 +269,27 @@ var NavEngine = (function () {
         opts = opts || {};
         var kx = mPerLon((from.lat + to.lat) / 2), X = (to.lon - from.lon) * kx, Y = (to.lat - from.lat) * M_LAT, D = Math.hypot(X, Y);
         var dt = (D > 12000 ? FAR_DT : clip(D / 180, 20, 60)) * (opts.coarse || 1), cell = dt * (opts.fine && D <= 12000 ? 1.4 : 2.1), far = D > 12000, limit = opts.reach ? opts.reach * D : (far ? 1.5 : 1.8) * D + 1200, outX = far ? (SEA_LON - from.lon) * kx : -Infinity,
-            coast = far && to.lat < 37.4, outY = coast ? (SEA_LAT - from.lat) * M_LAT : -Infinity, most = coast ? 150000 : 60000, seaStep = coast ? clip(D / 14000, 2, COAST_STEP) : SEA_STEP;
+            home = far && from.lat < 37.4 && to.lat > 37.4, coast = far && to.lat < 37.4 || home, motor = env.water.motor || null, outY = coast ? (SEA_LAT - from.lat) * M_LAT : -Infinity, most = coast ? 150000 : 60000, seaStep = coast ? clip(D / 14000, 2, COAST_STEP) : SEA_STEP;
         var worth = opts.worth || TURN_WORTH_S, slow = opts.slow || coast;      // in a lee down the coast short steps never leave their cell: 68 min too long from off Santa Cruz
-        // opts.gate {lat, west, east}: where a step crosses that latitude going south it has to be between those longitudes (in or out at a headland)
+        // opts.gate {lat, west, east}: where a step crosses that latitude it has to be between those longitudes (in or out at a headland)
         var gt = opts.gate, gY = gt && (gt.lat - from.lat) * M_LAT, gW = gt && (gt.west - from.lon) * kx, gE = gt && (gt.east - from.lon) * kx;
-        function barred(x0, y0, x1, y1) { if (!gt || !(y0 > gY && y1 <= gY)) return false; var at = x0 + (x1 - x0) * (y0 - gY) / (y0 - y1); return at < gW || at > gE; }
+        function barred(x0, y0, x1, y1) { if (!gt || y0 > gY === y1 > gY) return false; var at = x0 + (x1 - x0) * (y0 - gY) / (y0 - y1); return at < gW || at > gE; }
         // out to the Lightship: the Gate in fine steps, the open sea beyond it in long ones, or the search runs out before the mark
-        function keyOf(x, y, sd) { var sea = x < outX || y < outY, c = sea ? cell * seaStep : cell; return ((Math.round(x / c) + 4096) * 16384 + (Math.round(y / c) + 4096) * 2 + (sd > 0 ? 1 : 0)) * 2 + (sea ? 1 : 0); }
+        function keyOf(x, y, sd) { var sea = x < outX || y < outY, c = sea ? cell * seaStep : cell; return ((Math.round(x / c) + 4096) * 16384 + (Math.round(y / c) + 4096) * 2 + (sd > 0 ? 1 : 0)) * 4 + (sd ? 0 : 2) + (sea ? 1 : 0); }
         var shutAtMark = env.water.land(to.lat, to.lon), leave = 250;
         // down the coast the margin is a mile: a boat that went in closer gets the way out of it, by the nearest open water
         if (coast && env.water.at(from.lat, from.lon) === 1) for (var ring = 200; ring <= 4000 && leave === 250; ring += 200) for (var dir = 0; dir < 360; dir += 15) {
             var spot = offset(from, dir, ring);
             if (env.water.at(spot.lat, spot.lon) === 0) leave = ring + 300;
         }
+        // already inside a closed area (2023, 11:01 at the south tower): the shortest way out of it is allowed, into one never
+        var shut = env.water.at(from.lat, from.lon) === 2 && !env.water.land(from.lat, from.lon);
+        if (shut) for (ring = 50, leave = 0; ring <= 1500 && !leave; ring += 50) for (dir = 0; dir < 360; dir += 15) { spot = offset(from, dir, ring); if (env.water.at(spot.lat, spot.lon) < 2) leave = ring + 200; }
         function open(x, y) {
             var lat = from.lat + y / M_LAT, lon = from.lon + x / kx, k = env.water.at(lat, lon);
             if (!k) return true;
             // we may be, and the mark may be, inside the margin: leave or reach it, but never over land or a zone
+            if (k === 2) return shut && !env.water.land(lat, lon) && Math.hypot(x, y) < leave;
             return k === 1 && !env.water.land(lat, lon) && (Math.hypot(x, y) < leave || Math.hypot(X - x, Y - y) < 250);
         }
         if (shutAtMark || env.water.at(to.lat, to.lon) === 3) return { ok: false, why: 'the mark is on land or off the map' };
@@ -302,13 +308,17 @@ var NavEngine = (function () {
         if (coast) {
             for (i = 0; i <= 10; i++) for (var far1 = 0; far1 <= 2; far1++) for (var hr = 0; hr <= 12; hr += 2) {
                 var fwd = env.wind(from.lat + (to.lat - from.lat) * i / 10, from.lon + (to.lon - from.lon) * i / 10 - far1 * 0.15, from.t + hr * 3600);
-                fastest = Math.max(fastest, fwd.tws);
+                if (!home) { fastest = Math.max(fastest, fwd.tws); continue; }
+                // home is mostly upwind, and what can be made good toward the Gate is far less than her best speed: with that the search ran out of steps
+                for (var off = -25; off <= 25; off += 25) { var bo = (bearing(from, to) + off) * D2R; fastest = Math.max(fastest, 1000 / KN / stillTime(1000 * Math.sin(bo), 1000 * Math.cos(bo), fwd, env.polar.target(fwd.tws), env.polar)); }
             }
-            for (i = 60, hr = 0; i <= 170; i += 10) hr = Math.max(hr, env.polar.speed(i, fastest));
+            if (home) hr = Math.max(fastest, motor ? motor.kn : 0);
+            else for (i = 60, hr = 0; i <= 170; i += 10) hr = Math.max(hr, env.polar.speed(i, fastest));
             fastest = (hr + 0.7) * KN;
             if (from.lat > SEA_LAT && from.lon > SEA_LON) { eastX = 2500; northY = 6000; }      // out through the Gate, not round the Bay first
+            if (home) { eastX = X + 2500; northY = Y + 6000; }
         }
-        function rest(gx, gy, w, tg) { return coast ? Math.hypot(gx, gy) / fastest : stillTime(gx, gy, w, tg, env.polar) * ease; }
+        function rest(gx, gy, w, tg) { return coast ? Math.hypot(gx, gy) / fastest : Math.min(stillTime(gx, gy, w, tg, env.polar), motor ? Math.hypot(gx, gy) / (motor.kn * KN) : Infinity) * ease; }
         var heap = [], seen = {}, steps = 0, best = null;
         push(heap, { x: 0, y: 0, t: t0, side: side0, twa: null, prev: null, pen: 0, f: 0 });
         while (heap.length && steps < most) {
@@ -322,13 +332,24 @@ var NavEngine = (function () {
             var tg = env.polar.target(w.tws), dx = X - n.x, dy = Y - n.y, dGo = Math.hypot(dx, dy), brg = Math.atan2(dx, dy) / D2R;
             var aim = fetchTo(brg, w, c, env.polar), locked = n.t < lockT && n.side;
             // straight to the mark from close by: exact, so a layline is a layline and not the nearest cell
-            if (aim && dGo < Math.max(700, 3 * celln) && !(locked && aim.side !== n.side)) {
+            if (aim && !(motor && env.polar.speed(aim.twa, w.tws) < motor.below) && dGo < Math.max(700, 3 * celln) && !(locked && aim.side !== n.side)) {
                 var clear = !barred(n.x, n.y, X, Y);
                 for (var s = 1; s * 60 < dGo && clear; s++) clear = open(n.x + dx * s * 60 / dGo, n.y + dy * s * 60 / dGo);
                 if (clear) {
                     var tn = n.side && aim.side !== n.side ? 1 : 0, ta = n.t + dGo / (aim.sog * KN) + tn * tackCost(w.tws, aim.twa > 90);
                     push(heap, { x: X, y: Y, t: ta, side: aim.side, twa: aim.twa, prev: n, f: ta + n.pen + tn * worth, done: true });
                 }
+            }
+            var engine = motor && env.polar.speed(clip(Math.abs(wrap(brg - w.twd)), tg.up, tg.down), w.tws) < motor.below;
+            for (i = 0; engine && i < MOTOR_FAN.length; i++) {
+                var mh = (brg + MOTOR_FAN[i]) * D2R, mx = motor.kn * KN * Math.sin(mh) + c.e * KN, my = motor.kn * KN * Math.cos(mh) + c.n * KN, x1 = n.x + mx * dtn, y1 = n.y + my * dtn, end = !i && dGo < 1.2 * Math.hypot(mx, my) * dtn;
+                if (end) { x1 = X; y1 = Y; }
+                if (Math.hypot(x1, y1) + Math.hypot(X - x1, Y - y1) > limit || y1 > northY || y1 > outY && x1 > eastX || barred(n.x, n.y, x1, y1) || !end && seen[keyOf(x1, y1, 0)]) continue;
+                var mk = Math.ceil(Math.hypot(x1 - n.x, y1 - n.y) / 60), clearWay = true;
+                for (var mp = 1; mp <= mk && clearWay; mp++) clearWay = open(n.x + (x1 - n.x) * mp / mk, n.y + (y1 - n.y) * mp / mk);
+                if (!clearWay) continue;
+                var mt = n.t + (end ? dGo / Math.hypot(mx, my) : dtn), mpen = n.pen + (n.prev && !n.motor ? SWITCH_S : 0);
+                push(heap, { x: x1, y: y1, t: mt, side: 0, motor: true, twa: Math.abs(wrap(brg + MOTOR_FAN[i] - w.twd)), prev: n, pen: mpen, done: end, f: mt + mpen + (end ? 0 : rest(X - x1, Y - y1, w, tg)) });
             }
             for (var sd = -1; sd <= 1; sd += 2) {
                 if (locked && sd !== n.side) continue;
@@ -337,7 +358,7 @@ var NavEngine = (function () {
                 if (aim && aim.side === sd) list.push(aim.twa);
                 for (i = 0; i < list.length; i++) {
                     var twa = list[i], v = env.polar.speed(twa, w.tws) * KN, h = (w.twd + sd * twa) * D2R;
-                    if (v < 0.2) continue;
+                    if (v < 0.2 || motor && v < motor.below * KN) continue;
                     var turn = turns ? tackCost(w.tws, twa > 90) : 0;
                     // slow over the ground (light wind, foul tide): sail on until out of this cell, or every step ends where it began
                     // and the search gives up with "no way through"
@@ -354,7 +375,7 @@ var NavEngine = (function () {
                     var ok = true, m = Math.ceil(Math.hypot(x - n.x, y - n.y) / 60);
                     for (var p = 1; p <= m && ok; p++) ok = open(n.x + (x - n.x) * p / m, n.y + (y - n.y) * p / m);
                     if (!ok) continue;
-                    var t = n.t + go + turn, pen = n.pen + (turn ? worth : 0);
+                    var t = n.t + go + turn, pen = n.pen + (turn ? worth : 0) + (n.motor ? SWITCH_S : 0);
                     push(heap, { x: x, y: y, t: t, side: sd, twa: twa, prev: n, pen: pen, f: t + pen + rest(gx, gy, w, tg) });
                 }
             }
@@ -373,7 +394,7 @@ var NavEngine = (function () {
             return { ok: false, foul: slow, why: slow ? 'the tide (' + slow.toFixed(1) + ' kn) is too strong for this wind' : 'no way through to the mark' };
         }
         var path = [];
-        for (n = best; n; n = n.prev) path.push({ lat: from.lat + n.y / M_LAT, lon: from.lon + n.x / kx, t: n.t, side: n.side, twa: n.twa });
+        for (n = best; n; n = n.prev) path.push({ lat: from.lat + n.y / M_LAT, lon: from.lon + n.x / kx, t: n.t, side: n.side, twa: n.twa, motor: !!n.motor });
         path.reverse();
         // of the route alone: where the search only looked, a tide that is missing misleads nobody
         var none = 0;
@@ -384,7 +405,7 @@ var NavEngine = (function () {
     /** The turns on a leg's path: [{t, lat, lon, from, to, up}], the first being the next tack or gybe, which may be now. */
     function turnsOf(path) {
         var out = [];
-        for (var i = 1; i < path.length; i++) if (path[i - 1].side && path[i].side !== path[i - 1].side)
+        for (var i = 1; i < path.length; i++) if (path[i - 1].side && path[i].side && path[i].side !== path[i - 1].side)
             out.push({ t: path[i - 1].t, lat: path[i - 1].lat, lon: path[i - 1].lon, from: path[i - 1].side, to: path[i].side, up: path[i].twa < 90 });
         return out;
     }

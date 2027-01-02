@@ -61,6 +61,9 @@ jobs:
       - name: Down the coast, the Spinnaker Cup
         run: node tests/test_coast.mjs
 
+      - name: The way home from Monterey
+        run: node tests/test_home.mjs
+
       - name: Race courses
         run: node tests/test_courses.mjs
 

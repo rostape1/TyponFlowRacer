@@ -111,7 +111,7 @@ console.log('4. the words');
 }
 {
     // the big letters: nothing to turn for, so the call; a turn due keeps its own
-    const R = new Function('NavAdvice', 'NavEngine', 'NavFeed', readFileSync(S + 'js/race-view.js', 'utf8') + ';return RaceView')(A, E, F), k = hole.calls.filter(k => k.turn), me = { calls: { key: 1, kite: 'Spinnaker down by 4:10 PM' }, _callsNow: () => k, _clock: clock }, say = s => R.prototype._coastSay.call(me, t0, s);
+    const R = new Function('NavAdvice', 'NavEngine', 'NavFeed', readFileSync(S + 'js/race-view.js', 'utf8') + ';return RaceView')(A, E, F), k = hole.calls.filter(k => k.turn), me = { calls: { key: 1, kite: 'Spinnaker down by 4:10 PM' }, _callsNow: () => k, _clock: clock, _coast: () => ({}) }, say = s => R.prototype._coastSay.call(me, t0, s);
     const hold = say({ kind: 'hold', main: 'HOLD', sub: 'next gybe in 343 min', why: [] });
     check('HOLD for hours gives way to the turn and the spinnaker', /^Turn at/.test(hold.main) && /Santa Cruz · Spinnaker down by/.test(hold.sub) && hold.why[0] === 'Next gybe in 343 min', JSON.stringify(hold));
     // a plan the evening before: with the slider at any time of the race its headlands are on the map; in the race calls not renewed for 30 min are gone
