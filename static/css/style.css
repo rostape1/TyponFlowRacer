@@ -2882,24 +2882,15 @@ body.panel-collapsed #panel-toggle {
 .race-bad { background: #5d6880; }
 #race-view > .race-map { grid-area: map; min-height: 0; pointer-events: none; }
 .race-fit { grid-area: map; align-self: start; justify-self: end; }
-.race-exit { grid-area: map; align-self: start; justify-self: start; }
 .race-time { grid-area: time; background: #161d2b; background: rgba(22, 29, 43, 0.94); border-radius: 14px; padding: 8px 10px; }
 .race-side { grid-area: side; background: #161d2b; border-radius: 14px; padding: 8px; overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; }
 .race-row { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 8px; }
 .race-row > * { margin-right: 8px; }
 .race-select, .race-btn { background: #2c3650; color: #e8edf5; border: 1px solid #56627c; border-radius: 10px; font-size: 17px; padding: 9px 10px; min-height: 44px; max-width: 100%; margin-bottom: 4px; }
 .race-btn:disabled { opacity: 0.45; }
-.race-slider { flex: 1 1 100px; min-width: 80px; height: 44px; }
-.race-clock { font-size: 19px; font-weight: 700; text-align: center; }
 .race-later { color: #ff8ad8; }
-.race-here { font-size: 16px; text-align: center; min-height: 1.3em; }
 .race-warn { background: #7a1f27; color: #fff; border-radius: 8px; font-size: 16px; padding: 6px 10px; margin-top: 6px; }
 .race-warn:empty { display: none; }
-.race-key { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; padding: 1px 6px; border-radius: 4px; margin-top: 4px;
-    background: linear-gradient(to right, rgb(20,30,120) 0%, rgb(25,80,200) 7.5%, rgb(0,140,190) 15%, rgb(0,150,110) 22.5%, rgb(70,160,40) 30%, rgb(200,160,0) 37.5%, rgb(235,115,0) 50%, rgb(210,40,25) 70%, rgb(150,10,80) 100%); }
-.race-transport > *:last-child { margin-right: 0; }
-.race-transport { flex-wrap: nowrap; margin: 0; }
-.race-transport .race-btn { margin-bottom: 0; }
 .race-ghost { width: 0; height: 0; margin: 0 5px; border: 10px solid transparent; border-top: 0; border-bottom: 28px solid #ff8ad8; -webkit-filter: drop-shadow(0 0 2px #000); filter: drop-shadow(0 0 2px #000); }
 .leaflet-tooltip.race-tip.race-tip-ghost { background: #ff8ad8; color: #0c111b; }
 /* race mode: the Map's own bars give way, a boat of another time than the one shown fades, a past race hides them */
@@ -2931,7 +2922,6 @@ body.panel-collapsed #panel-toggle {
 .leaflet-tooltip.race-tip-alt { background: #e8edf5; color: #0c111b; }
 .leaflet-tooltip.race-tip-bad { background: #b3202c; color: #fff; }
 /* the phone rules for the live map hide + and - and move them aside: here they are wanted, big enough for a wet finger */
-.race-fit .race-btn { display: block; margin: 0 0 6px auto; }
 @media (orientation: portrait) {
     #race-view { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "banner" "map" "time" "side"; }
     .race-side { max-height: 38vh; }
@@ -2949,21 +2939,9 @@ body.panel-collapsed #panel-toggle {
     .race-zoom { display: none; }
     .race-row { margin-bottom: 4px; }
     .race-select, .race-btn { margin-bottom: 2px; }
-    .race-here { font-size: 15px; }
-    .race-exit .race-btn,
-    .race-fit .race-btn { font-size: 15px; padding: 6px 9px; }
 }
 #race-view.race-closed { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "banner" "map" "time"; }
 #race-view.race-closed .race-side { display: none; }
-/* Hide, beside Edit: one line is left, the time shown (and a warning) */
-#race-view .race-time { position: relative; }
-#race-view .race-time > .race-btn { display: none; position: absolute; top: 12px; right: 8px; background: none; margin: 0; padding: 0 8px; min-height: 44px; font-size: 17px; }
-#race-view.race-closed .race-time > .race-btn { display: block; }
-#race-view.race-closed .race-sum { padding-right: 60px; }
-#race-view.race-closed.race-small .race-time { padding-top: 2px; padding-bottom: 2px; }
-#race-view.race-closed.race-small .race-time > :not(.race-clock):not(.race-warn):not(.race-btn) { display: none !important; }
-#race-view.race-closed.race-small .race-clock { line-height: 44px; margin: 0; }
-#race-view.race-closed.race-small .race-time > .race-btn { top: 2px; }
 
 /* ==== The look, for every tab: system font, frosted panels, one accent (iOS dark colours). Last, so it wins.
    Helm keeps its own high contrast: it is read in sun. */
@@ -2971,7 +2949,7 @@ body, button, select, input, .leaflet-container { font-family: -apple-system, Bl
 #instrument-panel, #radar-view, .radar-title, #radar-up, #radar-view *, .comp-stats { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 
 #tab-bar, #status-bar, #flow-legend, #wind-legend, #layers-tray, #forecast-quick-btns, #timeline-strip, #panel, #time-picker-panel, #route-panel, .race-banner, .race-time, .race-side,
-.race-fit .race-btn, .race-exit .race-btn, .competitor-tooltip.leaflet-tooltip {
+.race-fit .race-btn, .race-menu, .competitor-tooltip.leaflet-tooltip {
     background-color: rgba(28, 28, 30, 0.82); border-color: rgba(255, 255, 255, 0.1);
     -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
 
@@ -3021,9 +2999,7 @@ body, button, select, input, .leaflet-container { font-family: -apple-system, Bl
 .race-now { color: #64d2ff; }
 .race-select { border: 0; border-radius: 12px; background-color: rgba(120, 120, 128, 0.32); }
 .race-btn { border: 0; border-radius: 22px; background: rgba(120, 120, 128, 0.32); color: #6cb6ff; font-weight: 600; padding: 9px 16px; }
-.race-fit .race-btn, .race-exit .race-btn { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); color: #fff; }
-.race-exit .race-btn, .race-zoom .race-btn { width: 44px; padding: 0; }
-.race-clock { font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; margin: 2px 0; }
+.race-zoom .race-btn { display: block; width: 44px; padding: 0; margin: 0 0 6px auto; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); color: #fff; }
 .race-here { color: rgba(235, 235, 245, 0.8); }
 .race-warn { background: #8f1d18; border-radius: 12px; }
 .race-slider { -webkit-appearance: none; appearance: none; background: none; }
@@ -3087,11 +3063,10 @@ select.race-value option { color: #000; background: #fff; }
 @media (max-width: 600px) and (orientation: portrait) {
     /* a sheet from the bottom edge */
     #race-view { padding: 6px 0 0; }
-    .race-banner, .race-exit { margin-left: 8px; }
+    .race-banner { margin-left: 8px; }
     .race-banner, .race-fit { margin-right: 8px; }
-    .race-time { border-radius: 24px 24px 0 0; padding: 14px 16px 16px; }
-    #race-view:not(.race-closed) .race-time { padding-bottom: 4px; }
-    #race-view .race-time > .race-btn { top: 14px; }
+    .race-time { border-radius: 24px 24px 0 0; padding: 6px 14px 10px; }
+    #race-view:not(.race-closed) .race-time, #race-view:not(.race-set) .race-time { padding: 12px 16px 4px; }
     .race-pick { height: 50vh; border-radius: 24px 24px 0 0; }
     #race-view:not(.race-closed) .race-side { margin-top: -6px; border-radius: 0; padding: 6px 16px 16px; }
     #tab-bar .tab-btn { padding: 6px 9px; }
@@ -3107,38 +3082,77 @@ select.race-value option { color: #000; background: #fff; }
 .race-wind span { display: inline-block; font-weight: 700; }
 .race-wind b { margin-left: 3px; }
 .race-wind-now { border: 2px solid #ff9f0a; line-height: 18px; }
-.race-fit .race-btn.race-later { color: #ff9f0a; }
 .leaflet-tooltip.race-wind-tip { white-space: normal; width: 180px; }
 .leaflet-tooltip.race-tip.race-mark-p { border-color: #ff453a; }
 .leaflet-tooltip.race-tip.race-mark-s { border-color: #30d158; }
-.race-seg { display: flex; padding: 3px; border-radius: 22px; background: #2c2c2e; background: rgba(28, 28, 30, 0.82); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); margin-bottom: 8px; }
-.race-seg button { border: 0; border-radius: 19px; background: none; color: rgba(235, 235, 245, 0.8); font-size: 15px; font-weight: 500; min-height: 38px; padding: 0 13px; }
-.race-seg button.on { background: #6c6c70; color: #fff; font-weight: 600; }
-.race-layer button { display: flex; align-items: center; background: none !important; }
-.race-layer i { box-sizing: border-box; width: 22px; height: 22px; line-height: 19px; margin-right: 7px; border: 2px solid rgba(235, 235, 245, 0.6); border-radius: 6px; font-size: 15px; font-style: normal; font-weight: 700; text-align: center; color: transparent; }
-.race-layer .on i { border-color: #0a84ff; background: #0a84ff; color: #fff; }
-.race-fit .race-seg { width: -webkit-max-content; width: max-content; margin-left: auto; }
-.race-wind-note { color: #ff9f0a; font-size: 15px; font-weight: 600; text-align: right; text-shadow: 0 0 3px #000, 0 0 3px #000; margin-bottom: 6px; }
-.race-wind-note:empty, .race-wind-key:empty { display: none; }
+.race-wind-note { color: #ff9f0a; font-size: 14px; font-weight: 600; width: -webkit-max-content; width: max-content; max-width: 100%; box-sizing: border-box; padding: 4px 10px; border-radius: 12px; background: #1c1c1e; background: rgba(28, 28, 30, 0.85); margin: 0 0 6px auto; }
+.race-wind-note:empty, .race-here:empty { display: none; }
 .race-wind-cv { position: absolute; }
-.race-to { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 16px; font-weight: 600; text-align: center; margin-top: 4px; }
-.race-to:empty, .race-here:empty { display: none; }
 .race-warn { background: rgba(255, 159, 10, 0.18); color: #ffd08a; font-size: 15px; }
-.race-calm .race-banner-main { font-size: 24px; }
-.race-calm .race-banner-sub { font-size: 16px; }
 .leaflet-tooltip.race-mark.leaflet-interactive::after { content: ''; position: absolute; top: -11px; right: -11px; bottom: -11px; left: -11px; }
-.race-stops { display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 6px 0 2px; }
-.race-stops:empty { display: none; }
-.race-stops button { flex: 1 0 auto; min-width: 48px; min-height: 44px; border: 0; border-radius: 10px; background: none; color: rgba(235, 235, 245, 0.8); padding: 2px 4px; }
-.race-stops button b { display: block; font-size: 15px; color: #fff; }
-.race-stops button span { font-size: 13px; }
-.race-stops button.on { background: #0a84ff; color: #fff; }
 .race-on .competitor-tooltip { padding: 1px 6px; border-radius: 8px; font-size: 12px; }
 .race-on .competitor-tooltip .comp-name { font-size: 12px; line-height: 18px; margin: 0; }
 .race-on .competitor-tooltip .comp-stats { display: none; }
 
+/* the top bar: close, what comes next, the plan in words, what the map shows. The chart under it is left to the chart */
+.race-banner { display: flex; align-items: center; padding: 4px; }
+.race-banner-words { flex: 1 1 0; min-width: 0; padding: 2px 4px; }
+.race-calm .race-banner-main { font-size: 17px; line-height: 1.25; letter-spacing: -0.01em; }
+.race-calm .race-banner-sub { font-size: 15px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.race-ib { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: none; color: inherit; font-size: 18px; font-weight: 600; cursor: pointer; }
+.race-i { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 22px; font-weight: 700; }
+.race-layers-btn span { display: block; box-sizing: border-box; width: 18px; height: 9px; margin: -4px auto 0; border: 2px solid; border-width: 0 2px 2px 0; width: 12px; height: 12px; margin-top: -7px; -webkit-transform: scaleY(0.6) rotate(45deg); transform: scaleY(0.6) rotate(45deg); }
+.race-layers-btn span:first-child { border-width: 2px; margin-top: -2px; }
+.race-menu { display: none; width: 290px; max-width: 100%; box-sizing: border-box; border-radius: 20px; padding: 4px 14px 8px; margin: 0 0 8px auto; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35); }
+.race-menu-on .race-menu { display: block; }
+.race-menu-on .race-layers-btn { background: rgba(120, 120, 128, 0.45); }
+.race-menu button { display: flex; align-items: center; width: 100%; min-height: 52px; padding: 6px 0; border: 0; background: none; color: #fff; text-align: left; font-size: 17px; font-weight: 600; cursor: pointer; }
+.race-menu i { flex: none; box-sizing: border-box; width: 24px; height: 24px; line-height: 21px; margin-right: 12px; border: 2px solid rgba(235, 235, 245, 0.6); border-radius: 7px; font-size: 16px; font-style: normal; font-weight: 700; text-align: center; color: transparent; }
+.race-menu .on i { border-color: #0a84ff; background: #0a84ff; color: #fff; }
+.race-menu small { display: block; font-size: 13px; font-weight: 400; color: rgba(235, 235, 245, 0.7); }
+.race-key { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; padding: 1px 6px; border-radius: 5px; margin: 0 0 6px 36px;
+    background: linear-gradient(to right, rgb(20,30,120) 0%, rgb(25,80,200) 7.5%, rgb(0,140,190) 15%, rgb(0,150,110) 22.5%, rgb(70,160,40) 30%, rgb(200,160,0) 37.5%, rgb(235,115,0) 50%, rgb(210,40,25) 70%, rgb(150,10,80) 100%); }
+/* the sheet: play, the time shown and where she is going, and one line of time with the marks on it */
+.race-go { display: flex; flex-wrap: wrap; align-items: center; }
+.race-go .race-btn { flex: none; margin: 0 0 0 8px; }
+.race-go .race-edit { background: none; padding: 9px 2px 9px 10px; }
+.race-play { flex: none; position: relative; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: rgba(120, 120, 128, 0.32); cursor: pointer; }
+.race-play::before { content: ''; position: absolute; left: 17px; top: 14px; border: 8px solid transparent; border-left: 13px solid #fff; border-right: 0; }
+.race-play.on::before { left: 15px; top: 15px; width: 4px; height: 14px; border: 0 solid #fff; border-width: 0 5px; }
+.race-lines { flex: 1 1 0; min-width: 0; margin-left: 12px; line-height: 1.25; }
+.race-line1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 17px; font-weight: 600; }
+.race-clock { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; margin-right: 7px; }
+.race-here { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.race-track { position: relative; flex: 1 0 100%; height: 44px; cursor: pointer; -webkit-user-select: none; user-select: none; touch-action: none; }
+.race-track .race-slider { position: absolute; left: 0; top: 0; width: 100%; height: 44px; margin: 0; pointer-events: none; }
+.race-track::before { content: ''; position: absolute; left: 2px; right: 2px; top: 19px; height: 6px; border-radius: 3px; background: rgba(120, 120, 128, 0.6); }
+.race-slider::-webkit-slider-runnable-track { background: none; }
+.race-slider::-moz-range-track { background: none; }
+.race-stops button { position: absolute; top: 11px; box-sizing: border-box; width: 22px; height: 22px; line-height: 19px; padding: 0; border: 1.5px solid #aeb6c4; border-radius: 11px; background: #3a3f4a; color: #fff; font-size: 12px; font-weight: 700; text-align: center; cursor: pointer; }
+.race-stops button::after { content: ''; position: absolute; top: -12px; right: -3px; bottom: -12px; left: -3px; }
+.race-stops button.by { border-color: #0a84ff; background: #0a84ff; }
+/* the line with the course and Edit is for choosing: once it is set and closed, the sheet is the time alone */
+#race-view.race-set.race-closed .race-sum, #race-view:not(.race-closed) .race-edit { display: none; }
+@media (max-width: 389px) and (orientation: portrait) {
+    .race-banner { padding: 4px 0; }
+    .race-calm .race-banner-main { font-size: 16px; }
+    .race-calm .race-banner-sub { font-size: 14px; }
+    .race-go .race-edit { padding-left: 4px; }
+    .race-here { font-size: 13px; }
+}
+/* nothing chosen yet: one button, and Edit for the rest */
+#race-view.race-closed:not(.race-set) .race-time { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 10px 16px; }
+#race-view.race-closed:not(.race-set) .race-sum { order: 2; width: auto; margin: 0; }
+#race-view.race-closed:not(.race-set) .race-sum-words { display: none; }
+@media (min-width: 601px) and (min-height: 501px) {
+    .race-calm .race-banner-main { font-size: 26px; }
+    .race-calm .race-banner-sub { font-size: 18px; }
+    .race-clock { font-size: 26px; }
+    .race-line1 { font-size: 21px; }
+    .race-here { font-size: 17px; }
+}
+
 /* the plan in words: over the chart and the sheet, under the banner */
-.race-exit .race-i { display: block; margin-top: 8px; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 22px; font-weight: 700; }
 .race-notes { display: none; grid-column: 1 / -1; grid-row-start: 2; grid-row-end: -1; z-index: 5; min-height: 0; border-radius: 20px; background: #1c1c1e; overflow: hidden; }
 #race-view.race-reading .race-notes { display: flex; flex-direction: column; }
 .race-notes-top { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 10px 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); font-size: 19px; }
@@ -3155,33 +3169,19 @@ select.race-value option { color: #000; background: #fff; }
     .race-on #tab-bar { display: none; }
     .race-on #map-view, .race-on #race-view { top: 0 !important; }
     #race-view, #race-view.race-closed { padding: 6px 8px; grid-gap: 6px; gap: 6px; grid-template-rows: auto minmax(0, 1fr) auto; }
-    #race-view { grid-template-columns: auto minmax(0, 1fr) auto 320px; grid-template-areas: "exit banner fit side" "map map map side" "time time time side"; }
-    #race-view.race-closed { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "exit banner fit" "map map map" "time time time"; }
-    .race-exit { grid-area: exit; display: flex; }
-    .race-exit .race-btn { margin: 0; height: 44px; }
-    .race-exit .race-i { margin-left: 6px; }
-    .race-banner { align-self: start; border-radius: 22px; padding: 4px 14px; min-height: 44px; box-sizing: border-box; overflow: hidden; }
+    #race-view { grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "banner side" "map side" "time side"; }
+    #race-view.race-closed { grid-template-columns: minmax(0, 1fr); grid-template-areas: "banner" "map" "time"; }
+    .race-banner { border-radius: 22px; padding: 0; min-height: 44px; }
     .race-banner-main, .race-calm .race-banner-main { font-size: 18px; line-height: 20px; }
     .race-banner-sub, .race-calm .race-banner-sub { font-size: 13px; line-height: 16px; min-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .race-tack .race-banner-main, .race-count .race-banner-main { font-size: 28px; line-height: 30px; }
     .race-bad .race-banner-sub { white-space: normal; }
-    .race-fit { grid-area: fit; height: 44px; }      /* what does not fit in the strip hangs below it, over the chart */
-    .race-fit .race-seg { margin-bottom: 6px; }
-    .race-fit .race-btn { font-size: 15px; padding: 6px 14px; }
-    .race-zoom, #race-view:not(.race-closed) .race-fit { display: none; }
-    #race-view .race-time { border-radius: 22px; padding: 4px 14px; }
-    #race-view .race-time > .race-btn, #race-view .race-here, #race-view .race-key, #race-view .race-to { display: none !important; }
-    #race-view.race-closed .race-time { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
-    #race-view.race-closed .race-time > * { grid-column: 1 / -1; }
-    #race-view.race-closed .race-time > .race-transport { grid-column: 1; grid-row: 1; display: flex !important; }
-    #race-view.race-closed:not(.race-set) .race-time > .race-transport { display: none !important; }
-    #race-view.race-closed .race-time > .race-clock { grid-column: 2; grid-row: 1; min-width: 196px; margin: 0; font-size: 16px; line-height: 44px; text-align: right; }
-    #race-view.race-closed .race-time > .race-sum { grid-column: 3; grid-row: 1; display: flex !important; width: auto; margin: 0; padding: 0; }
-    #race-view.race-set.race-closed .race-sum-words, #race-view.race-closed:not(.race-set) .race-clock, #race-view.race-closed:not(.race-set) .race-time > .race-sum { display: none !important; }
-    #race-view.race-closed .race-stops { display: flex !important; margin: 0 -6px; }
-    #race-view.race-closed.race-small .race-stops:empty { display: none !important; }
-    .race-stops button { min-height: 32px; white-space: nowrap; }
-    .race-stops button b { display: inline; margin-right: 4px; font-size: 14px; }
+    .race-zoom { display: none; }
+    #race-view .race-time { border-radius: 24px; padding: 2px 12px; }
+    .race-go { flex-wrap: nowrap; }
+    .race-lines { flex: 0 1 250px; }
+    .race-track { flex: 1 1 200px; margin: 0 4px; }
+    .race-go .race-edit { order: 9; }
     #race-view:not(.race-closed) .race-time > :not(.race-sum):not(.race-warn) { display: none !important; }
     .race-sum { margin: 0; }
 }
