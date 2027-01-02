@@ -197,7 +197,7 @@ var NavAdvice = (function () {
             'Colours and moving streaks are the tide. White arrows are the forecast wind in knots. The small white labels are wind measured on shore: the route does not use them.']],
         ['How far to trust it', ['The start and the first leg are the surest. Times hours ahead depend on the forecast, and most in light wind, when the tide decides nearly everything.',
             'On our two Lightship races that we could check, it planned 3.9 and 4.2 hours. We sailed 4.2 and 5.2. Expect to be slower than the plan.',
-            'If our position, wind or heading is missing or old, it says NO ADVICE instead of guessing.']]
+            'If our position, wind or heading is missing or old, it says so and gives no advice, instead of guessing.']]
     ];
 
     /** A course whose windward mark is set on the day, with that mark and its gate upwind of the start for a wind from twd.
