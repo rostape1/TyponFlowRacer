@@ -81,7 +81,7 @@ MAX_STALE_CURRENTS_S = 30 * 24 * 3600  # same
 MAX_STALE_WATER_LEVEL_S = 24 * 3600    # real-time gauge — stale = misleading
 MAX_STALE_OPEN_METEO_S = 7 * 24 * 3600
 MAX_STALE_SFBOFS_S = 7 * 24 * 3600     # SFBOFS only forecasts 48h anyway
-MAX_STALE_COAST_S = 2 * 24 * 3600      # one run a day; the page refuses a run over 36 h old
+MAX_STALE_COAST_S = 2 * 24 * 3600      # hourly; the page leaves one over 6 h old out of the plan
 MAX_STALE_NDBC_S = 7 * 24 * 3600
 MAX_STALE_META_S = 24 * 3600
 
@@ -1304,7 +1304,7 @@ async def sfbofs_prewarm_loop(app: web.Application):
                         cycle_failed = True
                     await asyncio.sleep(PREWARM_REQUEST_GAP_S)
                 # NDBC + miscellaneous /data/* one-shots.
-                for relpath in ("data/wind/stations.json", "data/wind/grid.json", "data/coast/currents.json", "data/coast/wind.json", "data/land_mask.json", "data/meta.json"):
+                for relpath in ("data/wind/stations.json", "data/wind/grid.json", "data/coast/wind.json", "data/land_mask.json", "data/meta.json"):
                     url = f"{base}/{relpath}"
                     if await _prewarm_url(
                         app, url, relpath, timeout=DATA_TIMEOUT

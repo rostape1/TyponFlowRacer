@@ -32,7 +32,7 @@ var NavEngine = (function () {
     /** How much of the forecast to believe, by how far it is off the wind we have (deg). Its shifts: all of that half up to 15 off, none from
      *  30. How it differs by place: all up to 45, none from 60. Same stations; it fades, so that the advice does not jump to and fro. */
     function trust(off) { off = Math.abs(wrap(off)); return { shift: SHIFT_SHARE * clip((30 - off) / 15, 0, 1), place: clip((60 - off) / 15, 0, 1) }; }
-    var SEA_LAT = 37.765, COAST_M = 50000, COAST_STEP = 10, COAST_LAT = 37.48, COAST_LON = -122.47;      // down the coast: open sea south of Lands End too; 7 min steps there came within 1 min in 10 h of 4 min ones
+    var SEA_LAT = 37.765, COAST_M = 50000, COAST_STEP = 10;      // down the coast: open sea south of Lands End too; 7 min steps there came within 1 min in 10 h of 4 min ones
     var SEA_LON = -122.57, SEA_STEP = 4, FAR_DT = 45;      // west of Point Bonita, legs over 12 km only
     var SHORE_M = 100;              // the owner's margin off the land (2026-12-25)
     var TURN_WORTH_S = 5;           // a planned tack or gybe must win its own cost back, and this much more
@@ -113,13 +113,13 @@ var NavEngine = (function () {
     /** The forecast tide. layers: finest first, each {t: [unix s], south, west, dlat, dlon, nx, ny, u: [Float array per
      *  hour, knots east], v}; 0/0 is land. adj: {shiftS, local: {e, n, lat, lon, t}}: the model's clock error (+: the
      *  water runs ahead of the forecast) and what is left of our own measurement, which fades (docs/navigator.md). */
+    var TIDE_SOUTH = 37.62;     // the Bay's tide model ends off Pacifica; further south no current is in the plan, and that is no gap in the forecast (docs/navigator.md)
     var PLAIN = 0.1;
     var LOCAL_S = 420, LOCAL_M = 926;
     function makeTide(layers, adj) {
         adj = adj || {};
         var shift = adj.shiftS || 0, loc = adj.local || null;
         function cellAt(L, h, lat, lon) {
-            if (L.coast && lat > COAST_LAT && lon > COAST_LON) return null;      // its 4 km cells are for the sea, not for the Bay behind the hills
             var fy = (lat - L.south) / L.dlat, fx = (lon - L.west) / L.dlon;
             if (!(fy >= 0 && fx >= 0 && fy < L.ny - 1 && fx < L.nx - 1)) return null;
             var y = Math.floor(fy), x = Math.floor(fx), a = fy - y, b = fx - x, U = L.u[h], V = L.v[h], w = 0, e = 0, n = 0;
@@ -262,7 +262,7 @@ var NavEngine = (function () {
      *  opts.hold: seconds the first tack must be kept; opts.turn: start by tacking (its cost is counted).
      *  opts.fine: smaller cells, for light wind; opts.worth: seconds a turn must win beyond its cost;
      *  opts.slow: long steps where the boat barely moves over the ground: plans, and any leg not found without (in the race it did a leg of R1 worse); opts.reach: go no further round than this many times the straight line.
-     *  -> {ok, t (arrival), path: [{lat, lon, t, side, twa}], noTide: share of steps without a forecast} or {ok: false, why}. */
+     *  -> {ok, t (arrival), path: [{lat, lon, t, side, twa}], noTide: share of its time without a forecast} or {ok: false, why}. */
     function solveLeg(from, to, env, opts) {
         opts = opts || {};
         var kx = mPerLon((from.lat + to.lat) / 2), X = (to.lon - from.lon) * kx, Y = (to.lat - from.lat) * M_LAT, D = Math.hypot(X, Y);
@@ -309,7 +309,7 @@ var NavEngine = (function () {
             if (from.lat > SEA_LAT && from.lon > SEA_LON) { eastX = 2500; northY = 6000; }      // out through the Gate, not round the Bay first
         }
         function rest(gx, gy, w, tg) { return coast ? Math.hypot(gx, gy) / fastest : stillTime(gx, gy, w, tg, env.polar) * ease; }
-        var heap = [], seen = {}, noTide = 0, steps = 0, best = null;
+        var heap = [], seen = {}, steps = 0, best = null;
         push(heap, { x: 0, y: 0, t: t0, side: side0, twa: null, prev: null, pen: 0, f: 0 });
         while (heap.length && steps < most) {
             var n = pop(heap);
@@ -318,7 +318,7 @@ var NavEngine = (function () {
             if (seen[key]) continue;
             seen[key] = 1; steps++;
             var lat = from.lat + n.y / M_LAT, lon = from.lon + n.x / kx, w = env.wind(lat, lon, n.t), c = env.tide.at(lat, lon, n.t);
-            if (!c) { noTide++; c = { e: 0, n: 0 }; }
+            if (!c) c = { e: 0, n: 0 };
             var tg = env.polar.target(w.tws), dx = X - n.x, dy = Y - n.y, dGo = Math.hypot(dx, dy), brg = Math.atan2(dx, dy) / D2R;
             var aim = fetchTo(brg, w, c, env.polar), locked = n.t < lockT && n.side;
             // straight to the mark from close by: exact, so a layline is a layline and not the nearest cell
@@ -375,7 +375,10 @@ var NavEngine = (function () {
         var path = [];
         for (n = best; n; n = n.prev) path.push({ lat: from.lat + n.y / M_LAT, lon: from.lon + n.x / kx, t: n.t, side: n.side, twa: n.twa });
         path.reverse();
-        return { ok: true, t: best.t, path: path, noTide: steps ? noTide / steps : 0, steps: steps };
+        // of the route alone: where the search only looked, a tide that is missing misleads nobody
+        var none = 0;
+        for (i = 1; i < path.length; i++) if (path[i].lat > TIDE_SOUTH && !env.tide.at(path[i].lat, path[i].lon, path[i].t)) none += path[i].t - path[i - 1].t;
+        return { ok: true, t: best.t, path: path, noTide: none / Math.max(1, best.t - t0), steps: steps };
     }
 
     /** The turns on a leg's path: [{t, lat, lon, from, to, up}], the first being the next tack or gybe, which may be now. */
@@ -471,7 +474,7 @@ var NavEngine = (function () {
         return { ok: true, eta: at.t, legs: legs };
     }
 
-    return { makeCoast: makeCoast, COAST_M: COAST_M, KN: KN, SHORE_M: SHORE_M, wrap: wrap, norm: norm, clip: clip, dist: dist, bearing: bearing, offset: offset, tackCost: tackCost, trust: trust,
+    return { TIDE_SOUTH: TIDE_SOUTH, makeCoast: makeCoast, COAST_M: COAST_M, KN: KN, SHORE_M: SHORE_M, wrap: wrap, norm: norm, clip: clip, dist: dist, bearing: bearing, offset: offset, tackCost: tackCost, trust: trust,
         makeWater: makeWater, makeTide: makeTide, makeWind: makeWind, overWater: overWater, waterWind: waterWind, makePolar: makePolar, fetchTo: fetchTo, solveLeg: solveLeg, solveCourse: solveCourse, turnsOf: turnsOf };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = NavEngine;

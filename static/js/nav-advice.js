@@ -609,7 +609,7 @@ var NavAdvice = (function () {
     function look(inp, data, voice) {
         var st = inp.st, w = windTrend(inp.wind, st.t), raw = E.makeTide(data.layers), out = { t: st.t };
         if (!w && !st.bad) st.bad = 'No wind yet';
-        if (!st.bad && !raw.at(st.lat, st.lon, st.t)) st.bad = 'No tide forecast for this place and time';
+        if (!st.bad && st.lat > E.TIDE_SOUTH && !raw.at(st.lat, st.lon, st.t)) st.bad = 'No tide forecast for this place and time';
         out.timing = tideTiming(inp.tide, raw, st.t);
         if (!w || !inp.marks.length || st.lat == null) { out.say = { kind: 'none', main: '', sub: !inp.marks.length ? 'Course finished' : st.bad || 'No position yet', why: [] }; return out; }
         st.twd = w.twd; st.tws = w.tws; st.shift = w.shift; st.mean = w.was;
@@ -806,8 +806,12 @@ var NavAdvice = (function () {
         function mins(s) { return Math.round(s / 60) + ' min'; }
         function side(v) { return v > 0 ? 'behind us' : 'against us'; }
         function tideWords(x) {
+            if (x.k.lat < E.TIDE_SOUTH) return '';                // down the coast: said once, under Keep in mind
+            if (x.push == null) return ', with no tide forecast for part of it';
+            return ', with ' + tideHow(x);
+        }
+        function tideHow(x) {
             var a = x.a, b = x.b;
-            if (x.push == null) return 'no tide forecast for part of it';
             if (a != null && b != null && Math.abs(a - b) >= 0.6) {
                 if (Math.abs(b) < 0.25) return knots(Math.abs(a)) + ' of tide ' + side(a) + ' at first, then almost none';
                 if (Math.abs(a) < 0.25) return 'almost no tide at first, then ' + knots(Math.abs(b)) + ' ' + side(b);
@@ -890,11 +894,11 @@ var NavAdvice = (function () {
             if (hard.altLoss >= 120 && F.length < 2) F.push('The side matters here: the next best way is ' + mins(hard.altLoss) + ' slower');
             if (!F.length && bad && bad.kn > foul(hard) + 0.3) F.push('It is strongest ' + spot(bad.at, hard.k) + ' about ' + clock(bad.at.t) + ', ' + knots(bad.kn) + ' against us');
             if (!F.length) F.push('The tide is much the same all the way, so it is about boat speed' + (T1 ? ' and clean ' + (T1.up ? 'tacks: every extra one costs about ' + E.tackCost(W ? W.tws : 10) + ' seconds' : 'gybes') : ''));
-            out.push(['The hard part', ['The ' + kind[hard.mode] + ' to ' + hard.name + ': ' + mins(hard.s) + ', ' + tideWords(hard) + '.'].concat(F.slice(0, 2).map(function (x) { return x + '.'; }))]);
+            out.push(['The hard part', ['The ' + kind[hard.mode] + ' to ' + hard.name + ': ' + mins(hard.s) + tideWords(hard).replace('with ', '') + '.'].concat(F.slice(0, 2).map(function (x) { return x + '.'; }))]);
         } else if (sea) {
             var IN = inShort(o.calls || [], clock); if (IN.length) out.push(['In or out', IN]);
         } else if (X.length > 1) {
-            var blind = X.filter(function (x) { return x.push == null && !x.short; }).map(function (x) { return x.name; }).filter(function (n, i, a) { return a.indexOf(n) === i; });
+            var blind = X.filter(function (x) { return x.push == null && !x.short && x.k.lat >= E.TIDE_SOUTH; }).map(function (x) { return x.name; }).filter(function (n, i, a) { return a.indexOf(n) === i; });
             out.push(['The hard part', [(blind.length ? 'We cannot say: the tide forecast does not cover all of the way to ' + (blind.length > 2 ? blind.length + ' of the marks' : blind.join(' and ')) + '. Elsewhere no leg stands out.' : 'No leg stands out: neither the tide nor the wind really holds us back.') + ' The longest is the ' + kind[long.mode] + ' to ' + long.name + ', ' + mins(long.s) + '.']]);
         }
 
@@ -910,7 +914,7 @@ var NavAdvice = (function () {
             else {
                 // what it is, how long, and the tide
                 S.push((x.mode === 'beat' ? flying ? 'Spinnaker down, then we beat' : i ? 'We beat' : 'First a beat' : x.mode === 'run' ? flying ? 'We keep the spinnaker up' : i ? hoist(x, i).replace(/^./, function (c) { return c.toUpperCase(); }) + ' hoist at ' + X[i - 1].name + ', and we run' : 'First a run, ' + hoist(x, i) + ' hoist,' : flying ? 'Spinnaker down, and we reach' : i ? 'We reach' : 'First a reach') +
-                    ' for ' + mins(x.s) + (n ? '' : ', no ' + word + 's') + ', with ' + tide + '.');
+                    ' for ' + mins(x.s) + (n ? '' : ', no ' + word + 's') + tide + '.');
                 if (l.stall && x !== hard) S.push('We hardly move from ' + clock(l.stall.from) + ' to ' + clock(l.stall.to) + ': the tide is as strong as the wind can push us.');
                 var gate = x.gate, better = x.better;
                 if (n) {
@@ -933,7 +937,7 @@ var NavAdvice = (function () {
             out.push([(x.k.finish ? 'Finish' : x.name.charAt(0).toUpperCase() + x.name.slice(1)) + ', ' + clock(l.t), S, !!x.coast]);
         });
         var R = (o.why || []).filter(function (x) { return /^(Too little wind|No route|Not in this plan|Part of this course|Only )/.test(x); });
-        if (sea) R.unshift('The route keeps 1 nm off the coast, 1.5 nm off Pigeon Point and Ano Nuevo, and outside the reef at Pillar Point. Swell, kelp and fishing gear are not in it', 'The current south of Pacifica is from a coarser NOAA model: trust its direction more than its size');
+        if (sea) R.unshift('The route keeps 1 nm off the coast, 1.5 nm off Pigeon Point and Ano Nuevo, and outside the reef at Pillar Point. Swell, kelp and fishing gear are not in it', 'South of Pacifica no current is in the plan: NOAA\'s forecast of it did no better than none against the buoy in Monterey Bay, which had mostly under half a knot. Your GPS speed against your boat speed shows what there is');
         if (R.length) out.push(['Keep in mind', R.map(function (x) { return x.replace(/\b(?:[A-Z]|[A-Z]?\d+o?|PB|OB|TE) (?=[A-Z][a-z])/g, '') + '.'; })]);
         return out;
     }

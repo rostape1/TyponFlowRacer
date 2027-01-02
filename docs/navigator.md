@@ -336,11 +336,26 @@ take it down while it is still under 25. Her speeds are not changed for it: we h
 | | From | Detail |
 |---|---|---|
 | Tide to Pacifica (37.61 N) | SFBOFS, as for every course | hours 0 to 8: we are out by then |
-| Current south of it | NOAA's West Coast model WCOFS, tides included: `.github/scripts/fetch_coast.py` -> `data/coast/currents.json` | 4 km, one run a day at 03 UTC, 72 h. Refused over 36 h old. Never used inside the Bay |
+| Current south of it | none | no gap in the forecast, so no fault is shown; said once under Keep in mind |
 | Wind south of Pacifica | HRRR in its own detail, sea cells only: `fetch_wind.py` -> `data/coast/wind.json` | 0.03 degrees, 48 h. The app's wind points are 10 km apart, so the lee of the Santa Cruz mountains fell between them (3 kn off Santa Cruz, 11 a few miles out, Sun 3 Jan 2027 4 PM). Left out over 6 h old |
 
-Not HYCOM (`data/hycom/currents.json`): its file does not say what hours it is for. In WCOFS's archive a past day has only its nowcasts (n001 to n024,
-the 24 h before 03 UTC): a race of the past needs the next day's.
+**Why no current south of Pacifica.** For a day it was in, from NOAA's West Coast model (WCOFS, 4 km, tides included). The owner, 2 Jan 2027, on a
+yellow patch of 1.9 kn off Santa Cruz: "we don't want wrong info", "we can't just pick a number". What the patch was: not the tide (measured at the
+buoy: under 0.2 kn), but the model's answer to a gale. It had 40 kn of wind there on 3 Jan at 7 AM, HRRR 26; the patch came six hours later. Wave
+buoy 46236 in Monterey Bay is the only one we found that measures the surface current there (15 days to 2 Jan 2027, 360 hours):
+
+| | error, kn | pushed by the wind |
+|---|---|---|
+| the model as it is | 0.37 | 1.3% of it, 61 degrees to its right |
+| the best share of it, 0.25 | about 0.23 | |
+| no current at all | 0.25 | measured: 0.9%, 12 degrees |
+
+So no share of it is worth having: what is right there is none, give or take half a knot (measured over 45 days: median 0.2, 95% under 0.55, also
+with 20 kn of wind and more). `tools/coast_current_check.py` does it again; another source has to beat "none" in it first. Beware of MBARI's
+mooring M1: it measures 20 m down, where the model is too weak, not too strong. Nothing measures it off Pigeon Point, and we have no surface
+measurements from May. The shore radars (HF radar, hourly, 2 and 6 km: `ucsdHfrW6` on coastwatch.pfeg.noaa.gov, hfrnet-tds.ucsd.edu) would show the
+current there now, not ahead; none of their servers answered from the container. Not HYCOM (`data/hycom/currents.json`) either: its file does not say
+what hours it is for.
 
 **In or out** (`inOrOut`): at each headland, how far off our route passes, and the best way that passes 2 nm or more closer in, or 3 nm or more
 further out, each to the finish, by the same search. So the longer way and the wind out there are weighed together; the words give both. "Turn for
