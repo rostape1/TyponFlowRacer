@@ -3,10 +3,10 @@
 importScripts('helm-targets.js', 'helm-logic.js', 'nav-engine.js', 'nav-advice.js', 'nav-feed.js');
 var data = { water: null, polar: NavEngine.makePolar(HelmLogic), layers: [], fc: null }, voice = NavAdvice.create(), called = null, news = 0;
 // down the coast: in or out at each headland ahead. A few seconds, so after the route itself, and in the race every 10 min or when a forecast came
-function calls(id, res, st, marks, plan) {
+function calls(key, res, st, marks, plan) {
     if (!data.coast || !res.legs || !res.legs.length || res.legs.length !== marks.length || !plan && called && called.news === news && called.n === marks.length && st.t - called.t < 600 && st.t >= called.t) return;
     called = plan ? null : { t: st.t, news: news, n: marks.length };
-    postMessage({ id: id, calls: NavAdvice.inOrOut(st, res.legs, marks, data), eta: res.eta });
+    postMessage({ key: key, calls: NavAdvice.inOrOut(st, res.legs, marks, data), eta: res.eta });
 }
 
 onmessage = function (m) {
@@ -18,7 +18,7 @@ onmessage = function (m) {
         if ('wind' in m) data.fc = NavFeed.windGrid(m.wind);
         if (m.fresh) voice = NavAdvice.create();
         var res;
-        if (m.plan) { postMessage({ id: m.id, res: res = NavAdvice.prestart(m.plan, data) }); calls(m.id, res, m.plan.st, m.plan.marks, true); }
-        if (m.look) { postMessage({ id: m.id, res: res = NavAdvice.look(m.look, data, voice) }); if (res.legs) calls(m.id, res, m.look.st, m.look.marks); }
+        if (m.plan) { postMessage({ id: m.id, res: res = NavAdvice.prestart(m.plan, data) }); calls(m.key, res, m.plan.st, m.plan.marks, true); }
+        if (m.look) { postMessage({ id: m.id, res: res = NavAdvice.look(m.look, data, voice) }); if (res.legs) calls(m.key, res, m.look.st, m.look.marks); }
     } catch (e) { postMessage({ id: m.id, error: String(e && e.message || e) }); }
 };

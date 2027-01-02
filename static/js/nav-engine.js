@@ -88,7 +88,7 @@ var NavEngine = (function () {
                 var lat = g.south + (j + 0.5) * R, lon = g.west + (i + 0.5) * R;
                 // a cell is shut if the area has its middle or a corner: with the middle alone a route cut a corner by 22 m
                 if (z.ring ? inPoly(lat, lon, z.ring) || inPoly(lat - R / 2, lon - R / 2, z.ring) || inPoly(lat - R / 2, lon + R / 2, z.ring) || inPoly(lat + R / 2, lon - R / 2, z.ring) || inPoly(lat + R / 2, lon + R / 2, z.ring)
-                    : dist(z, { lat: lat, lon: lon }) < z.r) shut[j * nx + i] = 2;
+                    : dist(z, { lat: lat, lon: lon }) < z.r) shut[j * nx + i] = z.soft && shut[j * nx + i] !== 2 ? 1 : 2;      // soft: room we keep, not a closed area
             }
         });
         function cell(lat, lon) {
@@ -274,12 +274,17 @@ var NavEngine = (function () {
         function barred(x0, y0, x1, y1) { if (!gt || !(y0 > gY && y1 <= gY)) return false; var at = x0 + (x1 - x0) * (y0 - gY) / (y0 - y1); return at < gW || at > gE; }
         // out to the Lightship: the Gate in fine steps, the open sea beyond it in long ones, or the search runs out before the mark
         function keyOf(x, y, sd) { var sea = x < outX || y < outY, c = sea ? cell * seaStep : cell; return ((Math.round(x / c) + 4096) * 16384 + (Math.round(y / c) + 4096) * 2 + (sd > 0 ? 1 : 0)) * 2 + (sea ? 1 : 0); }
-        var shutAtMark = env.water.land(to.lat, to.lon);
+        var shutAtMark = env.water.land(to.lat, to.lon), leave = 250;
+        // down the coast the margin is a mile: a boat that went in closer gets the way out of it, by the nearest open water
+        if (coast && env.water.at(from.lat, from.lon) === 1) for (var ring = 200; ring <= 4000 && leave === 250; ring += 200) for (var dir = 0; dir < 360; dir += 15) {
+            var spot = offset(from, dir, ring);
+            if (env.water.at(spot.lat, spot.lon) === 0) leave = ring + 300;
+        }
         function open(x, y) {
             var lat = from.lat + y / M_LAT, lon = from.lon + x / kx, k = env.water.at(lat, lon);
             if (!k) return true;
             // we may be, and the mark may be, inside the margin: leave or reach it, but never over land or a zone
-            return k === 1 && !env.water.land(lat, lon) && (Math.hypot(x, y) < 250 || Math.hypot(X - x, Y - y) < 250);
+            return k === 1 && !env.water.land(lat, lon) && (Math.hypot(x, y) < leave || Math.hypot(X - x, Y - y) < 250);
         }
         if (shutAtMark || env.water.at(to.lat, to.lon) === 3) return { ok: false, why: 'the mark is on land or off the map' };
         if (env.water.at(from.lat, from.lon) === 3) return { ok: false, why: 'we are off the map' };

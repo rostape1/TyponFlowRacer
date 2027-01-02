@@ -90,8 +90,9 @@ class RaceView {
         this.worker.onerror = e => this._fail('Routing stopped: ' + (e.message || 'its code did not load'));
         this.worker.onmessage = m => {
             m = m.data;
+            // the calls take a while: a newer look may be under way, and they still hold for this course, mark and start
+            if (m.calls) { if (m.key === this._callKey()) this._called(m.calls, m.eta); return; }
             if (m.id !== this.asked) return;            // an answer for a course or race since left
-            if (m.calls) { this._called(m.calls, m.eta); return; }
             this.busy = 0;
             if (m.error) { this.res = null; this.err = 'Routing failed: ' + m.error; } else { this.res = m.res; this.err = ''; this.resAt = this._t(); }
             // a slow course outlasts the 8 h first loaded: fetch the rest, once
@@ -371,7 +372,7 @@ class RaceView {
             this.fTwd.placeholder = w ? Math.round(w.twd) + '°' : 'none yet'; this.fTws.placeholder = w ? Math.round(w.tws) + ' kts' : 'none yet';
             if (w && !this.busy && this.worker && (key !== this.preKey || !this.res || !this.res.plan || this.lookT === -1e9)) {
                 this.preKey = key; this.lookT = t; this.busy = wall; this.asked++;
-                this.worker.postMessage({ id: this.asked, plan: { st: { t: this._startT(), lat: this.course.start.lat, lon: this.course.start.lon, twd: w.twd, tws: w.tws, forecast: w.forecast }, marks: this.course.marks } });
+                this.worker.postMessage({ id: this.asked, key: this._callKey(), plan: { st: { t: this._startT(), lat: this.course.start.lat, lon: this.course.start.lon, twd: w.twd, tws: w.tws, forecast: w.forecast }, marks: this.course.marks } });
             }
         } else if (this.course) {
             if (this.res && this.res.plan) { this.res = null; this.lookT = -1e9; this.asked++; this.busy = 0; this.since = t; this.preNote.textContent = ''; }
@@ -391,12 +392,13 @@ class RaceView {
             if (due && !this.busy && this.idx < this.course.marks.length && this.worker) {
                 inp.marks = this.course.marks.slice(this.idx);
                 this.lookT = t; this.lookSide = side; this.busy = wall; this.asked++;
-                this.worker.postMessage({ id: this.asked, look: inp });
+                this.worker.postMessage({ id: this.asked, key: this._callKey(), look: inp });
             }
         } else this.inp = this.feed.at(t);
         this._helm(t);
         if (this.visible) this._draw();
     }
+    _callKey() { return [this.src, this.course && this.course.number, this.idx, this._startT()].join(); }
     /** In or out at each headland came in. After a new forecast: what it changed, said for 15 min. */
     _called(calls, eta) {
         const key = [this.course.number, this._startT()].join(), run = [this.fcTide, this.fcWind, this.fcCoast].map(f => f ? f.run || f.made : 0).join(), old = this.calls;
@@ -412,8 +414,8 @@ class RaceView {
         const n = this.fcNews, k = this._callsNow(t)[0], at = k && (k.turn ? NavAdvice.offWords(k.off) + ' ' + k.name : k.name + (k.near ? '' : ', ' + NavAdvice.offWords(k.off)));
         if (!k) return s;
         const news = n && Date.now() - n.at < 900000 && n.key === this.calls.key ? n.s : '';
-        if (s.main) return { kind: s.kind, main: s.main, sub: news || s.sub, why: s.why };
-        return { kind: s.kind, main: k.turn ? 'Turn at ' + this._clock(k.t) : k.near ? 'Pass ' + NavAdvice.offWords(k.off) : 'Stay in', sub: news || at + (this.calls.kite ? ' · ' + this.calls.kite : ''), why: s.why };
+        if (s.main && s.kind !== 'hold') return { kind: s.kind, main: s.main, sub: news || s.sub, why: s.why };
+        return { kind: s.kind, main: k.turn ? 'Turn at ' + this._clock(k.t) : k.near ? 'Pass ' + NavAdvice.offWords(k.off) : 'Stay in', sub: news || at + (this.calls.kite ? ' · ' + this.calls.kite : ''), why: s.main && s.sub ? [s.sub.charAt(0).toUpperCase() + s.sub.slice(1)].concat(s.why) : s.why };
     }
     /** What can be said now: the last look's words, counted down, or why there are none. */
     _say(t) {

@@ -328,7 +328,8 @@ Channel buoy R8, left to port, 87 nm. Start off the St. Francis, finish 36°36.5
 Rock and the shore. Code: a course with `coast` in `courses-bbs2026.json`.
 
 **What we assumed** (owner, 2 Jan 2027): 1 nm off the land (`offing`), 1.5 nm off Pigeon Point light and Ano Nuevo Island, outside the reef off Pillar
-Point (NOAA's chart; the land map, `land_mask.json`, has neither island nor reef). Within 3 km of the finish 300 m. The spinnaker stays up in 25 kn
+Point (NOAA's chart; the land map, `land_mask.json`, has neither island nor reef). Within 3 km of the finish 300 m. Found inside that margin, the boat still gets a route: on, and out of it by the nearest open water, never within 0.5 nm
+of those two points (`soft` and the *rocks* circles). The spinnaker stays up in 25 kn
 and a bit, comes down only when much more is forecast (28 here), is hard to get down and has ripped near 25: so a warning from 23, and for 28 a time to
 take it down while it is still under 25. Her speeds are not changed for it: we have no data.
 
@@ -351,7 +352,10 @@ with every new forecast, which says what it changed when that is 1.5 nm or 5 min
   holds anywhere (`rest`), so nothing is given up unseen;
 - in a lee, steps shorter than a cell never left it: 68 min too slow from off Santa Cruz (`slow`);
 - "left or right first" was weighed all the way to the finish each time. Now over the first 2 h (`ahead`).
-From five places at three times, steps of 0.7, 1 and 1.4 now agree within 1%. `tests/test_coast.mjs` keeps the last of these.
+- the long way is searched in long steps, so a finer look at its first 2 h sometimes found a quicker one: that one is then the route (`begin`).
+
+From five places at three times, steps of 0.7, 1 and 1.4 now agree within 1%. The 68 min showed only in the real wind and current of 2 and 3 Jan
+2027: five made-up lees did not bring it out, so `tests/test_coast.mjs` does not guard it.
 
 **Not checked against a race.** The owner has an AIS track of a past Spinnaker Cup to compare with. To remember: HRRR's 3 km do not hold a lee of less
 than a few miles; swell, kelp and fishing gear are not in it; HRRR reaches 48 h, and only from its 00, 06, 12 and 18 UTC runs.
