@@ -408,7 +408,8 @@ class RaceView {
         this.calls = { at: this._t(), key: key, run: run, eta: eta, calls: calls, kite: /down by|Too much/.test(kite) ? kite : '' }; this.briefOf = null; this._draw();
     }
     // made again every 10 min in the race: none from before that is shown as if it were
-    _callsNow(t) { return this.calls && this.course && (this._isPre(t) || t - this.calls.at < 1800) && this.calls.key === [this.course.number, this._startT()].join() ? this.calls.calls.filter(k => k.t > t) : []; }
+    // (t may be the slider's time: how old they are goes by the clock)
+    _callsNow(t) { const now = this._t(); return this.calls && this.course && (this._isPre(now) || now - this.calls.at < 1800) && this.calls.key === [this.course.number, this._startT()].join() ? this.calls.calls.filter(k => k.t > t) : []; }
     // down the coast, when there is no turn to call: the next headland in big letters, under it what a new forecast changed or the spinnaker
     _coastSay(t, s) {
         const n = this.fcNews, k = this._callsNow(t)[0], at = k && (k.turn ? NavAdvice.offWords(k.off) + ' ' + k.name : k.name + (k.near ? '' : ', ' + NavAdvice.offWords(k.off)));
